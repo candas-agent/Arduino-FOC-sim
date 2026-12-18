@@ -171,6 +171,28 @@ def write_short(out, meta, scen, verdicts, variants_order):
             desc += " (known bug %s)" % s0["known_bug"].split(":")[0]
         L.append("| [%s](%s) | %s | %s | %s |" % (row, file_link(out, f, ln), desc.replace("|", "/"), " | ".join(cells),
                                                   "; ".join(why).replace("|", "/")))
+    # summary at the end: each number links to the list of its scenarios (folded when long)
+    cats = [("pass", "Passed", "passed"), ("fail", "Failed", "failed"), ("known bug", "Known bugs", "known-bugs"),
+            ("dev fails too", "Fail on the reference too", "fail-on-the-reference-too")]
+    ids = {k: sorted(sid for sid, v in verdicts.items() if v["status"] == k) for k, _, _ in cats}
+    L.append("")
+    L.append("## Summary")
+    L.append("")
+    L.append("**%s** of %d scenarios: %s." % ("FAILED" if nfail else "passed", len(scen), ", ".join(
+        "[%d %s](#%s)" % (len(ids[k]), t.lower(), a) for k, t, a in cats)))
+    for k, t, a in cats:
+        L.append("")
+        L.append("## %s" % t)
+        L.append("")
+        if not ids[k]:
+            L.append("None.")
+            continue
+        items = ["- [%s](details.md#%s)%s" % (sid, anchor(sid), (": " + short_reason(verdicts[sid]))
+                                              if k != "pass" else "") for sid in ids[k]]
+        if len(items) > 10:
+            L += ["<details><summary>%d scenarios</summary>" % len(items), ""] + items + ["", "</details>"]
+        else:
+            L += items
     txt = "\n".join(L) + "\n"
     with open(os.path.join(out, "report.md"), "w") as fh:
         fh.write(txt)

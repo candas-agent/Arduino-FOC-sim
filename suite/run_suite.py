@@ -562,6 +562,9 @@ def main():
     nfail = sum(v["status"] == "fail" for v in verdicts.values())
     nknown = sum(v["status"] == "known bug" for v in verdicts.values())
     ndev = sum(v["status"] == "dev fails too" for v in verdicts.values())
+    for k, title in (("fail", "FAILED"), ("known bug", "known bug"), ("dev fails too", "fails on the reference too")):
+        for sid in sorted(i for i, v in verdicts.items() if v["status"] == k):
+            print("  %-26s %s" % (title, sid))
     print("%d scenarios, %d passed, %d failed%s%s  ->  %s" % (
         len(scen), len(scen) - nfail - nknown - ndev, nfail, ", %d known bugs" % nknown if nknown else "",
         ", %d fail on the reference too" % ndev if ndev else "",

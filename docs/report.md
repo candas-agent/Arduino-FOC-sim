@@ -10,6 +10,9 @@ column per motor / board variant, and the reason of a failure in one sentence:
 | *known bug* | a reported library bug, still there ([tests/edge_cases.yaml](../tests/edge_cases.yaml)); does not fail the suite. "fixed?" when it passes |
 | *ref fails* | the reference version fails it too (e.g. under a variant it cannot handle): not a regression |
 
+At the end, a summary counts the scenarios passed, failed, known bugs and failing on the reference too; each
+number links to the list of its scenarios (also on the GitHub run page and at the end of the command's output).
+
 Each cell links to `details.md`: the measures of each phase and a plot of the true speed / angle / current.
 
 ## How a test passes
