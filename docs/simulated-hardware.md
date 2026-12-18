@@ -1,0 +1,25 @@
+# Simulated hardware
+
+The library is compiled with `g++` for the PC. Its generic hardware functions are weak symbols; this repository
+provides strong ones that talk to a simulated board ([sim/hal.cpp](../sim/hal.cpp)), so no line of the library or of
+the examples is changed:
+
+| Virtual module | What the library calls | What the simulation does |
+|---|---|---|
+| PWM driver | `_configure3PWM`, `_writeDutyCycle3PWM`, enable pin | a 3-phase inverter switching every PWM period, optional dead time |
+| Current sense | `analogRead` of the inline sense pins | true phase current x gain, 10-bit ADC, optional noise / gain / offset error |
+| Hall sensors | `digitalRead`, pin interrupts (`attachInterrupt`, PciManager) | edges from the true rotor angle, optional placement error and jitter |
+| Encoder | A / B / index pins and interrupts | quadrature edges from the true angle, index once per turn |
+| Magnetic sensor | `SPI.transfer16` (AS5047 / AS5147 protocol) | 14-bit angle with parity |
+| Serial | `Serial` | commands written by the scenario at given times; replies recorded |
+| Clock | `micros`, `delay` | simulated time: each `loop()` lasts 100 us, each `micros()` call 1 us |
+| Motor | (none) | dq model: R, L, kv, pole pairs, inertia, friction, cogging, back-EMF harmonics ([sim/model](../sim/model)) |
+
+Simulator monitors check the true model state at every step (phase current, speed, NaN duty cycle or state) and a
+scenario can inject faults: lost hall interrupts, swapped or unplugged hall wires, a blocking loop, a supply change,
+a load torque.
+
+Sketches that use the [Arduino-FOC-drivers](https://github.com/simplefoc/Arduino-FOC-drivers) library
+(SmoothingSensor, MXLEMMING observer) get the folders they need from a pinned commit of it (`--drivers` to test
+another). An example marked `arch: 32` is built as 32-bit code (`unsigned long` of 32 bits as on the MCUs: needs
+`g++-multilib`), so a scenario can start the clock just before `micros()` wraps around.

@@ -1,0 +1,43 @@
+# Writing a scenario
+
+Scenarios are YAML files in [tests/](../tests). Two series: `quick` (every push, under a minute) and `full` (by hand, before a release); each scenario says which with `series:`.
+
+A setpoint profile is picked up by every example of its matrix entries:
+
+```yaml
+profiles:
+  speed:
+    reverse: {steps: [[1, 20], [3, -20], [5, 0]]}      # [time after setup() in s, value]: sends T20, T-20, T0
+matrix:
+  - {examples: [velocity_encoder], motors: [gimbal, gimbal_load], profiles: [step, reverse]}
+```
+
+A hand-written scenario sends any command, checks replies, injects faults and says what to measure:
+
+```yaml
+scenarios:
+  full_control_hall/modes:
+    example: full_control_hall
+    motor: gimbal_load
+    steps:
+      - {t: 0.0, send: AVP0.3, expect: "^PID vel\\| P: 0\\.300$"}   # reply check
+      - {t: 0.0, send: AC1}                                       # velocity mode
+      - {t: 0.5, send: A10, quantity: speed, target: 10}          # measure the speed after this command
+      - {t: 3.0, sim: hall_drop=1, quantity: speed, target: 10}   # fault made by the simulator
+```
+
+An angle target can be checked in the magnetic sensor's own frame (absolute, as the library sees it) with
+`frame: sensor` on the step; otherwise angles are measured as moves between setpoints.
+
+A known library bug: the same scenario with `known_bug: "<issue>: <what happens>"`.
+
+**Long runs**: the model step can be made coarser for one scenario (`override: {model: {model_div: 8}}`, 2.6x
+faster, speed within 0.01 rad/s): `full_control_magnetic/long_run` turns for 16 simulated minutes in about a minute.
+
+**Random campaign** ([tests/fuzz.yaml](../tests/fuzz.yaml), full series): for each seed, a script of random Commander
+commands (targets, motion and torque modes, disable / enable) and simulator events (supply drops, load, late loops,
+hall faults). Only the health checks apply. A failure is replayed with `--filter 'fuzz/<sketch>/<seed>'`.
+
+**A new motor**: an entry in [tests/motors.yaml](../tests/motors.yaml). **A new variant**: an entry in
+[tests/variants.yaml](../tests/variants.yaml). After a deliberate change of `dev`, regenerate the reference:
+`./run_tests.sh --series full --no-reference --save-reference tests/reference/dev.json`.

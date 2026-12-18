@@ -1,0 +1,32 @@
+# Perfect board or faults
+
+By default every test runs on a **perfect** board, motor and sensors: no dead time, no noise, exact current
+readings, sensors exactly where they should be. This makes results exact and repeatable, but a few bugs only show
+because the values are exactly zero or exactly equal. For example, the sensorless MXLEMMING test fails on `dev`
+because the observer flux starts at exactly 0 and `_atan2(0, 0)` returns NaN. On a real board, current sense noise
+hides this bug. **A failure seen only on the perfect board may not show on real hardware.** The report shows which
+variants pass ("not on: ...").
+
+Imperfections come in two ways:
+- **Variants** ([tests/variants.yaml](../tests/variants.yaml)) run a whole test again on an imperfect motor or board. In
+  the full series, every generated test also runs on each variant (columns of the report).
+- **Injected faults**: `sim:` steps of a scenario change something at a given time, such as losing a hall edge or
+  dropping the supply. The report lists them after the test description ("injected: ...").
+
+What can be set, per element. Variant values go under `model:` in a variant or in a scenario's `override:`. Fault
+values go in a `sim:` step.
+
+| Element | Variant / model value | Injected fault (`sim:` step) |
+|---|---|---|
+| Inverter (PWM driver) | `td` dead time [s], `tsw` extra switching delay [s], `vf` diode drop [V], `rds` MOSFET resistance [Ohm], `pwm` frequency [Hz] | |
+| Supply | `vbus` [V] | `vbus=<V>`: supply change |
+| Motor | `R`, `L` (or `Ld` / `Lq`), `kv`, `pp`, `J`, `B`, `tc`, `ts` / `vs` (breakaway friction); `scale:` multiplies R, L, kv against the values in the sketch; `cog` / `ncog` cogging torque; `h5` / `h7` back-EMF harmonics; `th0` start angle | `load=<N m>`: braking load torque |
+| Current sense (inline) | `cs_noise` [A sd], `cs_gain_err`, `cs_off` [A] (phase A), `cs_gain` [V/A], `cs_bits`, `cs_vref` | |
+| Hall sensors | `hea` / `heb` / `hec` placement errors, `hjit` edge jitter [electrical deg] | `hall_drop=<n>`: next n edges lost; `hall_swap=ab/bc/ca/none`: wires swapped; `hall_open=a/b/c/none`: wire unplugged |
+| Encoder | `ppr` lines per turn, `enc_index` index position [turn] | |
+| Magnetic sensor (SPI) | `mag_offset` sensor reading at power-up, rotor at its start angle [turn] (default 0.1; 0.8-1 turn found #121) | |
+| MCU timing | `loop_us` duration of one `loop()` [us], `micros_us` cost of a `micros()` call, `micros_start` clock at power-up [us] (32-bit builds: wrap-around) | `loop_pause=<s>`: one late `loop()` |
+| Simulation | `model_div` model steps per PWM period (48; 8 for long runs), `seed` noise seed | |
+
+Monitors on the true model state, per scenario (`monitors:`): `i_max` / `i_t` phase current limit and duration,
+`i_max_setup` (during `setup()`), `w_max` speed limit; NaN duty cycle or model state always fails.
