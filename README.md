@@ -1,5 +1,7 @@
 # Arduino-FOC-sim
 
+[![Simulation suite](https://github.com/candas-agent/arduino-foc-sim/actions/workflows/tests.yml/badge.svg?branch=dev)](https://github.com/candas-agent/arduino-foc-sim/actions/workflows/tests.yml?query=branch%3Adev) [![Self-tests](https://github.com/candas-agent/arduino-foc-sim/actions/workflows/selftest.yml/badge.svg?branch=dev)](https://github.com/candas-agent/arduino-foc-sim/actions/workflows/selftest.yml?query=branch%3Adev)
+
 **Regression tests for the [SimpleFOC](https://github.com/simplefoc/Arduino-FOC) library, on a PC, with no board
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
