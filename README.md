@@ -103,9 +103,10 @@ selftest/         tests of the tool
 docs/             documentation
 ```
 
-## Limits and next steps
+## Possible next steps
 
-Planned: stepper motors, low-side current sense, sensorless edge cases, runs of hours. Contributions welcome: an issue or a pull request with a scenario.
+Stepper motors, low-side current sense, sensorless edge cases, runs of hours. Contributions welcome: an issue or a
+pull request with a scenario.
 
 ## License
 
