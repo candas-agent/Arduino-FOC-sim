@@ -14,9 +14,10 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 ## Rules
 
-- Never modify the library or its examples. Examples are compiled as they are, from the library version under test.
-  A feature test that needs other code is a sketch in `sketches/` (one feature each), declared with
-  `source: suite` in `tests/examples.yaml`.
+- The library and its examples are not in this repository: they are downloaded at run time (cache in `.cache/`).
+  Never edit that downloaded copy to make a test pass; to test a library change, point `--lib` at a branch, a commit
+  or a local checkout. Examples are compiled as they are; a feature test that needs other code is a sketch in
+  `sketches/` (one feature each), declared with `source: suite` in `tests/examples.yaml`.
 - No hand-written thresholds: a scenario is compared with the stored reference (`tests/reference/dev.json`, dev on
   the same scenario) plus the absolute limits of `scenarios.yaml`. After adding or changing scenarios, or after a
   deliberate change of dev, regenerate it:
