@@ -16,7 +16,7 @@
 // BLDC motor & driver instance
 BLDCMotor motor = BLDCMotor(15, 0.155f, 17.17f, 0.0004f);
 BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
-// 100 mV/A: +-25 A on the 10-bit 5 V generic ADC
+// 100 mV/A: +-25 A on the 5 V simulated ADC (12 bits by default)
 InlineCurrentSense current_sense = InlineCurrentSense(100.0f, A0, A2);
 
 // flux observer instance

@@ -6,7 +6,7 @@
 BLDCMotor motor = BLDCMotor(15);
 BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
 HallSensor sensor = HallSensor(2, 3, 4, 15);
-// 100 mV/A: +-25 A on the 10-bit 5 V generic ADC
+// 100 mV/A: +-25 A on the 5 V simulated ADC (12 bits by default)
 InlineCurrentSense current_sense = InlineCurrentSense(100.0f, A0, A2);
 void doA() { sensor.handleA(); }
 void doB() { sensor.handleB(); }

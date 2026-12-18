@@ -7,7 +7,7 @@ the examples is changed:
 | Virtual module | What the library calls | What the simulation does |
 |---|---|---|
 | PWM driver | `_configure3PWM`, `_writeDutyCycle3PWM`, enable pin | a 3-phase inverter switching every PWM period, optional dead time |
-| Current sense | `analogRead` of the inline sense pins | true phase current x gain, 10-bit ADC, optional noise / gain / offset error |
+| Current sense | `analogRead` of the inline sense pins | true phase current x gain, 12-bit ADC by default (10 and 16 as variants), optional noise / gain / offset error |
 | Hall sensors | `digitalRead`, pin interrupts (`attachInterrupt`, PciManager) | edges from the true rotor angle, optional placement error and jitter |
 | Encoder | A / B / index pins and interrupts | quadrature edges from the true angle, index once per turn |
 | Magnetic sensor | `SPI.transfer16` (AS5047 / AS5147 protocol) | 14-bit angle with parity |
