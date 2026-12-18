@@ -1,0 +1,63 @@
+# Notes for coding agents
+
+Arduino-FOC-sim runs the SimpleFOC library and sketches on a simulated board and motor, and compares a library
+version with the stored `dev` reference. Read [README.md](README.md) first; details are in [docs/](docs).
+
+## Layout
+
+- `suite/`: runner (`run_suite.py`), measures, report, build, library fetch, random campaign, upstream PR workflow
+- `sim/`: simulated hardware (`hal.cpp`: strong versions of the library's weak hardware functions, faults, monitors),
+  Arduino API for the PC (`arduino/`), motor and inverter model (`model/`)
+- `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
+  `fuzz.yaml`, `reference/dev.json`
+- `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
+
+## Rules
+
+- Never modify the library or its examples. Examples are compiled as they are, from the library version under test.
+  A feature test that needs other code is a sketch in `sketches/` (one feature each), declared with
+  `source: suite` in `tests/examples.yaml`.
+- No hand-written thresholds: a scenario is compared with the stored reference (`tests/reference/dev.json`, dev on
+  the same scenario) plus the absolute limits of `scenarios.yaml`. After adding or changing scenarios, or after a
+  deliberate change of dev, regenerate it:
+  `./run_tests.sh --series full --no-reference --save-reference tests/reference/dev.json`.
+- A reported library bug stays in the suite with `known_bug: "<issue>: <what happens>"`; it does not fail the suite.
+- Public repository: English only; no private links or names.
+
+## Adding things
+
+- Scenario, reply checks (`expect`, `expect_range`), injected faults (`sim:` steps), `compare`, long runs:
+  [docs/scenarios.md](docs/scenarios.md)
+- Another sketch or your own code (wiring, `defines`, Arduino-FOC-drivers folders):
+  [docs/adapting.md](docs/adapting.md)
+- A fault or variant: a model value read with `C("<key>", default)` in `sim/hal.cpp` (or `sim/model/plant.h`), an
+  entry in `tests/variants.yaml`, a line in the table of [docs/faults.md](docs/faults.md)
+
+## Running
+
+```
+./run_tests.sh                                   # quick series, dev
+./run_tests.sh --series full                     # everything (~7 min on 4 cores)
+./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
+./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
+python3 selftest/run_selftests.py                # tests of the tool
+```
+
+Report: `out/report.md` (one line per test, summary at the end), `out/details.md` (measures, plots). See
+[docs/report.md](docs/report.md).
+
+## Traps
+
+- Results are bit-identical for the same compiler and flags (`suite/build.py`): the stored reference was made with
+  `g++-13`; another compiler can shift values slightly.
+- `micros()` costs 1 us of simulated time per call: without it, loops that wait on `micros()` never end.
+- Examples marked `arch: 32` are built as 32-bit code (needs `g++-multilib`).
+- Library versions before v2.3 have another hardware API (`SIM_HWAPI_V22`, detected in `suite/build.py`).
+- Commands sent at the same time: their replies come after the last one; space them (0.05 s) when a reply is checked.
+- The perfect board gives exact zeros (current readings, flux): a failure there may not show on hardware
+  ([docs/faults.md](docs/faults.md)).
+
+## Before a pull request
+
+Run `python3 selftest/run_selftests.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
+changed, and say so in the pull request.
