@@ -21,14 +21,14 @@ library pull/123: 4c1d... built in 6 s, ran 459 scenarios in 7 min
 
 It finds changes of behaviour in the control code: a gain or sign error, a broken filter or speed estimate, an
 alignment or index search that no longer works, a target that is dropped, a NaN, an over-current, a Commander reply
-that changed. Replayed on old versions, it catches past bugs of the library (#192 NaN at a direction change, #404
-`motion_downsample` target, #214 `Trapezoid_150`, #118 `phase_resistance`, #110 jump at start-up, #121 sensor
-not initialised, #83 motor stopping after many turns), and on `master`
+that changed. Replayed on old versions, it catches past bugs of the library ([#192](https://github.com/simplefoc/Arduino-FOC/issues/192) NaN at a direction change, [#404](https://github.com/simplefoc/Arduino-FOC/issues/404)
+`motion_downsample` target, [#214](https://github.com/simplefoc/Arduino-FOC/issues/214) `Trapezoid_150`, [#118](https://github.com/simplefoc/Arduino-FOC/issues/118) `phase_resistance`, [#110](https://github.com/simplefoc/Arduino-FOC/issues/110) jump at start-up, [#121](https://github.com/simplefoc/Arduino-FOC/issues/121) sensor
+not initialised, [#83](https://github.com/simplefoc/Arduino-FOC/issues/83) motor stopping after many turns), and on `master`
 the encoder examples fail (index search, fixed in `dev`). On `dev` today it shows, among its known bugs: current
-sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue #556);
+sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue [#556](https://github.com/simplefoc/Arduino-FOC/issues/556));
 `characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (cause not
 investigated); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
-sense (open PR #583).
+sense (open PR [#583](https://github.com/simplefoc/Arduino-FOC/pull/583)).
 
 It is **not** made for:
 

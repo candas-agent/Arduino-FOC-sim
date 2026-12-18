@@ -101,7 +101,7 @@ examples:
 
   # Feature tests written for this suite (sketches/ in this repository, not in the library): one feature each.
   motion_downsample:
-    title: Feature test motion_downsample with move(target) (#404)
+    title: Feature test motion_downsample with move(target) (simplefoc/Arduino-FOC#404)
     path: sketches/motion_downsample/motion_downsample.ino
     source: suite
     sketch: velocity_hall hardware; motion_downsample 3, new target given to move() once (simplefoc/Arduino-FOC#404)
@@ -232,7 +232,7 @@ examples:
     serial_ok: ["MOT: ?Ready"]
 
   trapezoid_150:
-    title: Feature test Trapezoid_150 modulation (#214)
+    title: Feature test Trapezoid_150 modulation (simplefoc/Arduino-FOC#214)
     path: sketches/trapezoid_150/trapezoid_150.ino
     source: suite
     sketch: velocity_hall hardware; foc_modulation Trapezoid_150 (simplefoc/Arduino-FOC#214)
@@ -241,7 +241,7 @@ examples:
     initial: {target: 0}
     serial_ok: ["MOT: ?Ready"]
   phase_resistance:
-    title: Feature test phase_resistance in voltage mode (#118)
+    title: Feature test phase_resistance in voltage mode (simplefoc/Arduino-FOC#118)
     path: sketches/phase_resistance/phase_resistance.ino
     source: suite
     sketch: velocity_hall hardware; phase_resistance 5 Ohm, voltage mode, default current limit (simplefoc/Arduino-FOC#118)

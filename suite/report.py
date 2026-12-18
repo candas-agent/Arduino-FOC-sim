@@ -3,6 +3,7 @@
 windows, monitor events)."""
 import json
 import os
+import re
 
 UNITS = {"speed": "rad/s", "iq": "A", "angle": "rad"}
 
@@ -194,6 +195,8 @@ def write_short(out, meta, scen, verdicts, variants_order):
         else:
             L += items
     txt = "\n".join(L) + "\n"
+    # upstream references written owner/repo#N in the YAML files become links (a bare #N would point to this repository)
+    txt = re.sub(r"\b(simplefoc/[\w.-]+)#(\d+)", r"[\1#\2](https://github.com/\1/issues/\2)", txt)
     with open(os.path.join(out, "report.md"), "w") as fh:
         fh.write(txt)
     with open(os.path.join(out, "summary.md"), "w") as fh:  # GitHub run page
