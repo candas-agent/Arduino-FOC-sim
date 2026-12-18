@@ -21,10 +21,10 @@ values go in a `sim:` step.
 | Inverter (PWM driver) | `td` dead time [s], `tsw` extra switching delay [s], `vf` diode drop [V], `rds` MOSFET resistance [Ohm], `pwm` frequency [Hz] | |
 | Supply | `vbus` [V] | `vbus=<V>`: supply change |
 | Motor | `R`, `L` (or `Ld` / `Lq`), `kv`, `pp`, `J`, `B`, `tc`, `ts` / `vs` (breakaway friction); `scale:` multiplies R, L, kv against the values in the sketch; `cog` / `ncog` cogging torque; `h5` / `h7` back-EMF harmonics; `th0` start angle | `load=<N m>`: braking load torque |
-| Current sense (inline) | `cs_noise` [A sd], `cs_gain_err`, `cs_off` [A] (phase A), `cs_gain` [V/A], `cs_bits`, `cs_vref` | |
+| Current sense (inline) | `cs_noise` [A sd], `cs_gain_err`, `cs_off` [A] (phase A), `cs_gain` [V/A], `cs_bits` ADC resolution (12 by default; variants 10 and 16), `cs_vref`; wiring: `pin_cs_a` / `pin_cs_b` swapped, `cs_inv_a` / `cs_inv_b` amplifier inputs reversed | |
 | Hall sensors | `hea` / `heb` / `hec` placement errors, `hjit` edge jitter [electrical deg] | `hall_drop=<n>`: next n edges lost; `hall_swap=ab/bc/ca/none`: wires swapped; `hall_open=a/b/c/none`: wire unplugged |
-| Encoder | `ppr` lines per turn, `enc_index` index position [turn] | |
-| Magnetic sensor (SPI) | `mag_offset` sensor reading at power-up, rotor at its start angle [turn] (default 0.1; 0.8-1 turn found #121) | |
+| Encoder | `ppr` lines per turn (must match the sketch: the encoder_resolution sketch is built with 500, 2048 and 16384), `enc_index` index position [turn] | |
+| Magnetic sensor (SPI) | `mag_offset` sensor reading at power-up, rotor at its start angle [turn] (default 0.1; 0.8-1 turn found #121); `mag_ecc` off-centre magnet, once-per-turn angle error [rad], phase `mag_ecc_ph` | |
 | MCU timing | `loop_us` duration of one `loop()` [us], `micros_us` cost of a `micros()` call, `micros_start` clock at power-up [us] (32-bit builds: wrap-around) | `loop_pause=<s>`: one late `loop()` |
 | Simulation | `model_div` model steps per PWM period (48; 8 for long runs), `seed` noise seed | |
 

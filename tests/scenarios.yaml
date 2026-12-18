@@ -278,3 +278,84 @@ scenarios:
       - {t: 4.0, send: S0, quantity: speed, target: 3}
       - {t: 7.0, send: S1, quantity: speed, target: 3}
 
+
+  characterise_hub/values:
+    summary: "characteriseMotor() on the hub motor: measured R and L read back with the Commander"
+    example: characterise_hub
+    motor: hub
+    series: full
+    measure: false
+    known_bug: >-
+      not reported yet: on the perfect simulated hub motor characteriseMotor(0.4) reads R 0.215 Ohm (+39 %) and
+      L 0.31 mH (-22 %); cause not investigated (method or convention of the library, or the simulation)
+    about: >-
+      setup() runs motor.characteriseMotor(0.4) after initFOC(). The Commander then reads the phase resistance and
+      the d / q inductances (6 decimals, #6): they must be within 20 % of the simulated motor (R 0.155 Ohm, L 0.4 mH).
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: "#6"}
+      - {t: 0.1, send: MR, expect_range: [0.124, 0.186]}
+      - {t: 0.2, send: MID, expect_range: [0.00032, 0.00048]}
+      - {t: 0.3, send: MIQ, expect_range: [0.00032, 0.00048]}
+
+  skip_align_hub/stored_values:
+    summary: "Stored zero angle and direction (alignment skipped): speeds 2, 10, -5 rad/s"
+    example: skip_align_hub
+    motor: hub
+    series: full
+    about: initFOC() skips the sensor alignment with the right stored values; the motor must run as after an alignment.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M2, quantity: speed, target: 2}
+      - {t: 3.0, send: M10, quantity: speed, target: 10}
+      - {t: 6.0, send: M-5, quantity: speed, target: -5}
+
+  skip_align_hub_wrong_zero/stored_values:
+    summary: "Stored zero angle 90 electrical deg off (alignment skipped): speeds 2, 10, -5 rad/s"
+    example: skip_align_hub_wrong_zero
+    motor: hub
+    series: full
+    measure: false
+    about: >-
+      The stored zero angle is 90 electrical deg off: the current produces no torque, nothing in the library checks
+      the stored values. Only the health checks apply (no over-current, no NaN); the motion is not measured.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M2}
+      - {t: 3.0, send: M10}
+      - {t: 6.0, send: M-5}
+
+  skip_align_hub_wrong_dir/stored_values:
+    summary: "Stored direction wrong (alignment skipped): speeds 2, 10, -5 rad/s"
+    example: skip_align_hub_wrong_dir
+    motor: hub
+    series: full
+    measure: false
+    about: >-
+      The stored sensor direction is wrong: positive feedback in the velocity loop. Nothing in the library checks
+      the stored values. Only the health checks apply (no over-current, no NaN); the motion is not measured.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M2}
+      - {t: 3.0, send: M10}
+      - {t: 6.0, send: M-5}
+
+  edge_hub_hall/limits:
+    summary: "Limits set by the Commander: current 1 A on a 2 -> 20 rad/s step, velocity 5 rad/s on an angle move back to 30 rad"
+    example: edge_hub_hall
+    motor: hub
+    series: full
+    about: >-
+      The current limit set to 1 A (MLC1) during a speed step from 2 to 20 rad/s: the true phase current must stay
+      below 1.3 A (monitor). Then angle mode (MC2) with the velocity limit at 5 rad/s (MLV5) and a move to 30 rad: the
+      speed during the move must settle at 5 rad/s.
+    override: {monitors: {i_max: 1.3, i_t: 0.005, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: MLC1, expect_range: [0.99, 1.01]}
+      - {t: 0.5, send: M2, quantity: speed, target: 2}
+      - {t: 2.5, send: M20, quantity: speed, target: free}
+      - {t: 8.0, send: M0, quantity: speed, target: 0}
+      - {t: 11.0, send: MLV5, expect_range: [4.99, 5.01]}
+      - {t: 11.05, send: MC2}
+      - {t: 11.1, send: M30, quantity: speed, target: -5}   # the rotor is at ~72 rad: it moves back
+      - {t: 18.0, send: M30, quantity: angle, target: free}

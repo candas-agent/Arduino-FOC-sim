@@ -31,6 +31,16 @@ An angle target can be checked in the magnetic sensor's own frame (absolute, as 
 
 A known library bug: the same scenario with `known_bug: "<issue>: <what happens>"`.
 
+Other checks of a hand-written scenario:
+- `expect_range: [low, high]` on a `send` step: the last number of the reply must be within the range (e.g. a
+  measured phase resistance read back with `MR`; send `#6` first for 6 decimals);
+- `compare: [{measure: ripple_rms, phase: 3, at_most: 0.6, of_phase: 2}]`: a measure of one phase against the same
+  measure of another phase of the same run (e.g. calibrated sensor against raw sensor);
+- `measure: false`: no motion phase is measured, only the health checks and the replies.
+
+A suite sketch can take build settings from [tests/examples.yaml](../tests/examples.yaml) (`defines: {ENCODER_PPR:
+2048}`): one sketch, several examples.
+
 **Long runs**: the model step can be made coarser for one scenario (`override: {model: {model_div: 8}}`, 2.6x
 faster, speed within 0.01 rad/s): `full_control_magnetic/long_run` turns for 16 simulated minutes in about a minute.
 

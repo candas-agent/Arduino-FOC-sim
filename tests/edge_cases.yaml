@@ -114,3 +114,34 @@ scenarios:
       - {t: 0.0, send: MC0}
       - {t: 0.0, send: M0, quantity: iq, target: 0}
       - {t: 1.0, send: M0.3, quantity: iq, target: 0.3}
+
+  edge_hub_hall/cs_pins_swapped:
+    summary: "Current sense pins of phases A and B swapped: speeds 2, 10, 5 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    series: full
+    known_bug: >-
+      simplefoc/Arduino-FOC#556: after "CS: Switch A-B" the alignment swaps c_a.b with itself instead of c_a.a and
+      c_a.b, so it then inverts phase A by mistake ("CS: Inv A", Success: 4): the current loop runs away
+    about: >-
+      The sketch's current sense pins A and B are wired the other way round. The current sense alignment in
+      initFOC() must find it and fix it; the motor then runs as with the right wiring.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}, model: {pin_cs_a: 16, pin_cs_b: 14}}
+    steps:
+      - {t: 0.5, send: M2, quantity: speed, target: 2}
+      - {t: 3.0, send: M10, quantity: speed, target: 10}
+      - {t: 6.0, send: M5, quantity: speed, target: 5}
+
+  edge_hub_hall/cs_phase_a_inverted:
+    summary: "Current sense of phase A inverted: speeds 2, 10, 5 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    series: full
+    about: >-
+      The amplifier inputs of phase A are wired the other way round (sign inverted). The current sense alignment in
+      initFOC() must find it and invert the gain; the motor then runs as with the right wiring.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}, model: {cs_inv_a: 1}}
+    steps:
+      - {t: 0.5, send: M2, quantity: speed, target: 2}
+      - {t: 3.0, send: M10, quantity: speed, target: 10}
+      - {t: 6.0, send: M5, quantity: speed, target: 5}

@@ -189,6 +189,48 @@ examples:
     initial: {target: 0}
     serial_ok: ["MOT: ?Ready"]
 
+  characterise_hub:
+    title: Feature test characteriseMotor (hub motor)
+    path: sketches/characterise_hub/characterise_hub.ino
+    source: suite
+    sketch: edge-case sketch + motor.characteriseMotor(0.4) after initFOC()
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  skip_align_hub:
+    title: Feature test stored alignment, right values (hub motor)
+    path: sketches/skip_align_hub/skip_align_hub.ino
+    source: suite
+    sketch: edge-case sketch with sensor_direction CCW and zero_electric_angle 2.0944 set before initFOC()
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  skip_align_hub_wrong_zero:
+    title: Feature test stored alignment, zero angle off by 90 electrical deg (hub motor)
+    path: sketches/skip_align_hub/skip_align_hub.ino
+    source: suite
+    defines: {SKIP_ZERO: 3.6652f}
+    sketch: edge-case sketch with sensor_direction CCW and a wrong zero_electric_angle (2.0944 + pi/2) before initFOC()
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  skip_align_hub_wrong_dir:
+    title: Feature test stored alignment, wrong direction (hub motor)
+    path: sketches/skip_align_hub/skip_align_hub.ino
+    source: suite
+    defines: {SKIP_DIRECTION: "Direction::CW"}
+    sketch: edge-case sketch with a wrong sensor_direction (CW) and zero_electric_angle 2.0944 before initFOC()
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
   trapezoid_150:
     title: Feature test Trapezoid_150 modulation (#214)
     path: sketches/trapezoid_150/trapezoid_150.ino

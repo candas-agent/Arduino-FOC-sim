@@ -98,6 +98,8 @@ def expand(examples, motors, spec):
                     commands.append((t, st["send"]))
                     if "expect" in st:  # regular expression the sketch's reply to this command must match
                         expects.append((len(commands) - 1, st["send"], st["expect"]))
+                    if "expect_range" in st:  # the last number of the reply must be within [low, high]
+                        expects.append((len(commands) - 1, st["send"], tuple(float(x) for x in st["expect_range"])))
                 if "sim" in st:  # a fault or supply change made by the simulator (sim/hal.cpp, applyFault)
                     commands.append((t, "!" + st["sim"]))
                 if "quantity" in st:
@@ -290,6 +292,12 @@ def analyse(s, run_dir):
                 health.append({"name": "reply to %s" % cmd, "ok": False, "detail": "command not reached"})
                 continue
             reply = serial[marks[k].end():marks[k + 1].start() if k + 1 < len(marks) else len(serial)]
+            if isinstance(pat, tuple):
+                nums = re.findall(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE]-?[0-9]+)?", reply)
+                ok = bool(nums) and pat[0] <= float(nums[-1]) <= pat[1]
+                health.append({"name": "reply to %s" % cmd, "ok": ok, "detail": "%s %r (expected a value in [%g, %g])" % (
+                    "got" if ok else "unexpected reply", reply.strip()[:120], pat[0], pat[1])})
+                continue
             ok = re.search(pat, reply.strip()) is not None
             health.append({"name": "reply to %s" % cmd, "ok": ok, "detail": "%s %r (expected /%s/)" % (
                 "got" if ok else "unexpected reply", reply.strip()[:120], pat)})
