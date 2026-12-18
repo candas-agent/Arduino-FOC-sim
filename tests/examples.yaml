@@ -1,0 +1,173 @@
+# Sketches run by the suite: the library's own examples (path inside the library), and feature tests of this
+# repository (source: suite, path inside this repository). Each library example is compiled exactly as it is in the tested library version: what is
+# specific to the test lives here. "wiring" maps the pins written in the sketch to simulated signals:
+#   pin_en (driver enable), pin_hall_a/b/c, pin_enc_a/b/i (encoder A, B, index), pin_cs_a/b/c (inline current
+#   sense ADC inputs; cs_gain = shunt [Ohm] x amplifier gain, V/A). Arduino pin A0 = 14, A1 = 15, A2 = 16.
+# "old_paths": where older library versions had the same sketch (used when "path" does not exist).
+# "model" adds sensor values to the motor model (ppr: encoder lines per turn as in the sketch).
+# "arch": 32 builds the sketch and the library in 32 bits (unsigned long as on the MCUs), default 64.
+# "title": one line for the report. "target": what the sketch's setpoint command controls: quantity (speed [rad/s], iq [A], angle [rad]) and command.
+# "initial": what is measured before the first command (target value, or free: settles on its own value).
+# "serial_ok": regular expressions setup() must print (alignment done; "MOT: Ready." before v2.3.3, "MOT:Ready." after);
+# "serial_fail" (scenarios.yaml): regular expressions that fail the test.
+examples:
+  velocity_hall:
+    title: Library example velocity_control (hall)
+    path: examples/motion_control/velocity_motion_control/hall_sensor/velocity_control/velocity_control.ino
+    old_paths: [examples/motion_control/velocity_motion_control/hall_sensor/velocity_control.ino]  # before v2.3.0
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), HallSensor(2, 3, 4, 11), hall C on a PciManager pin-change listener
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  velocity_encoder:
+    title: Library example velocity_control (encoder)
+    path: examples/motion_control/velocity_motion_control/encoder/velocity_control/velocity_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), Encoder(2, 3, 8192, A0), index on a PciManager pin-change listener
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 14}
+    model: {ppr: 8192}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  velocity_openloop:
+    title: Library example open_loop_velocity
+    path: examples/motion_control/open_loop_motor_control/open_loop_velocity_example/open_loop_velocity_example.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), no sensor, motor.voltage_limit 3 V
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["Motor ready!"]
+  current_encoder:
+    title: Library example current_control (encoder, inline sense)
+    path: examples/motion_control/torque_control/encoder/current_control/current_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), Encoder(2, 3, 500), InlineCurrentSense(0.01, 50, A0, A2)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    model: {ppr: 500}
+    target: {quantity: iq, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  full_control_hall:
+    title: Library example full_control_serial (hall)
+    path: examples/motor_commands_serial_examples/hall_sensor/full_control_serial/full_control_serial.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), HallSensor(2, 3, 4, 11); starts in voltage torque mode, target 2 V
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: A}
+    initial: {quantity: speed, target: free}
+    serial_ok: ["MOT: ?Ready"]
+
+  velocity_magnetic:
+    title: Library example velocity_control (SPI magnetic)
+    path: examples/motion_control/velocity_motion_control/magnetic_sensor/velocity_control/velocity_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10)
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  angle_magnetic:
+    title: Library example angle_control (SPI magnetic)
+    path: examples/motion_control/position_motion_control/magnetic_sensor/angle_control/angle_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); target = absolute sensor angle
+    wiring: {pin_en: 8}
+    # the target is an angle of the sensor, whose zero is not the model's: measured as moves between setpoints
+    target: {quantity: angle, command: T, relative: true}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  voltage_magnetic:
+    title: Library example voltage_control (SPI magnetic)
+    path: examples/motion_control/torque_control/magnetic_sensor/voltage_control/voltage_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); voltage torque mode, starts at 2 V
+    wiring: {pin_en: 8}
+    # the target is a voltage: the speed it gives is free (compared with the reference)
+    target: {quantity: speed, command: T, free: true, unit: V}
+    initial: {target: free}
+    serial_ok: ["MOT: ?Ready"]
+  full_control_magnetic:
+    title: Library example full_control_serial (SPI magnetic)
+    path: examples/motor_commands_serial_examples/magnetic_sensor/full_control_serial/full_control_serial.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); starts in voltage torque mode, target 2 V
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: A}
+    initial: {quantity: speed, target: free}
+    serial_ok: ["MOT: ?Ready"]
+  full_control_magnetic_32:
+    title: Library example full_control_serial (SPI magnetic), 32-bit build
+    arch: 32   # unsigned long of 32 bits as on the MCUs: micros() wraps after 71.6 min
+    path: examples/motor_commands_serial_examples/magnetic_sensor/full_control_serial/full_control_serial.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); starts in voltage torque mode, target 2 V
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: A}
+    initial: {quantity: speed, target: free}
+    serial_ok: ["MOT: ?Ready"]
+
+  # Feature tests written for this suite (sketches/ in this repository, not in the library): one feature each.
+  motion_downsample:
+    title: Feature test motion_downsample with move(target) (#404)
+    path: sketches/motion_downsample/motion_downsample.ino
+    source: suite
+    sketch: velocity_hall hardware; motion_downsample 3, new target given to move() once (simplefoc/Arduino-FOC#404)
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  edge_hub_hall:
+    title: Edge-case sketch, hub motor
+    path: sketches/edge_hub_hall/edge_hub_hall.ino
+    source: suite
+    sketch: hub motor (15 pp, 26 V), HallSensor(2, 3, 4, 15) interrupts, InlineCurrentSense(100 mV/A, A0, A2), foc_current, velocity PI 0.4 / 1, current limit 2 A
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  smoothing_hall:
+    title: Commander example (hall) with SmoothingSensor
+    path: sketches/smoothing_hall_commander/smoothing_hall_commander.ino
+    source: suite
+    drivers: [encoders/smoothing]
+    sketch: copy of full_control_serial (hall) with Arduino-FOC-drivers SmoothingSensor linked; S0 / S1 switch plain hall / smoothing
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: A}
+    initial: {quantity: speed, target: free}
+    serial_ok: ["MOT: ?Ready"]
+
+  mxlemming_hub:
+    title: Commander example, sensorless (MXLEMMING observer), hub motor
+    path: sketches/mxlemming_commander/mxlemming_commander.ino
+    source: suite
+    drivers: [encoders/MXLEMMING_observer]
+    sketch: full_control_serial with the Arduino-FOC-drivers MXLEMMING flux observer as sensor, hub motor (15 pp, 26 V), InlineCurrentSense(100 mV/A, A0, A2), foc_current, starts in velocity open loop
+    wiring: {pin_en: 8, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: A}
+    initial: {target: free}   # open loop start: not measured
+    serial_ok: ["MOT: ?Ready"]
+
+  trapezoid_150:
+    title: Feature test Trapezoid_150 modulation (#214)
+    path: sketches/trapezoid_150/trapezoid_150.ino
+    source: suite
+    sketch: velocity_hall hardware; foc_modulation Trapezoid_150 (simplefoc/Arduino-FOC#214)
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  phase_resistance:
+    title: Feature test phase_resistance in voltage mode (#118)
+    path: sketches/phase_resistance/phase_resistance.ino
+    source: suite
+    sketch: velocity_hall hardware; phase_resistance 5 Ohm, voltage mode, default current limit (simplefoc/Arduino-FOC#118)
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+# Not in the suite yet, with the reason. hardware_specific_examples and osc_control_examples are never used (code
+# for one MCU); the suite only compiles generic code.
+not_in_suite:
+  - {path: "examples/**/magnetic_sensor (I2C variants)", reason: "only the SPI angle sensor (AS5047 / AS5147) is simulated yet"}
+  - {path: "examples/motion_control/position_motion_control/{encoder,hall_sensor}", reason: "not wired yet (next version)"}
+  - {path: "examples/motion_control/torque_control/{encoder,hall_sensor}/voltage_control", reason: "not wired yet"}
+  - {path: examples/motion_control/open_loop_motor_control/open_loop_position_example, reason: "not wired yet"}
+  - {path: examples/motion_control/custom_motion_control, reason: "not wired yet"}
+  - {path: examples/motor_commands_serial_examples/encoder, reason: "not wired yet"}
+  - {path: examples/utils, reason: "not wired yet; ESP32 / STM32 variants are MCU-specific"}

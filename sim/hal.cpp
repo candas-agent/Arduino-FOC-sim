@@ -1,0 +1,376 @@
+// Simulated hardware for an unmodified SimpleFOC example sketch.
+//
+// The sketch and the library are compiled as they are. This file replaces the lowest layer only: Arduino pins and
+// interrupts, the 3PWM driver hardware API, the inline current sense ADC, Serial and time. All of it is bound to the
+// motor and power stage model of model/plant.cpp. Which pin is which signal, which motor to simulate and which serial
+// commands to send over time come from a scenario file written by the test runner (suite/run_suite.py).
+//
+//   <binary> <scenario.cfg> <output dir>
+//
+// Scenario file: "key=value" lines (wiring, model, monitors, run length) and "@<s> <line>" lines (serial input sent
+// <s> seconds after setup() returned). Outputs in <output dir>:
+//   trace.csv   true model state every rec_dt seconds (time counted from power-up)
+//   events.csv  simulator monitors (over-current, over-speed, NaN...): first time, last time, count, peak
+//   serial.log  everything the sketch printed, with the commands it received
+//   info.txt    end of setup(), simulated time, wall-clock time
+// Exit code: 0 run complete, 2 usage error, 3 setup() never returned within setup_max seconds.
+#include <Arduino.h>
+#include <SPI.h>
+#include <Wire.h>
+#include <PciManager.h>
+#include "plant.h"
+#include "drivers/hardware_api.h"
+#include "current_sense/hardware_api.h"
+#include <map>
+#include <vector>
+#include <string>
+#include <fstream>
+#include <sstream>
+#include <cmath>
+#include <chrono>
+
+HardwareSerial Serial;
+SPIClass SPI;
+TwoWire Wire;
+PciManagerClass PciManager;
+
+void setup();  // the sketch
+void loop();
+
+static Plant* g_plant = nullptr;
+static std::map<std::string, double> cfg;
+static double C(const char* k, double d) { auto it = cfg.find(k); return it == cfg.end() ? d : it->second; }
+static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
+static std::string g_out_dir;
+static FILE* g_serial = nullptr;
+static double g_t_setup = -1;  // end of setup() [s], -1 while setup() runs
+
+void sim_out(const char* x) {
+  if (g_serial) fputs(x, g_serial);
+}
+
+// ---------------------------------------------------------------- monitors (true model state, every step)
+struct Event { double first = 0, last = 0, peak = 0; long count = 0; std::string detail; };
+static std::map<std::string, Event> g_events;
+static void event(const std::string& kind, double value, const std::string& detail = "") {
+  Event& e = g_events[kind];
+  const double t = g_plant ? g_plant->time() : 0;
+  if (!e.count) { e.first = t; e.detail = detail; }
+  e.last = t;
+  e.count++;
+  if (std::fabs(value) > std::fabs(e.peak) || std::isnan(value)) e.peak = value;
+}
+static double g_oc_since = -1;  // over-current start time (-1: below the limit)
+static void monitor() {
+  double a, b, c;
+  g_plant->phaseCurrents(a, b, c);
+  const double imax = std::max(std::fabs(a), std::max(std::fabs(b), std::fabs(c)));
+  if (!std::isfinite(imax) || !std::isfinite(g_plant->w)) { event("model_nan", NAN, "model state is not finite"); return; }
+  // during setup() the alignment current is set by the sketch (voltage_sensor_align): its own limit, if given
+  const double ilim = g_t_setup < 0 ? C("mon_i_max_setup", C("mon_i_max", 0)) : C("mon_i_max", 0);
+  if (ilim > 0) {
+    if (imax > ilim) {
+      if (g_oc_since < 0) g_oc_since = g_plant->time();
+      if (g_plant->time() - g_oc_since >= C("mon_i_t", 1e-3)) event("overcurrent", imax, "phase current above mon_i_max for mon_i_t");
+    } else g_oc_since = -1;
+  }
+  const double wlim = C("mon_w_max", 0);
+  if (wlim > 0 && std::fabs(g_plant->w) > wlim) event("overspeed", g_plant->w, "mechanical speed above mon_w_max");
+}
+
+// ---------------------------------------------------------------- time
+// The simulated MCU is not infinitely fast: each micros() call costs micros_us of simulated time (default 1 us), so
+// that busy loops of the library that wait on the clock (index search, alignment) see time pass. ISRs and the model
+// step itself read the clock for free. loop() is padded to loop_us in total (main()).
+static void advance(double s);
+static bool g_in_advance = false;
+unsigned long micros() {
+  if (!g_plant) return 0;
+  if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
+  // micros_start: clock value at power-up [us] (e.g. close to 2^32 to see the wrap of a 32-bit micros())
+  return (unsigned long)(uint64_t)(g_plant->time() * 1e6 + C("micros_start", 0));
+}
+unsigned long millis() {
+  micros();
+  return (unsigned long)(uint64_t)((g_plant->time() * 1e6 + C("micros_start", 0)) / 1000);
+}
+void delay(unsigned long ms) { advance(ms * 1e-3); }
+void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
+void yield() {}
+
+// ---------------------------------------------------------------- pins
+static std::map<int, void (*)()> g_isr;
+static std::map<int, int> g_out;
+static int g_index = 0;  // encoder index level
+void pinMode(int, int) {}
+void digitalWrite(int pin, int v) {
+  g_out[pin] = v;
+  if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
+}
+// sensor faults injected by the scenario ("!" lines, applyFault): g_hall_map[j] = which model hall drives hall pin j
+// (a wire swap), g_hall_open bit j = hall pin j unplugged (reads 1 through its pull-up, no edges), g_hall_drop = the
+// next n hall edges raise no interrupt (the pin level still changes)
+static int g_hall_map[3] = {0, 1, 2};
+static int g_hall_open = 0;
+static long g_hall_drop = 0;
+static double g_loop_pause = 0;
+static int hallPinIndex(int pin) {
+  return pin == P("pin_hall_a") ? 0 : pin == P("pin_hall_b") ? 1 : pin == P("pin_hall_c") ? 2 : -1;
+}
+int digitalRead(int pin) {
+  if (!g_plant) return 0;
+  const int hj = hallPinIndex(pin);
+  if (hj >= 0) return (g_hall_open >> hj & 1) ? 1 : g_plant->hallCode() >> (2 - g_hall_map[hj]) & 1;
+  if (pin == P("pin_enc_a")) return g_plant->encA();
+  if (pin == P("pin_enc_b")) return g_plant->encB();
+  if (pin == P("pin_enc_i")) return g_index;
+  auto it = g_out.find(pin);
+  return it == g_out.end() ? 0 : it->second;
+}
+// inline current sense amplifier: cs_gain [V/A] around cs_mid [V], cs_bits ADC on a cs_vref reference (the
+// generic analogRead conversion of the library: 10 bits, 5 V)
+int analogRead(int pin) {
+  if (!g_plant) return 0;
+  double a, b, c;
+  g_plant->phaseCurrents(a, b, c);
+  double i;
+  if (pin == P("pin_cs_a")) i = a;
+  else if (pin == P("pin_cs_b")) i = b;
+  else if (pin == P("pin_cs_c")) i = c;
+  else return 0;
+  // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
+  // of phase A (an offset after the start-up calibration)
+  static uint32_t rng = 987654321u;
+  auto gauss = [&]() {  // Box-Muller on a xorshift generator: same sequence on every platform
+    auto u = [&]() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng + 0.5) / 4294967296.0; };
+    const double a = u(), b = u();
+    return std::sqrt(-2 * std::log(a)) * std::cos(2 * M_PI * b);
+  };
+  if (pin == P("pin_cs_a")) i = i * (1 + C("cs_gain_err", 0)) + C("cs_off", 0);
+  if (C("cs_noise", 0) > 0) i += C("cs_noise", 0) * gauss();
+  const double full = std::pow(2.0, C("cs_bits", 10)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
+  return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
+}
+void analogWrite(int, int) {}
+void analogReadResolution(int) {}
+void analogWriteResolution(int) {}
+void attachInterrupt(int irq, void (*isr)(), int) { g_isr[irq] = isr; }
+void detachInterrupt(int irq) { g_isr.erase(irq); }
+unsigned long pulseIn(int, int, unsigned long) { return 0; }
+long random(long a, long b) { return b ? a + rand() % (b - a) : rand() % a; }
+void randomSeed(unsigned long s) { srand((unsigned)s); }
+
+static std::vector<PciListener*> g_pci;
+void PciManagerClass::registerListener(PciListener* l) { g_pci.push_back(l); }
+
+static void pinEdge(int pin) {
+  auto it = g_isr.find(pin);
+  if (it != g_isr.end() && it->second) it->second();
+  for (auto* l : g_pci) if (l->pciPin == pin) l->pciHandleChange(digitalRead(pin));
+}
+static void hallEdge(int k) {
+  for (int j = 0; j < 3; j++) {
+    if (g_hall_map[j] != k || (g_hall_open >> j & 1)) continue;
+    if (g_hall_drop > 0) { g_hall_drop--; continue; }
+    pinEdge(j == 0 ? P("pin_hall_a") : j == 1 ? P("pin_hall_b") : P("pin_hall_c"));
+  }
+}
+// "!key=value" scenario lines: faults and supply changes applied by the simulator at their time
+//   hall_drop=n        the next n hall edges raise no interrupt (lost interrupts)
+//   hall_swap=ab|bc|ca swap two hall wires (applied to the current wiring); hall_swap=none restores it
+//   hall_open=a|b|c    unplug a hall wire (reads 1); hall_open=none plugs them back
+//   loop_pause=s       the next loop() starts s seconds late (blocking code in the sketch)
+//   vbus=V             supply voltage (the sketch keeps its own voltage_power_supply)
+static void finish(int code);
+static void applyFault(const std::string& line) {
+  int before[3];
+  for (int j = 0; j < 3; j++) before[j] = digitalRead(j == 0 ? P("pin_hall_a") : j == 1 ? P("pin_hall_b") : P("pin_hall_c"));
+  const size_t eq = line.find('=');
+  const std::string k = line.substr(1, eq == std::string::npos ? std::string::npos : eq - 1);
+  const std::string v = eq == std::string::npos ? "" : line.substr(eq + 1);
+  auto idx = [](char c) { return c == 'a' ? 0 : c == 'b' ? 1 : c == 'c' ? 2 : -1; };
+  if (k == "hall_drop") g_hall_drop = atol(v.c_str());
+  else if (k == "hall_swap" && v == "none") { for (int j = 0; j < 3; j++) g_hall_map[j] = j; }
+  else if (k == "hall_swap" && v.size() == 2 && idx(v[0]) >= 0 && idx(v[1]) >= 0) std::swap(g_hall_map[idx(v[0])], g_hall_map[idx(v[1])]);
+  else if (k == "hall_open" && v == "none") g_hall_open = 0;
+  else if (k == "hall_open" && v.size() == 1 && idx(v[0]) >= 0) g_hall_open |= 1 << idx(v[0]);
+  else if (k == "loop_pause") g_loop_pause = atof(v.c_str());
+  else if (k == "vbus") g_plant->P.vbus = atof(v.c_str());
+  else if (k == "load") { g_plant->P.tl = atof(v.c_str()); g_plant->P.tload = 0; }  // braking load torque [Nm]
+  else { fprintf(stderr, "unknown simulator command %s\n", line.c_str()); finish(2); }
+  if (k == "hall_open" || k == "hall_swap") {  // a level that changes raises an edge on the pin
+    for (int j = 0; j < 3; j++) {
+      const int pin = j == 0 ? P("pin_hall_a") : j == 1 ? P("pin_hall_b") : P("pin_hall_c");
+      if (digitalRead(pin) != before[j]) pinEdge(pin);
+    }
+  }
+}
+// encoder: A/B edges from the model; index high during one line per mechanical turn, enc_index turn (default 0.3)
+// after the power-up position
+static void encEdge(int k) {
+  pinEdge(k == 0 ? P("pin_enc_a") : P("pin_enc_b"));
+  const long cpr = (long)(4 * C("ppr", 0));
+  if (cpr > 0 && P("pin_enc_i") > -1000) {
+    const long at = (long)(C("enc_index", 0.3) * cpr);
+    const long pos = (((g_plant->enc_count - at) % cpr) + cpr) % cpr;
+    const int idx = pos < 4;
+    if (idx != g_index) { g_index = idx; pinEdge(P("pin_enc_i")); }
+  }
+}
+
+// ---------------------------------------------------------------- magnetic angle sensor on SPI
+// AS5047 / AS5147 (14 bits): a read command for ANGLECOM (address 0x3FFF, read bit 14) latches the angle; the value
+// comes out in the NEXT 16 bit frame, bits 13..0, bit 15 = even parity, bit 14 = error flag (0). The angle is the
+// true mechanical angle of the model plus mag_offset [turns] (where the sensor zero is). Other registers read 0.
+static uint16_t g_spi_out = 0;
+static uint16_t evenParity(uint16_t v) { int n = 0; for (int i = 0; i < 15; i++) n += v >> i & 1; return (uint16_t)(n & 1); }
+uint16_t sim_spi_transfer16(uint16_t cmd) {
+  const uint16_t out = g_spi_out;
+  g_spi_out = 0;
+  if (g_plant && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
+    const double turns = g_plant->mechAngle() / (2 * M_PI) + C("mag_offset", 0.1);
+    const long cpr = 1L << 14;
+    const long c = ((long)std::floor(turns * cpr) % cpr + cpr) % cpr;
+    const uint16_t v = (uint16_t)c;
+    g_spi_out = (uint16_t)(v | evenParity(v) << 15);
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- SimpleFOC hardware_api (overrides the weak generic ones)
+struct SimPwm { long freq; };
+static SimPwm g_pwm;
+static void configure3(long f) {
+  if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
+  g_pwm = {f};
+  g_plant->configure((double)f, 0);  // perfect board: no dead time (3PWM: the driver chip makes it)
+}
+static void writeDuty3(float a, float b, float c) {
+  float d[3] = {a, b, c};
+  for (float& x : d)
+    if (!std::isfinite(x)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); x = 0; }
+  g_plant->setDuty(d[0], d[1], d[2]);
+  if (P("pin_en") < -999) g_plant->setEnabled(true);  // no enable pin: always switching
+}
+#ifndef SIM_HWAPI_V22
+void* _configure3PWM(long f, const int, const int, const int) { configure3(f); return &g_pwm; }
+void _writeDutyCycle3PWM(float a, float b, float c, void*) { writeDuty3(a, b, c); }
+#else  // library versions before v2.3.0: no driver parameter structure
+void _configure3PWM(long f, const int, const int, const int) { configure3(f); }
+void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(a, b, c); }
+#endif
+
+// ---------------------------------------------------------------- simulation and trace
+static FILE* g_trace = nullptr;
+static double g_next_rec = 0;
+static void record() {
+  double a, b, c;
+  g_plant->phaseCurrents(a, b, c);
+  fprintf(g_trace, "%.6f,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.5f,%.5f,%.5f,%d\n", g_plant->time(), g_plant->w,
+          g_plant->mechAngle(), g_plant->id, g_plant->iq, a, b, c, g_plant->duty(0), g_plant->duty(1), g_plant->duty(2),
+          g_plant->enabled() ? 1 : 0);
+}
+static void finish(int code);
+static void advance(double s) {
+  if (!g_plant) return;
+  const double h = 10e-6, rec_dt = C("rec_dt", 1e-3);
+  const double end = g_plant->time() + s;
+  g_in_advance = true;
+  while (g_plant->time() < end - 1e-12) {
+    g_plant->advance(std::min(h, end - g_plant->time()));
+    monitor();
+    while (g_plant->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
+    if (g_t_setup < 0 && g_plant->time() > C("setup_max", 30)) {
+      event("setup_timeout", g_plant->time(), "setup() did not return within setup_max seconds");
+      finish(3);
+    }
+  }
+  g_in_advance = false;
+}
+
+static std::chrono::steady_clock::time_point g_wall0;
+static void finish(int code) {
+  FILE* f = fopen((g_out_dir + "/events.csv").c_str(), "w");
+  fprintf(f, "kind,first,last,count,peak,detail\n");
+  for (auto& kv : g_events)
+    fprintf(f, "%s,%.6f,%.6f,%ld,%.6g,%s\n", kv.first.c_str(), kv.second.first, kv.second.last, kv.second.count,
+            kv.second.peak, kv.second.detail.c_str());
+  fclose(f);
+  f = fopen((g_out_dir + "/info.txt").c_str(), "w");
+  const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_wall0).count();
+  fprintf(f, "t_setup=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_plant->time(), wall, code);
+  fclose(f);
+  fclose(g_trace);
+  fclose(g_serial);
+  exit(code);
+}
+
+int main(int argc, char** argv) {
+  if (argc < 3) { fprintf(stderr, "usage: %s <scenario.cfg> <output dir>\n", argv[0]); return 2; }
+  g_wall0 = std::chrono::steady_clock::now();
+  std::ifstream f(argv[1]);
+  if (!f) { fprintf(stderr, "cannot read %s\n", argv[1]); return 2; }
+  g_out_dir = argv[2];
+  struct Cmd { double t; std::string line; };
+  std::vector<Cmd> cmds;
+  std::string ln;
+  while (std::getline(f, ln)) {
+    if (ln.empty() || ln[0] == '#') continue;
+    if (ln[0] == '@') {
+      const size_t sp = ln.find(' ');
+      cmds.push_back({atof(ln.c_str() + 1), sp == std::string::npos ? "" : ln.substr(sp + 1)});
+      continue;
+    }
+    const size_t eq = ln.find('=');
+    if (eq != std::string::npos) cfg[ln.substr(0, eq)] = atof(ln.c_str() + eq + 1);
+  }
+  g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
+  g_serial = fopen((g_out_dir + "/serial.log").c_str(), "w");
+  if (!g_trace || !g_serial) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
+  fprintf(g_trace, "t,w,angle,id,iq,ia,ib,ic,da,db,dc,en\n");
+
+  // perfect board: ideal bus, no dead time, no switching delay, no current sense error or noise
+  PlantParams pp;
+  // perfect board by default; the variants of tests/variants.yaml set the imperfections
+  pp.vbus = C("vbus", 12); pp.cbus = 0; pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = 0; pp.noise = 0;
+  pp.vf = C("vf", 0.8); pp.rds = C("rds", 0.005);
+  pp.cog = C("cog", 0); pp.ncog = C("ncog", 132); pp.h5 = C("h5", 0); pp.h7 = C("h7", 0);
+  pp.hea = C("hea", 0); pp.heb = C("heb", 0); pp.hec = C("hec", 0); pp.hjit = C("hjit", 0);
+  pp.R = C("R", 5); pp.Ld = C("Ld", C("L", 2e-3)); pp.Lq = C("Lq", C("L", 2e-3)); pp.kv = C("kv", 100);
+  pp.pp = (int)C("pp", 11);
+  pp.J = C("J", 1e-4); pp.tc = C("tc", 0.002); pp.B = C("B", 1e-5); pp.ts = C("ts", 0); pp.vs = C("vs", 0.05);
+  pp.tl = C("tl", 0); pp.tload = C("tload", 0); pp.brake = C("brake", 1) != 0;
+  pp.th0 = C("th0", 20) * M_PI / 180; pp.ppr = C("ppr", 0); pp.fpwm = C("pwm", 25000);
+  pp.seed = (uint32_t)C("seed", 12345);
+  pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
+  g_plant = new Plant(pp);
+  g_plant->onHall = hallEdge;
+  g_plant->onEnc = encEdge;
+  record();
+  g_next_rec = C("rec_dt", 1e-3);
+
+  const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
+  setup();
+  g_t_setup = g_plant->time();
+  fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);
+  size_t ci = 0;
+  while (g_plant->time() < g_t_setup + tsim) {
+    while (ci < cmds.size() && g_t_setup + cmds[ci].t <= g_plant->time()) {
+      if (!cmds[ci].line.empty() && cmds[ci].line[0] == '!') {
+        fprintf(g_serial, "\n[sim %.3f s] simulator: %s\n", g_plant->time() - g_t_setup, cmds[ci].line.c_str() + 1);
+        applyFault(cmds[ci].line);
+        ci++;
+        continue;
+      }
+      for (char c : cmds[ci].line) Serial.in.push_back(c);
+      Serial.in.push_back('\n');
+      fprintf(g_serial, "\n[sim %.3f s] > %s\n", g_plant->time() - g_t_setup, cmds[ci].line.c_str());
+      ci++;
+    }
+    if (g_loop_pause > 0) { const double d = g_loop_pause; g_loop_pause = 0; advance(d); }
+    const double t_loop = g_plant->time();
+    loop();
+    advance(std::max(0.0, loop_s - (g_plant->time() - t_loop)));
+  }
+  finish(0);
+}

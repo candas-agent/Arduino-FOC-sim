@@ -1,0 +1,27 @@
+# Simulated motors. Every value says where it comes from: "measured" (with the reference) or "estimated".
+# The examples of the library are written for an 11 pole pair gimbal motor on 12 V, so the gimbal motors have 11
+# pole pairs (HallSensor(..., 11) and BLDCMotor(11) are in the sketches, which are never modified). The hub motor is
+# for the edge-case sketches of this repository (tests/edge_cases.yaml).
+# Units: R [Ohm, phase], L [H, phase], kv [rpm/V, SimpleFOC convention], J [kg m^2], tc dry friction [N m],
+# B viscous friction [N m s/rad], vbus [V].
+motors:
+  gimbal:
+    series: quick
+    about: 11 pole pair gimbal motor, bare rotor with a small disc
+    source: estimated (typical datasheet values of 12N22P gimbal motors), not measured yet
+    model: {pp: 11, R: 5.0, L: 2.0e-3, kv: 100, J: 1.0e-4, tc: 0.002, B: 1.0e-5, vbus: 12}
+  gimbal_load:
+    series: full
+    about: same motor driving a load (flywheel + viscous load such as a fan)
+    source: estimated
+    model: {pp: 11, R: 5.0, L: 2.0e-3, kv: 100, J: 5.0e-4, tc: 0.005, B: 1.0e-3, vbus: 12}
+  gimbal_light:
+    series: quick
+    about: same motor, bare light rotor (2804 size); the gains of the magnetic sensor examples are tuned for it
+    source: estimated
+    model: {pp: 11, R: 5.0, L: 2.0e-3, kv: 100, J: 2.0e-5, tc: 0.002, B: 1.0e-5, vbus: 12}
+  hub:
+    series: full
+    about: hoverboard hub wheel (6.5 inch, 15 pole pairs) on 26 V, wheel off the ground
+    source: measured on a test bench (R, L with an LCR meter; kv from back-EMF; friction and inertia from coast-downs)
+    model: {pp: 15, R: 0.155, L: 0.40e-3, kv: 17.17, J: 5.8e-3, tc: 0.17, B: 3.0e-3, vbus: 26}

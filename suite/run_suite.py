@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Run the SimpleFOC example scenarios on the simulated board and motor, and say pass / fail.
+
+    python3 suite/run_suite.py                       # simplefoc/Arduino-FOC@dev, quick series
+    python3 suite/run_suite.py --lib pull/123 --series full
+    python3 suite/run_suite.py --lib ../Arduino-FOC --against dev
+See README.md for the options and for how a test passes.
+"""
+import argparse
+import copy
+import csv
+import datetime
+import fnmatch
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build  # noqa: E402
+import library  # noqa: E402
+import measures  # noqa: E402
+import fuzz  # noqa: E402
+import report  # noqa: E402
+
+ROOT = build.ROOT
+TESTS = os.path.join(ROOT, "tests")
+DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "dev.json")
+# Arduino-FOC-drivers commit used by the sketches that need it (SmoothingSensor, MXLEMMING observer): pinned, so the
+# stored reference stays valid; --drivers to test another one
+DEFAULT_DRIVERS = "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a4aee13b5c"
+
+# measures where lower is better (compared with the reference as value <= ref * (1 + rel) + abs)
+LOWER_IS_BETTER = ("abs_mean_error", "ripple_pp", "ripple_rms", "iq_rms", "overshoot_pct", "settling_time")
+
+
+def load_yaml(name):
+    with open(os.path.join(TESTS, name)) as f:
+        return yaml.safe_load(f)
+
+
+def merge(a, b):
+    """Deep merge of dicts: b wins."""
+    out = dict(a)
+    for k, v in (b or {}).items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ scenarios
+def expand(examples, motors, spec):
+    """Turns scenarios.yaml into a list of scenarios (dicts), sorted by id."""
+    d = spec["defaults"]
+    out = []
+
+    def make(sid, ex_name, motor_name, series, steps, about, extra=None):
+        ex = examples[ex_name]
+        motor = motors[motor_name]
+        s = merge(d, extra or {})
+        s.update(id=sid, example=ex_name, motor=motor_name, series=series, about=about)
+        cmd = ex["target"]["command"]
+        qty = ex["target"]["quantity"]
+        init = ex.get("initial", {})
+        phases = [{"t": 0.0, "quantity": init.get("quantity", qty),
+                   "target": None if init.get("target", 0) == "free" or ex["target"].get("relative")
+                   else float(init.get("target", 0)), "label": "start"}]
+        commands = []
+        expects = []
+        last_v = float(init.get("target", 0)) if init.get("target", 0) != "free" else 0.0
+        for st in steps:
+            if isinstance(st, list):
+                t, v = float(st[0]), st[1]
+                commands.append((t, "%s%s" % (cmd, v)))
+                ph = {"t": t, "quantity": qty, "target": float(v), "label": "%s%s" % (cmd, v)}
+                if ex["target"].get("free"):  # the command is not a setpoint of the measured quantity
+                    ph["target"] = None
+                elif ex["target"].get("relative"):  # setpoint in another frame: measure the move from the last one
+                    ph.update(target=None, delta=float(v) - last_v)
+                last_v = float(v)
+                phases.append(ph)
+            elif "ramp_to" in st:
+                t, v1, rate = float(st["t"]), float(st["ramp_to"]), float(st["rate"])
+                v0 = next((p["target"] for p in reversed(phases) if p["quantity"] == qty and p["target"] is not None), 0.0)
+                n = max(1, int(math.ceil(abs(v1 - v0) / rate / 0.05)))
+                for k in range(1, n + 1):
+                    commands.append((round(t + (k - 1) * 0.05, 6), "%s%.4g" % (cmd, v0 + (v1 - v0) * k / n)))
+                phases.append({"t": t, "quantity": qty, "target": v1, "label": "ramp to %g" % v1,
+                               "settle_from": round(t + (n - 1) * 0.05, 6)})
+            else:
+                t = float(st["t"])
+                if "send" in st:
+                    commands.append((t, st["send"]))
+                    if "expect" in st:  # regular expression the sketch's reply to this command must match
+                        expects.append((len(commands) - 1, st["send"], st["expect"]))
+                if "sim" in st:  # a fault or supply change made by the simulator (sim/hal.cpp, applyFault)
+                    commands.append((t, "!" + st["sim"]))
+                if "quantity" in st:
+                    tg = st.get("target", 0)
+                    phases.append({"t": t, "quantity": st["quantity"], "target": None if tg == "free" else float(tg),
+                                   "delta": st.get("delta"), "frame": st.get("frame"),
+                                   "label": st.get("send", "") or st.get("sim", "") or st["quantity"]})
+        s["commands"] = commands
+        s["expects"] = expects
+        s["phases"] = phases
+        s["tsim"] = max([p["t"] for p in phases] + [t for t, _ in commands]) + s["tail"]
+        cfg = {}
+        cfg.update(motor["model"])
+        cfg.update(ex.get("model", {}))
+        cfg.update(ex["wiring"])
+        cfg.update({"loop_us": s["loop_us"], "pwm": s["pwm"], "tsim": s["tsim"], "rec_dt": s["rec_dt"],
+                    "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
+                    "mon_w_max": s["monitors"]["w_max"]})
+        if "i_max_setup" in s["monitors"]:
+            cfg["mon_i_max_setup"] = s["monitors"]["i_max_setup"]
+        cfg.update(s.get("model", {}))
+        s["cfg"] = cfg
+        s["ino"] = [ex["path"]] + ex.get("old_paths", [])
+        s["ino_root"] = "suite" if ex.get("source") == "suite" else "library"
+        s["serial_ok"] = ex.get("serial_ok", [])
+        s["arch"] = str(ex.get("arch", 64))
+        s["drivers"] = ex.get("drivers", [])  # folders of Arduino-FOC-drivers/src the sketch needs
+        out.append(s)
+
+    def src_line(names, *needles):
+        """(file, line) of the first line holding every needle, in the first of names that has one."""
+        for name in names:
+            with open(os.path.join(TESTS, name)) as f:
+                for i, ln in enumerate(f, 1):
+                    if all(n in ln for n in needles):
+                        return "tests/" + name, i
+        return "tests/" + names[0], 1
+
+    def steps_text(steps, qty, cmd, unit=None):
+        name = {"speed": "speed", "iq": "current", "angle": "angle"}[qty] if not unit else "voltage"
+        unit = unit or {"speed": "rad/s", "iq": "A", "angle": "rad"}[qty]
+        vals = []
+        for st in steps:
+            if isinstance(st, list):
+                vals.append("%g" % st[1])
+            elif "ramp_to" in st:
+                vals.append("ramp %g" % st["ramp_to"])
+        return "%s %s %s" % (name, ", ".join(vals), unit)
+
+    for m in spec.get("matrix", []):
+        for ex_name in m["examples"]:
+            qty = examples[ex_name]["target"]["quantity"]
+            for motor_name in m["motors"]:
+                for prof_name in m["profiles"]:
+                    prof = spec["profiles"][qty][prof_name]
+                    over = m.get("series", {})
+                    if prof_name in over:
+                        series = over[prof_name]
+                    else:
+                        quick = prof.get("series") == "quick" and motors[motor_name].get("series") == "quick"
+                        series = "quick" if quick else "full"
+                    sid = "%s/%s/%s" % (ex_name, motor_name, prof_name)
+                    make(sid, ex_name, motor_name, series, prof["steps"], prof.get("about", ""), prof.get("override"))
+                    ex = examples[ex_name]
+                    out[-1]["summary"] = "%s: %s" % (
+                        ex.get("title", ex_name), steps_text(prof["steps"], qty, ex["target"]["command"],
+                                                             ex["target"].get("unit")))
+                    out[-1]["src"] = src_line(["scenarios.yaml"], "examples: [", ex_name, prof_name)
+                    out[-1]["variants_all"] = m.get("variants", "all") == "all"
+    def roundtrip_steps(rt):
+        """Read, set, read back each parameter: the replies to the set and to the second read end with the new
+        value (printed with 3 decimals). rt: {prefix: <motor letter>, t0, dt, set: {command: value}}."""
+        steps, t = [], float(rt.get("t0", 0.0))
+        dt = float(rt.get("dt", 0.02))
+        for cmd, val in rt["set"].items():
+            full = rt["prefix"] + cmd
+            num = r"-?[0-9]+(\.[0-9]+)?\s*$"  # a value not set yet (phase resistance, kv...) reads 0
+            want = r"(^|[^0-9.])%s\s*$" % re.escape("%.3f" % float(val))
+            steps += [{"t": round(t, 6), "send": full, "expect": num},
+                      {"t": round(t + dt, 6), "send": "%s%g" % (full, val), "expect": want},
+                      {"t": round(t + 2 * dt, 6), "send": full, "expect": want}]
+            t += 3 * dt
+        return steps
+
+    for sid, sc in (spec.get("scenarios") or {}).items():
+        if sc.get("roundtrip"):
+            sc = dict(sc, steps=roundtrip_steps(sc["roundtrip"]) + list(sc.get("steps") or []))
+        make(sid, sc["example"], sc.get("motor", d["motor"]), sc.get("series", "full"), sc["steps"],
+             sc.get("about", ""), sc.get("override"))
+        out[-1]["known_bug"] = sc.get("known_bug")
+        out[-1]["summary"] = sc.get("summary") or re.split(r"(?<=\.)\s", (sc.get("about") or sid).strip())[0][:140]
+        out[-1]["src"] = (src_line(["fuzz.yaml"], *sc["src_needles"]) if sc.get("src_needles")
+                          else src_line(["scenarios.yaml", "edge_cases.yaml"], "  %s:" % sid))
+        out[-1]["variants_all"] = sc.get("variants") == "all"
+        if sc.get("measure") is False:  # replies only (expect steps): no motion phase is measured
+            out[-1]["phases"] = []
+    return sorted(out, key=lambda s: s["id"])
+
+
+def apply_variants(scen, variants):
+    """Copies of the scenarios for each imperfect variant (tests/variants.yaml): id <scenario>@<variant>, full
+    series. The perfect variant keeps the plain id. Report rows: the scenario; columns: the variants."""
+    out = []
+    for s in scen:
+        s["variant"] = "perfect"
+        out.append(s)
+        if not s.get("variants_all"):
+            continue
+        for vname, v in variants.items():
+            if vname == "perfect" or (v.get("needs") and v["needs"] not in s["cfg"]):
+                continue
+            c = copy.deepcopy(s)
+            c.update(id="%s@%s" % (s["id"], vname), variant=vname, series="full")
+            c["cfg"].update(v.get("model", {}))
+            for k, f in v.get("scale", {}).items():
+                c["cfg"][k] = c["cfg"].get(k, {"L": 2e-3}.get(k, 0)) * f
+            for k, val in v.get("settings", {}).items():
+                c[k] = val
+                c["cfg"][k] = val
+            out.append(c)
+    return sorted(out, key=lambda s: s["id"])
+
+
+def write_cfg(s, path):
+    with open(path, "w") as f:
+        f.write("# scenario %s (generated by suite/run_suite.py)\n" % s["id"])
+        for k, v in sorted(s["cfg"].items()):
+            f.write("%s=%r\n" % (k, float(v)))
+        for t, line in s["commands"]:
+            f.write("@%r %s\n" % (t, line))
+
+
+# ------------------------------------------------------------------------------------------------ analysis
+def read_trace(path, t0):
+    cols = {}
+    with open(path) as f:
+        r = csv.reader(f)
+        head = next(r)
+        for h in head:
+            cols[h] = []
+        for row in r:
+            for h, v in zip(head, row):
+                cols[h].append(float(v))
+    cols["t"] = [t - t0 for t in cols["t"]]
+    return cols
+
+
+def read_events(path):
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
+        return list(csv.DictReader(f))
+
+
+def analyse(s, run_dir):
+    """Measures of one finished run. Returns dict(measures, health, info)."""
+    info = {}
+    with open(os.path.join(run_dir, "info.txt")) as f:
+        for line in f:
+            k, v = line.strip().split("=", 1)
+            info[k] = float(v)
+    serial = open(os.path.join(run_dir, "serial.log"), errors="replace").read()
+    health = []
+    events = read_events(os.path.join(run_dir, "events.csv"))
+    sev = s["monitors"]["severity"]
+    for e in events:
+        level = sev.get(e["kind"], "warn")
+        health.append({"name": "monitor " + e["kind"], "ok": level != "fail", "warn": level != "fail",
+                       "detail": "%s: first at %.3f s, %s times, peak %s" % (e["detail"], float(e["first"]) - max(0, info["t_setup"]),
+                                                                           e["count"], e["peak"])})
+    if info.get("exit", 0) != 0:
+        health.append({"name": "run", "ok": False, "detail": "simulator exit code %d" % info["exit"]})
+        return {"measures": {}, "health": health, "info": info, "events": events}
+    setup_out = serial.split("[sim] setup() returned")[0]
+    for line in s["serial_ok"]:
+        if not re.search(line, setup_out):
+            health.append({"name": "setup", "ok": False, "detail": "setup() did not print %r" % line})
+    for pat in s["serial_fail"]:
+        m = re.search(pat, serial)
+        if m:
+            ln = serial[serial.rfind("\n", 0, m.start()) + 1:serial.find("\n", m.end())]
+            health.append({"name": "serial", "ok": False, "detail": "sketch printed %r" % ln.strip()})
+    if s.get("expects"):
+        # the reply to command k: the serial output between its "[sim t s] > ..." line and the next command line
+        marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: ).*\n", serial))
+        for k, cmd, pat in s["expects"]:
+            if k >= len(marks):
+                health.append({"name": "reply to %s" % cmd, "ok": False, "detail": "command not reached"})
+                continue
+            reply = serial[marks[k].end():marks[k + 1].start() if k + 1 < len(marks) else len(serial)]
+            ok = re.search(pat, reply.strip()) is not None
+            health.append({"name": "reply to %s" % cmd, "ok": ok, "detail": "%s %r (expected /%s/)" % (
+                "got" if ok else "unexpected reply", reply.strip()[:120], pat)})
+    tr = read_trace(os.path.join(run_dir, "trace.csv"), info["t_setup"])
+    t = tr["t"]
+    series = {"speed": tr["w"], "iq": tr["iq"], "angle": tr["angle"]}
+    if any(p.get("frame") == "sensor" for p in s["phases"]):
+        # angle in the magnetic sensor's frame = the shaft angle a correct library reports: the sensor reading at
+        # power-up (rotor angle + mag_offset turns, within one turn) plus the true rotation since
+        a0 = tr["angle"][0]
+        turns0 = a0 / (2 * math.pi) + s["cfg"].get("mag_offset", 0.1)
+        off = 2 * math.pi * (turns0 - math.floor(turns0)) - a0
+        series["sensor_angle"] = [a + off for a in tr["angle"]]
+    st = s["settle"]
+    out = {}
+    phases = s["phases"]
+    prev_mean = None
+    for k, p in enumerate(phases):
+        t1 = phases[k + 1]["t"] if k + 1 < len(phases) else s["tsim"]
+        if t1 - p["t"] < 1e-9:
+            continue
+        q = p["quantity"]
+        before = phases[k - 1]["target"] if k and phases[k - 1]["quantity"] == q else None
+        m = measures.phase_measures(t, series["sensor_angle" if p.get("frame") == "sensor" else q], p["t"], t1, p["target"], before, st["band_rel"], st["band_abs"][q],
+                                    st["hold"], settle_from=p.get("settle_from"))
+        key = "p%d %s %s" % (k, p["label"], q)
+        if not m["settled"]:
+            health.append({"name": key, "ok": False, "detail": m["reason"]})
+            prev_mean = None
+            continue
+        res = {"settling_time": m["settling_time"], "ripple_pp": m["ripple_pp"], "ripple_rms": m["ripple_rms"]}
+        if p["target"] is None:
+            res["mean"] = m["mean"]
+        else:
+            res["abs_mean_error"] = abs(m["mean_error"])
+            if "overshoot_pct" in m:
+                res["overshoot_pct"] = m["overshoot_pct"]
+        if q == "speed":
+            res["iq_rms"] = measures.sd(measures.window(t, tr["iq"], m["steady_from"], t1))
+        if p.get("delta") is not None:
+            res["delta_error"] = (m["mean"] - prev_mean - p["delta"]) if prev_mean is not None else math.nan
+        prev_mean = m["mean"]
+        out[key] = {"quantity": q, "t0": p["t"], "t1": t1, "target": p["target"], "steady_from": m["steady_from"],
+                    "values": res}
+    return {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
+
+
+def unit_key(measure, quantity):
+    return quantity if measure in ("abs_mean_error", "ripple_pp", "ripple_rms", "mean", "delta_error") else \
+        ("iq" if measure == "iq_rms" else measure)
+
+
+def judge(s, a, ref):
+    """Checks of one scenario: health, absolute limits, reference. ref: {phase key: {measure: value}} or None."""
+    checks = list(a["health"])
+    lim = s["limits"]
+    rc = s["reference"]
+    for key, ph in a["measures"].items():
+        q = ph["quantity"]
+        v = ph["values"]
+        for name in ("overshoot_pct", "settling_time"):
+            if name in v:
+                checks.append({"name": "%s %s" % (key, name), "kind": "limit", "value": v[name], "limit": lim[name],
+                               "ok": v[name] <= lim[name]})
+        if "delta_error" in v:
+            checks.append({"name": "%s delta_error" % key, "kind": "limit", "value": v["delta_error"],
+                           "limit": lim["delta_error"], "ok": abs(v["delta_error"]) <= lim["delta_error"]})
+        if ref is None:
+            continue
+        rv = ref.get(key)
+        for name, val in v.items():
+            # an angle hold is measured in the sensor frame, whose zero depends on the start-up: only the moves
+            # between holds (delta_error) are compared
+            if name == "delta_error" or (name == "mean" and q == "angle"):
+                continue
+            r = rv.get(name) if rv else None
+            if r is None:
+                checks.append({"name": "%s %s" % (key, name), "kind": "reference", "value": val, "ref": None,
+                               "ok": True, "detail": "no reference value"})
+                continue
+            ab = rc["abs"].get(unit_key(name, q), 0)
+            if name in LOWER_IS_BETTER:
+                bound = r * (1 + rc["rel"]) + ab
+                ok = val <= bound
+            else:
+                bound = rc["rel"] * abs(r) + ab
+                ok = abs(val - r) <= bound
+            checks.append({"name": "%s %s" % (key, name), "kind": "reference", "value": val, "ref": r,
+                           "limit": bound, "ok": ok, "lower_is_better": name in LOWER_IS_BETTER})
+        if ref is not None and rv is None:
+            checks.append({"name": key, "kind": "reference", "ok": True, "detail": "phase not in the reference"})
+    if ref is not None:
+        for key in [k for k in ref if not k.startswith("_")]:
+            if key not in a["measures"] and not any(c["name"] == key for c in checks):
+                checks.append({"name": key, "kind": "reference", "ok": False,
+                               "detail": "measured in the reference, not here (phase never settled?)"})
+    failed = [c for c in checks if not c["ok"]]
+    if failed and ref is not None and ref.get("_status") in ("fail", "dev fails too", "known bug") and not s.get("known_bug"):
+        # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
+        # counted as a regression
+        return {"status": "dev fails too", "checks": checks}
+    if s.get("known_bug"):  # reported bug: shown, does not fail the suite; passing means it may be fixed
+        return {"status": "known bug" if failed else "pass", "checks": checks,
+                "note": None if failed else "known bug not reproduced: fixed?"}
+    return {"status": "fail" if failed else "pass", "checks": checks}
+
+
+# ------------------------------------------------------------------------------------------------ running
+def run_library(spec, scen, args, out_dir):
+    """Builds the library and the examples, runs every scenario. Returns (library info, {id: analysis})."""
+    lib = library.resolve(spec, os.path.join(args.cache, "lib"))
+    print("library %s: %s (%s)" % (spec, lib["sha"], lib["path"]), flush=True)
+    t0 = time.time()
+    objs = {}  # per architecture ("32": examples marked arch: 32, unsigned long of 32 bits as on the MCUs)
+    for arch in sorted({s.get("arch", "64") for s in scen}):
+        objs[arch] = build.build_library(lib["path"], os.path.join(args.cache, "build"), args.jobs,
+                                         reuse=lib["repo"] != "local", arch=arch)
+    drivers = None  # Arduino-FOC-drivers, only when a sketch uses it (SmoothingSensor, MXLEMMING observer...)
+    if any(s["drivers"] for s in scen):
+        drivers = library.resolve(args.drivers, os.path.join(args.cache, "lib"))
+        lib["drivers"] = {k: v for k, v in drivers.items() if k != "path"}
+        print("drivers %s: %s" % (args.drivers, drivers["sha"]), flush=True)
+    bins, build_err = {}, {}
+    for ex in sorted({s["example"] for s in scen}):
+        first = next(s for s in scen if s["example"] == ex)
+        paths, base = first["ino"], (ROOT if first["ino_root"] == "suite" else lib["path"])
+        ino = next((os.path.join(base, p) for p in paths if os.path.exists(os.path.join(base, p))), None)
+        exe = os.path.join(out_dir, "bin", ex)
+        if ino is None:
+            build_err[ex] = "example not found in this library version: %s" % paths[0]
+            continue
+        arch = first.get("arch", "64")
+        err = build.build_example(lib["path"], ino, objs[arch], exe, arch,
+                                  drivers["path"] if drivers and first["drivers"] else None, first["drivers"])
+        if err:
+            build_err[ex] = err
+        else:
+            bins[ex] = exe
+    print("  built in %.1f s" % (time.time() - t0), flush=True)
+
+    def one(s):
+        d = os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
+        os.makedirs(d, exist_ok=True)
+        if s["example"] not in bins:
+            return s["id"], {"build_error": build_err.get(s["example"], "not built")}
+        cfg = os.path.join(d, "scenario.cfg")
+        write_cfg(s, cfg)
+        try:
+            subprocess.run([bins[s["example"]], cfg, d], timeout=args.timeout, capture_output=True)
+        except subprocess.TimeoutExpired:
+            return s["id"], {"timeout": args.timeout}
+        return s["id"], {"dir": d}
+
+    t0 = time.time()
+    with ThreadPoolExecutor(args.jobs) as ex:
+        runs = dict(ex.map(one, scen))
+    print("  ran %d scenarios in %.1f s" % (len(scen), time.time() - t0), flush=True)
+    results = {}
+    for s in scen:
+        r = runs[s["id"]]
+        if "dir" in r:
+            results[s["id"]] = analyse(s, r["dir"])
+            results[s["id"]]["dir"] = r["dir"]
+        else:
+            detail = ("build failed: " + r["build_error"][:2000]) if "build_error" in r else \
+                "no result after %d s (wall clock)" % r["timeout"]
+            results[s["id"]] = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}],
+                                "info": {}, "events": []}
+    return lib, results
+
+
+def reference_of(results, verdicts=None):
+    """Measures per scenario; "_status": the verdict of the reference run itself (health and limits only)."""
+    ref = {sid: {k: ph["values"] for k, ph in a["measures"].items()} for sid, a in results.items()}
+    for sid, v in (verdicts or {}).items():
+        ref[sid]["_status"] = v["status"]
+    return ref
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lib", default="dev", help="library to test: local path or [owner/repo@]ref (default: dev)")
+    ap.add_argument("--drivers", default=DEFAULT_DRIVERS,
+                    help="Arduino-FOC-drivers version for the sketches that use it (default: pinned dev commit)")
+    ap.add_argument("--series", default="quick", choices=["quick", "full"], help="quick (default) or full")
+    ap.add_argument("--filter", default="*", help="only scenario ids matching this glob, e.g. 'velocity_hall/*'")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--against", help="reference = a live run of this library (e.g. dev) instead of the stored file")
+    g.add_argument("--reference", default=DEFAULT_REFERENCE, help="reference file (default tests/reference/dev.json)")
+    g.add_argument("--no-reference", action="store_true", help="health and absolute limits only")
+    ap.add_argument("--save-reference", help="write the measures of this run as a reference file")
+    ap.add_argument("--out", default=os.path.join(ROOT, "out"), help="output directory (default out/)")
+    ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"), help="library and object cache")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--timeout", type=int, default=300, help="wall-clock limit per scenario [s]")
+    ap.add_argument("--plots", default="all", choices=["all", "fail", "none"])
+    ap.add_argument("--list", action="store_true", help="list the scenarios and exit")
+    args = ap.parse_args()
+
+    examples = load_yaml("examples.yaml")["examples"]
+    motors = load_yaml("motors.yaml")["motors"]
+    spec = load_yaml("scenarios.yaml")
+    edge = load_yaml("edge_cases.yaml")  # reported edge-case bugs, same format (known_bug marks them)
+    spec["scenarios"] = dict(spec.get("scenarios") or {}, **(edge.get("scenarios") or {}))
+    spec["scenarios"].update(fuzz.scenarios(load_yaml("fuzz.yaml")))  # random campaign, full series
+    variants = load_yaml("variants.yaml")["variants"]
+    scen = [s for s in apply_variants(expand(examples, motors, spec), variants)
+            if (args.series == "full" or s["series"] == "quick") and fnmatch.fnmatch(s["id"], args.filter)]
+    if args.list:
+        for s in scen:
+            print("%-45s %-6s %s" % (s["id"], s["series"], " ".join("@%g %s" % c for c in s["commands"])))
+        return 0
+    if not scen:
+        print("no scenario matches")
+        return 2
+    os.makedirs(args.out, exist_ok=True)
+    started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+    ref, ref_info = None, None
+    if args.against:
+        ref_lib, ref_results = run_library(args.against, scen, args, os.path.join(args.out, "against"))
+        ref = reference_of(ref_results, {s["id"]: judge(s, ref_results[s["id"]], None) for s in scen})
+        ref_info = {"source": "live run", "library": ref_lib}
+    elif not args.no_reference and os.path.exists(args.reference):
+        with open(args.reference) as f:
+            stored = json.load(f)
+        ref = stored["scenarios"]
+        ref_info = {"source": os.path.relpath(args.reference, ROOT), "library": stored["library"],
+                    "compiler": stored.get("compiler")}
+
+    lib, results = run_library(args.lib, scen, args, os.path.join(args.out, "lib"))
+    verdicts = {}
+    for s in scen:
+        r = ref.get(s["id"]) if ref is not None else None
+        if ref is not None and r is None:
+            r = {}
+        verdicts[s["id"]] = judge(s, results[s["id"]], r if ref is not None else None)
+
+    meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter,
+            "compiler": build.compiler_version(), "reference": ref_info, "flags": " ".join(build.FLAGS)}
+    if args.save_reference:
+        os.makedirs(os.path.dirname(os.path.abspath(args.save_reference)), exist_ok=True)
+        with open(args.save_reference, "w") as f:
+            json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
+                       "scenarios": reference_of(results, {s["id"]: judge(s, results[s["id"]], None) for s in scen})},
+                      f, indent=1, sort_keys=True)
+        print("reference written: %s" % args.save_reference)
+    report.write(args.out, meta, scen, results, verdicts, args.plots, list(variants))
+    nfail = sum(v["status"] == "fail" for v in verdicts.values())
+    nknown = sum(v["status"] == "known bug" for v in verdicts.values())
+    ndev = sum(v["status"] == "dev fails too" for v in verdicts.values())
+    print("%d scenarios, %d passed, %d failed%s%s  ->  %s" % (
+        len(scen), len(scen) - nfail - nknown - ndev, nfail, ", %d known bugs" % nknown if nknown else "",
+        ", %d fail on the reference too" % ndev if ndev else "",
+        os.path.join(args.out, "report.md")))
+    return 1 if nfail else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

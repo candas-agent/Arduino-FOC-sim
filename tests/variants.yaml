@@ -1,0 +1,45 @@
+# Imperfect motors and boards. Every scenario runs on the perfect motor and board ("perfect", the reference of the
+# quick series); in the full series the generated scenarios also run on each variant below, and the report shows the
+# variants in columns. Each variant has its own reference (dev run of the same variant), so the checks compare the
+# tested library with dev under the same imperfection.
+#   model:  simulator values set (sim/hal.cpp): td dead time [s], tsw extra switching delay [s], cog cogging
+#           amplitude [N m] (ncog periods per turn), h5 / h7 back-EMF harmonics, hea / heb / hec hall placement
+#           errors and hjit hall edge jitter [electrical deg], cs_noise / cs_off [A] and cs_gain_err (inline current
+#           sense of phase A)
+#   scale:  motor values multiplied (the real motor differs from the values written in the sketch)
+#   settings: scenario settings (loop_us: duration of one loop() on the simulated MCU)
+#   needs:  only for sketches wired with this signal (tests/examples.yaml)
+# Hand-written scenarios run on the perfect variant only, unless they list "variants: all".
+variants:
+  perfect:
+    about: perfect motor and board
+  cogging:
+    kind: motor
+    about: cogging torque 0.5 mN m (25 % of the gimbal dry friction), 132 periods per turn (12 slots, 22 poles)
+    model: {cog: 0.0005, ncog: 132}
+  bemf_harmonics:
+    kind: motor
+    about: trapezoidal back-EMF (5th harmonic 5 %, 7th 2 %)
+    model: {h5: 0.05, h7: 0.02}
+  motor_values:
+    kind: motor
+    about: real motor 30 % more resistance, 50 % more inductance, 10 % lower kv than written in the sketches
+    scale: {R: 1.3, L: 1.5, kv: 0.9}
+  hall_errors:
+    kind: motor
+    about: hall sensors placed 5, -4 and 3 electrical deg off, 1 deg edge jitter
+    needs: pin_hall_a
+    model: {hea: 5, heb: -4, hec: 3, hjit: 1}
+  dead_time:
+    kind: board
+    about: 1 us dead time + 0.2 us switching delay at 25 kHz (the 3PWM driver chip inserts it)
+    model: {td: 1.0e-6, tsw: 0.2e-6}
+  slow_mcu:
+    kind: board
+    about: loop() lasts 400 us instead of 100 us (slow MCU, e.g. an Arduino UNO)
+    settings: {loop_us: 400}
+  sense_errors:
+    kind: board
+    about: inline current sense noise 20 mA sd, phase A gain +3 % and offset drift 15 mA after calibration
+    needs: pin_cs_a
+    model: {cs_noise: 0.02, cs_gain_err: 0.03, cs_off: 0.015}

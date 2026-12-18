@@ -1,0 +1,43 @@
+# Random campaign (full series): each seed draws a script of random Commander commands and simulator events for one
+# sketch: target changes (velocity, angle, torque), motion and torque mode changes, disable / re-enable, bus voltage
+# drops, load torque, late loop() calls, hall faults on hall sketches, and the sensor reading at power-up on magnetic
+# sketches. The same seed always gives the same script (Python random.Random(seed)): a failure can be replayed with --filter 'fuzz/<sketch>/<seed>'.
+# No phase is measured: a seed fails only on the health checks (simulator monitors on the true model state, setup,
+# serial errors). A seed that also fails on the reference library is shown as "ref fails", not as a new failure.
+# The generated scenarios are listed with `python3 suite/run_suite.py --series full --filter 'fuzz/*' --list`.
+fuzz:
+  series: full
+  seeds: {first: 1, count: 40}   # per sketch (120 seeds: ~2 min on 4 cores)
+  steps: 14                      # random events per seed, each followed by 0.3, 0.6 or 1 s
+  sketches:
+    edge_hub_hall:               # hub motor, foc_current, current limit 2 A, hall faults
+      motor: hub
+      prefix: M
+      speed: 20                  # [rad/s] largest velocity target (no-load speed ~47 rad/s at 26 V)
+      torque: 2.0                # [A] largest torque target (current torque modes)
+      torque_types: [1, 2]       # dc_current, foc_current. Not voltage: on this 0.155 Ohm motor it is the known bug
+                                 # edge cases C3 / H2 (edge_cases.yaml), every seed that draws it fails on it
+      vbus: 26
+      load: 0.4                  # [Nm] largest braking load
+      hall: true
+      monitors: {i_max: 4.0, i_t: 0.02, i_max_setup: 6.0}   # 2x the current limit for 20 ms
+    full_control_hall:           # library example, voltage torque mode only (no current sense)
+      motor: gimbal_load
+      prefix: A
+      speed: 20
+      torque: 2.0                # [V] largest torque target
+      torque_types: [0]
+      vbus: 12
+      load: 0.02
+      hall: true
+      monitors: {i_max: 4.0, i_t: 0.02}
+    full_control_magnetic:
+      motor: gimbal_load
+      prefix: A
+      speed: 20
+      torque: 2.0
+      torque_types: [0]
+      vbus: 12
+      load: 0.02
+      magnetic: true             # random sensor reading at power-up (mag_offset, 0-1 turn) per seed
+      monitors: {i_max: 4.0, i_t: 0.02}

@@ -1,0 +1,122 @@
+"""Compile the library and the example sketches for the PC, against the simulated hardware (sim/).
+
+Every generic source of the library is compiled (src/**/*.cpp except hardware_specific/), plus the generic weak
+hardware API files (drivers/ and current_sense/hardware_specific/generic_mcu.cpp); sim/hal.cpp overrides the
+functions it simulates. Sketches are compiled as they are, with Arduino.h included first as the Arduino IDE does.
+Same compiler + same flags + same sources = the same binary: results are reproducible bit for bit.
+"""
+import hashlib
+import os
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SIM = os.path.join(ROOT, "sim")
+CXX = os.environ.get("CXX", "g++")
+# -ffp-contract=off: no fused multiply-add, the same float results on every x86-64 / arm64 host
+FLAGS = ["-O2", "-std=c++17", "-ffp-contract=off", "-ffunction-sections", "-fdata-sections", "-DARDUINO=10800", "-w"]
+
+
+# "32": unsigned long and pointers of 32 bits as on the MCUs (micros() wraps after 71.6 min); SSE floats as the FPU
+ARCH_FLAGS = {"64": [], "32": ["-m32", "-msse2", "-mfpmath=sse"]}
+
+
+def compiler_version():
+    try:
+        return subprocess.run([CXX, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+    except (OSError, IndexError):
+        return "unknown"
+
+
+def api_flags(lib):
+    """Library versions before v2.3.0 have another hardware API (no driver parameter structure)."""
+    try:
+        with open(os.path.join(lib, "src", "drivers", "hardware_api.h")) as f:
+            return [] if "void* _configure3PWM" in f.read() else ["-DSIM_HWAPI_V22"]
+    except OSError:
+        return []
+
+
+def includes(lib):
+    return ["-I", os.path.join(SIM, "arduino"), "-I", os.path.join(SIM, "model"), "-I", os.path.join(lib, "src")] + \
+        api_flags(lib)
+
+
+def library_sources(lib):
+    src = os.path.join(lib, "src")
+    out = []
+    for d, _, files in os.walk(src):
+        rel = os.path.relpath(d, src)
+        if "hardware_specific" in rel.split(os.sep):
+            continue
+        out += [os.path.join(d, f) for f in files if f.endswith(".cpp")]
+    out += [os.path.join(src, "drivers", "hardware_specific", "generic_mcu.cpp"),
+            os.path.join(src, "current_sense", "hardware_specific", "generic_mcu.cpp")]
+    return sorted(p for p in out if os.path.exists(p))
+
+
+def _compile(args):
+    src, obj, inc, reuse, arch = args
+    if reuse and os.path.exists(obj) and os.path.getmtime(obj) >= os.path.getmtime(src):
+        return None
+    r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-c", src, "-o", obj], capture_output=True, text=True)
+    return None if r.returncode == 0 else "%s\n%s" % (src, r.stderr)
+
+
+def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
+    """Compiles the library and the simulator once; returns the object files. reuse: keep object files of an
+    earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
+    # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
+    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, CXX, FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
+    for d in ("arduino", "model"):
+        for f in sorted(os.listdir(os.path.join(SIM, d))):
+            if f.endswith(".h"):
+                with open(os.path.join(SIM, d, f), "rb") as fh:
+                    h.update(fh.read())
+    key = h.hexdigest()[:10]
+    obj_dir = os.path.join(build_dir, "obj-" + key)
+    os.makedirs(obj_dir, exist_ok=True)
+    inc = includes(lib)
+    work = []
+    for s in library_sources(lib):
+        rel = os.path.relpath(s, lib).replace(os.sep, "_").replace(".", "_")
+        work.append((s, os.path.join(obj_dir, rel + ".o"), inc, reuse, arch))
+    for s in ("model/plant.cpp", "hal.cpp"):
+        work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), inc, False, arch))
+    with ThreadPoolExecutor(jobs) as ex:
+        errors = [e for e in ex.map(_compile, work) if e]
+    if errors:
+        raise RuntimeError("library build failed:\n" + "\n".join(errors[:3]))
+    return [w[1] for w in work]
+
+
+def driver_sources(drivers, dirs):
+    """.cpp files of the given folders of the Arduino-FOC-drivers library (e.g. encoders/smoothing)."""
+    out = []
+    for d in dirs:
+        full = os.path.join(drivers, "src", d)
+        out += sorted(os.path.join(full, f) for f in os.listdir(full) if f.endswith(".cpp"))
+    return out
+
+
+def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=()):
+    """Compiles one sketch unmodified and links it with the library (and, for sketches that use them, the given
+    folders of the Arduino-FOC-drivers library). Returns None or the compiler error."""
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    obj = out + ".sketch.o"
+    inc = includes(lib) + (["-I", os.path.join(drivers, "src")] if drivers else [])
+    r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-include", "Arduino.h", "-x", "c++", "-c", ino, "-o", obj],
+                       capture_output=True, text=True)
+    if r.returncode:
+        return r.stderr
+    objs = list(objs)
+    for k, src in enumerate(driver_sources(drivers, driver_dirs) if drivers else []):
+        o = "%s.drivers%d.o" % (out, k)
+        r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-c", src, "-o", o], capture_output=True, text=True)
+        if r.returncode:
+            return "%s\n%s" % (src, r.stderr)
+        objs.append(o)
+    # --gc-sections: library functions the sketch never reaches are dropped, so a hardware function an old library
+    # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
+    r = subprocess.run([CXX] + ARCH_FLAGS[arch] + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
+    return r.stderr if r.returncode else None

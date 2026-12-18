@@ -1,0 +1,260 @@
+# Test scenarios. Most are generated: every example of a matrix entry x every motor x every profile of the example's
+# target quantity. A profile is a list of setpoint steps [time after setup() in s, value]; each step sends
+# "<command><value>" on the sketch's Serial and opens a measured phase. {t, ramp_to, rate}: a ramp from the previous
+# setpoint, one command every 50 ms at `rate` per second, one measured phase from the ramp start to the next step
+# (settling time counted from the end of the ramp).
+# Everything not given takes the defaults.
+#
+# Pass / fail (see README "How a test passes"):
+#   health     always fails: a monitor marked fail (over-current, NaN...), setup() failed, a phase never settled
+#   limits     absolute limits, the same for every library version
+#   reference  compared with the reference run of the same scenario (dev): value <= ref * (1 + rel) + abs for
+#              "lower is better" measures (error, ripple, overshoot, settling time); |value - ref| <= rel |ref| + abs
+#              for free values (e.g. the speed reached in torque mode)
+# series: quick (every pull request, a few minutes) or full (by hand, before a release). A generated scenario is
+# quick when both its profile and its motor are marked quick, unless its matrix entry says otherwise.
+defaults:
+  motor: gimbal
+  loop_us: 100            # duration of one loop() on the simulated MCU [us]
+  pwm: 25000              # PWM frequency if the sketch does not set one [Hz]
+  tail: 1.5               # simulated time after the last step [s]
+  rec_dt: 0.001           # trace sample period [s]
+  settle:                 # a phase settles when |x - target| <= band_rel |target| + band_abs for hold seconds
+    band_rel: 0.05
+    band_abs: {speed: 0.3, iq: 0.02, angle: 0.15}   # angle: ~1.5 hall steps of an 11 pole pair motor
+    hold: 0.3
+  monitors:               # simulator monitors on the true model state, checked at every model step
+    i_max: 2.0            # phase current limit [A] ...
+    i_t: 0.001            # ... exceeded for this long [s]
+    w_max: 150            # mechanical speed limit [rad/s] (no-load speed of the gimbal motor at 12 V: ~125)
+    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail}
+  serial_fail: ["(?i)failed", "(?i)PP check: fail", "(?i)error"]
+  limits:
+    overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
+    settling_time: 1.5    # [s]
+    delta_error: 0.15     # angle move vs the commanded move [rad] (~1.5 hall steps)
+  reference:
+    rel: 0.10
+    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, settling_time: 0.02}
+
+profiles:
+  speed:
+    step:    {series: quick, steps: [[1, 5], [3, -10], [5, 0]]}
+    slow:    {steps: [[1, 2], [4, -2], [7, 0]]}
+    fast:    {steps: [[1, 30], [3, -30], [5, 0]]}
+    ramp:    {steps: [{t: 1, ramp_to: 30, rate: 20}, {t: 4, ramp_to: -30, rate: 20}, {t: 8, ramp_to: 0, rate: 20}]}
+    # open loop: the rotor follows the field only for small steps (a 15 rad/s step slips: physics, not a bug)
+    ol_step: {series: quick, steps: [[1, 5], [3, 0], [5, -5], [7, 0]]}
+    # voltage torque mode: the command is a voltage, the speed it reaches is free
+    volt_step: {steps: [[1, 1], [3, -1], [5, 0]]}
+    ol_ramp: {steps: [{t: 1, ramp_to: 15, rate: 10}, {t: 4, ramp_to: -15, rate: 10}, {t: 8, ramp_to: 0, rate: 10}]}
+  angle:   # angle targets are measured as moves between setpoints (sensor frame, tests/examples.yaml)
+    step:    {series: quick, steps: [[1, 6.2832], [3, 0], [5, -3.1416], [7, 0]]}
+    small:   {steps: [[1, 0.1], [3, 0], [5, -0.1], [7, 0]]}
+  iq:
+    step:    {series: quick, steps: [[1, 0.2], [3, -0.2], [5, 0]]}
+    small:   {steps: [[1, 0.05], [3, -0.05], [5, 0]]}
+
+matrix:
+  - {examples: [velocity_encoder], motors: [gimbal, gimbal_load], profiles: [step, slow, fast, ramp]}
+  - {examples: [velocity_hall], motors: [gimbal_load], profiles: [step, slow, fast, ramp]}
+  # bare gimbal: at 2 rad/s the hall speed estimate (6 x 11 edges per turn) makes stick-slip cycles: no slow profile
+  - {examples: [velocity_hall], motors: [gimbal], profiles: [step, fast, ramp]}
+  - {examples: [velocity_openloop], motors: [gimbal, gimbal_load], profiles: [ol_step, slow, ol_ramp]}
+  - {examples: [velocity_magnetic], motors: [gimbal, gimbal_light, gimbal_load], profiles: [step, slow, fast, ramp]}
+  # angle example: its gains (P 0.2, I 20, P angle 20) make a limit cycle at J >= 5e-5: light rotor only
+  - {examples: [angle_magnetic], motors: [gimbal_light], profiles: [step, small]}
+  - {examples: [voltage_magnetic], motors: [gimbal_load], profiles: [volt_step], series: {volt_step: quick}}
+  # feature tests of this repository
+  - {examples: [motion_downsample], motors: [gimbal_load], profiles: [step, ramp], series: {step: quick}}
+  - {examples: [trapezoid_150], motors: [gimbal_load], profiles: [step, slow]}
+  - {examples: [phase_resistance], motors: [gimbal_load], profiles: [step, fast]}
+  # current control needs a load: on a free rotor a constant current accelerates to the no-load speed
+  - {examples: [current_encoder], motors: [gimbal_load], profiles: [step, small], series: {step: quick}}
+
+# Hand-written scenarios: steps may send any command ("send") and say what to measure after it.
+scenarios:
+  full_control_hall/modes:
+    summary: "Library example full_control_serial (hall): angle, velocity and torque modes switched by Commander"
+    example: full_control_hall
+    motor: gimbal_load
+    series: quick
+    about: >-
+      The sketch starts in voltage torque mode (target 2 V). Commander commands switch it to angle mode (AC2) from the
+      start: hold at 0, one turn forward and back; then velocity mode (AC1) at 5, -10 and 0 rad/s; then torque mode
+      again (AC0, 2 V: the speed settles where it settles). The velocity PI is set to I = 2 first (AVI2), as in the
+      velocity_hall example, and the angle P to 5 (AAP5): the sketch's I = 20 and P = 20 make limit cycles with hall
+      sensors on this simulated motor (estimated values: to check on a real motor).
+    steps:
+      - {t: 0.0, send: AVI2}
+      - {t: 0.0, send: AAP5}
+      - {t: 0.0, send: AC2}
+      - {t: 0.0, send: A0, quantity: angle, target: free}
+      - {t: 1.5, send: A6.2832, quantity: angle, target: free, delta: 6.2832}
+      - {t: 3.5, send: A0, quantity: angle, target: free, delta: -6.2832}
+      - {t: 5.5, send: AC1}
+      - {t: 5.5, send: A5, quantity: speed, target: 5}
+      - {t: 7.5, send: A-10, quantity: speed, target: -10}
+      - {t: 9.5, send: A0, quantity: speed, target: 0}
+      - {t: 11.0, send: AC0}
+      - {t: 11.0, send: A2, quantity: speed, target: free}
+
+  full_control_magnetic/modes:
+    summary: "Library example full_control_serial (SPI magnetic): angle, velocity and torque modes switched by Commander"
+    example: full_control_magnetic
+    motor: gimbal_light
+    series: full
+    about: >-
+      Same commands as full_control_hall/modes with the sketch's own gains: angle mode (AC2) from the start, hold,
+      one turn forward and back; velocity mode (AC1) at 5, -10 and 0 rad/s; torque mode again (AC0, 2 V).
+    steps:
+      - {t: 0.0, send: AC2}
+      - {t: 0.0, send: A0, quantity: angle, target: free}
+      - {t: 1.5, send: A6.2832, quantity: angle, target: free, delta: 6.2832}
+      - {t: 3.5, send: A0, quantity: angle, target: free, delta: -6.2832}
+      - {t: 5.5, send: AC1}
+      - {t: 5.5, send: A5, quantity: speed, target: 5}
+      - {t: 7.5, send: A-10, quantity: speed, target: -10}
+      - {t: 9.5, send: A0, quantity: speed, target: 0}
+      - {t: 11.0, send: AC0}
+      - {t: 11.0, send: A2, quantity: speed, target: free}
+
+  full_control_hall/commander:
+    summary: "Library example full_control_serial (hall): Commander replies to get / set commands"
+    example: full_control_hall
+    motor: gimbal_load
+    series: quick
+    measure: false
+    about: >-
+      Commander replies: read and write a gain, a limit and the motion mode, disable and enable the motor, read the
+      monitoring setting. Each reply must match the expected text; the motion is not measured.
+    steps:
+      - {t: 0.0, send: AVP, expect: "^PID vel\\| P: 0\\.200\\s*$"}
+      - {t: 0.1, send: AVP0.3, expect: "^PID vel\\| P: 0\\.300\\s*$"}
+      - {t: 0.2, send: AVP, expect: "^PID vel\\| P: 0\\.300\\s*$"}
+      - {t: 0.3, send: ALU, expect: "^Limits\\| volt: 12\\.000\\s*$"}
+      - {t: 0.4, send: AC, expect: "^Motion:torque\\s*$"}
+      - {t: 0.5, send: AC1, expect: "^Motion:vel\\s*$"}
+      - {t: 0.6, send: AE0, expect: "^Status: 0\\s*$"}
+      - {t: 0.7, send: AE, expect: "^Status: 0\\s*$"}
+      - {t: 0.8, send: AE1, expect: "^Status: 1\\s*$"}
+      - {t: 0.9, send: AMS, expect: "^Monitor \\| [01]{7}\\s*$"}
+
+  full_control_hall/commander_params:
+    example: full_control_hall
+    motor: gimbal_load
+    series: quick
+    measure: false
+    summary: "Library example full_control_serial (hall): every Commander parameter read, set and read back"
+    about: >-
+      Every numeric motor parameter of the Commander motor commands is read, set to a new value and read back; the
+      replies must end with the new value. Then the mode commands (motion type, torque type, modulation, enable) are
+      checked by name. The motion is not measured.
+    roundtrip:
+      prefix: A
+      set: {VP: 0.31, VI: 3.1, VD: 0.001, VR: 1001, VL: 11, VF: 0.021,
+            AP: 6.1, AI: 0.1, AD: 0.002, AR: 2001, AL: 21, AF: 0.003,
+            QP: 3.1, QI: 301, QD: 0.004, QR: 3001, QL: 7, QF: 0.005,
+            DP: 3.2, DI: 302, DD: 0.006, DR: 3002, DL: 8, DF: 0.007,
+            LC: 1.1, LU: 6.1, LV: 21, R: 5.1, K: 101, ID: 0.0021, IQ: 0.0022, SM: 0.11, SE: 0.12}
+    steps:
+      - {t: 3.0, send: AC0, expect: "torque\\s*$"}
+      - {t: 3.02, send: AC1, expect: "vel\\s*$"}
+      - {t: 3.04, send: AC2, expect: "angle\\s*$"}
+      - {t: 3.06, send: AC3, expect: "vel open\\s*$"}
+      - {t: 3.08, send: AC4, expect: "angle open\\s*$"}
+      - {t: 3.1, send: AC0, expect: "torque\\s*$"}
+      - {t: 3.12, send: AT1, expect: "dc curr\\s*$"}
+      - {t: 3.14, send: AT2, expect: "foc curr\\s*$"}
+      - {t: 3.16, send: AT0, expect: "volt\\s*$"}
+      - {t: 3.18, send: AE0, expect: "0\\s*$"}
+      - {t: 3.2, send: AE1, expect: "1\\s*$"}
+      - {t: 3.22, send: AMD, expect: "[0-9]+\\s*$"}
+      - {t: 3.24, send: AMD50, expect: "50\\s*$"}
+      - {t: 3.26, send: AMD, expect: "50\\s*$"}
+
+  full_control_magnetic/long_run:
+    example: full_control_magnetic
+    motor: gimbal_light
+    series: full
+    summary: "Library example full_control_serial (SPI magnetic): 15 min at 50 rad/s (~7000 turns), then -50, 5 and 0 rad/s"
+    about: >-
+      Long run: about 45 000 rad of shaft angle, where a float angle loses precision (simplefoc/Arduino-FOC#83: the
+      motor stopped after many turns). The target is sent again every 100 s so that each 100 s is measured on its
+      own. The model integrates with 8 steps per PWM period instead of 48 (2.6 x faster, speed within 0.01 rad/s).
+    override: {model: {model_div: 8}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A50, quantity: speed, target: 50}
+      - {t: 100.0, send: A50, quantity: speed, target: 50}   # same target: a new measured phase
+      - {t: 200.0, send: A50, quantity: speed, target: 50}
+      - {t: 300.0, send: A50, quantity: speed, target: 50}
+      - {t: 400.0, send: A50, quantity: speed, target: 50}
+      - {t: 500.0, send: A50, quantity: speed, target: 50}
+      - {t: 600.0, send: A50, quantity: speed, target: 50}
+      - {t: 700.0, send: A50, quantity: speed, target: 50}
+      - {t: 800.0, send: A50, quantity: speed, target: 50}
+      - {t: 900.0, send: A-50, quantity: speed, target: -50}
+      - {t: 960.0, send: A5, quantity: speed, target: 5}
+      - {t: 970.0, send: A0, quantity: speed, target: 0}
+
+  full_control_magnetic_32/micros_wrap:
+    example: full_control_magnetic_32
+    motor: gimbal_light
+    series: full
+    summary: "Library example full_control_serial (SPI magnetic), 32-bit: micros() wraps around while turning at 20 rad/s"
+    about: >-
+      32-bit build (unsigned long of 32 bits as on the MCUs) with the clock starting 20 s before the wrap of micros()
+      (2^32 us = 71.6 min): the wrap happens about 15 s after setup(), in the middle of the third 20 rad/s phase.
+      Regression guard only: it passes both before and after the old upstream fix b12be53 ("fix micros overflow
+      error in Sensor.cpp"), so it does not prove that bug would have been caught.
+    override: {model: {micros_start: 4274967296}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A20, quantity: speed, target: 20}
+      - {t: 8.0, send: A20, quantity: speed, target: 20}
+      - {t: 13.0, send: A20, quantity: speed, target: 20}
+      - {t: 20.0, send: A-20, quantity: speed, target: -20}
+      - {t: 25.0, send: A0, quantity: speed, target: 0}
+
+  smoothing_hall/velocity:
+    summary: "Commander example (hall) with SmoothingSensor: speed 5, 20, -10 rad/s, then smoothing off / on at -10"
+    example: smoothing_hall
+    motor: gimbal_load
+    series: full
+    variants: all
+    about: >-
+      Velocity mode (AC1) with the SmoothingSensor between the halls and the motor (the example gains AVI20 / AAP20
+      limit-cycle on the estimated gimbal, so the scenario sets AVI2 as the commander scenario does). Then S0 (plain
+      hall sensor) and S1 (smoothing again) while turning at -10 rad/s: no jump at the switch.
+    steps:
+      - {t: 0.0, send: AVI2}
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A5, quantity: speed, target: 5}
+      - {t: 3.0, send: A20, quantity: speed, target: 20}
+      - {t: 5.5, send: A-10, quantity: speed, target: -10}
+      - {t: 8.0, send: S0, quantity: speed, target: -10}
+      - {t: 10.0, send: S1, quantity: speed, target: -10}
+
+  mxlemming_hub/velocity:
+    summary: "Sensorless Commander sketch (MXLEMMING), hub motor: open loop 10 rad/s, closed loop 10, 11, 8 rad/s"
+    example: mxlemming_hub
+    motor: hub
+    series: full
+    variants: all
+    known_bug: >-
+      upstream PR simplefoc/Arduino-FOC#583 fixes it: _atan2(0, 0) is NaN; with a perfect
+      current sense the observer flux starts at exactly 0, its angle is NaN for ever and no current flows (with the
+      sense_errors variant, current noise, the flux is never exactly 0 and the bug does not show)
+    about: >-
+      The motor is spun open loop to 10 rad/s (AC3), then the loop is closed on the flux observer (AC1) and the speed
+      changed to 11 and to 8 rad/s (the sketch voltage limit of 4 V caps the speed near 12.5 rad/s). The observer gives no
+      angle at standstill, so the closed loop starts at speed.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: AC3}
+      - {t: 0.6, ramp_to: 10, rate: 10}
+      - {t: 3.0, send: AC1, quantity: speed, target: 10}
+      - {t: 5.0, send: A11, quantity: speed, target: 11}
+      - {t: 8.0, send: A8, quantity: speed, target: 8}
+

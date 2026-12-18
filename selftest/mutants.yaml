@@ -1,0 +1,29 @@
+# Deliberately broken copies of the library: the quick series must FAIL on each of them (bug injection). If one
+# passes, the suite does not see that kind of regression. Each change replaces `old` by `new` in `file` (src/...);
+# `old` must appear exactly once.
+mutants:
+  - name: velocity_P_halved
+    about: proportional gain of every PID halved
+    file: src/common/pid.cpp
+    old: "float proportional = P * error;"
+    new: "float proportional = 0.5f * P * error;"
+  - name: lpf_slower
+    about: low-pass filters 5x slower than their time constant
+    file: src/common/lowpass_filter.cpp
+    old: "float alpha = Tf/(Tf + dt);"
+    new: "float alpha = 5.0f*Tf/(5.0f*Tf + dt);"
+  - name: inverse_park_sign
+    about: wrong sign in the inverse Park transform (voltage vector on the wrong side of d)
+    file: src/BLDCMotor.cpp
+    old: "Ualpha = _ca * Ud - _sa * Uq;"
+    new: "Ualpha = _ca * Ud + _sa * Uq;"
+  - name: hall_velocity_scale
+    about: hall sensor speed 10 % high
+    file: src/sensors/HallSensor.cpp
+    old: "return direction * (_2PI / (float)cpr) / (last_pulse_diff / 1000000.0f);"
+    new: "return 1.1f * direction * (_2PI / (float)cpr) / (last_pulse_diff / 1000000.0f);"
+  - name: inline_cs_gain
+    about: inline current sense gain of phase A 20 % high
+    file: src/current_sense/InlineCurrentSense.cpp
+    old: "current.a = (!_isset(pinA)) ? 0 : (_readADCVoltageInline(pinA, params) - offset_ia)*gain_a;// amps"
+    new: "current.a = (!_isset(pinA)) ? 0 : 1.2f*(_readADCVoltageInline(pinA, params) - offset_ia)*gain_a;// amps"

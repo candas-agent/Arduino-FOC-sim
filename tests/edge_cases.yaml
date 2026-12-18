@@ -1,0 +1,100 @@
+# Edge cases: faults and abrupt changes found on an ideal simulated board. Same format as
+# the hand-written scenarios of scenarios.yaml. "sim" steps are made by the simulator (sim/hal.cpp, applyFault):
+#   hall_drop=n, hall_swap=ab|bc|ca|none, hall_open=a|b|c|none, loop_pause=<s>, vbus=<V>, load=<Nm> (braking load torque).
+# known_bug: the behaviour is a reported library bug (or missing protection). Its failure is shown as "known bug" and
+# does not fail the suite; when it passes, the report says "known bug not reproduced: fixed?".
+# Monitors: the hub motor scenarios watch the phase current at 4.5 A for 2 ms (a normal 2 -> 10 rad/s step already
+# peaks at 3.3 A with the sketch's 2 A current limit), and at
+# 6 A during setup() (alignment at 0.8 V: ~5 A in the 0.155 Ohm phases).
+scenarios:
+  edge_hub_hall/baseline:
+    summary: "Edge-case sketch, no fault: speeds 2, 10, then 5 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    series: full
+    about: No fault, the speeds of the fault scenarios below (2, 10, then a step down to 5 rad/s) (checks the sketch and the motor before blaming a fault).
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M2, quantity: speed, target: 2}
+      - {t: 3.0, send: M10, quantity: speed, target: 10}
+      - {t: 6.0, send: M5, quantity: speed, target: 5}
+
+  edge_hub_hall/voltage_mode_step_down:
+    summary: "Voltage torque mode: speed 12 then 5, then -10 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    known_bug: "edge case C3: in voltage torque mode a speed step down or a reversal is not current limited"
+    about: Voltage torque mode (MT0), 12 rad/s then 5 rad/s, then a reversal to -10.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: MT0}
+      - {t: 0.5, send: M12, quantity: speed, target: 12}
+      - {t: 3.0, send: M5, quantity: speed, target: 5}
+      - {t: 5.0, send: M-10, quantity: speed, target: -10}
+
+  edge_hub_hall/torque_mode_change:
+    summary: "foc_current -> voltage torque type at 10 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    known_bug: "edge case H2: foc_current -> voltage at speed: the velocity PI output (amps) is read as volts"
+    about: Torque type changed from foc_current to voltage (MT0) at 10 rad/s.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M10, quantity: speed, target: 10}
+      - {t: 3.0, send: MT0, quantity: speed, target: 10}
+
+  edge_hub_hall/wires_swapped_after_init:
+    summary: "Hall wires A and B swapped while running at 5 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    known_bug: "edge case H4: hall wires swapped after the alignment (known zero): the motor stalls at the current limit, nothing detects it"
+    about: Halls A and B swapped while running at 5 rad/s (same as a swap after a stored alignment).
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M5, quantity: speed, target: 5}
+      - {t: 3.0, sim: hall_swap=ab, quantity: speed, target: 5}
+
+  edge_hub_hall/blocking_loop:
+    summary: "One loop() 20 ms late at 10 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    known_bug: "edge case H5: one long loop (blocking code, 20 ms) at 10 rad/s: current far above the limit"
+    about: One loop() starts 20 ms late at 10 rad/s.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M10, quantity: speed, target: 10}
+      - {t: 3.0, sim: loop_pause=0.02, quantity: speed, target: 10}
+
+  edge_hub_hall/hall_unplugged:
+    summary: "Hall C unplugged at 5 rad/s"
+    example: edge_hub_hall
+    motor: hub
+    known_bug: "edge case M4: a hall wire unplugged while running is not detected; the motor keeps running with several times the current"
+    about: Hall C unplugged (reads 1) at 5 rad/s.
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.5, send: M5, quantity: speed, target: 5}
+      - {t: 3.0, sim: hall_open=c, quantity: speed, target: 5}
+
+# Not in the suite: edge cases this sketch does not show clearly. One lost hall interrupt (C2: the motor recovers
+# within one electrical turn at 2 and 10 rad/s here), enable() while turning (H1) and a 10 -> -10 rad/s reversal (M5):
+# phase current peaks of 4.0-4.3 A, against 3.3 A for a normal speed step with the same sketch. Sensorless (C1) needs
+# the Arduino-FOC-drivers library (MXLEMMING observer); wrong pole pairs with an encoder (H3), regenerative bus
+# overvoltage (H6, needs a bus capacitor model), gimbal with halls in current mode (H7), windup (M1) and bus sag (M2):
+# to add.
+
+  angle_magnetic/start_near_full_turn:
+    summary: "Angle example (SPI magnetic), sensor at 0.9 turn at power-up: absolute angle targets 0, then 2 rad"
+    example: angle_magnetic
+    motor: gimbal_light
+    series: full
+    about: >-
+      The magnetic sensor reads 0.9 turn at power-up (mag_offset 0.9: sensor zero 0.1 turn from the rotor's start).
+      The angle targets are absolute angles of the sensor: the rotor must end at the sensor's own 0 and then 2 rad,
+      measured in the sensor frame. A library that never calls Sensor::init() counts one turn too few between 0.8 and
+      1 turn and ends one turn off (simplefoc/Arduino-FOC#121, fixed in 2022).
+    override: {model: {mag_offset: 0.9}}
+    steps:
+      - {t: 0.0, quantity: angle, target: 0, frame: sensor}
+      - {t: 2.0, send: T2, quantity: angle, target: 2, frame: sensor}
+

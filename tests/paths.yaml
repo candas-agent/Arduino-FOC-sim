@@ -1,0 +1,12 @@
+# Which library changes can change a result of the suite (used to skip pull requests that cannot, e.g. a change
+# in an ESP32 driver). Globs on paths inside the library repository; a change matches if it matches `include` and
+# not `exclude`. The MCU-specific code (hardware_specific/) is never compiled, except the generic weak functions.
+include:
+  - "src/**"
+  - "examples/motion_control/**"
+  - "examples/motor_commands_serial_examples/**"
+exclude:
+  - "src/**/hardware_specific/**"
+keep:  # matched even if excluded
+  - "src/drivers/hardware_specific/generic_mcu.cpp"
+  - "src/current_sense/hardware_specific/generic_mcu.cpp"

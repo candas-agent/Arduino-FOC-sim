@@ -1,0 +1,93 @@
+"""Measures on a sampled signal, independent of the simulator (tested on known signals in selftest/).
+
+A run is cut into phases by the setpoint changes (events). In each phase:
+  - the signal settles when it stays inside a band around the target for `hold` seconds; the settling time is
+    counted from the change (no settling: the phase "never settled");
+  - transient measures (overshoot, settling time) come from the change to the settling;
+  - steady-state measures (mean error, ripple) come from the settling to the end of the phase.
+A phase with a free target (no setpoint for this quantity, e.g. the speed in torque mode) settles when the signal
+stays inside the band around its own final value.
+"""
+import math
+
+
+def mean(xs):
+    return sum(xs) / len(xs) if xs else math.nan
+
+
+def sd(xs):
+    if not xs:
+        return math.nan
+    m = mean(xs)
+    return math.sqrt(max(0.0, sum((x - m) ** 2 for x in xs) / len(xs)))
+
+
+def window(t, x, t0, t1):
+    """Samples of x with t0 <= t < t1."""
+    return [xi for ti, xi in zip(t, x) if t0 <= ti < t1]
+
+
+def settle_time(t, x, t0, t1, target, band, hold):
+    """First time ts in [t0, t1 - hold] from which |x - target| <= band holds for `hold` seconds (None: never)."""
+    start = None
+    for ti, xi in zip(t, x):
+        if ti < t0:
+            continue
+        if ti >= t1:
+            break
+        if abs(xi - target) <= band:
+            if start is None:
+                start = ti
+            if ti - start >= hold - 1e-12:
+                return start
+        else:
+            start = None
+    return None
+
+
+def overshoot_pct(t, x, t0, t1, before, target):
+    """Largest excursion beyond the target, in the direction of the step, in % of the step size (0 if none)."""
+    step = target - before
+    if step == 0:
+        return 0.0
+    sgn = 1 if step > 0 else -1
+    ex = max(((xi - target) * sgn for xi in window(t, x, t0, t1)), default=0.0)
+    return max(0.0, ex) / abs(step) * 100
+
+
+def phase_measures(t, x, t0, t1, target, before, band_rel, band_abs, hold, min_steady=0.2, end_guard=0.0,
+                   settle_from=None):
+    """Measures of one phase [t0, t1) of signal x. target None = free target (settles on its own final value).
+    settle_from: settling searched and timed from there (end of a ramp) instead of t0."""
+    ts0 = t0 if settle_from is None else settle_from
+    seg = window(t, x, t0, t1)
+    if not seg:
+        return {"settled": False, "reason": "no samples"}
+    free = target is None
+    if free:
+        tail = window(t, x, t1 - max(hold, 0.2 * (t1 - t0)), t1)
+        ref = mean(tail)
+    else:
+        ref = target
+    band = band_rel * abs(ref) + band_abs
+    ts = settle_time(t, x, ts0, t1, ref, band, hold)
+    out = {"band": band}
+    if ts is None:
+        out.update(settled=False, reason="never settled within %.3g of %.4g" % (band, ref))
+        return out
+    s1 = t1 - end_guard
+    steady = window(t, x, ts, s1)
+    out["settled"] = True
+    out["settling_time"] = ts - ts0
+    if s1 - ts < min_steady or len(steady) < 2:
+        out["short_steady"] = True
+        steady = window(t, x, ts, t1)
+    out["steady_from"] = ts
+    out["mean"] = mean(steady)
+    out["ripple_pp"] = max(steady) - min(steady)
+    out["ripple_rms"] = sd(steady)
+    if not free:
+        out["mean_error"] = out["mean"] - target
+        if before is not None:
+            out["overshoot_pct"] = overshoot_pct(t, x, t0, t1, before, target)
+    return out

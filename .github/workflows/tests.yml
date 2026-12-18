@@ -1,0 +1,71 @@
+# The simulation suite on a chosen library version.
+#   Run workflow (Actions tab): library = dev, pull/123, owner/repo@branch, a commit...; quick or full series;
+#   optional live comparison with another version instead of the stored dev reference.
+#   Push / pull request on this repository: dev, quick series. Full series: by hand (Run workflow), e.g. before a release.
+name: Simulation suite
+on:
+  workflow_dispatch:
+    inputs:
+      library:
+        description: "Library to test: [owner/repo@]ref, e.g. dev, pull/123, someone/Arduino-FOC@my-branch, a commit"
+        default: dev
+      series:
+        description: "quick (a few minutes) or full (the whole matrix)"
+        type: choice
+        options: [quick, full]
+        default: quick
+      against:
+        description: "Optional: compare with a live run of this library (e.g. dev) instead of tests/reference/dev.json"
+        default: ""
+      filter:
+        description: "Only scenario ids matching this glob, e.g. velocity_hall/*"
+        default: "*"
+  push:
+    branches: [main, dev]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    runs-on: ubuntu-24.04
+    env:
+      CXX: g++-13            # pinned compiler: the stored reference was made with it
+    steps:
+      - uses: actions/checkout@v4
+      - name: 32-bit compiler support (examples built with arch 32)
+        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run the suite
+        env:
+          LIB: ${{ inputs.library || 'dev' }}
+          SERIES: ${{ inputs.series || 'quick' }}
+          AGAINST: ${{ inputs.against }}
+          FILTER: ${{ inputs.filter || '*' }}
+        shell: bash
+        run: |
+          args=(--lib "$LIB" --series "$SERIES" --filter "$FILTER")
+          if [ -n "$AGAINST" ]; then args+=(--against "$AGAINST"); fi
+          set +e
+          ./run_tests.sh "${args[@]}"
+          rc=$?
+          set -e
+          if [ -f out/summary.md ]; then cat out/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: |
+            out/report.md
+            out/summary.md
+            out/results.json
+            out/plots/
+            out/lib/runs/
+            out/against/runs/
+          if-no-files-found: ignore

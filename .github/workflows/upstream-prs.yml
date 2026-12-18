@@ -1,0 +1,57 @@
+# Quick series on each open pull request of simplefoc/Arduino-FOC that changes code the suite compiles
+# (tests/paths.yaml). A PR is tested again only when its head commit changes. Results: the run page and the artifact.
+name: Upstream pull requests
+on:
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Most pull requests tested in this run"
+        default: "20"
+  schedule:
+    - cron: "41 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  prs:
+    runs-on: ubuntu-24.04
+    env:
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@v4
+      - name: 32-bit compiler support (examples built with arch 32)
+        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: out/prs/state.json
+          key: prs-state-${{ github.run_id }}
+          restore-keys: prs-state-
+      - name: Test the open pull requests
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MAX: ${{ inputs.max || '20' }}
+        shell: bash
+        run: |
+          set +e
+          python3 suite/upstream_prs.py --max "$MAX"
+          rc=$?
+          set -e
+          if [ -f out/prs/summary.md ]; then cat out/prs/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pull-requests
+          path: |
+            out/prs/summary.md
+            out/prs/state.json
+            out/prs/pr-*/report.md
+            out/prs/pr-*/summary.md
+            out/prs/pr-*/plots/
+          if-no-files-found: ignore
