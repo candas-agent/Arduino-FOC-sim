@@ -1,0 +1,393 @@
+# Start-up routines of the library, one test each: the routine must find the right value in the normal case.
+# - sensor alignment (alignSensor in initFOC): sensor direction and zero electric angle, checked against the model
+#   with `check_alignment` (reply of a command, e.g. the Commander's FR = run initFOC again) or
+#   `check_alignment_at_setup` (what initFOC printed in setup()); the model values are computed in
+#   suite/run_suite.py (alignment_truth). Limits: zero_error / zero_error_hall in scenarios.yaml.
+# - encoder index search (absoluteZeroSearch): the zero electric angle of an encoder with an index is counted from
+#   the index, so the same check finds an index search that stopped at the wrong place.
+# - current sense alignment (driverAlign in initFOC): phase order and polarity of the current sense; checked with
+#   the true current (torque mode, rotor held by its friction) after a reading of each sign was inverted.
+# Normal cases only: other sensor positions, sensors mounted either way round, other power-up angles of the rotor,
+# current sense amplifiers wired either way round. Wiring faults that another routine should find are not tested.
+# Same format as scenarios.yaml.
+# The library examples are written for the 11 pole pair gimbal motor: the same routines on the hub and drone motors
+# (and the gimbal motor) run in the suite sketch sketches/startup_routines, built for each motor and sensor here.
+# "runs" x "cases" below make one scenario per example and case (id <example>/<case>); a case with a sweep makes one
+# per value.
+examples:
+  startup_gimbal_magnetic:
+    title: Start-up routines sketch, gimbal motor, magnetic
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_MAGNETIC: 1, POLE_PAIRS: 11, SUPPLY_V: 12, ALIGN_V: 3, VOLTAGE_LIMIT: 6, CURRENT_LIMIT: 2, VEL_P: 0.2, VEL_I: 2}
+    sketch: startup_routines built for the gimbal motor (11 pp, 12 V, align 3 V), MagneticSensorSPI(AS5147_SPI, 10), voltage torque control
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_gimbal_encoder:
+    title: Start-up routines sketch, gimbal motor, encoder
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_ENCODER: 2048, POLE_PAIRS: 11, SUPPLY_V: 12, ALIGN_V: 3, VOLTAGE_LIMIT: 6, CURRENT_LIMIT: 2, VEL_P: 0.2, VEL_I: 2}
+    sketch: startup_routines built for the gimbal motor (11 pp, 12 V, align 3 V), Encoder(2, 3, 2048, A1) with index, voltage torque control
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 15}
+    model: {ppr: 2048}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_gimbal_hall:
+    title: Start-up routines sketch, gimbal motor, hall
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_HALL: 1, POLE_PAIRS: 11, SUPPLY_V: 12, ALIGN_V: 3, VOLTAGE_LIMIT: 6, CURRENT_LIMIT: 2, VEL_P: 0.2, VEL_I: 2}
+    sketch: startup_routines built for the gimbal motor (11 pp, 12 V, align 3 V), HallSensor(2, 3, 4, pp), voltage torque control
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_gimbal_magnetic_cs:
+    title: Start-up routines sketch, gimbal motor, magnetic, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_MAGNETIC: 1, POLE_PAIRS: 11, SUPPLY_V: 12, ALIGN_V: 3, VOLTAGE_LIMIT: 6, CURRENT_LIMIT: 2, VEL_P: 0.05, VEL_I: 0.5, CS_MV_PER_A: 500}
+    sketch: startup_routines built for the gimbal motor (11 pp, 12 V, align 3 V), MagneticSensorSPI(AS5147_SPI, 10), InlineCurrentSense(500 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_hub_magnetic:
+    title: Start-up routines sketch, hub motor, magnetic, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_MAGNETIC: 1, POLE_PAIRS: 15, SUPPLY_V: 26, ALIGN_V: 1.2, VOLTAGE_LIMIT: 4, CURRENT_LIMIT: 2, VEL_P: 0.4, VEL_I: 1, CS_MV_PER_A: 100}
+    sketch: startup_routines built for the hub motor (15 pp, 26 V, align 0.8 V), MagneticSensorSPI(AS5147_SPI, 10), InlineCurrentSense(100 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_hub_encoder:
+    title: Start-up routines sketch, hub motor, encoder, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_ENCODER: 2048, POLE_PAIRS: 15, SUPPLY_V: 26, ALIGN_V: 1.2, INDEX_SEARCH_V: 1, VOLTAGE_LIMIT: 4, CURRENT_LIMIT: 2, VEL_P: 0.4, VEL_I: 1, CS_MV_PER_A: 100}
+    sketch: startup_routines built for the hub motor (15 pp, 26 V, align 0.8 V), Encoder(2, 3, 2048, A1) with index, InlineCurrentSense(100 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 15, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    model: {ppr: 2048}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_hub_hall:
+    title: Start-up routines sketch, hub motor, hall, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_HALL: 1, POLE_PAIRS: 15, SUPPLY_V: 26, ALIGN_V: 0.8, VOLTAGE_LIMIT: 4, CURRENT_LIMIT: 2, VEL_P: 0.4, VEL_I: 1, CS_MV_PER_A: 100}
+    sketch: startup_routines built for the hub motor (15 pp, 26 V, align 0.8 V), HallSensor(2, 3, 4, pp), InlineCurrentSense(100 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_drone_magnetic:
+    title: Start-up routines sketch, drone motor, magnetic, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_MAGNETIC: 1, POLE_PAIRS: 7, SUPPLY_V: 16, ALIGN_V: 0.2, VOLTAGE_LIMIT: 2, CURRENT_LIMIT: 4, VEL_P: 0.02, VEL_I: 0.2, CS_MV_PER_A: 50, CUR_P: 0.1, CUR_I: 300}
+    sketch: startup_routines built for the drone motor (7 pp, 16 V, align 0.2 V), MagneticSensorSPI(AS5147_SPI, 10), InlineCurrentSense(50 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.05}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_drone_encoder:
+    title: Start-up routines sketch, drone motor, encoder, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_ENCODER: 2048, POLE_PAIRS: 7, SUPPLY_V: 16, ALIGN_V: 0.2, VOLTAGE_LIMIT: 2, CURRENT_LIMIT: 4, VEL_P: 0.02, VEL_I: 0.2, CS_MV_PER_A: 50, CUR_P: 0.1, CUR_I: 300}
+    sketch: startup_routines built for the drone motor (7 pp, 16 V, align 0.2 V), Encoder(2, 3, 2048, A1) with index, InlineCurrentSense(50 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 15, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.05}
+    model: {ppr: 2048}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  startup_drone_hall:
+    title: Start-up routines sketch, drone motor, hall, inline current sense
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_HALL: 1, POLE_PAIRS: 7, SUPPLY_V: 16, ALIGN_V: 0.2, VOLTAGE_LIMIT: 2, CURRENT_LIMIT: 4, VEL_P: 0.02, VEL_I: 0.2, CS_MV_PER_A: 50, CUR_P: 0.1, CUR_I: 300}
+    sketch: startup_routines built for the drone motor (7 pp, 16 V, align 0.2 V), HallSensor(2, 3, 4, pp), InlineCurrentSense(50 mV/A, A0, A2), foc_current
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.05}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+scenarios:
+  # ------------------------------------------------------------------ sensor alignment: magnetic sensor
+  full_control_magnetic/alignment:
+    summary: "Sensor alignment (SPI magnetic): direction and zero angle at start-up and again with the Commander FR after a move, then 5 rad/s"
+    example: full_control_magnetic
+    motor: gimbal_light
+    series: quick
+    check_alignment_at_setup: true
+    about: >-
+      initFOC() in setup() must find the sensor direction and the zero electric angle of the model (sensor zero at
+      0.1 turn from the rotor's start). The rotor is then moved to another position in velocity mode, and the
+      Commander's FR (initFOC again, direction and zero angle forgotten) must find the same values; the motor then
+      runs at 5 rad/s.
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.0, send: A0}
+      - {t: 0.5, send: A3}
+      - {t: 1.5, send: A0}
+      - {t: 2.0, send: AFR, check_alignment: true}
+      - {t: 6.0, send: A5, quantity: speed, target: 5}
+      - {t: 8.0, send: A0, quantity: speed, target: 0}
+
+  full_control_magnetic/alignment_reversed:
+    summary: "Sensor alignment (SPI magnetic), sensor mounted the other way round: direction and zero angle, also with FR"
+    example: full_control_magnetic
+    motor: gimbal_light
+    check_alignment_at_setup: true
+    about: >-
+      The magnetic sensor is mounted the other way round (its angle falls when the motor turns forward, e.g. on the
+      other side of the motor), zero at 0.6 turn: the alignment must find the other direction and the matching zero
+      angle, at start-up and with the Commander's FR; the motor then runs at 5 and -5 rad/s.
+    override: {model: {sensor_rev: 1, mag_offset: 0.6}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.0, send: A0}
+      - {t: 0.5, send: AFR, check_alignment: true}
+      - {t: 4.5, send: A5, quantity: speed, target: 5}
+      - {t: 6.5, send: A-5, quantity: speed, target: -5}
+
+  # ------------------------------------------------------------------ sensor alignment: hall sensors
+  full_control_hall/alignment:
+    summary: "Sensor alignment (hall): direction and zero angle at start-up and again with the Commander FR after a move, then 5 rad/s"
+    example: full_control_hall
+    motor: gimbal_load
+    series: quick
+    check_alignment_at_setup: true
+    about: >-
+      initFOC() in setup() must find the hall direction and the zero electric angle of the model (within half a hall
+      sector). The rotor is then moved to another position in velocity mode (velocity I gain 2 as in
+      full_control_hall/modes), and the Commander's FR must find the same values; the motor then runs at 5 rad/s.
+    steps:
+      - {t: 0.0, send: AVI2}
+      - {t: 0.0, send: AC1}
+      - {t: 0.0, send: A0}
+      - {t: 0.5, send: A3}
+      - {t: 1.5, send: A0}
+      - {t: 2.0, send: AFR, check_alignment: true}
+      - {t: 6.0, send: A5, quantity: speed, target: 5}
+      - {t: 8.0, send: A0, quantity: speed, target: 0}
+
+  # ------------------------------------------------------------------ sensor alignment and index search: encoder
+  velocity_encoder/alignment:
+    summary: "Index search and sensor alignment (encoder 8192, index at 0.3 turn): direction and zero angle counted from the index"
+    example: velocity_encoder
+    motor: gimbal
+    series: quick
+    check_alignment_at_setup: true
+    about: >-
+      The index search must stop at the index (0.3 turn from the rotor's start), and the alignment must find the
+      encoder direction and the zero electric angle counted from the index. The motor then runs at 5 rad/s.
+    steps:
+      - [1, 5]
+      - [3, 0]
+
+  velocity_encoder/alignment_index_05:
+    summary: "Index search and sensor alignment (encoder 8192), index at 0.05 turn: zero angle counted from the index"
+    example: velocity_encoder
+    motor: gimbal
+    check_alignment_at_setup: true
+    about: The index is 0.05 turn from the rotor's start; the search must stop there and the zero angle be counted from it.
+    override: {model: {enc_index: 0.05}}
+    steps: [[1, 5]]
+
+  velocity_encoder/alignment_index_95:
+    summary: "Index search and sensor alignment (encoder 8192), index at 0.95 turn, rotor 300 electrical deg further at power-up"
+    example: velocity_encoder
+    motor: gimbal
+    check_alignment_at_setup: true
+    about: >-
+      The index is 0.95 turn from the rotor's start (nearly a whole turn of search) and the rotor starts 300
+      electrical degrees further; the search must stop at the index and the zero angle be counted from it.
+    override: {model: {enc_index: 0.95, th0: 300}}
+    steps: [[1, 5]]
+
+  velocity_encoder/alignment_reversed:
+    summary: "Index search and sensor alignment (encoder 8192), encoder mounted the other way round, index at 0.6 turn"
+    example: velocity_encoder
+    motor: gimbal
+    check_alignment_at_setup: true
+    about: >-
+      The encoder is mounted the other way round (counts down when the motor turns forward) with the index at 0.6
+      turn: the search must stop at the index, the alignment must find the other direction and the zero angle
+      counted from the index. The motor then runs at 5 and -5 rad/s.
+    override: {model: {sensor_rev: 1, enc_index: 0.6}}
+    steps:
+      - [1, 5]
+      - [3, -5]
+
+  encoder_500/alignment:
+    summary: "Index search and sensor alignment (encoder 500 lines): direction and zero angle counted from the index"
+    example: encoder_500
+    motor: gimbal_load
+    check_alignment_at_setup: true
+    about: Coarse encoder (500 lines per turn) with an index at 0.3 turn; the zero angle must be counted from the index, within the friction and the encoder steps.
+    steps: [[1, 5], [4, 0]]
+
+  current_encoder/alignment:
+    summary: "Sensor alignment (encoder 500, no index), rotor 130 electrical deg further at power-up: direction and zero angle"
+    example: current_encoder
+    motor: gimbal_load
+    check_alignment_at_setup: true
+    about: >-
+      Encoder without an index: the zero angle is counted from the power-up position (rotor 130 electrical degrees
+      further than by default); the alignment must find it. The current control example then gives 0.2 A.
+    override: {model: {th0: 150}}
+    steps: [[1, 0.2]]
+
+  current_encoder/alignment_reversed:
+    summary: "Sensor alignment (encoder 500, no index), encoder mounted the other way round: direction and zero angle"
+    example: current_encoder
+    motor: gimbal_load
+    check_alignment_at_setup: true
+    about: The encoder is mounted the other way round (counts down when the motor turns forward); the alignment must find the other direction and the zero angle.
+    override: {model: {sensor_rev: 1}}
+    steps: [[1, 0.2]]
+
+# Cases of the start-up routines sketch (ids <example>/<case>[_<swept value>]). Commands: M (motor commands).
+cases:
+  alignment:
+    summary: "Sensor alignment: direction and zero angle at start-up and again with the Commander FR after a move, then 5 rad/s"
+    check_alignment_at_setup: true
+    about: >-
+      initFOC() in setup() must find the sensor direction and the zero electric angle of the model. The rotor is then
+      moved to another position, and the Commander's FR (initFOC again, direction and zero angle forgotten; with a
+      current sense, its alignment runs again too) must find the same values; the motor then runs at 5 rad/s.
+    steps:
+      - {t: 0.5, send: M3}
+      - {t: 1.5, send: M0}
+      - {t: 2.0, send: MFR, check_alignment: true}
+      - {t: 8.0, send: M5, quantity: speed, target: 5}
+      - {t: 10.0, send: M0, quantity: speed, target: 0}
+  position_magnetic:
+    summary: "Sensor alignment, magnetic sensor zero at another place: direction and zero angle"
+    check_alignment_at_setup: true
+    about: The magnetic sensor's zero is elsewhere on the turn (mag_offset, turns from the rotor's start); the alignment must find the matching zero angle.
+    sweep: {key: mag_offset, values: [0.0, 0.13, 0.27, 0.42, 0.58, 0.71, 0.86, 0.99]}
+    steps: [{t: 0.5, send: M5, quantity: speed, target: 5}]
+  reversed_magnetic:
+    summary: "Sensor alignment, magnetic sensor mounted the other way round: direction and zero angle, then 5 and -5 rad/s"
+    check_alignment_at_setup: true
+    about: The magnetic sensor is mounted the other way round (its angle falls when the motor turns forward); the alignment must find the other direction and the matching zero angle.
+    override: {model: {sensor_rev: 1}}
+    sweep: {key: mag_offset, values: [0.05, 0.35, 0.65, 0.95]}
+    steps:
+      - {t: 0.5, send: M5, quantity: speed, target: 5}
+      - {t: 2.5, send: M-5, quantity: speed, target: -5}
+  index_encoder:
+    summary: "Index search and sensor alignment, encoder index at another place: zero angle counted from the index"
+    check_alignment_at_setup: true
+    about: The encoder index is elsewhere on the turn (enc_index, turns from the rotor's start); the index search must stop at it and the zero angle be counted from it.
+    sweep: {key: enc_index, values: [0.02, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 0.98]}
+    steps: [{t: 0.5, send: M5, quantity: speed, target: 5}]
+  reversed_encoder:
+    summary: "Index search and sensor alignment, encoder mounted the other way round: direction and zero angle, then 5 and -5 rad/s"
+    check_alignment_at_setup: true
+    about: The encoder is mounted the other way round (counts down when the motor turns forward); the alignment must find the other direction and the zero angle counted from the index.
+    override: {model: {sensor_rev: 1}}
+    sweep: {key: enc_index, values: [0.1, 0.5, 0.9]}
+    steps:
+      - {t: 0.5, send: M5, quantity: speed, target: 5}
+      - {t: 2.5, send: M-5, quantity: speed, target: -5}
+  start_angle:
+    summary: "Sensor alignment, rotor at another electrical angle at power-up: direction and zero angle"
+    check_alignment_at_setup: true
+    about: The rotor starts at another electrical angle (th0, deg); the alignment must find the same model values (an encoder counts from the power-up position or from its index).
+    sweep: {key: th0, values: [0, 50, 100, 160, 220, 280, 340]}
+    measure: false
+    steps: [{t: 0.5, send: M0}]
+  motor_r:
+    summary: "Sensor alignment, phase resistance other than the motor's own: direction and zero angle"
+    check_alignment_at_setup: true
+    about: The phase resistance is scaled (less or more alignment current for the same voltage); the alignment must still find the model values.
+    sweep: {key: R, scale: true, values: [0.5, 2]}
+    measure: false
+    steps: [{t: 0.5, send: M0}]
+  motor_l:
+    summary: "Sensor alignment, phase inductance other than the motor's own: direction and zero angle"
+    check_alignment_at_setup: true
+    about: The phase inductance is scaled; the alignment must still find the model values.
+    sweep: {key: L, scale: true, values: [0.5, 4]}
+    measure: false
+    steps: [{t: 0.5, send: M0}]
+  motor_kv:
+    summary: "Sensor alignment, kv other than the motor's own: direction and zero angle"
+    check_alignment_at_setup: true
+    about: The kv rating is scaled (more or less torque per amp, more or less back-EMF while the field turns); the alignment must still find the model values.
+    sweep: {key: kv, scale: true, values: [0.7, 2]}
+    measure: false
+    steps: [{t: 0.5, send: M0}]
+  motor_j:
+    summary: "Sensor alignment, rotor inertia other than the motor's own: direction and zero angle"
+    check_alignment_at_setup: true
+    about: The rotor inertia is scaled (a load on the shaft, or a lighter rotor); the alignment must still find the model values.
+    sweep: {key: J, scale: true, values: [0.2, 5]}
+    measure: false
+    steps: [{t: 0.5, send: M0}]
+  cs_normal:
+    summary: "Current sense alignment, amplifiers wired as in the sketch: true current 0.3 A with the rotor held, then 5 rad/s"
+    about: >-
+      The current sense alignment of initFOC() must leave the phases as they are. In torque mode with the rotor
+      held (braking load) the true current must be the commanded 0.3 A; then the motor runs at 5 rad/s.
+    steps: &cs_steps
+      - {t: 0.0, sim: load=1}
+      - {t: 0.0, send: MC0}
+      - {t: 0.5, send: M0.3, quantity: iq, target: 0.3}
+      - {t: 1.5, send: M0}
+      - {t: 1.5, sim: load=0}
+      - {t: 1.55, send: MC1}
+      - {t: 1.6, send: M5, quantity: speed, target: 5}
+  cs_a_inverted:
+    summary: "Current sense alignment, phase A amplifier wired the other way round: true current 0.3 A with the rotor held, then 5 rad/s"
+    about: The amplifier inputs of phase A are the other way round; the current sense alignment must invert its gain, so that the true current is the commanded one.
+    override: {model: {cs_inv_a: 1}}
+    steps: *cs_steps
+  cs_b_inverted:
+    summary: "Current sense alignment, phase B amplifier wired the other way round: true current 0.3 A with the rotor held, then 5 rad/s"
+    about: The amplifier inputs of phase B are the other way round; the current sense alignment must invert its gain, so that the true current is the commanded one.
+    override: {model: {cs_inv_b: 1}}
+    steps: *cs_steps
+  cs_both_inverted:
+    summary: "Current sense alignment, phases A and B amplifiers wired the other way round: true current 0.3 A, then 5 rad/s"
+    about: Both measured phases have their amplifier inputs the other way round; the current sense alignment must invert both gains.
+    override: {model: {cs_inv_a: 1, cs_inv_b: 1}}
+    steps: *cs_steps
+  cs_realign_fr:
+    summary: "Current sense alignment run again by the Commander FR (phase A amplifier inverted): true current 0.3 A after it"
+    about: >-
+      Phase A's amplifier is the other way round; initFOC() in setup() inverts its gain. The Commander's FR runs the
+      current sense alignment again on the corrected gains: it must leave them right (true current = commanded).
+    override: {model: {cs_inv_a: 1}}
+    steps:
+      - {t: 0.5, send: MFR, check_alignment: true}
+      - {t: 7.0, sim: load=1}
+      - {t: 7.0, send: MC0}
+      - {t: 7.05, send: M0.3, quantity: iq, target: 0.3}
+
+runs:
+  - {examples: [startup_gimbal_magnetic], motor: gimbal, series: {alignment: quick},
+     cases: [alignment, position_magnetic, reversed_magnetic, start_angle, motor_r, motor_l, motor_kv, motor_j]}
+  - {examples: [startup_gimbal_encoder], motor: gimbal, series: {alignment: quick}, cases: [alignment, index_encoder, reversed_encoder, start_angle]}
+  - {examples: [startup_gimbal_hall], motor: gimbal, series: {alignment: quick}, cases: [alignment, start_angle]}
+  - {examples: [startup_gimbal_magnetic_cs], motor: gimbal, cases: [cs_normal, cs_a_inverted, cs_b_inverted, cs_both_inverted, cs_realign_fr]}
+  - {examples: [startup_hub_magnetic], motor: hub, override: &hub {monitors: {i_max: 9.0, i_t: 0.002, i_max_setup: 18.0}},
+     cases: [alignment, position_magnetic, reversed_magnetic, start_angle, motor_r, motor_l, motor_kv, motor_j]}
+  - {examples: [startup_hub_encoder], motor: hub, override: *hub, cases: [alignment, index_encoder, reversed_encoder, start_angle]}
+  - {examples: [startup_hub_hall], motor: hub, override: *hub, series: {cs_b_inverted: quick},
+     cases: [alignment, start_angle, cs_normal, cs_a_inverted, cs_b_inverted, cs_both_inverted, cs_realign_fr]}
+  - {examples: [startup_drone_magnetic], motor: drone, override: &drone {pwm: 50000, monitors: {i_max: 10.0, i_t: 0.002, i_max_setup: 10.0}},
+     cases: [alignment, position_magnetic, reversed_magnetic, start_angle, motor_r, motor_l, motor_kv, motor_j,
+             cs_normal, cs_a_inverted, cs_b_inverted, cs_both_inverted, cs_realign_fr]}
+  - {examples: [startup_drone_encoder], motor: drone, override: *drone, cases: [alignment, index_encoder, reversed_encoder, start_angle]}
+  - {examples: [startup_drone_hall], motor: drone, override: *drone, cases: [alignment, start_angle]}

@@ -27,3 +27,18 @@ mutants:
     file: src/current_sense/InlineCurrentSense.cpp
     old: "current.a = (!_isset(pinA)) ? 0 : (_readADCVoltageInline(pinA, params) - offset_ia)*gain_a;// amps"
     new: "current.a = (!_isset(pinA)) ? 0 : 1.2f*(_readADCVoltageInline(pinA, params) - offset_ia)*gain_a;// amps"
+  - name: align_zero_offset
+    about: zero electric angle found by the sensor alignment 0.3 rad off (the motor still runs, with less torque)
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "    zero_electric_angle = electricalAngle();"
+    new: "    zero_electric_angle = electricalAngle() + 0.3f;"
+  - name: encoder_index_ignored
+    about: the encoder index is found but the count is not reset on it (zero angle not counted from the index)
+    file: src/sensors/Encoder.cpp
+    old: "      pulse_counter = round((double)pulse_counter/(double)cpr)*cpr;"
+    new: "      pulse_counter = pulse_counter;"
+  - name: cs_phase_b_inversion_ignored
+    about: the current sense alignment finds an inverted phase B but does not invert its gain
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "            gain_b *= -1;"
+    new: "            gain_b *= 1;"

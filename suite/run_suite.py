@@ -37,7 +37,8 @@ DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "dev.json")
 DEFAULT_DRIVERS = "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a4aee13b5c"
 
 # measures where lower is better (compared with the reference as value <= ref * (1 + rel) + abs)
-LOWER_IS_BETTER = ("abs_mean_error", "ripple_pp", "ripple_rms", "iq_rms", "overshoot_pct", "settling_time")
+LOWER_IS_BETTER = ("abs_mean_error", "ripple_pp", "ripple_rms", "iq_rms", "overshoot_pct", "settling_time",
+                   "zero_error")
 
 
 def load_yaml(name):
@@ -72,6 +73,7 @@ def expand(examples, motors, spec):
                    else float(init.get("target", 0)), "label": "start"}]
         commands = []
         expects = []
+        aligns = []
         last_v = float(init.get("target", 0)) if init.get("target", 0) != "free" else 0.0
         for st in steps:
             if isinstance(st, list):
@@ -100,6 +102,8 @@ def expand(examples, motors, spec):
                         expects.append((len(commands) - 1, st["send"], st["expect"]))
                     if "expect_range" in st:  # the last number of the reply must be within [low, high]
                         expects.append((len(commands) - 1, st["send"], tuple(float(x) for x in st["expect_range"])))
+                    if st.get("check_alignment"):  # the sensor alignment printed in the reply vs the model
+                        aligns.append((len(commands) - 1, st["send"]))
                 if "sim" in st:  # a fault or supply change made by the simulator (sim/hal.cpp, applyFault)
                     commands.append((t, "!" + st["sim"]))
                 if "quantity" in st:
@@ -109,6 +113,7 @@ def expand(examples, motors, spec):
                                    "label": st.get("send", "") or st.get("sim", "") or st["quantity"]})
         s["commands"] = commands
         s["expects"] = expects
+        s["aligns"] = aligns
         s["phases"] = phases
         s["tsim"] = max([p["t"] for p in phases] + [t for t, _ in commands]) + s["tail"]
         cfg = {}
@@ -191,10 +196,12 @@ def expand(examples, motors, spec):
         make(sid, sc["example"], sc.get("motor", d["motor"]), sc.get("series", "full"), sc["steps"],
              sc.get("about", ""), sc.get("override"))
         out[-1]["known_bug"] = sc.get("known_bug")
+        if sc.get("check_alignment_at_setup"):  # the alignment printed by initFOC() in setup() vs the model
+            out[-1]["aligns"].insert(0, (None, "setup"))
         out[-1]["compare"] = sc.get("compare")
         out[-1]["summary"] = sc.get("summary") or re.split(r"(?<=\.)\s", (sc.get("about") or sid).strip())[0][:140]
-        out[-1]["src"] = (src_line(["fuzz.yaml"], *sc["src_needles"]) if sc.get("src_needles")
-                          else src_line(["scenarios.yaml", "edge_cases.yaml"], "  %s:" % sid))
+        out[-1]["src"] = (src_line([sc.get("src_file", "fuzz.yaml")], *sc["src_needles"]) if sc.get("src_needles")
+                          else src_line(["scenarios.yaml", "edge_cases.yaml", "calibration.yaml"], "  %s:" % sid))
         out[-1]["variants_all"] = sc.get("variants") == "all"
         if sc.get("measure") is False:  # replies only (expect steps): no motion phase is measured
             out[-1]["phases"] = []
@@ -301,6 +308,36 @@ def analyse(s, run_dir):
             ok = re.search(pat, reply.strip()) is not None
             health.append({"name": "reply to %s" % cmd, "ok": ok, "detail": "%s %r (expected /%s/)" % (
                 "got" if ok else "unexpected reply", reply.strip()[:120], pat)})
+    align_out = {}
+    if s.get("aligns"):
+        marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: ).*\n", serial))
+        for k, cmd in s["aligns"]:
+            if k is None:
+                text = setup_out
+            elif k < len(marks):
+                text = serial[marks[k].end():marks[k + 1].start() if k + 1 < len(marks) else len(serial)]
+            else:
+                health.append({"name": "alignment %s" % cmd, "ok": False, "detail": "command not reached"})
+                continue
+            truth = alignment_truth(s["cfg"])
+            d = re.findall(r"sensor dir: (CCW|CW)", text)
+            z = re.findall(r"Zero elec\. angle: (-?[0-9.]+)", text)
+            ok = bool(d) and d[-1] == truth["direction"]
+            health.append({"name": "alignment %s direction" % cmd, "ok": ok, "detail": "found %s, model %s (%s)" % (
+                d[-1] if d else "nothing", truth["direction"], truth["about"])})
+            if not z:
+                health.append({"name": "alignment %s zero angle" % cmd, "ok": False, "detail": "no zero angle printed"})
+                continue
+            # error from the model value, or from the range of right values (encoder index: see alignment_truth)
+            err = math.remainder(float(z[-1]) - truth["zero"], 2 * math.pi)
+            w = truth.get("width", 0.0)
+            err = 0.0 if -w <= err <= 0 else err + w if err < 0 else err
+            align_out["align %s zero" % cmd] = {
+                "quantity": "angle_el", "t0": None, "t1": None, "target": truth["zero"], "steady_from": None,
+                "sensor": truth["sensor"], "values": {"zero_error": abs(err)},
+                "detail": "found %s rad, model %s rad (%s)" % (
+                    z[-1], "%.4f" % truth["zero"] if not truth.get("width") else "%.4f to %.4f" % (
+                        (truth["zero"] - truth["width"]) % (2 * math.pi), truth["zero"]), truth["about"])}
     tr = read_trace(os.path.join(run_dir, "trace.csv"), info["t_setup"])
     t = tr["t"]
     series = {"speed": tr["w"], "iq": tr["iq"], "angle": tr["angle"]}
@@ -342,7 +379,67 @@ def analyse(s, run_dir):
         prev_mean = m["mean"]
         out[key] = {"quantity": q, "t0": p["t"], "t1": t1, "target": p["target"], "steady_from": m["steady_from"],
                     "values": res}
+    out.update(align_out)
     return {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
+
+
+def calibration_scenarios(calib, motors):
+    """The generated scenarios of tests/calibration.yaml: every run x example x case; a case with a sweep gives one
+    scenario per value (a model value, or a factor of the motor's own value with scale: true)."""
+    out = {}
+    for run in calib.get("runs") or []:
+        for ex in run["examples"]:
+            for name in run["cases"]:
+                case = dict(calib["cases"][name])
+                sweep = case.pop("sweep", None)
+                points = [(None, None)] if not sweep else [(sweep["key"], v) for v in sweep["values"]]
+                for key, val in points:
+                    sc = dict(case, example=ex, motor=run["motor"], src_file="calibration.yaml",
+                              src_needles=["  %s:" % name])
+                    sc["series"] = (run.get("series") or {}).get(name, case.get("series", "full"))
+                    over = merge(run.get("override") or {}, case.get("override") or {})
+                    sid = "%s/%s" % (ex, name)
+                    if key is not None:
+                        v = motors[run["motor"]]["model"][key] * val if sweep.get("scale") else val
+                        over = merge(over, {"model": {key: v}})
+                        # e.g. position_mag_offset0p37, motor_values_xR2 (R x 2)
+                        tag = ("x" if sweep.get("scale") else "") + key
+                        sid += "_%s%s" % (tag, ("%g" % val).replace(".", "p").replace("-", "m"))
+                        sc["summary"] = "%s (%s %s %g)" % (case.get("summary", name), key, "x" if sweep.get("scale") else "=", val)
+                    sc["override"] = over
+                    out[sid] = sc
+    return out
+
+
+def alignment_truth(cfg):
+    """The sensor direction and zero electric angle a correct alignment finds on the simulated motor (model frame:
+    the library's electrical angle 0 is the rotor's d axis on phase A, model angle th). The library's angle is
+    dir * pp * sensor_angle - zero, so zero = dir * pp * sensor_angle - th, the same at any rotor position.
+      magnetic: sensor angle = sign * mechanical angle + mag_offset turns: zero = sign * pp * 2 pi * mag_offset
+      encoder: counts from the power-up rotor angle th0 (electrical), or from the index (enc_index turn after it)
+                once the index search found it: zero = -(th0 + pp * 2 pi * enc_index); the library reads the
+                simulated encoder's A/B order as Direction CCW (CW when mounted the other way round, sensor_rev).
+                The index is high during one line (4 counts) and the library resets its count at each rising edge,
+                met from either side: the count then starts 3 counts further, so the right zero is anywhere in
+                [zero - pp * 2 pi * 3 / cpr, zero] ("width")
+      hall: the hall edges of the model put the sector centres on the true angle with zero 2 pi / 3 (Direction CCW);
+            the alignment finds it within half a sector (+-30 electrical deg)"""
+    pp = cfg.get("pp", 11)
+    rev = cfg.get("sensor_rev", 0) != 0
+    if "pin_hall_a" in cfg:
+        return {"sensor": "hall", "direction": "CCW", "zero": 2 * math.pi / 3, "about": "hall sensors"}
+    if cfg.get("ppr", 0) > 0:
+        th0 = cfg.get("th0", 20) * math.pi / 180
+        idx = "pin_enc_i" in cfg
+        at = int(cfg.get("enc_index", 0.3) * 4 * cfg["ppr"]) / (4 * cfg["ppr"]) if idx else 0.0
+        return {"sensor": "encoder", "direction": "CW" if rev else "CCW",
+                "zero": (-(th0 + pp * 2 * math.pi * at)) % (2 * math.pi),
+                "width": pp * 2 * math.pi * 3 / (4 * cfg["ppr"]) if idx else 0.0,
+                "about": "encoder%s, %s" % (" reversed" if rev else "", "index at %.3g turn" % at if idx else "no index")}
+    off = cfg.get("mag_offset", 0.1)
+    return {"sensor": "magnetic", "direction": "CCW" if rev else "CW",
+            "zero": ((-1 if rev else 1) * pp * 2 * math.pi * off) % (2 * math.pi),
+            "about": "magnetic sensor%s, zero at %g turn" % (" reversed" if rev else "", off)}
 
 
 def unit_key(measure, quantity):
@@ -362,6 +459,10 @@ def judge(s, a, ref):
             if name in v:
                 checks.append({"name": "%s %s" % (key, name), "kind": "limit", "value": v[name], "limit": lim[name],
                                "ok": v[name] <= lim[name]})
+        if "zero_error" in v:  # alignment: within the sensor's resolution (hall: half a sector)
+            name = "zero_error_hall" if ph.get("sensor") == "hall" else "zero_error"
+            checks.append({"name": "%s zero_error" % key, "kind": "limit", "value": v["zero_error"],
+                           "limit": lim[name], "ok": v["zero_error"] <= lim[name], "detail": ph.get("detail")})
         if "delta_error" in v:
             checks.append({"name": "%s delta_error" % key, "kind": "limit", "value": v["delta_error"],
                            "limit": lim["delta_error"], "ok": abs(v["delta_error"]) <= lim["delta_error"]})
@@ -515,6 +616,10 @@ def main():
     spec = load_yaml("scenarios.yaml")
     edge = load_yaml("edge_cases.yaml")  # reported edge-case bugs, same format (known_bug marks them)
     spec["scenarios"] = dict(spec.get("scenarios") or {}, **(edge.get("scenarios") or {}))
+    calib = load_yaml("calibration.yaml")  # start-up routines: one test per routine, on several motors and values
+    examples.update(calib.get("examples") or {})
+    spec["scenarios"].update(calib.get("scenarios") or {})
+    spec["scenarios"].update(calibration_scenarios(calib, motors))
     spec["scenarios"].update(fuzz.scenarios(load_yaml("fuzz.yaml")))  # random campaign, full series
     variants = load_yaml("variants.yaml")["variants"]
     scen = [s for s in apply_variants(expand(examples, motors, spec), variants)

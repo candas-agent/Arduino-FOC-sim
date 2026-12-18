@@ -33,9 +33,12 @@ defaults:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
     settling_time: 1.5    # [s]
     delta_error: 0.15     # angle move vs the commanded move [rad] (~1.5 hall steps)
+    zero_error: 0.15      # zero electric angle found by the alignment vs the model [electrical rad] (~9 deg): the dry
+                          # friction stops the rotor a few degrees short of the field (gimbal_load: ~6 deg)
+    zero_error_hall: 0.6  # same with hall sensors: half a sector (30 deg) + 4 deg
   reference:
     rel: 0.10
-    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, settling_time: 0.02}
+    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, settling_time: 0.02, zero_error: 0.01}
 
 profiles:
   speed:

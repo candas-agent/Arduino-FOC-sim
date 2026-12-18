@@ -1,6 +1,6 @@
 {
  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
- "created": "2026-12-18 16:16 UTC",
+ "created": "2026-12-18 17:16 UTC",
  "library": {
   "drivers": {
    "label": "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a4aee13b5c",
@@ -510,6 +510,44 @@
   },
   "characterise_hub/values": {
    "_status": "known bug"
+  },
+  "current_encoder/alignment": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.07519142918809196
+   },
+   "p0 start iq": {
+    "abs_mean_error": 1.18e-321,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.0015692802160702235,
+    "overshoot_pct": 0.13049999999999173,
+    "ripple_pp": 0.030245999999999995,
+    "ripple_rms": 0.003363930497313592,
+    "settling_time": 0.019000000000000128
+   }
+  },
+  "current_encoder/alignment_reversed": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.06411945678072062
+   },
+   "p0 start iq": {
+    "abs_mean_error": 1.18e-321,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.001432579338284945,
+    "overshoot_pct": 0.2244999999999886,
+    "ripple_pp": 0.030431999999999987,
+    "ripple_rms": 0.003357634384449953,
+    "settling_time": 0.019000000000000128
+   }
   },
   "current_encoder/gimbal_load/small": {
    "_status": "pass",
@@ -1632,6 +1670,35 @@
     "settling_time": 0.7506450000000005
    }
   },
+  "encoder_500/alignment": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.08549130705838537
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0003549999999998832
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0006098027613417045,
+    "iq_rms": 0.02838557307504546,
+    "overshoot_pct": 86.1468,
+    "ripple_pp": 1.01769,
+    "ripple_rms": 0.18195007600189278,
+    "settling_time": 1.4793550000000009
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.027541366074908254,
+    "iq_rms": 0.049480913715617365,
+    "overshoot_pct": 73.839,
+    "ripple_pp": 0.56776,
+    "ripple_rms": 0.09105463027240503,
+    "settling_time": 0.846355
+   }
+  },
   "encoder_500/gimbal_load/fast": {
    "_status": "pass",
    "p0 start speed": {
@@ -1734,6 +1801,37 @@
     "settling_time": 1.1973550000000008
    }
   },
+  "full_control_hall/alignment": {
+   "_status": "pass",
+   "align AFR zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "p0 start speed": {
+    "iq_rms": 0.1197279726146885,
+    "mean": 0.475900992491,
+    "ripple_pp": 8.08986,
+    "ripple_rms": 1.3313423686740324,
+    "settling_time": 0.0
+   },
+   "p1 A5 speed": {
+    "abs_mean_error": 0.01269531329923268,
+    "iq_rms": 0.00920386934928765,
+    "ripple_pp": 0.6566899999999993,
+    "ripple_rms": 0.10330105784494147,
+    "settling_time": 0.43600000000000083
+   },
+   "p2 A0 speed": {
+    "abs_mean_error": 0.006772578833455613,
+    "iq_rms": 0.010208493954093557,
+    "overshoot_pct": 3.0078,
+    "ripple_pp": 0.438507,
+    "ripple_rms": 0.031920332742080705,
+    "settling_time": 0.13700000000000045
+   }
+  },
   "full_control_hall/commander": {
    "_status": "pass"
   },
@@ -1791,6 +1889,68 @@
     "ripple_pp": 1.0254000000000012,
     "ripple_rms": 0.27590728524736297,
     "settling_time": 0.6679999999999993
+   }
+  },
+  "full_control_magnetic/alignment": {
+   "_status": "pass",
+   "align AFR zero": {
+    "zero_error": 0.01168146928204139
+   },
+   "align setup zero": {
+    "zero_error": 0.01168146928204139
+   },
+   "p0 start speed": {
+    "iq_rms": 0.03572483308647582,
+    "mean": 0.4759933807092333,
+    "ripple_pp": 25.879550000000002,
+    "ripple_rms": 1.4379576256306996,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 A5 speed": {
+    "abs_mean_error": 0.0003191114701133202,
+    "iq_rms": 0.0015634234753467747,
+    "ripple_pp": 0.9070400000000003,
+    "ripple_rms": 0.047034741014161136,
+    "settling_time": 0.14398399999999967
+   },
+   "p2 A0 speed": {
+    "abs_mean_error": 0.000182001796821009,
+    "iq_rms": 3.658769548281981e-05,
+    "overshoot_pct": 86.363,
+    "ripple_pp": 0.208275,
+    "ripple_rms": 0.005660550259402592,
+    "settling_time": 0.05398399999999981
+   }
+  },
+  "full_control_magnetic/alignment_reversed": {
+   "_status": "pass",
+   "align AFR zero": {
+    "zero_error": 0.016725877128158206
+   },
+   "align setup zero": {
+    "zero_error": 0.016725877128158206
+   },
+   "p0 start speed": {
+    "iq_rms": 0.016495075893801975,
+    "mean": 3.647800000001093e-07,
+    "ripple_pp": 1.873302,
+    "ripple_rms": 0.3813639100815375,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 A5 speed": {
+    "abs_mean_error": 0.0018481992541286019,
+    "iq_rms": 0.002117118274745579,
+    "ripple_pp": 1.0342099999999999,
+    "ripple_rms": 0.05950156507083029,
+    "settling_time": 0.1239840000000001
+   },
+   "p2 A-5 speed": {
+    "abs_mean_error": 0.00248765532544315,
+    "iq_rms": 0.002483428291277086,
+    "overshoot_pct": 99.942,
+    "ripple_pp": 1.0410300000000001,
+    "ripple_rms": 0.06979075344005331,
+    "settling_time": 0.14898400000000045
    }
   },
   "full_control_magnetic/long_run": {
@@ -3816,6 +3976,2766 @@
     "settling_time": 0.000996000000000663
    }
   },
+  "startup_drone_encoder/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.0009777142826772334
+   },
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.44879495834412503,
+    "iq_rms": 0.22923962840275683,
+    "ripple_pp": 33.5772,
+    "ripple_rms": 1.7027933438359522,
+    "settling_time": 0.0003390000000003113
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.005343102595796623,
+    "iq_rms": 0.006539650196401894,
+    "overshoot_pct": 26.840600000000002,
+    "ripple_pp": 0.7360499999999996,
+    "ripple_rms": 0.0966049571860588,
+    "settling_time": 0.3823479999999986
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0007984732002851035,
+    "iq_rms": 0.001310338948512624,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.271531,
+    "ripple_rms": 0.012383614478680015,
+    "settling_time": 0.09734799999999844
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p02": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.002876619019163057
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.000418999999999059
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.012414715447154556,
+    "iq_rms": 0.006669395412906878,
+    "overshoot_pct": 25.96259999999999,
+    "ripple_pp": 0.8171800000000005,
+    "ripple_rms": 0.14797448146595332,
+    "settling_time": 0.39341899999999974
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p15": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.01435336355394412,
+    "iq_rms": 0.006651941091672943,
+    "overshoot_pct": 25.7,
+    "ripple_pp": 0.8087,
+    "ripple_rms": 0.1495127041452839,
+    "settling_time": 0.3979890000000008
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p3": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0003390000000003113
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.007081894548704781,
+    "iq_rms": 0.007020116592856042,
+    "overshoot_pct": 27.548399999999994,
+    "ripple_pp": 0.7262500000000003,
+    "ripple_rms": 0.10695418823514964,
+    "settling_time": 0.38133900000000054
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p45": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0004989999999995831
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.04198043278084729,
+    "iq_rms": 0.00679873519179846,
+    "overshoot_pct": 24.519800000000007,
+    "ripple_pp": 0.8815799999999996,
+    "ripple_rms": 0.15326548413868576,
+    "settling_time": 0.4144989999999993
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p6": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0024493836235230104
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00037899999999879697
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.006440385304659735,
+    "iq_rms": 0.00728264419750277,
+    "overshoot_pct": 27.6924,
+    "ripple_pp": 0.7317499999999999,
+    "ripple_rms": 0.10390543947738126,
+    "settling_time": 0.38437899999999914
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p75": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0007690000000000197
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.034386900369003826,
+    "iq_rms": 0.006600226652241035,
+    "overshoot_pct": 23.454599999999992,
+    "ripple_pp": 0.8878499999999994,
+    "ripple_rms": 0.15568780792923145,
+    "settling_time": 0.4167690000000004
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p9": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005390000000016215
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.03309945054945018,
+    "iq_rms": 0.006666923536386664,
+    "overshoot_pct": 25.037000000000003,
+    "ripple_pp": 0.8624299999999998,
+    "ripple_rms": 0.15307140442615272,
+    "settling_time": 0.4085390000000011
+   }
+  },
+  "startup_drone_encoder/index_encoder_enc_index0p98": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0006690000000002527
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0031748614834672395,
+    "iq_rms": 0.006879857019495195,
+    "overshoot_pct": 27.0166,
+    "ripple_pp": 0.7237099999999996,
+    "ripple_rms": 0.11096200063671585,
+    "settling_time": 0.3816689999999987
+   }
+  },
+  "startup_drone_encoder/reversed_encoder_enc_index0p1": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0030364716934698777
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005050000000004218
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.02441741629816807,
+    "iq_rms": 0.006124014243651647,
+    "overshoot_pct": 23.503799999999995,
+    "ripple_pp": 0.88056,
+    "ripple_rms": 0.12781746025389715,
+    "settling_time": 0.41750500000000024
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.05367053672316313,
+    "iq_rms": 0.006949576155228017,
+    "overshoot_pct": 16.1057,
+    "ripple_pp": 0.9077600000000006,
+    "ripple_rms": 0.15010278466445767,
+    "settling_time": 0.43850499999999926
+   }
+  },
+  "startup_drone_encoder/reversed_encoder_enc_index0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 4.900000000063187e-05
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0019210464396284266,
+    "iq_rms": 0.006942522182352931,
+    "overshoot_pct": 27.859200000000005,
+    "ripple_pp": 0.7174800000000001,
+    "ripple_rms": 0.08573822824444353,
+    "settling_time": 0.3850490000000004
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.006483427561837729,
+    "iq_rms": 0.0065883545567648185,
+    "overshoot_pct": 21.1602,
+    "ripple_pp": 0.8258200000000002,
+    "ripple_rms": 0.18533492884274944,
+    "settling_time": 0.6510490000000004
+   }
+  },
+  "startup_drone_encoder/reversed_encoder_enc_index0p9": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005390000000016215
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.026267581658292016,
+    "iq_rms": 0.006205586284209879,
+    "overshoot_pct": 25.037000000000003,
+    "ripple_pp": 0.8624299999999998,
+    "ripple_rms": 0.12775497249856427,
+    "settling_time": 0.4085390000000011
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.0303306728110595,
+    "iq_rms": 0.006621825954504507,
+    "overshoot_pct": 16.704100000000004,
+    "ripple_pp": 0.8706500000000004,
+    "ripple_rms": 0.1565899168908955,
+    "settling_time": 0.41553900000000077
+   }
+  },
+  "startup_drone_encoder/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0019813378433889695
+   }
+  },
+  "startup_drone_encoder/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.006652085849059214
+   }
+  },
+  "startup_drone_encoder/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004438667074739833
+   }
+  },
+  "startup_drone_encoder/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0016362182713363094
+   }
+  },
+  "startup_drone_encoder/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   }
+  },
+  "startup_drone_encoder/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0010471882422539436
+   }
+  },
+  "startup_drone_encoder/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   }
+  },
+  "startup_drone_hall/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.4488017078513025,
+    "iq_rms": 0.19951269091662727,
+    "ripple_pp": 27.7367,
+    "ripple_rms": 1.6324211358920875,
+    "settling_time": 0.0
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.003746647144948767,
+    "iq_rms": 0.01233089461210449,
+    "overshoot_pct": 51.14620000000001,
+    "ripple_pp": 0.9165999999999999,
+    "ripple_rms": 0.19152106456947302,
+    "settling_time": 0.6340070000000004
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0033502854995331468,
+    "iq_rms": 0.0010079179044244903,
+    "overshoot_pct": 51.5808,
+    "ripple_pp": 0.292906,
+    "ripple_rms": 0.025685360846055737,
+    "settling_time": 0.4290069999999986
+   }
+  },
+  "startup_drone_hall/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_hall/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_hall/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_hall/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_hall/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_hall/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_hall/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_drone_magnetic/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.0017702849742899929
+   },
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.44880261611125,
+    "iq_rms": 0.2305493081872858,
+    "ripple_pp": 33.702600000000004,
+    "ripple_rms": 1.7066050886597681,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.01763769950124683,
+    "iq_rms": 0.006276200491727757,
+    "overshoot_pct": 26.33940000000001,
+    "ripple_pp": 0.8149300000000004,
+    "ripple_rms": 0.11953974497550993,
+    "settling_time": 0.3969819999999995
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0007786044245889921,
+    "iq_rms": 0.0021013156043778805,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.263753,
+    "ripple_rms": 0.01205643694459436,
+    "settling_time": 0.10198200000000135
+   }
+  },
+  "startup_drone_magnetic/cs_a_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.617838570438984e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.01880404816773018,
+    "ripple_pp": 0.57045,
+    "ripple_rms": 0.08643336152135166,
+    "settling_time": 0.0039890000000006864
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.005486860465116372,
+    "iq_rms": 0.007119653511154411,
+    "ripple_pp": 0.7318500000000006,
+    "ripple_rms": 0.10929618929062805,
+    "settling_time": 0.38299000000000083
+   }
+  },
+  "startup_drone_magnetic/cs_b_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.617838570438984e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.01880404816773018,
+    "ripple_pp": 0.57045,
+    "ripple_rms": 0.08643336152135166,
+    "settling_time": 0.0039890000000006864
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.005486860465116372,
+    "iq_rms": 0.007119653511154411,
+    "ripple_pp": 0.7318500000000006,
+    "ripple_rms": 0.10929618929062805,
+    "settling_time": 0.38299000000000083
+   }
+  },
+  "startup_drone_magnetic/cs_both_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.617838570438984e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.01880404816773018,
+    "ripple_pp": 0.57045,
+    "ripple_rms": 0.08643336152135166,
+    "settling_time": 0.0039890000000006864
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.005486860465116372,
+    "iq_rms": 0.007119653511154411,
+    "ripple_pp": 0.7318500000000006,
+    "ripple_rms": 0.10929618929062805,
+    "settling_time": 0.38299000000000083
+   }
+  },
+  "startup_drone_magnetic/cs_normal": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.617838570438984e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.01880404816773018,
+    "ripple_pp": 0.57045,
+    "ripple_rms": 0.08643336152135166,
+    "settling_time": 0.0039890000000006864
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.005486860465116372,
+    "iq_rms": 0.007119653511154411,
+    "ripple_pp": 0.7318500000000006,
+    "ripple_rms": 0.10929618929062805,
+    "settling_time": 0.38299000000000083
+   }
+  },
+  "startup_drone_magnetic/cs_realign_fr": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.0017702849742899929
+   },
+   "p0 start speed": {
+    "abs_mean_error": 1.3777361702120425e-06,
+    "iq_rms": 0.24699860739802854,
+    "ripple_pp": 34.5484,
+    "ripple_rms": 1.4855873464825047,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.0014888744993324377,
+    "ripple_pp": 0.024924,
+    "ripple_rms": 0.001453702565337401,
+    "settling_time": 0.0029810000000010106
+   }
+  },
+  "startup_drone_magnetic/motor_j_xJ0p2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.008229715025710682
+   }
+  },
+  "startup_drone_magnetic/motor_j_xJ5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/motor_kv_xkv0p7": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/motor_kv_xkv2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/motor_l_xL0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/motor_l_xL4": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/motor_r_xR0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/motor_r_xR2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.008229715025710682
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.00362123157299785,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.005510026857654893,
+    "iq_rms": 0.007054456741127228,
+    "overshoot_pct": 27.135200000000008,
+    "ripple_pp": 0.7365300000000001,
+    "ripple_rms": 0.10804343421302191,
+    "settling_time": 0.3839900000000007
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p13": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0023013704665757473
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.003627781787027594,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0070449955237243955,
+    "iq_rms": 0.007131682647996348,
+    "overshoot_pct": 27.206799999999998,
+    "ripple_pp": 0.7422500000000003,
+    "ripple_rms": 0.111344740388167,
+    "settling_time": 0.3839900000000007
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p27": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.002034923389832244
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0036277198451863265,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.005659158460161073,
+    "iq_rms": 0.007162405390409279,
+    "overshoot_pct": 27.365399999999994,
+    "ripple_pp": 0.7334699999999996,
+    "ripple_rms": 0.10664283313684496,
+    "settling_time": 0.3839900000000007
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p42": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003805811251190505
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0036286330918910443,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.007681486123544801,
+    "iq_rms": 0.007088276230597463,
+    "overshoot_pct": 27.30560000000001,
+    "ripple_pp": 0.7347400000000004,
+    "ripple_rms": 0.11163146076339428,
+    "settling_time": 0.3839900000000007
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p58": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003008881569226962
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.003627774096953145,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0067515935541635486,
+    "iq_rms": 0.007083226237785295,
+    "overshoot_pct": 27.253399999999996,
+    "ripple_pp": 0.7457399999999996,
+    "ripple_rms": 0.10789177311945877,
+    "settling_time": 0.3839900000000007
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p71": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.005310252035803487
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.003627695877079508,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.004445156389633276,
+    "iq_rms": 0.006972850288245195,
+    "overshoot_pct": 26.905599999999996,
+    "ripple_pp": 0.7196799999999994,
+    "ripple_rms": 0.10762028884793844,
+    "settling_time": 0.38199000000000005
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p86": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.00433629385640899
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0036286330918910443,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0061523276633845825,
+    "iq_rms": 0.007108743118022241,
+    "overshoot_pct": 27.320600000000006,
+    "ripple_pp": 0.7341800000000003,
+    "ripple_rms": 0.10891290369702375,
+    "settling_time": 0.3839900000000007
+   }
+  },
+  "startup_drone_magnetic/position_magnetic_mag_offset0p99": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.006637664322985515
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0036286330918910443,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0049357066189621435,
+    "iq_rms": 0.007158019236043005,
+    "overshoot_pct": 27.410400000000003,
+    "ripple_pp": 0.7322199999999999,
+    "ripple_rms": 0.10522854602002334,
+    "settling_time": 0.3829900000000013
+   }
+  },
+  "startup_drone_magnetic/reversed_magnetic_mag_offset0p05": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.005929550333268807
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0036277198451863265,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.003130741656365288,
+    "iq_rms": 0.00669868544132846,
+    "overshoot_pct": 27.352399999999992,
+    "ripple_pp": 0.7255199999999995,
+    "ripple_rms": 0.08721845844496848,
+    "settling_time": 0.3829900000000013
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.04157992523364484,
+    "iq_rms": 0.008096128701398305,
+    "overshoot_pct": 20.0826,
+    "ripple_pp": 0.92408,
+    "ripple_rms": 0.16573779205573008,
+    "settling_time": 0.4309900000000013
+   }
+  },
+  "startup_drone_magnetic/reversed_magnetic_mag_offset0p35": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0042480810512257605
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.003627774096953145,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.003618880643166733,
+    "iq_rms": 0.006787181737922773,
+    "overshoot_pct": 27.463999999999995,
+    "ripple_pp": 0.7410199999999998,
+    "ripple_rms": 0.0896243858235295,
+    "settling_time": 0.3839900000000007
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.04286118691588747,
+    "iq_rms": 0.00826541427723,
+    "overshoot_pct": 20.066300000000005,
+    "ripple_pp": 0.9440100000000005,
+    "ripple_rms": 0.1672260416518168,
+    "settling_time": 0.4309900000000013
+   }
+  },
+  "startup_drone_magnetic/reversed_magnetic_mag_offset0p65": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.002566611769188043
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0036287130175485507,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.005435383663366267,
+    "iq_rms": 0.006745003527555559,
+    "overshoot_pct": 27.4474,
+    "ripple_pp": 0.7415500000000002,
+    "ripple_rms": 0.09088056930842313,
+    "settling_time": 0.38499000000000017
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.045353236669784636,
+    "iq_rms": 0.008238366741864778,
+    "overshoot_pct": 20.1614,
+    "ripple_pp": 0.9435199999999995,
+    "ripple_rms": 0.17346617468749345,
+    "settling_time": 0.43199000000000076
+   }
+  },
+  "startup_drone_magnetic/reversed_magnetic_mag_offset0p95": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0008851424871396674
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.003628727773613972,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.002760160692212743,
+    "iq_rms": 0.006606673001517337,
+    "overshoot_pct": 27.28440000000001,
+    "ripple_pp": 0.7372900000000007,
+    "ripple_rms": 0.09159081808282815,
+    "settling_time": 0.3829900000000013
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.04442313376987883,
+    "iq_rms": 0.008185170602145894,
+    "overshoot_pct": 20.1682,
+    "ripple_pp": 0.94815,
+    "ripple_rms": 0.17377789202483926,
+    "settling_time": 0.43199000000000076
+   }
+  },
+  "startup_drone_magnetic/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_drone_magnetic/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0017702849742899929
+   }
+  },
+  "startup_gimbal_encoder/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.008915318226756508
+   },
+   "align setup zero": {
+    "zero_error": 0.03891531822675587
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.3570010554765,
+    "iq_rms": 0.038567815139364886,
+    "ripple_pp": 9.601140000000001,
+    "ripple_rms": 1.0870949845440372,
+    "settling_time": 0.00046500000000015973
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.00480848748083762,
+    "iq_rms": 0.0030132541588198144,
+    "overshoot_pct": 0.014199999999995327,
+    "ripple_pp": 0.5359099999999994,
+    "ripple_rms": 0.0314545530142455,
+    "settling_time": 0.04347000000000101
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0009820667537826684,
+    "iq_rms": 0.002136790392455985,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.273621,
+    "ripple_rms": 0.013397282100906047,
+    "settling_time": 0.04647000000000112
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p02": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.043594997441129824
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00019499999999972317
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.02294088397789995,
+    "iq_rms": 0.0021720762312088917,
+    "overshoot_pct": 0.015000000000000568,
+    "ripple_pp": 0.5374999999999996,
+    "ripple_rms": 0.061275977125617886,
+    "settling_time": 0.05219500000000021
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p15": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.02148783958057443
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00018500000000010175
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022985372928177483,
+    "iq_rms": 0.002202180868593305,
+    "overshoot_pct": 0.010399999999997078,
+    "ripple_pp": 0.5395899999999996,
+    "ripple_rms": 0.06124780644847968,
+    "settling_time": 0.05218500000000059
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p3": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03891531822675587
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00046500000000015973
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022833328729281455,
+    "iq_rms": 0.002142032784448082,
+    "overshoot_pct": 0.01620000000000843,
+    "ripple_pp": 0.5311200000000005,
+    "ripple_rms": 0.06081133956525433,
+    "settling_time": 0.05246500000000065
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p45": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04634279687293974
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00039999999999995595
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.02293729281768009,
+    "iq_rms": 0.0021683600773901926,
+    "overshoot_pct": 0.01340000000000785,
+    "ripple_pp": 0.5368000000000004,
+    "ripple_rms": 0.061153569218553396,
+    "settling_time": 0.052400000000000446
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p6": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.010584968339533152
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0006449999999995626
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0229991787439614,
+    "iq_rms": 0.0022505451714182638,
+    "overshoot_pct": 0.015000000000000568,
+    "ripple_pp": 0.55002,
+    "ripple_rms": 0.06185866029395403,
+    "settling_time": 0.05164499999999972
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p75": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0380124469857166
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0004550000000005383
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.02273872928176779,
+    "iq_rms": 0.002132306971881467,
+    "overshoot_pct": 0.013600000000000279,
+    "ripple_pp": 0.5301900000000002,
+    "ripple_rms": 0.06066773048907192,
+    "settling_time": 0.05245500000000014
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p9": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.02069151278568504
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00027500000000024727
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022938045580110256,
+    "iq_rms": 0.0021625651305347392,
+    "overshoot_pct": 0.01620000000000843,
+    "ripple_pp": 0.5371600000000001,
+    "ripple_rms": 0.06111613261539511,
+    "settling_time": 0.05227499999999985
+   }
+  },
+  "startup_gimbal_encoder/index_encoder_enc_index0p98": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009274137273871386
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00035500000000077137
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022807893646408672,
+    "iq_rms": 0.002139495164164367,
+    "overshoot_pct": 0.012199999999999989,
+    "ripple_pp": 0.5336100000000004,
+    "ripple_rms": 0.06089703883267343,
+    "settling_time": 0.05235500000000037
+   }
+  },
+  "startup_gimbal_encoder/reversed_encoder_enc_index0p1": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04217762192932417
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 9.499999999995623e-05
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.017383775038521065,
+    "iq_rms": 0.0018233037346098767,
+    "overshoot_pct": 0.01340000000000785,
+    "ripple_pp": 0.5459000000000005,
+    "ripple_rms": 0.05546654739011896,
+    "settling_time": 0.05309499999999989
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.04252536945812757,
+    "iq_rms": 0.0010577852739325527,
+    "overshoot_pct": 0.030700000000001282,
+    "ripple_pp": 0.5497399999999999,
+    "ripple_rms": 0.1038653684572725,
+    "settling_time": 0.07909500000000058
+   }
+  },
+  "startup_gimbal_encoder/reversed_encoder_enc_index0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.017216120190818085
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0007650000000003487
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.017087691123653492,
+    "iq_rms": 0.0019524153810325281,
+    "overshoot_pct": 0.01200000000000756,
+    "ripple_pp": 0.54962,
+    "ripple_rms": 0.05421515274323993,
+    "settling_time": 0.051765000000000505
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.042374116819141605,
+    "iq_rms": 0.0010705760762065736,
+    "overshoot_pct": 0.01319999999999766,
+    "ripple_pp": 0.5500999999999996,
+    "ripple_rms": 0.10332728708618823,
+    "settling_time": 0.07976500000000009
+   }
+  },
+  "startup_gimbal_encoder/reversed_encoder_enc_index0p9": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.02069151278568504
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00027500000000024727
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.016989609856262966,
+    "iq_rms": 0.0018749007303623826,
+    "overshoot_pct": 0.01620000000000843,
+    "ripple_pp": 0.5371600000000001,
+    "ripple_rms": 0.053655850453963885,
+    "settling_time": 0.05227499999999985
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.042783853727144994,
+    "iq_rms": 0.0010431566385834118,
+    "overshoot_pct": 0.020499999999996632,
+    "ripple_pp": 0.5456799999999999,
+    "ripple_rms": 0.10416772241922902,
+    "settling_time": 0.07827500000000054
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04798116862562152
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.012651916631290394
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.015454365434693917
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.01825681423809744
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04424457022108674
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.037047019024486705
+   }
+  },
+  "startup_gimbal_encoder/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.035316542628457626
+   }
+  },
+  "startup_gimbal_hall/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.35695417942965885,
+    "iq_rms": 0.02627752516045417,
+    "ripple_pp": 6.92653,
+    "ripple_rms": 1.075979675898855,
+    "settling_time": 0.0
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0019896155958258888,
+    "iq_rms": 0.005316898575171711,
+    "overshoot_pct": 48.559000000000005,
+    "ripple_pp": 0.8000900000000009,
+    "ripple_rms": 0.055050994835351,
+    "settling_time": 0.1799989999999987
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0035065667914156626,
+    "iq_rms": 0.00026625054766872205,
+    "overshoot_pct": 39.5886,
+    "ripple_pp": 0.294534,
+    "ripple_rms": 0.02594910678473093,
+    "settling_time": 0.17200400000000116
+   }
+  },
+  "startup_gimbal_hall/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_hall/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_hall/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_hall/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_hall/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_hall/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_hall/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_gimbal_magnetic/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.038318530717958654
+   },
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.35699736248875,
+    "iq_rms": 0.038667497090837014,
+    "ripple_pp": 9.44058,
+    "ripple_rms": 1.0838170758334975,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0011405257784584677,
+    "iq_rms": 0.003420043926699736,
+    "overshoot_pct": 1.6994000000000045,
+    "ripple_pp": 0.6097299999999999,
+    "ripple_rms": 0.03076214605638077,
+    "settling_time": 0.041983999999999355
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.001226039477303989,
+    "iq_rms": 0.0023488326422354995,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.289192,
+    "ripple_rms": 0.015165994077213162,
+    "settling_time": 0.04698400000000014
+   }
+  },
+  "startup_gimbal_magnetic/motor_j_xJ0p2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.01168146928204139
+   }
+  },
+  "startup_gimbal_magnetic/motor_j_xJ5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03168146928204141
+   }
+  },
+  "startup_gimbal_magnetic/motor_kv_xkv0p7": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.028318530717958645
+   }
+  },
+  "startup_gimbal_magnetic/motor_kv_xkv2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.018318530717958637
+   }
+  },
+  "startup_gimbal_magnetic/motor_l_xL0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/motor_l_xL4": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/motor_r_xR0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.018318530717958637
+   }
+  },
+  "startup_gimbal_magnetic/motor_r_xR2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.028318530717958645
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03318530717958623
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.320058356334398e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022759454042847516,
+    "iq_rms": 0.0020917664875202803,
+    "overshoot_pct": 0.001999999999995339,
+    "ripple_pp": 0.5276999999999994,
+    "ripple_rms": 0.06063298052728205,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p13": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04176968208722087
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.320057956607491e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.02275816171389078,
+    "iq_rms": 0.0020897905495898374,
+    "overshoot_pct": 0.002200000000005531,
+    "ripple_pp": 0.5273600000000007,
+    "ripple_rms": 0.06061852665151347,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p27": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04468974796419989
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.345265967931066e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0227813061506561,
+    "iq_rms": 0.002100050784221746,
+    "overshoot_pct": 0.001999999999995339,
+    "ripple_pp": 0.5299100000000001,
+    "ripple_rms": 0.060784399525947816,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p42": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.035574890451339325
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3452706526836427e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022773870076019165,
+    "iq_rms": 0.0020930192230934337,
+    "overshoot_pct": 0.0026000000000081513,
+    "ripple_pp": 0.5286600000000004,
+    "ripple_rms": 0.06071075002594601,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p58": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.037610416728236284
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.319998643690787e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.023115041436463812,
+    "iq_rms": 0.0022117285130901177,
+    "overshoot_pct": 0.0029999999999930083,
+    "ripple_pp": 0.5499,
+    "ripple_rms": 0.06211048096955135,
+    "settling_time": 0.052985999999999756
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p71": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03938009881545401
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3452503970101452e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.02278237042156217,
+    "iq_rms": 0.0020996592552304577,
+    "overshoot_pct": 0.002200000000005531,
+    "ripple_pp": 0.5298300000000005,
+    "ripple_rms": 0.06078328915821453,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p86": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04026524130260034
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3200576940588353e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0227751624049759,
+    "iq_rms": 0.002091850711124977,
+    "overshoot_pct": 0.001999999999995339,
+    "ripple_pp": 0.5285299999999999,
+    "ripple_rms": 0.06071240118568079,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/position_magnetic_mag_offset0p99": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04203492338981807
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3200965843919726e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.022768251554941443,
+    "iq_rms": 0.002091433826484142,
+    "overshoot_pct": 0.0023999999999979593,
+    "ripple_pp": 0.5283499999999997,
+    "ripple_rms": 0.06069078722586871,
+    "settling_time": 0.05398600000000009
+   }
+  },
+  "startup_gimbal_magnetic/reversed_magnetic_mag_offset0p05": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03743338823081377
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3200699873559414e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.017183608829568264,
+    "iq_rms": 0.0019190737458062218,
+    "overshoot_pct": 0.002200000000005531,
+    "ripple_pp": 0.5501000000000005,
+    "ripple_rms": 0.054505037645262315,
+    "settling_time": 0.052985999999999756
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.04139287932251179,
+    "iq_rms": 0.001083453725801813,
+    "overshoot_pct": 0.0011000000000027654,
+    "ripple_pp": 0.54427,
+    "ripple_rms": 0.10068809759387126,
+    "settling_time": 0.08398600000000034
+   }
+  },
+  "startup_gimbal_magnetic/reversed_magnetic_mag_offset0p35": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03247779607694323
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3452706526836427e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.016935249101181604,
+    "iq_rms": 0.0018203550233611096,
+    "overshoot_pct": 0.0029999999999930083,
+    "ripple_pp": 0.5298999999999996,
+    "ripple_rms": 0.053340971201393125,
+    "settling_time": 0.05398600000000009
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.041403267466478155,
+    "iq_rms": 0.0010838049209741035,
+    "overshoot_pct": 0.0009000000000014552,
+    "ripple_pp": 0.5445900000000004,
+    "ripple_rms": 0.10072627216233247,
+    "settling_time": 0.08398600000000034
+   }
+  },
+  "startup_gimbal_magnetic/reversed_magnetic_mag_offset0p65": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.030707511102650464
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.3452503970101452e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.01692621468926614,
+    "iq_rms": 0.001816727878855874,
+    "overshoot_pct": 0.0023999999999979593,
+    "ripple_pp": 0.5289700000000002,
+    "ripple_rms": 0.05328952538606185,
+    "settling_time": 0.05398600000000009
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.04140173606210329,
+    "iq_rms": 0.0010829427576180164,
+    "overshoot_pct": 0.0009000000000014552,
+    "ripple_pp": 0.5444399999999998,
+    "ripple_rms": 0.10072197783995525,
+    "settling_time": 0.08398600000000034
+   }
+  },
+  "startup_gimbal_magnetic/reversed_magnetic_mag_offset0p95": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03575191894878493
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.319998616725692e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.016922835130970704,
+    "iq_rms": 0.0018138934327357717,
+    "overshoot_pct": 0.00280000000000058,
+    "ripple_pp": 0.5284700000000004,
+    "ripple_rms": 0.05327193702549128,
+    "settling_time": 0.05398600000000009
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.041395843330980675,
+    "iq_rms": 0.001083674307457827,
+    "overshoot_pct": 0.0011000000000027654,
+    "ripple_pp": 0.5444000000000004,
+    "ripple_rms": 0.10071592673087937,
+    "settling_time": 0.08398600000000034
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038318530717958654
+   }
+  },
+  "startup_gimbal_magnetic_cs/cs_a_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 6.549458348822745e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.027546154450757532,
+    "ripple_pp": 0.3629597,
+    "ripple_rms": 0.0869974506191527,
+    "settling_time": 0.044989000000001056
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.0009992347314202732,
+    "iq_rms": 0.00412453226839255,
+    "ripple_pp": 0.7802600000000002,
+    "ripple_rms": 0.06097826428398608,
+    "settling_time": 0.14199000000000117
+   }
+  },
+  "startup_gimbal_magnetic_cs/cs_b_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 6.549458348822745e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.027546154450757532,
+    "ripple_pp": 0.3629597,
+    "ripple_rms": 0.0869974506191527,
+    "settling_time": 0.044989000000001056
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.0009992347314202732,
+    "iq_rms": 0.00412453226839255,
+    "ripple_pp": 0.7802600000000002,
+    "ripple_rms": 0.06097826428398608,
+    "settling_time": 0.14199000000000117
+   }
+  },
+  "startup_gimbal_magnetic_cs/cs_both_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 6.549458348822745e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.027546154450757532,
+    "ripple_pp": 0.3629597,
+    "ripple_rms": 0.0869974506191527,
+    "settling_time": 0.044989000000001056
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.0009992347314202732,
+    "iq_rms": 0.00412453226839255,
+    "ripple_pp": 0.7802600000000002,
+    "ripple_rms": 0.06097826428398608,
+    "settling_time": 0.14199000000000117
+   }
+  },
+  "startup_gimbal_magnetic_cs/cs_normal": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 6.549458348822745e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.027546154450757532,
+    "ripple_pp": 0.3629597,
+    "ripple_rms": 0.0869974506191527,
+    "settling_time": 0.044989000000001056
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.0009992347314202732,
+    "iq_rms": 0.00412453226839255,
+    "ripple_pp": 0.7802600000000002,
+    "ripple_rms": 0.06097826428398608,
+    "settling_time": 0.14199000000000117
+   }
+  },
+  "startup_gimbal_magnetic_cs/cs_realign_fr": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.038318530717958654
+   },
+   "p0 start speed": {
+    "abs_mean_error": 1.7107234042471505e-07,
+    "iq_rms": 0.07121111429948757,
+    "ripple_pp": 18.15077,
+    "ripple_rms": 0.9795685610465521,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.0032329341563785974,
+    "ripple_pp": 0.03867299999999996,
+    "ripple_rms": 0.0038658275941167073,
+    "settling_time": 0.04298100000000016
+   }
+  },
+  "startup_hub_encoder/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.04057028326358392
+   },
+   "align setup zero": {
+    "zero_error": 0.04057028326358392
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.366519701132595,
+    "iq_rms": 0.3245998500443763,
+    "ripple_pp": 3.370319,
+    "ripple_rms": 0.9295142944766775,
+    "settling_time": 0.0009790000000009513
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0036491328886611996,
+    "iq_rms": 0.025325120798349185,
+    "overshoot_pct": 0.12639999999999318,
+    "ripple_pp": 0.54108,
+    "ripple_rms": 0.03643701610526022,
+    "settling_time": 0.051978000000001856
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.001128723227586207,
+    "iq_rms": 0.02445643617113495,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.283363,
+    "ripple_rms": 0.014622577142203743,
+    "settling_time": 0.050978000000000634
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p02": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.001172056409475708
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009389999999989129
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11132472241742786,
+    "iq_rms": 0.008696201856366798,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5338399999999996,
+    "ripple_rms": 0.11505734010327698,
+    "settling_time": 0.07793899999999887
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p15": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0074729852868609115
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009490000000003107
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.13505477982954517,
+    "iq_rms": 0.005646374001217261,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5378300000000005,
+    "ripple_rms": 0.13351981447302777,
+    "settling_time": 0.09294900000000084
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p3": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04057028326358392
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009790000000009513
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11594632653061243,
+    "iq_rms": 0.007903611828555352,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5360899999999997,
+    "ripple_rms": 0.11890646729251639,
+    "settling_time": 0.0799789999999998
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p45": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04366758124031067
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.000558999999999088
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11409898030942323,
+    "iq_rms": 0.008487120640501647,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5399400000000005,
+    "ripple_rms": 0.11706264003154176,
+    "settling_time": 0.07855900000000027
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p6": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0035795720374478535
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00010599999999882925
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.13349714691270442,
+    "iq_rms": 0.0057557173932762315,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5364399999999998,
+    "ripple_rms": 0.13156200399343937,
+    "settling_time": 0.09110599999999991
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p75": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0066768700141706105
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0006889999999994956
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.13112711552090772,
+    "iq_rms": 0.006223934346890285,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5358700000000001,
+    "ripple_rms": 0.13030267304605989,
+    "settling_time": 0.08968899999999991
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p9": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03826931208176276
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 7.899999999949614e-05
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.13959566523605105,
+    "iq_rms": 0.006518311724740015,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5369000000000002,
+    "ripple_rms": 0.1372361136219916,
+    "settling_time": 0.10207899999999981
+   }
+  },
+  "startup_hub_encoder/index_encoder_enc_index0p98": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04226948129952213
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005389999999998452
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.12498764830508424,
+    "iq_rms": 0.007203485672971537,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5387599999999999,
+    "ripple_rms": 0.12599588413449836,
+    "settling_time": 0.08453899999999948
+   }
+  },
+  "startup_hub_encoder/reversed_encoder_enc_index0p1": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04517222562724221
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005390000000016215
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.08581250780437077,
+    "iq_rms": 0.007678677266238198,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5470899999999999,
+    "ripple_rms": 0.11153570993728205,
+    "settling_time": 0.07853900000000102
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.1518008012326657,
+    "iq_rms": 0.005086507491288157,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5322800000000001,
+    "ripple_rms": 0.1407804141173404,
+    "settling_time": 0.20253900000000158
+   }
+  },
+  "startup_hub_encoder/reversed_encoder_enc_index0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03747319680906891
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0008189999999999031
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.08369227769110754,
+    "iq_rms": 0.007842636701173142,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5438999999999998,
+    "ripple_rms": 0.10971963211126418,
+    "settling_time": 0.07781899999999986
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.14989404580152677,
+    "iq_rms": 0.005237171859221036,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5329899999999999,
+    "ripple_rms": 0.14084222734492244,
+    "settling_time": 0.1908189999999994
+   }
+  },
+  "startup_hub_encoder/reversed_encoder_enc_index0p9": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03826931208176276
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 7.899999999949614e-05
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.10453517913593213,
+    "iq_rms": 0.00648110015155513,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5475300000000001,
+    "ripple_rms": 0.13157126950761983,
+    "settling_time": 0.10207899999999981
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.16710134907251284,
+    "iq_rms": 0.006383349187920416,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5268500000000005,
+    "ripple_rms": 0.14146145211602204,
+    "settling_time": 0.31407900000000133
+   }
+  },
+  "startup_hub_encoder/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0015044328647184635
+   }
+  },
+  "startup_hub_encoder/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.046833684859049596
+   }
+  },
+  "startup_hub_encoder/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.044031236055646183
+   }
+  },
+  "startup_hub_encoder/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.008043480072656095
+   }
+  },
+  "startup_hub_encoder/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.005241031269252794
+   }
+  },
+  "startup_hub_encoder/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.002438582465856598
+   }
+  },
+  "startup_hub_encoder/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03416905886188237
+   }
+  },
+  "startup_hub_hall/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.366519923390625,
+    "iq_rms": 0.3291707783792659,
+    "ripple_pp": 5.2822700000000005,
+    "ripple_rms": 0.9536463210912199,
+    "settling_time": 0.0
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.04491531479538313,
+    "iq_rms": 0.09017006693152796,
+    "overshoot_pct": 26.7638,
+    "ripple_pp": 0.9814999999999996,
+    "ripple_rms": 0.08029095535609408,
+    "settling_time": 0.09400700000000128
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0013495121816930488,
+    "iq_rms": 0.02878109668342462,
+    "overshoot_pct": 6.45802,
+    "ripple_pp": 0.295458,
+    "ripple_rms": 0.017129142701708944,
+    "settling_time": 0.04700700000000069
+   }
+  },
+  "startup_hub_hall/cs_a_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.028943862402732223,
+    "ripple_pp": 0.642854,
+    "ripple_rms": 0.08592407715714813,
+    "settling_time": 0.0030000000000001137
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.1209659183673466,
+    "iq_rms": 0.0827120396137032,
+    "ripple_pp": 0.5472599999999996,
+    "ripple_rms": 0.11124124095682272,
+    "settling_time": 0.17799899999999935
+   }
+  },
+  "startup_hub_hall/cs_b_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.028943862402732223,
+    "ripple_pp": 0.642854,
+    "ripple_rms": 0.08592407715714813,
+    "settling_time": 0.0030000000000001137
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.1209659183673466,
+    "iq_rms": 0.0827120396137032,
+    "ripple_pp": 0.5472599999999996,
+    "ripple_rms": 0.11124124095682272,
+    "settling_time": 0.17799899999999935
+   }
+  },
+  "startup_hub_hall/cs_both_inverted": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.028943862402732223,
+    "ripple_pp": 0.642854,
+    "ripple_rms": 0.08592407715714813,
+    "settling_time": 0.0030000000000001137
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.1209659183673466,
+    "iq_rms": 0.0827120396137032,
+    "ripple_pp": 0.5472599999999996,
+    "ripple_rms": 0.11124124095682272,
+    "settling_time": 0.17799899999999935
+   }
+  },
+  "startup_hub_hall/cs_normal": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.028943862402732223,
+    "ripple_pp": 0.642854,
+    "ripple_rms": 0.08592407715714813,
+    "settling_time": 0.0030000000000001137
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.1209659183673466,
+    "iq_rms": 0.0827120396137032,
+    "ripple_pp": 0.5472599999999996,
+    "ripple_rms": 0.11124124095682272,
+    "settling_time": 0.17799899999999935
+   }
+  },
+  "startup_hub_hall/cs_realign_fr": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.004395102393195405
+   },
+   "p0 start speed": {
+    "abs_mean_error": 2.333343204256315e-07,
+    "iq_rms": 0.2961137582480668,
+    "ripple_pp": 3.104606,
+    "ripple_rms": 0.2813840350890048,
+    "settling_time": 0.0
+   },
+   "p1 M0.3 iq": {
+    "abs_mean_error": 0.002732964595858367,
+    "ripple_pp": 0.015935000000000032,
+    "ripple_rms": 0.0017571561490697068,
+    "settling_time": 0.0030069999999993158
+   }
+  },
+  "startup_hub_hall/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_hall/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_hall/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_hall/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_hall/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_hall/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_hall/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.004395102393195405
+   }
+  },
+  "startup_hub_magnetic/alignment": {
+   "_status": "pass",
+   "align MFR zero": {
+    "zero_error": 0.04840734641020683
+   },
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.36651904987243306,
+    "iq_rms": 0.3286220852297745,
+    "ripple_pp": 3.368503,
+    "ripple_rms": 0.9288862841145752,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.027899769467213176,
+    "iq_rms": 0.0321459139618742,
+    "overshoot_pct": 2.9216000000000086,
+    "ripple_pp": 0.6890600000000004,
+    "ripple_rms": 0.05239282102519002,
+    "settling_time": 0.048982000000000525
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0011169552341597794,
+    "iq_rms": 0.018005980742182674,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.294848,
+    "ripple_rms": 0.014858862214277574,
+    "settling_time": 0.048982000000000525
+   }
+  },
+  "startup_hub_magnetic/motor_j_xJ0p2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/motor_j_xJ5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.011592653589793223
+   }
+  },
+  "startup_hub_magnetic/motor_kv_xkv0p7": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.028407346410206813
+   }
+  },
+  "startup_hub_magnetic/motor_kv_xkv2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/motor_l_xL0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/motor_l_xL4": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/motor_r_xR0p5": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.018407346410207026
+   }
+  },
+  "startup_hub_magnetic/motor_r_xR2": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.07840734641020708
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.05
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002268866996921009,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.1180992736248232,
+    "iq_rms": 0.012962878175738768,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.53559,
+    "ripple_rms": 0.12011836233157068,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p13": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.05097395817939265
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002268865740062041,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.118037284908322,
+    "iq_rms": 0.012806452421130085,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5364699999999996,
+    "ripple_rms": 0.12013933816467112,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p27": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04584073464102245
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002265203894766961,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11804021861777159,
+    "iq_rms": 0.012548105710477195,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5355100000000004,
+    "ripple_rms": 0.12016031135347617,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p42": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04504440784612762
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002269252050215133,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11805301128349743,
+    "iq_rms": 0.012785285942300308,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.53592,
+    "ripple_rms": 0.12029688699765713,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p58": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04177028497430069
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0022870143254791423,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11804985895627595,
+    "iq_rms": 0.012967421451136994,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5351100000000004,
+    "ripple_rms": 0.12005245087306177,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p71": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04592955033327417
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0022652004941245783,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11798118476727737,
+    "iq_rms": 0.012779068132763114,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5350099999999998,
+    "ripple_rms": 0.12013624957549658,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p86": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04513322353838323
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002269252050215133,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.118056791255289,
+    "iq_rms": 0.012755238626448999,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5356300000000003,
+    "ripple_rms": 0.12010229183500161,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/position_magnetic_mag_offset0p99": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04929248889736382
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002270242357490654,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.11807683356840659,
+    "iq_rms": 0.012914640426529355,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5366799999999996,
+    "ripple_rms": 0.12015985278283162,
+    "settling_time": 0.08299000000000056
+   }
+  },
+  "startup_hub_magnetic/reversed_magnetic_mag_offset0p05": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04920367320510355
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0022872518733164852,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.0887175547445258,
+    "iq_rms": 0.012618466639416966,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5432199999999998,
+    "ripple_rms": 0.11441057376107211,
+    "settling_time": 0.08299000000000056
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.1538977194357365,
+    "iq_rms": 0.011360612449922779,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5320599999999995,
+    "ripple_rms": 0.1413356445818257,
+    "settling_time": 0.22499000000000002
+   }
+  },
+  "startup_hub_magnetic/reversed_magnetic_mag_offset0p35": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.047611019615304784
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0022652004941245783,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.08874857142857184,
+    "iq_rms": 0.012497391653135601,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5422599999999997,
+    "ripple_rms": 0.1144065339869997,
+    "settling_time": 0.08299000000000056
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.15389672413793143,
+    "iq_rms": 0.011273038825663237,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5324300000000006,
+    "ripple_rms": 0.1413397467162295,
+    "settling_time": 0.22499000000000002
+   }
+  },
+  "startup_hub_magnetic/reversed_magnetic_mag_offset0p65": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04920367320510177
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0022652004941245783,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.08869249217935327,
+    "iq_rms": 0.012546339817211764,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5424900000000008,
+    "ripple_rms": 0.1144802491990083,
+    "settling_time": 0.08299000000000056
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.15393086206896545,
+    "iq_rms": 0.01140797701097665,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.53146,
+    "ripple_rms": 0.14122856815256246,
+    "settling_time": 0.22499000000000002
+   }
+  },
+  "startup_hub_magnetic/reversed_magnetic_mag_offset0p95": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.047611019615304784
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.002270242357490654,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009900000000016007
+   },
+   "p1 M5 speed": {
+    "abs_mean_error": 0.08869545359749686,
+    "iq_rms": 0.01222709735465297,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.5434299999999999,
+    "ripple_rms": 0.11445008454803716,
+    "settling_time": 0.08299000000000056
+   },
+   "p2 M-5 speed": {
+    "abs_mean_error": 0.15392640282131698,
+    "iq_rms": 0.01148137018745052,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.53172,
+    "ripple_rms": 0.14126051116489755,
+    "settling_time": 0.22499000000000002
+   }
+  },
+  "startup_hub_magnetic/start_angle_th00": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/start_angle_th0100": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/start_angle_th0160": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
+  "startup_hub_magnetic/start_angle_th0220": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038407346410207044
+   }
+  },
+  "startup_hub_magnetic/start_angle_th0280": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038407346410207044
+   }
+  },
+  "startup_hub_magnetic/start_angle_th0340": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.038407346410207044
+   }
+  },
+  "startup_hub_magnetic/start_angle_th050": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.04840734641020683
+   }
+  },
   "trapezoid_150/gimbal_load/slow": {
    "_status": "pass",
    "p0 start speed": {
@@ -4282,6 +7202,106 @@
     "ripple_pp": 0.3181611,
     "ripple_rms": 0.02442993116813504,
     "settling_time": 0.43400000000000016
+   }
+  },
+  "velocity_encoder/alignment": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03367988331015537
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00031499999999962114
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0035168458781358325,
+    "iq_rms": 0.010230903824245827,
+    "overshoot_pct": 94.2166,
+    "ripple_pp": 1.0934600000000003,
+    "ripple_rms": 0.14046244164821825,
+    "settling_time": 0.605315
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.004855723030781373,
+    "iq_rms": 0.007044705179597009,
+    "overshoot_pct": 84.7476,
+    "ripple_pp": 0.47166700000000006,
+    "ripple_rms": 0.03153420276916657,
+    "settling_time": 0.23331500000000016
+   }
+  },
+  "velocity_encoder/alignment_index_05": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03288355651525732
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00038499999999963563
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.000499599528857253,
+    "iq_rms": 0.01089850109918105,
+    "overshoot_pct": 94.2926,
+    "ripple_pp": 1.0065599999999995,
+    "ripple_rms": 0.15841253815390557,
+    "settling_time": 0.6513850000000003
+   }
+  },
+  "velocity_encoder/alignment_index_95": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.03788733354534679
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009350000000001302
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.005316849162010584,
+    "iq_rms": 0.012613308994699672,
+    "overshoot_pct": 94.2556,
+    "ripple_pp": 1.0784500000000001,
+    "ripple_rms": 0.17425133764918513,
+    "settling_time": 0.6059349999999997
+   }
+  },
+  "velocity_encoder/alignment_reversed": {
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.02956798058961796
+   },
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0006449999999995626
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 2.8458117123264515e-05,
+    "iq_rms": 0.008709288541426895,
+    "overshoot_pct": 94.25519999999999,
+    "ripple_pp": 1.0080099999999996,
+    "ripple_rms": 0.1262507113182785,
+    "settling_time": 0.6516450000000003
+   },
+   "p2 T-5 speed": {
+    "abs_mean_error": 0.0076163474692201305,
+    "iq_rms": 0.0135567486607859,
+    "overshoot_pct": 92.716,
+    "ripple_pp": 1.0702500000000006,
+    "ripple_rms": 0.1879827215418665,
+    "settling_time": 0.7696450000000006
    }
   },
   "velocity_encoder/gimbal/fast": {

@@ -121,8 +121,10 @@ int digitalRead(int pin) {
   if (!g_plant) return 0;
   const int hj = hallPinIndex(pin);
   if (hj >= 0) return (g_hall_open >> hj & 1) ? 1 : g_plant->hallCode() >> (2 - g_hall_map[hj]) & 1;
-  if (pin == P("pin_enc_a")) return g_plant->encA();
-  if (pin == P("pin_enc_b")) return g_plant->encB();
+  // sensor_rev: encoder mounted the other way round (counts down when the motor turns forward)
+  const bool rev = C("sensor_rev", 0) != 0;
+  if (pin == P("pin_enc_a")) return rev ? g_plant->encB() : g_plant->encA();
+  if (pin == P("pin_enc_b")) return rev ? g_plant->encA() : g_plant->encB();
   if (pin == P("pin_enc_i")) return g_index;
   auto it = g_out.find(pin);
   return it == g_out.end() ? 0 : it->second;
@@ -216,8 +218,9 @@ static void applyFault(const std::string& line) {
   }
 }
 // encoder: A/B edges from the model; index high during one line per mechanical turn, enc_index turn (default 0.3)
-// after the power-up position
+// after the power-up position. sensor_rev: mounted the other way round (A and B exchanged: counts down going forward)
 static void encEdge(int k) {
+  if (C("sensor_rev", 0) != 0) k = 1 - k;
   pinEdge(k == 0 ? P("pin_enc_a") : P("pin_enc_b"));
   const long cpr = (long)(4 * C("ppr", 0));
   if (cpr > 0 && P("pin_enc_i") > -1000) {
@@ -231,7 +234,8 @@ static void encEdge(int k) {
 // ---------------------------------------------------------------- magnetic angle sensor on SPI
 // AS5047 / AS5147 (14 bits): a read command for ANGLECOM (address 0x3FFF, read bit 14) latches the angle; the value
 // comes out in the NEXT 16 bit frame, bits 13..0, bit 15 = even parity, bit 14 = error flag (0). The angle is the
-// true mechanical angle of the model plus mag_offset [turns] (where the sensor zero is). Other registers read 0.
+// true mechanical angle of the model plus mag_offset [turns] (where the sensor zero is); sensor_rev: mounted the other
+// way round (the angle falls when the motor turns forward). Other registers read 0.
 static uint16_t g_spi_out = 0;
 static uint16_t evenParity(uint16_t v) { int n = 0; for (int i = 0; i < 15; i++) n += v >> i & 1; return (uint16_t)(n & 1); }
 uint16_t sim_spi_transfer16(uint16_t cmd) {
@@ -240,7 +244,8 @@ uint16_t sim_spi_transfer16(uint16_t cmd) {
   if (g_plant && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
     // mag_ecc: once-per-turn angle error of an off-centre magnet [rad], phase mag_ecc_ph [rad]
     const double th = g_plant->mechAngle();
-    const double turns = (th + C("mag_ecc", 0) * std::sin(th + C("mag_ecc_ph", 0))) / (2 * M_PI) + C("mag_offset", 0.1);
+    const double sign = C("sensor_rev", 0) != 0 ? -1 : 1;
+    const double turns = sign * (th + C("mag_ecc", 0) * std::sin(th + C("mag_ecc_ph", 0))) / (2 * M_PI) + C("mag_offset", 0.1);
     const long cpr = 1L << 14;
     const long c = ((long)std::floor(turns * cpr) % cpr + cpr) % cpr;
     const uint16_t v = (uint16_t)c;

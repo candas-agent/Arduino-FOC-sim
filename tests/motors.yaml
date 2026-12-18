@@ -25,3 +25,8 @@ motors:
     about: hoverboard hub wheel (6.5 inch, 15 pole pairs) on 26 V, wheel off the ground
     source: measured on a test bench (R, L with an LCR meter; kv from back-EMF; friction and inertia from coast-downs)
     model: {pp: 15, R: 0.155, L: 0.40e-3, kv: 17.17, J: 5.8e-3, tc: 0.17, B: 3.0e-3, vbus: 26}
+  drone:
+    series: full
+    about: drone motor (2306 size, 7 pole pairs) on 16 V (4S), bare rotor without propeller
+    source: estimated (typical datasheet values of 2306 1700 kV motors), not measured
+    model: {pp: 7, R: 0.06, L: 15.0e-6, kv: 1700, J: 1.0e-5, tc: 2.0e-4, B: 1.0e-7, vbus: 16}

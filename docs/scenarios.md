@@ -41,6 +41,18 @@ Other checks of a hand-written scenario:
 A suite sketch can take build settings from [tests/examples.yaml](../tests/examples.yaml) (`defines: {ENCODER_PPR:
 2048}`): one sketch, several examples.
 
+**Start-up routines** ([tests/calibration.yaml](../tests/calibration.yaml)): one test per routine of `initFOC()`, which
+must find the right value in the normal case. `check_alignment: true` on a `send` step (e.g. the Commander's `FR`, which
+runs `initFOC()` again) or `check_alignment_at_setup: true` on the scenario compares the sensor direction and zero
+electric angle that the library printed with the values of the simulated motor and sensor (`alignment_truth` in
+[suite/run_suite.py](../suite/run_suite.py): magnetic sensor offset, encoder index position, hall placement, sensor
+mounted either way round). Limits `zero_error` / `zero_error_hall` in scenarios.yaml (friction stops the rotor a few
+degrees short of the field; hall: half a sector), plus the reference. The encoder index search shows in the same
+check (zero angle counted from the index); the current sense alignment is checked with the true current in torque
+mode after an amplifier was wired the other way round. The same routines run on the gimbal, hub and drone motors
+through the suite sketch `sketches/startup_routines` (built per motor and sensor), with `cases` x `runs` and value
+sweeps (`sweep: {key: mag_offset, values: [...]}`, or `scale: true` for a factor of the motor's own value).
+
 **Long runs**: the model step can be made coarser for one scenario (`override: {model: {model_div: 8}}`, 2.6x
 faster, speed within 0.01 rad/s): `full_control_magnetic/long_run` turns for 16 simulated minutes in about a minute.
 

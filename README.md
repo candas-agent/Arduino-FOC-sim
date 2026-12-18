@@ -6,7 +6,7 @@
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
-whether a branch, a commit or a pull request still behaves like `dev`: about 460 scenarios in about 11 minutes.
+whether a branch, a commit or a pull request still behaves like `dev`: about 650 scenarios in about 13 minutes.
 It tests the **control code** (`BLDCMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
@@ -47,17 +47,20 @@ It is **not** made for:
 ## What is tested
 
 - **Library examples**, compiled unmodified, on several motors and setpoint profiles (steps, ramps, reversals):
-  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L58)
+  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L61)
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
 - **Edge cases with injected faults** (lost or swapped hall edges, unplugged wire, late loop, current sense wiring,
   sensor start angle): [tests/edge_cases.yaml](tests/edge_cases.yaml)
+- **Start-up routines** of `initFOC()` (sensor direction and zero angle, encoder index search, current sense
+  alignment), each checked against the simulated motor's true values, on the gimbal, hub and drone motors with
+  sweeps of sensor position, index position, start angle and motor values: [tests/calibration.yaml](tests/calibration.yaml)
 - **Commander round-trip**: every motor parameter read, set and read back:
-  [commander_params](tests/scenarios.yaml#L145)
+  [commander_params](tests/scenarios.yaml#L148)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
 - **Long runs**: 16 simulated minutes of turning, `micros()` wrap-around in a 32-bit build:
-  [long_run](tests/scenarios.yaml#L178), [micros_wrap](tests/scenarios.yaml#L203)
+  [long_run](tests/scenarios.yaml#L181), [micros_wrap](tests/scenarios.yaml#L206)
 - **Board and motor variants**: each generated test again with cogging, back-EMF harmonics, wrong motor values, hall
   errors, dead time, a slow MCU, current sense errors, 10 or 16-bit ADC: [tests/variants.yaml](tests/variants.yaml)
 
