@@ -42,6 +42,23 @@ It is **not** made for:
 - absolute numbers: the motors are estimated, so an overshoot of 20 % says little about a real motor. The suite
   compares **library versions on the same simulated motor**.
 
+## What is tested
+
+- **Library examples**, compiled unmodified, on several motors and setpoint profiles (steps, ramps, reversals):
+  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L58)
+- **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
+  resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
+  [sketches/](sketches)
+- **Edge cases with injected faults** (lost or swapped hall edges, unplugged wire, late loop, current sense wiring,
+  sensor start angle): [tests/edge_cases.yaml](tests/edge_cases.yaml)
+- **Commander round-trip**: every motor parameter read, set and read back:
+  [commander_params](tests/scenarios.yaml#L145)
+- **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
+- **Long runs**: 16 simulated minutes of turning, `micros()` wrap-around in a 32-bit build:
+  [long_run](tests/scenarios.yaml#L178), [micros_wrap](tests/scenarios.yaml#L203)
+- **Board and motor variants**: each generated test again with cogging, back-EMF harmonics, wrong motor values, hall
+  errors, dead time, a slow MCU, current sense errors, 10 or 16-bit ADC: [tests/variants.yaml](tests/variants.yaml)
+
 ## Quick start
 
 Linux, macOS or WSL with `g++` (C++17), `git` and Python 3:
