@@ -99,13 +99,14 @@ def driver_sources(drivers, dirs):
     return out
 
 
-def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=()):
+def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), defines=None):
     """Compiles one sketch unmodified and links it with the library (and, for sketches that use them, the given
     folders of the Arduino-FOC-drivers library). Returns None or the compiler error."""
     os.makedirs(os.path.dirname(out), exist_ok=True)
     obj = out + ".sketch.o"
     inc = includes(lib) + (["-I", os.path.join(drivers, "src")] if drivers else [])
-    r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-include", "Arduino.h", "-x", "c++", "-c", ino, "-o", obj],
+    dflags = ["-D%s=%s" % (k, v) for k, v in sorted((defines or {}).items())]  # sketch settings (tests/examples.yaml)
+    r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + dflags + ["-include", "Arduino.h", "-x", "c++", "-c", ino, "-o", obj],
                        capture_output=True, text=True)
     if r.returncode:
         return r.stderr

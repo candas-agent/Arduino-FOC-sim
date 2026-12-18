@@ -142,6 +142,53 @@ examples:
     initial: {target: free}   # open loop start: not measured
     serial_ok: ["MOT: ?Ready"]
 
+  encoder_500:
+    title: Feature test encoder resolution 500 lines per turn
+    path: sketches/encoder_resolution/encoder_resolution.ino
+    source: suite
+    defines: {ENCODER_PPR: 500}
+    sketch: velocity_encoder example with Encoder(2, 3, 500, A0)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 14}
+    model: {ppr: 500}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  encoder_2048:
+    title: Feature test encoder resolution 2048 lines per turn
+    path: sketches/encoder_resolution/encoder_resolution.ino
+    source: suite
+    defines: {ENCODER_PPR: 2048}
+    sketch: velocity_encoder example with Encoder(2, 3, 2048, A0)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 14}
+    model: {ppr: 2048}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  encoder_16384:
+    title: Feature test encoder resolution 16384 lines per turn
+    path: sketches/encoder_resolution/encoder_resolution.ino
+    source: suite
+    defines: {ENCODER_PPR: 16384}
+    sketch: velocity_encoder example with Encoder(2, 3, 16384, A0)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 14}
+    model: {ppr: 16384}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+  calibrated_magnetic:
+    title: Feature test CalibratedSensor (SPI magnetic)
+    path: sketches/calibrated_magnetic/calibrated_magnetic.ino
+    source: suite
+    drivers: [encoders/calibrated]
+    sketch: velocity_magnetic example with an Arduino-FOC-drivers CalibratedSensor calibrated in setup(); S0 / S1 raw / calibrated sensor
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
   trapezoid_150:
     title: Feature test Trapezoid_150 modulation (#214)
     path: sketches/trapezoid_150/trapezoid_150.ino

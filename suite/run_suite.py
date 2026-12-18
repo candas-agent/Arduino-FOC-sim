@@ -124,6 +124,7 @@ def expand(examples, motors, spec):
         s["ino_root"] = "suite" if ex.get("source") == "suite" else "library"
         s["serial_ok"] = ex.get("serial_ok", [])
         s["arch"] = str(ex.get("arch", 64))
+        s["defines"] = ex.get("defines", {})  # -D settings of a suite sketch (e.g. encoder resolution)
         s["drivers"] = ex.get("drivers", [])  # folders of Arduino-FOC-drivers/src the sketch needs
         out.append(s)
 
@@ -188,6 +189,7 @@ def expand(examples, motors, spec):
         make(sid, sc["example"], sc.get("motor", d["motor"]), sc.get("series", "full"), sc["steps"],
              sc.get("about", ""), sc.get("override"))
         out[-1]["known_bug"] = sc.get("known_bug")
+        out[-1]["compare"] = sc.get("compare")
         out[-1]["summary"] = sc.get("summary") or re.split(r"(?<=\.)\s", (sc.get("about") or sid).strip())[0][:140]
         out[-1]["src"] = (src_line(["fuzz.yaml"], *sc["src_needles"]) if sc.get("src_needles")
                           else src_line(["scenarios.yaml", "edge_cases.yaml"], "  %s:" % sid))
@@ -384,6 +386,18 @@ def judge(s, a, ref):
             if key not in a["measures"] and not any(c["name"] == key for c in checks):
                 checks.append({"name": key, "kind": "reference", "ok": False,
                                "detail": "measured in the reference, not here (phase never settled?)"})
+    for c in s.get("compare") or []:
+        # a measure of one phase against the same measure of another phase of the same run, e.g. the speed ripple
+        # with the calibrated sensor at most half of the ripple with the raw sensor
+        k1 = next((k for k in a["measures"] if k.startswith("p%d " % c["phase"])), None)
+        k0 = next((k for k in a["measures"] if k.startswith("p%d " % c["of_phase"])), None)
+        name = "p%d %s <= %g x p%d" % (c["phase"], c["measure"], c["at_most"], c["of_phase"])
+        if k1 is None or k0 is None:
+            checks.append({"name": name, "ok": False, "detail": "phase not measured"})
+            continue
+        v1, v0 = a["measures"][k1]["values"][c["measure"]], a["measures"][k0]["values"][c["measure"]]
+        checks.append({"name": name, "kind": "limit", "value": v1, "limit": c["at_most"] * v0,
+                       "ok": v1 <= c["at_most"] * v0})
     failed = [c for c in checks if not c["ok"]]
     if failed and ref is not None and ref.get("_status") in ("fail", "dev fails too", "known bug") and not s.get("known_bug"):
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
@@ -421,7 +435,8 @@ def run_library(spec, scen, args, out_dir):
             continue
         arch = first.get("arch", "64")
         err = build.build_example(lib["path"], ino, objs[arch], exe, arch,
-                                  drivers["path"] if drivers and first["drivers"] else None, first["drivers"])
+                                  drivers["path"] if drivers and first["drivers"] else None, first["drivers"],
+                                  first["defines"])
         if err:
             build_err[ex] = err
         else:

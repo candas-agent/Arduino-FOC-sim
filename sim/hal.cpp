@@ -127,8 +127,7 @@ int digitalRead(int pin) {
   auto it = g_out.find(pin);
   return it == g_out.end() ? 0 : it->second;
 }
-// inline current sense amplifier: cs_gain [V/A] around cs_mid [V], cs_bits ADC on a cs_vref reference (the
-// generic analogRead conversion of the library: 10 bits, 5 V)
+// inline current sense amplifier: cs_gain [V/A] around cs_mid [V], cs_bits ADC (default 12) on a cs_vref reference
 int analogRead(int pin) {
   if (!g_plant) return 0;
   double a, b, c;
@@ -148,8 +147,17 @@ int analogRead(int pin) {
   };
   if (pin == P("pin_cs_a")) i = i * (1 + C("cs_gain_err", 0)) + C("cs_off", 0);
   if (C("cs_noise", 0) > 0) i += C("cs_noise", 0) * gauss();
-  const double full = std::pow(2.0, C("cs_bits", 10)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
+  const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
+}
+// ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
+// assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
+#ifdef SIM_HWAPI_V22
+float _readADCVoltageInline(const int pinA) {
+#else
+float _readADCVoltageInline(const int pinA, const void*) {
+#endif
+  return analogRead(pinA) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
 void analogWrite(int, int) {}
 void analogReadResolution(int) {}
@@ -228,7 +236,9 @@ uint16_t sim_spi_transfer16(uint16_t cmd) {
   const uint16_t out = g_spi_out;
   g_spi_out = 0;
   if (g_plant && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
-    const double turns = g_plant->mechAngle() / (2 * M_PI) + C("mag_offset", 0.1);
+    // mag_ecc: once-per-turn angle error of an off-centre magnet [rad], phase mag_ecc_ph [rad]
+    const double th = g_plant->mechAngle();
+    const double turns = (th + C("mag_ecc", 0) * std::sin(th + C("mag_ecc_ph", 0))) / (2 * M_PI) + C("mag_offset", 0.1);
     const long cpr = 1L << 14;
     const long c = ((long)std::floor(turns * cpr) % cpr + cpr) % cpr;
     const uint16_t v = (uint16_t)c;

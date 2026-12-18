@@ -5,7 +5,7 @@
 #   model:  simulator values set (sim/hal.cpp): td dead time [s], tsw extra switching delay [s], cog cogging
 #           amplitude [N m] (ncog periods per turn), h5 / h7 back-EMF harmonics, hea / heb / hec hall placement
 #           errors and hjit hall edge jitter [electrical deg], cs_noise / cs_off [A] and cs_gain_err (inline current
-#           sense of phase A)
+#           sense of phase A), cs_bits current sense ADC resolution (default 12)
 #   scale:  motor values multiplied (the real motor differs from the values written in the sketch)
 #   settings: scenario settings (loop_us: duration of one loop() on the simulated MCU)
 #   needs:  only for sketches wired with this signal (tests/examples.yaml)
@@ -43,3 +43,13 @@ variants:
     about: inline current sense noise 20 mA sd, phase A gain +3 % and offset drift 15 mA after calibration
     needs: pin_cs_a
     model: {cs_noise: 0.02, cs_gain_err: 0.03, cs_off: 0.015}
+  adc_10bit:
+    kind: board
+    about: current sense ADC of 10 bits (Arduino UNO) instead of 12
+    needs: pin_cs_a
+    model: {cs_bits: 10}
+  adc_16bit:
+    kind: board
+    about: current sense ADC of 16 bits instead of 12
+    needs: pin_cs_a
+    model: {cs_bits: 16}

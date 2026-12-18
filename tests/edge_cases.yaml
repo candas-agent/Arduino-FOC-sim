@@ -98,3 +98,19 @@ scenarios:
       - {t: 0.0, quantity: angle, target: 0, frame: sensor}
       - {t: 2.0, send: T2, quantity: angle, target: 2, frame: sensor}
 
+
+  edge_hub_hall/offsets_zero_current:
+    summary: "Current sense offsets: torque mode at 0 A, then 0.3 A (below breakaway) (ADC 10, 12, 16 bits in the variants)"
+    example: edge_hub_hall
+    motor: hub
+    series: full
+    variants: all
+    about: >-
+      Torque mode (MC0) at 0 A: after the start-up offset calibration the true current must stay at 0 (an offset
+      error flows as a real current); then 0.3 A, below the breakaway torque (the rotor stays still). Run on every board variant, among them the 10-bit and 16-bit current
+      sense ADCs (12 bits by default).
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: MC0}
+      - {t: 0.0, send: M0, quantity: iq, target: 0}
+      - {t: 1.0, send: M0.3, quantity: iq, target: 0.3}

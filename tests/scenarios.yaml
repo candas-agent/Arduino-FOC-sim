@@ -57,6 +57,8 @@ profiles:
 
 matrix:
   - {examples: [velocity_encoder], motors: [gimbal, gimbal_load], profiles: [step, slow, fast, ramp]}
+  # encoder resolution (suite sketch built with 500, 2048, 16384 lines per turn): full series
+  - {examples: [encoder_500, encoder_2048, encoder_16384], motors: [gimbal_load], profiles: [step, slow, fast], variants: none}
   - {examples: [velocity_hall], motors: [gimbal_load], profiles: [step, slow, fast, ramp]}
   # bare gimbal: at 2 rad/s the hall speed estimate (6 x 11 edges per turn) makes stick-slip cycles: no slow profile
   - {examples: [velocity_hall], motors: [gimbal], profiles: [step, fast, ramp]}
@@ -257,4 +259,22 @@ scenarios:
       - {t: 3.0, send: AC1, quantity: speed, target: 10}
       - {t: 5.0, send: A11, quantity: speed, target: 11}
       - {t: 8.0, send: A8, quantity: speed, target: 8}
+
+  calibrated_magnetic/off_centre_magnet:
+    summary: "CalibratedSensor with an off-centre magnet (1.5 deg once per turn): 3 rad/s calibrated, raw, calibrated again"
+    example: calibrated_magnetic
+    motor: gimbal
+    series: full
+    about: >-
+      The simulated magnet is off-centre: the sensor angle is wrong by up to 0.026 rad (1.5 deg, 16 electrical deg)
+      once per turn. The sketch calibrates the sensor in setup(). At 3 rad/s the speed ripple with the calibrated
+      sensor (phase 3, S1 again) must be at most 60 % of the ripple with the raw sensor (phase 2, S0); on dev it is
+      about 45 %.
+    override: {model: {mag_ecc: 0.026, mag_ecc_ph: 0.7}}
+    compare:
+      - {measure: ripple_rms, phase: 3, at_most: 0.6, of_phase: 2}
+    steps:
+      - {t: 0.5, send: T3, quantity: speed, target: 3}
+      - {t: 4.0, send: S0, quantity: speed, target: 3}
+      - {t: 7.0, send: S1, quantity: speed, target: 3}
 
