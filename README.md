@@ -4,15 +4,17 @@
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
-whether a branch, a commit or a pull request still behaves like `dev`: about 400 scenarios in under 10 minutes.
+whether a branch, a commit or a pull request still behaves like `dev`: about 460 scenarios in about 11 minutes.
 It tests the **control code** (`BLDCMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
 
 ```
 $ ./run_tests.sh --lib pull/123 --series full
-library pull/123: 4c1d... built in 6 s, ran 426 scenarios in 7 min
-426 scenarios, 410 passed, 0 failed, 11 known bugs, 5 fail on the reference too  ->  out/report.md
+library pull/123: 4c1d... built in 6 s, ran 459 scenarios in 7 min
+  known bug                  edge_hub_hall/cs_pins_swapped
+  ...
+459 scenarios, 437 passed, 0 failed, 15 known bugs, 7 fail on the reference too  ->  out/report.md
 ```
 
 ## What it finds, and what it does not
@@ -22,7 +24,11 @@ alignment or index search that no longer works, a target that is dropped, a NaN,
 that changed. Replayed on old versions, it catches past bugs of the library (#192 NaN at a direction change, #404
 `motion_downsample` target, #214 `Trapezoid_150`, #118 `phase_resistance`, #110 jump at start-up, #121 sensor
 not initialised, #83 motor stopping after many turns), and on `master`
-the encoder examples fail (index search, fixed in `dev`).
+the encoder examples fail (index search, fixed in `dev`). On `dev` today it shows, among its known bugs: current
+sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue #556);
+`characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (cause not
+investigated); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
+sense (open PR #583).
 
 It is **not** made for:
 
@@ -42,15 +48,15 @@ Linux, macOS or WSL with `g++` (C++17), `git` and Python 3:
 
 ```
 pip install -r requirements.txt       # PyYAML, matplotlib
-./run_tests.sh                        # simplefoc/Arduino-FOC@dev, quick series (~15 s)
+./run_tests.sh                        # simplefoc/Arduino-FOC@dev, quick series (~20 s)
 ./run_tests.sh --lib pull/123 --series full
 ```
 
 Any branch, pull request, commit, fork or local checkout can be tested: see [docs/adapting.md](docs/adapting.md).
 
 **On GitHub, without installing anything:** the *Simulation suite* workflow has a *Run workflow* button (library,
-series, comparison). It runs the quick series on every push to `main` and `dev`; the full series (about 10 min, more with the long
-scenarios) is run by hand from time to time and before a release. The
+series, comparison). It runs the quick series on every push to `main` and `dev`; the full series (about 11 min on GitHub, long
+scenarios included) is run by hand from time to time and before a release. The
 *Upstream pull requests* workflow runs the quick series on each open pull request of simplefoc/Arduino-FOC whose
 changes can affect the suite (changes to `hardware_specific/` only are skipped).
 
