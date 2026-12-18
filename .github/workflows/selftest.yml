@@ -8,7 +8,9 @@ on:
         default: dev
   push:
     branches: [main, dev]
+    paths-ignore: ["docs/**", "README.md", "LICENSE"]   # documentation only: no run
   pull_request:
+    paths-ignore: ["docs/**", "README.md", "LICENSE"]   # documentation only: no run
 
 permissions:
   contents: read
