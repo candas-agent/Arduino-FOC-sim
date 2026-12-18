@@ -88,8 +88,7 @@ docs/             documentation
 
 ## Limits and next steps
 
-Planned: stepper motors, low-side current sense, more Arduino-FOC-drivers sensors, sensorless edge cases, runs of
-hours. Contributions welcome: an issue or a pull request with a scenario.
+Planned: stepper motors, low-side current sense, sensorless edge cases, runs of hours. Contributions welcome: an issue or a pull request with a scenario.
 
 ## License
 
