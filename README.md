@@ -31,6 +31,8 @@ It is **not** made for:
   latency) is never compiled; the simulated board replaces it;
 - real drivers (gate drivers, DRV83xx SPI configuration) and the low-level side of sensors (SPI / I2C timing, bit
   masks of a given chip, noise of a real encoder);
+- compiling for each board and architecture: the workflows of the main library already build its examples for
+  every supported platform, so this repository does not do it again;
 - absolute numbers: the motors are estimated, so an overshoot of 20 % says little about a real motor. The suite
   compares **library versions on the same simulated motor**.
 
