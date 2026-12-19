@@ -222,11 +222,15 @@ def apply_variants(scen, variants):
         for vname, v in variants.items():
             if vname == "perfect" or (v.get("needs") and v["needs"] not in s["cfg"]):
                 continue
+            # "models": the motor models the variant applies to (three_phase, stepper; default both)
+            if v.get("models") and ("stepper" if s["cfg"].get("stepper") else "three_phase") not in v["models"]:
+                continue
             c = copy.deepcopy(s)
             c.update(id="%s@%s" % (s["id"], vname), variant=vname, series="full")
             c["cfg"].update(v.get("model", {}))
             for k, f in v.get("scale", {}).items():
-                c["cfg"][k] = c["cfg"].get(k, {"L": 2e-3}.get(k, 0)) * f
+                if k in c["cfg"] or k == "L":  # a value of another motor model (kv, kt) is left out
+                    c["cfg"][k] = c["cfg"].get(k, {"L": 2e-3}.get(k, 0)) * f
             for k, val in v.get("settings", {}).items():
                 c[k] = val
                 c["cfg"][k] = val

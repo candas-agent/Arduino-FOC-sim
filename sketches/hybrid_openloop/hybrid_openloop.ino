@@ -1,6 +1,6 @@
-// Copy of the library example motion_control/open_loop_motor_control/open_loop_velocity_example with a stepper
+// Copy of the library example motion_control/open_loop_motor_control/open_loop_velocity_example with a hybrid stepper
 // motor. Changes from the library example, nothing else:
-//   - StepperMotor(50) and StepperDriver4PWM(9, 5, 10, 6, 8) (commented out in the example) instead of BLDCMotor(11) and BLDCDriver3PWM
+//   - HybridStepperMotor(50) instead of BLDCMotor(11) (the BLDCDriver3PWM is kept: coil A on legs A-C, coil B on legs B-C)
 // Open loop motor control example
 #include <SimpleFOC.h>
 
@@ -8,12 +8,14 @@
 // BLDC motor & driver instance
 // BLDCMotor motor = BLDCMotor(pole pair number);
 //BLDCMotor motor = BLDCMotor(11);
+// Hybrid stepper motor: two coils on the three legs of the BLDC driver (coil A between A and C, coil B between B and C)
+HybridStepperMotor motor = HybridStepperMotor(50);
 // BLDCDriver3PWM driver = BLDCDriver3PWM(pwmA, pwmB, pwmC, Enable(optional));
-//BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
+BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
 
 // Stepper motor & driver instance
-StepperMotor motor = StepperMotor(50);
-StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6,  8);
+//StepperMotor motor = StepperMotor(50);
+//StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6,  8);
 
 
 //target variable

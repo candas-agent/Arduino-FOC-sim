@@ -9,28 +9,38 @@
 #   scale:  motor values multiplied (the real motor differs from the values written in the sketch)
 #   settings: scenario settings (loop_us: duration of one loop() on the simulated MCU)
 #   needs:  only for sketches wired with this signal (tests/examples.yaml)
+#   models: only for these motor models (three_phase, stepper; default both)
 # Hand-written scenarios run on the perfect variant only, unless they list "variants: all".
 variants:
   perfect:
     about: perfect motor and board
   cogging:
+    models: [three_phase]
     kind: motor
     about: cogging torque 0.5 mN m (25 % of the gimbal dry friction), 132 periods per turn (12 slots, 22 poles)
     model: {cog: 0.0005, ncog: 132}
   bemf_harmonics:
+    models: [three_phase]
     kind: motor
     about: trapezoidal back-EMF (5th harmonic 5 %, 7th 2 %)
     model: {h5: 0.05, h7: 0.02}
   motor_values:
     kind: motor
-    about: real motor 30 % more resistance, 50 % more inductance, 10 % lower kv than written in the sketches
-    scale: {R: 1.3, L: 1.5, kv: 0.9}
+    about: real motor 30 % more resistance, 50 % more inductance, 10 % lower kv (stepper, 10 % lower torque constant) than written in the sketches
+    scale: {R: 1.3, L: 1.5, kv: 0.9, kt: 0.9}
   hall_errors:
+    models: [three_phase]
     kind: motor
     about: hall sensors placed 5, -4 and 3 electrical deg off, 1 deg edge jitter
     needs: pin_hall_a
     model: {hea: 5, heb: -4, hec: 3, hjit: 1}
+  detent_x1p5:
+    models: [stepper]
+    kind: motor
+    about: stepper detent torque 1.5 times the estimated one (0.03 N m on the NEMA 17)
+    scale: {det: 1.5}
   dead_time:
+    models: [three_phase]
     kind: board
     about: 1 us dead time + 0.2 us switching delay at 25 kHz (the 3PWM driver chip inserts it)
     model: {td: 1.0e-6, tsw: 0.2e-6}

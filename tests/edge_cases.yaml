@@ -1,6 +1,7 @@
 # Edge cases: faults and abrupt changes found on an ideal simulated board. Same format as
 # the hand-written scenarios of scenarios.yaml. "sim" steps are made by the simulator (sim/hal.cpp, applyFault):
-#   hall_drop=n, hall_swap=ab|bc|ca|none, hall_open=a|b|c|none, loop_pause=<s>, vbus=<V>, load=<Nm> (braking load torque).
+#   hall_drop=n, hall_swap=ab|bc|ca|none, hall_open=a|b|c|none, loop_pause=<s>, vbus=<V>, load=<Nm> (braking load torque),
+#   coil_open=a|b|none (stepper motor: coil unplugged).
 # known_bug: the behaviour is a reported library bug (or missing protection). Its failure is shown as "known bug" and
 # does not fail the suite; when it passes, the report says "known bug not reproduced: fixed?".
 # Monitors: the hub motor scenarios watch the phase current at 4.5 A for 2 ms (a normal 2 -> 10 rad/s step already
@@ -192,3 +193,123 @@ scenarios:
       - {t: 0.5, send: T0.1, quantity: iq, target: 0.1}
       - {t: 2.5, send: T-0.1, quantity: iq, target: -0.1}
       - {t: 4.5, send: T0, quantity: iq, target: 0}
+
+  stepper_current_lowside/currents:
+    summary: "Stepper with low-side current sense (one shunt in each H-bridge return): currents 0.2, -0.2, 0 A"
+    example: stepper_current_lowside
+    motor: nema17_load
+    series: full
+    known_bug: >-
+      open upstream PR simplefoc/Arduino-FOC#472 fixes it: a low-side shunt in the return of an H-bridge reads the coil
+      current without its sign; LowsideCurrentSense uses the reading as signed, so the current loop runs away (8.6 A)
+    about: >-
+      Same steps as stepper_current_encoder/nema17_load/step with a LowsideCurrentSense. The sim models one shunt in the
+      common low-side return of each H-bridge: it reads the size of the coil current, never its sign. The library must
+      give the sign back (from the voltage it applies to the coil).
+    override: {monitors: {i_max: 4.5}}
+    steps:
+      - {t: 1.0, send: T0.2, quantity: iq, target: 0.2}
+      - {t: 3.0, send: T-0.2, quantity: iq, target: -0.2}
+      - {t: 5.0, send: T0, quantity: iq, target: 0}
+
+  hybrid_current_encoder/currents:
+    summary: "Hybrid stepper with current control: currents 0.2, -0.2, 0 A (the rotor speeds up to 30 rad/s)"
+    example: hybrid_current_encoder
+    motor: nema17_load
+    series: full
+    known_bug: >-
+      with sine PWM (the default) leg C stays at half the supply, so a coil gets at most 6 V of the 12 V supply, but the
+      current loops may ask for the motor voltage limit (12 V): above 25 rad/s the coil voltages clip and the current
+      loop oscillates (0.1 A). Open upstream PR simplefoc/Arduino-FOC#536 caps the limit at supply / sqrt(2) = 8.5 V,
+      right for space vector PWM only; a cap at supply / 2 for sine PWM (as its own comment says) makes this pass
+    about: >-
+      Same steps as stepper_current_encoder/nema17_load/step on a hybrid stepper (two coils on the three legs of a
+      BLDC driver). 0.2 A accelerates the loaded rotor up to 30 rad/s, where the back-EMF needs most of the voltage a
+      coil can get.
+    override: {monitors: {i_max: 4.5}}
+    steps:
+      - {t: 1.0, send: T0.2, quantity: iq, target: 0.2}
+      - {t: 3.0, send: T-0.2, quantity: iq, target: -0.2}
+      - {t: 5.0, send: T0, quantity: iq, target: 0}
+
+  hybrid_voltage_limit/top_speed:
+    summary: "Hybrid stepper, motor voltage limit 12 V on a 12 V supply (coil maximum 8.5 V): speed 30 (out of reach), 0, -30 rad/s"
+    example: hybrid_voltage_limit
+    motor: nema17_load
+    series: full
+    known_bug: >-
+      open upstream PR simplefoc/Arduino-FOC#536 fixes it: init() caps the motor voltage limit at the driver limit /
+      sqrt(2). Without it the velocity loop asks for 12 V, the driver clips the leg voltages and the coil current
+      ripples by 0.7 A peak to peak at top speed (25.4 rad/s); with it the current is clean but the top speed is
+      22.6 rad/s
+    about: >-
+      A hybrid stepper on three legs gets at most supply / sqrt(2) on a coil with space vector PWM. With a motor voltage
+      limit above that and a speed out of reach, the velocity loop stays at its voltage limit: the leg voltages are
+      clipped and the coil currents are no longer sine waves. The current at top speed must settle.
+    override: {monitors: {i_max: 7.0}, settle: {band_abs: {speed: 1.0}}}
+    steps:
+      - {t: 0.5, send: T30, quantity: iq, target: free}
+      - {t: 2.5, send: T0, quantity: speed, target: 0}
+      - {t: 4.5, send: T-30, quantity: iq, target: free}
+      - {t: 6.5, send: T0, quantity: speed, target: 0}
+
+  stepper_full_control_magnetic/load_step:
+    summary: "Stepper, velocity 5 rad/s, braking load 0.05 N m applied then removed"
+    example: stepper_full_control_magnetic
+    motor: nema17_load
+    series: full
+    about: >-
+      Velocity mode at 5 rad/s; a braking load of 0.05 N m (a quarter of the holding torque at 1 A) is applied at
+      3 s and removed at 5 s. The speed must come back to 5 rad/s after each change.
+    override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A5, quantity: speed, target: 5}
+      - {t: 3.0, sim: load=0.05, quantity: speed, target: 5}
+      - {t: 5.0, sim: load=0, quantity: speed, target: 5}
+
+  stepper_full_control_magnetic/disable_while_running:
+    summary: "Stepper, velocity 5 rad/s, motor disabled (AE0) then enabled again (AE1)"
+    example: stepper_full_control_magnetic
+    motor: nema17_load
+    series: full
+    about: >-
+      Velocity mode at 5 rad/s; Commander AE0 disables the motor (both bridges off: the rotor coasts down), AE1 enables
+      it again: the speed must come back to 5 rad/s without a current spike.
+    override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A5, quantity: speed, target: 5}
+      - {t: 3.0, send: AE0, quantity: speed, target: 0}
+      - {t: 5.0, send: AE1, quantity: speed, target: 5}
+
+  stepper_full_control_magnetic/coil_a_unplugged:
+    summary: "Stepper, velocity 5 rad/s, coil A unplugged then plugged back"
+    example: stepper_full_control_magnetic
+    motor: nema17_load
+    series: full
+    about: >-
+      Velocity mode at 5 rad/s; coil A is unplugged at 3 s and plugged back at 5 s. With coil B alone the torque
+      falls to zero twice per electrical turn: the loaded rotor keeps turning with a larger speed ripple (no detection
+      of a broken wire exists in the library). The speed must come back to 5 rad/s.
+    override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A5, quantity: speed, target: 5}
+      - {t: 3.0, sim: coil_open=a, quantity: speed, target: free}
+      - {t: 5.0, sim: coil_open=none, quantity: speed, target: 5}
+
+  stepper_full_control_magnetic/supply_drop:
+    summary: "Stepper, velocity 10 rad/s, supply 12 V drops to 8 V then back"
+    example: stepper_full_control_magnetic
+    motor: nema17_load
+    series: full
+    about: >-
+      Velocity mode at 10 rad/s; the supply drops from 12 to 8 V at 3 s (the sketch keeps voltage_power_supply 12, so
+      every voltage it sets is a third lower) and comes back at 5 s: the velocity loop must compensate.
+    override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}
+    steps:
+      - {t: 0.0, send: AC1}
+      - {t: 0.5, send: A10, quantity: speed, target: 10}
+      - {t: 3.0, sim: vbus=8, quantity: speed, target: 10}
+      - {t: 5.0, sim: vbus=12, quantity: speed, target: 10}

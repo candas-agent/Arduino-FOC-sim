@@ -1,55 +1,34 @@
-// Copy of the library example motion_control/velocity_motion_control/encoder/velocity_control with a stepper
+// Copy of the library example motion_control/velocity_motion_control/magnetic_sensor/velocity_control with a hybrid stepper
 // motor. Changes from the library example, nothing else:
-//   - StepperMotor(50) and StepperDriver4PWM(9, 5, 10, 6, 8) (commented out in the example) instead of BLDCMotor(11) and BLDCDriver3PWM
+//   - HybridStepperMotor(50) instead of BLDCMotor(11) (the BLDCDriver3PWM is kept: coil A on legs A-C, coil B on legs B-C)
 /**
  *
  * Velocity motion control example
  * Steps:
- * 1) Configure the motor and encoder
+ * 1) Configure the motor and magnetic sensor
  * 2) Run the code
  * 3) Set the target velocity (in radians per second) from serial terminal
  *
  *
- *
- * NOTE :
- * > Arduino UNO example code for running velocity motion control using an encoder with index significantly
- * > Since Arduino UNO doesn't have enough interrupt pins we have to use software interrupt library PciManager.
- *
- * > If running this code with Nucleo or Bluepill or any other board which has more than 2 interrupt pins
- * > you can supply doIndex directly to the encoder.enableInterrupts(doA,doB,doIndex) and avoid using PciManger
- *
- * > If you don't want to use index pin initialize the encoder class without index pin number:
- * > For example:
- * > - Encoder encoder = Encoder(2, 3, 8192);
- * > and initialize interrupts like this:
- * > - encoder.enableInterrupts(doA,doB)
- *
- * Check the docs.simplefoc.com for more info about the possible encoder configuration.
+ * By using the serial terminal set the velocity value you want to motor to obtain
  *
  */
 #include <SimpleFOC.h>
-// software interrupt library
-#include <PciManager.h>
-#include <PciListenerImp.h>
+
+// magnetic sensor instance - SPI
+MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, 10);
+// magnetic sensor instance - MagneticSensorI2C
+//MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
+// MagneticSensorAnalog sensor = MagneticSensorAnalog(A1, 14, 1020);
 
 // BLDC motor & driver instance
 //BLDCMotor motor = BLDCMotor(11);
-//BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
+// Hybrid stepper motor: two coils on the three legs of the BLDC driver (coil A between A and C, coil B between B and C)
+HybridStepperMotor motor = HybridStepperMotor(50);
+BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
 // Stepper motor & driver instance
-StepperMotor motor = StepperMotor(50);
-StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6,  8);
-
-// encoder instance
-Encoder encoder = Encoder(2, 3, 8192, A0);
-
-// Interrupt routine intialisation
-// channel A and B callbacks
-void doA(){encoder.handleA();}
-void doB(){encoder.handleB();}
-void doIndex(){encoder.handleIndex();}
-// If no available hadware interrupt pins use the software interrupt
-PciListenerImp listenerIndex(encoder.index_pin, doIndex);
-
+//StepperMotor motor = StepperMotor(50);
+//StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6,  8);
 
 // velocity set point variable
 float target_velocity = 0;
@@ -57,16 +36,18 @@ float target_velocity = 0;
 Commander command = Commander(Serial);
 void doTarget(char* cmd) { command.scalar(&target_velocity, cmd); }
 
-
 void setup() {
 
-  // initialize encoder sensor hardware
-  encoder.init();
-  encoder.enableInterrupts(doA, doB);
-  // software interrupts
-  PciManager.registerListener(&listenerIndex);
+  // use monitoring with serial 
+  Serial.begin(115200);
+  // enable more verbose output for debugging
+  // comment out if not needed
+  SimpleFOCDebug::enable(&Serial);
+
+  // initialise magnetic sensor hardware
+  sensor.init();
   // link the motor to the sensor
-  motor.linkSensor(&encoder);
+  motor.linkSensor(&sensor);
 
   // driver config
   // power supply voltage [V]
@@ -74,11 +55,6 @@ void setup() {
   driver.init();
   // link the motor and the driver
   motor.linkDriver(&driver);
-
-  // aligning voltage [V]
-  motor.voltage_sensor_align = 3;
-  // index search velocity [rad/s]
-  motor.velocity_index_search = 3;
 
   // set motion control loop to be used
   motor.controller = MotionControlType::velocity;
@@ -96,11 +72,11 @@ void setup() {
   // default value is 300 volts per sec  ~ 0.3V per millisecond
   motor.PID_velocity.output_ramp = 1000;
 
-  // velocity low pass filtering time constant
+  // velocity low pass filtering
+  // default 5ms - try different values to see what is the best.
+  // the lower the less filtered
   motor.LPF_velocity.Tf = 0.01f;
 
-  // use monitoring with serial
-  Serial.begin(115200);
   // comment out if not needed
   motor.useMonitoring(Serial);
 
@@ -116,7 +92,6 @@ void setup() {
   Serial.println(F("Set the target velocity using serial terminal:"));
   _delay(1000);
 }
-
 
 void loop() {
   // main FOC algorithm function

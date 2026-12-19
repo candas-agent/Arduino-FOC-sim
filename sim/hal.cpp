@@ -87,7 +87,8 @@ struct StepperModel : Model {
   double angle() const override { return p.mechAngle(); }
   double id() const override { return p.id(); }
   double iq() const override { return p.iq(); }
-  void currents(double& a, double& b, double& c) const override { p.coilCurrents(a, b); c = 0; }
+  bool hybrid = false;  // coils on a 3PWM driver (A-C, B-C): leg C carries both coil currents back
+  void currents(double& a, double& b, double& c) const override { p.coilCurrents(a, b); c = hybrid ? -(a + b) : 0; }
   double duty(int x) const override { return p.duty(x); }
   bool enabled() const override { return p.enabled(); }
   int hallCode() const override { return 0; }  // no hall sensors
@@ -166,6 +167,7 @@ static std::map<int, void (*)()> g_isr;
 static std::map<int, int> g_out;
 static int g_index = 0;  // encoder index level
 static void stepperEnable();
+static int g_coil_open = 0;  // bit 0: coil A unplugged, bit 1: coil B (fault "coil_open")
 void pinMode(int, int) {}
 void digitalWrite(int pin, int v) {
   g_out[pin] = v;
@@ -195,7 +197,12 @@ int digitalRead(int pin) {
   return it == g_out.end() ? 0 : it->second;
 }
 // inline current sense amplifier: cs_gain [V/A] around cs_mid [V], cs_bits ADC (default 12) on a cs_vref reference
-int analogRead(int pin) {
+static bool g_hybrid = false;  // stepper motor on a 3PWM driver (HybridStepperMotor): coils between legs A-C, B-C
+// lowside: read by the low-side current sense. On the H-bridge of a stepper coil the shunt is in the common low-side
+// return of the bridge: it carries the coil current whichever way it flows, so it reads its magnitude (sampled while
+// the bridge drives the coil). On a three phase inverter (and the hybrid wiring) it reads the phase current, as the
+// inline sense (perfect sampling in the middle of the low-side window).
+static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
   g_m->currents(a, b, c);
@@ -204,6 +211,7 @@ int analogRead(int pin) {
   else if (pin == P("pin_cs_b")) i = b;
   else if (pin == P("pin_cs_c")) i = c;
   else return 0;
+  if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
   // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
   // of phase A (an offset after the start-up calibration)
   static uint32_t rng = 987654321u;
@@ -219,6 +227,7 @@ int analogRead(int pin) {
   const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
+int analogRead(int pin) { return adcCounts(pin, false); }
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -228,6 +237,15 @@ float _readADCVoltageInline(const int pinA, const void*) {
 #endif
   return analogRead(pinA) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
+#ifndef SIM_HWAPI_V22
+// low-side current sense: same ADC; the simulated board needs no PWM / ADC synchronisation
+static int g_lowside_params = 0;
+void* _configureADCLowSide(const void*, const int, const int, const int) { return &g_lowside_params; }
+void* _driverSyncLowSide(void*, void* cs_params) { return cs_params; }
+float _readADCVoltageLowSide(const int pinA, const void*) {
+  return adcCounts(pinA, true) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
+}
+#endif
 void analogWrite(int, int) {}
 void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
@@ -258,6 +276,8 @@ static void hallEdge(int k) {
 //   hall_open=a|b|c    unplug a hall wire (reads 1); hall_open=none plugs them back
 //   loop_pause=s       the next loop() starts s seconds late (blocking code in the sketch)
 //   vbus=V             supply voltage (the sketch keeps its own voltage_power_supply)
+//   load=Nm            braking load torque from now on
+//   coil_open=a|b|none stepper motor: unplug coil A or B (its current decays to zero and stays there); none plugs back
 static void finish(int code);
 static void applyFault(const std::string& line) {
   int before[3];
@@ -274,6 +294,10 @@ static void applyFault(const std::string& line) {
   else if (k == "loop_pause") g_loop_pause = atof(v.c_str());
   else if (k == "vbus") g_m->setVbus(atof(v.c_str()));
   else if (k == "load") g_m->setLoad(atof(v.c_str()));  // braking load torque [Nm]
+  else if (k == "coil_open" && g_stepper && (v == "a" || v == "b" || v == "none")) {
+    g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
+    stepperEnable();
+  }
   else { fprintf(stderr, "unknown simulator command %s\n", line.c_str()); finish(2); }
   if (k == "hall_open" || k == "hall_swap") {  // a level that changes raises an edge on the pin
     for (int j = 0; j < 3; j++) {
@@ -322,14 +346,20 @@ uint16_t sim_spi_transfer16(uint16_t cmd) {
 // ---------------------------------------------------------------- SimpleFOC hardware_api (overrides the weak generic ones)
 struct SimPwm { long freq; };
 static SimPwm g_pwm;
+static void configureStepper(long f);
+static void writeCoils(float ua, float ub);
 static void configure3(long f) {
-  if (!g_plant) { event("wrong_driver", 0, "3PWM driver on a stepper motor model"); return; }
+  if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = true; configureStepper(f); return; }
   if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
   g_pwm = {f};
   g_plant->configure((double)f, 0);  // perfect board: no dead time (3PWM: the driver chip makes it)
 }
 static void writeDuty3(float a, float b, float c) {
-  if (!g_plant) return;
+  if (g_stepper) {  // hybrid wiring: coil A between legs A and C, coil B between legs B and C
+    if (!std::isfinite(c)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); c = 0; }
+    writeCoils(a - c, b - c);
+    return;
+  }
   float d[3] = {a, b, c};
   for (float& x : d)
     if (!std::isfinite(x)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); x = 0; }
@@ -350,7 +380,7 @@ static void stepperEnable() {
     const int a = digitalRead(P("pin_en")) != 0;
     mask = P("pin_en2") < -999 ? (a ? 3 : 0) : (a ? 1 : 0) | (digitalRead(P("pin_en2")) != 0 ? 2 : 0);
   }
-  g_stepper->setCoilEnable(mask);
+  g_stepper->setCoilEnable(mask & ~g_coil_open);  // an unplugged coil carries no current, as a disabled bridge
 }
 static void configureStepper(long f) {
   if (!g_stepper) { event("wrong_driver", 0, "stepper driver on a three phase motor (motor without stepper=1)"); return; }

@@ -1,13 +1,18 @@
-// Copy of the library example motion_control/position_motion_control/magnetic_sensor/angle_control with a stepper
+// Copy of the library example motion_control/velocity_motion_control/magnetic_sensor/velocity_control with a hybrid stepper
 // motor. Changes from the library example, nothing else:
-//   - StepperMotor(50) and StepperDriver4PWM(9, 5, 10, 6, 8) (commented out in the example) instead of BLDCMotor(11) and BLDCDriver3PWM
+//   - HybridStepperMotor(50) instead of BLDCMotor(11) (the BLDCDriver3PWM is kept: coil A on legs A-C, coil B on legs B-C)
+//   - motor.voltage_limit 12 V (the whole supply) instead of 6 V, and space vector modulation: a coil can only get
+//     12 / sqrt(2) = 8.5 V from three legs, so the velocity loop asks for more than the driver can give
 /**
  *
- * Position/angle motion control example
+ * Velocity motion control example
  * Steps:
  * 1) Configure the motor and magnetic sensor
  * 2) Run the code
- * 3) Set the target angle (in radians) from serial terminal
+ * 3) Set the target velocity (in radians per second) from serial terminal
+ *
+ *
+ * By using the serial terminal set the velocity value you want to motor to obtain
  *
  */
 #include <SimpleFOC.h>
@@ -16,21 +21,22 @@
 MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, 10);
 // magnetic sensor instance - MagneticSensorI2C
 //MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
-// magnetic sensor instance - analog output
 // MagneticSensorAnalog sensor = MagneticSensorAnalog(A1, 14, 1020);
 
 // BLDC motor & driver instance
 //BLDCMotor motor = BLDCMotor(11);
-//BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
+// Hybrid stepper motor: two coils on the three legs of the BLDC driver (coil A between A and C, coil B between B and C)
+HybridStepperMotor motor = HybridStepperMotor(50);
+BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
 // Stepper motor & driver instance
-StepperMotor motor = StepperMotor(50);
-StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6,  8);
+//StepperMotor motor = StepperMotor(50);
+//StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6,  8);
 
-// angle set point variable
-float target_angle = 0;
+// velocity set point variable
+float target_velocity = 0;
 // instantiate the commander
 Commander command = Commander(Serial);
-void doTarget(char* cmd) { command.scalar(&target_angle, cmd); }
+void doTarget(char* cmd) { command.scalar(&target_velocity, cmd); }
 
 void setup() {
 
@@ -52,11 +58,8 @@ void setup() {
   // link the motor and the driver
   motor.linkDriver(&driver);
 
-  // choose FOC modulation (optional)
-  motor.foc_modulation = FOCModulationType::SpaceVectorPWM;
-
   // set motion control loop to be used
-  motor.controller = MotionControlType::angle;
+  motor.controller = MotionControlType::velocity;
 
   // contoller configuration
   // default parameters in defaults.h
@@ -65,21 +68,20 @@ void setup() {
   motor.PID_velocity.P = 0.2f;
   motor.PID_velocity.I = 20;
   motor.PID_velocity.D = 0;
-  // maximal voltage to be set to the motor
-  motor.voltage_limit = 6;
+  // default voltage_power_supply
+  motor.voltage_limit = 12;
+  motor.foc_modulation = FOCModulationType::SpaceVectorPWM;
+  // jerk control using voltage voltage ramp
+  // default value is 300 volts per sec  ~ 0.3V per millisecond
+  motor.PID_velocity.output_ramp = 1000;
 
-  // velocity low pass filtering time constant
+  // velocity low pass filtering
+  // default 5ms - try different values to see what is the best.
   // the lower the less filtered
   motor.LPF_velocity.Tf = 0.01f;
 
-  // angle P controller
-  motor.P_angle.P = 20;
-  // maximal velocity of the position control
-  motor.velocity_limit = 20;
-  
   // comment out if not needed
   motor.useMonitoring(Serial);
-
 
   // initialize motor
   motor.init();
@@ -87,16 +89,14 @@ void setup() {
   motor.initFOC();
 
   // add target command T
-  command.add('T', doTarget, "target angle");
+  command.add('T', doTarget, "target velocity");
 
   Serial.println(F("Motor ready."));
-  Serial.println(F("Set the target angle using serial terminal:"));
+  Serial.println(F("Set the target velocity using serial terminal:"));
   _delay(1000);
 }
 
-
 void loop() {
-
   // main FOC algorithm function
   // the faster you run this function the better
   // Arduino UNO loop  ~1kHz
@@ -107,8 +107,7 @@ void loop() {
   // velocity, position or voltage (defined in motor.controller)
   // this function can be run at much lower frequency than loopFOC() function
   // You can also use motor.move() and set the motor.target in the code
-  motor.move(target_angle);
-
+  motor.move(target_velocity);
 
   // function intended to be used with serial plotter to monitor motor variables
   // significantly slowing the execution down!!!!

@@ -8,14 +8,14 @@ the examples is changed:
 |---|---|---|
 | PWM driver | `_configure3PWM`, `_writeDutyCycle3PWM`, enable pin | a 3-phase inverter switching every PWM period, optional dead time |
 | Stepper driver | `_configure2PWM` / `_configure4PWM`, their `_writeDutyCycle`, direction and enable pins | two H-bridges: coil voltage = signed duty x bus, averaged over the PWM period (slow decay); a disabled bridge lets the coil current decay through the diodes |
-| Current sense | `analogRead` of the inline sense pins | true phase current (stepper: coil A and B current) x gain, 12-bit ADC by default (10 and 16 as variants), optional noise / gain / offset error |
+| Current sense | `analogRead` of the inline sense pins; `_configureADCLowSide`, `_driverSyncLowSide`, `_readADCVoltageLowSide` for low-side sense | true phase current (stepper: coil A and B current; low-side sense on a stepper H-bridge: its size only, the shunt sits in the common return) x gain, 12-bit ADC by default (10 and 16 as variants), optional noise / gain / offset error |
 | Hall sensors | `digitalRead`, pin interrupts (`attachInterrupt`, PciManager) | edges from the true rotor angle, optional placement error and jitter |
 | Encoder | A / B / index pins and interrupts | quadrature edges from the true angle, index once per turn |
 | Magnetic sensor | `SPI.transfer16` (AS5047 / AS5147 protocol) | 14-bit angle with parity |
 | Serial | `Serial` | commands written by the scenario at given times; replies recorded |
 | Clock | `micros`, `delay` | simulated time: each `loop()` lasts 100 us, each `micros()` call 1 us |
 | Motor | (none) | dq model: R, L, kv, pole pairs, inertia, friction, cogging, back-EMF harmonics ([sim/model](../sim/model)) |
-| Stepper motor | (none) | two coils 90 electrical degrees apart: R, L, torque constant, detent torque (one period per full step), pole pairs, inertia, friction ([sim/model/stepper.h](../sim/model/stepper.h)); motors with `stepper: 1` in [tests/motors.yaml](../tests/motors.yaml) |
+| Stepper motor | (none) | two coils 90 electrical degrees apart: R, L, torque constant, detent torque (one period per full step), pole pairs, inertia, friction ([sim/model/stepper.h](../sim/model/stepper.h)); motors with `stepper: 1` in [tests/motors.yaml](../tests/motors.yaml). Driven by a `BLDCDriver3PWM`, it is a hybrid stepper: coil voltages = leg A - leg C and leg B - leg C, leg C current = -(coil A + coil B) |
 
 Simulator monitors check the true model state at every step (phase current, speed, NaN duty cycle or state) and a
 scenario can inject faults: lost hall interrupts, swapped or unplugged hall wires, a blocking loop, a supply change,

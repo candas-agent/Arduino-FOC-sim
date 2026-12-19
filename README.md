@@ -6,8 +6,8 @@
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
-whether a branch, a commit or a pull request still behaves like `dev`: about 650 scenarios in about 13 minutes.
-It tests the **control code** (`BLDCMotor`, `StepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
+whether a branch, a commit or a pull request still behaves like `dev`: about 690 scenarios in about 13 minutes.
+It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
 
@@ -51,9 +51,13 @@ It is **not** made for:
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
-- **Stepper motors** (`StepperMotor` on `StepperDriver4PWM` and `StepperDriver2PWM`, open loop, encoder, magnetic
-  sensor, current control on both coils), on a simulated NEMA 17: copies of the library examples with the stepper
-  lines they carry commented out (no example runs a stepper as it is): [sketches/](sketches), [matrix](tests/scenarios.yaml)
+- **Stepper motors** (`StepperMotor` on `StepperDriver4PWM` and `StepperDriver2PWM`) on a simulated NEMA 17: the
+  library examples that carry stepper lines (open loop, velocity, angle, voltage, Commander) are built from the tested
+  library version with those lines used instead of the BLDC ones (`derive: stepper`); a 2PWM driver and current
+  control on both coils are sketches of this repository. Plus Commander modes and parameters, current sense alignment
+  and fault cases (load, disable while running, unplugged coil, supply drop), low-side current sense on the two
+  H-bridges, and hybrid steppers (`HybridStepperMotor`: two coils on the three legs of a `BLDCDriver3PWM`):
+  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml)
 - **Edge cases with injected faults** (lost or swapped hall edges, unplugged wire, late loop, current sense wiring,
   sensor start angle): [tests/edge_cases.yaml](tests/edge_cases.yaml)
 - **Start-up routines** of `initFOC()` (sensor direction and zero angle, encoder index search, current sense
@@ -113,7 +117,7 @@ docs/             documentation
 
 ## Possible next steps
 
-Hybrid stepper motors (`HybridStepperMotor`), low-side current sense, sensorless edge cases, runs of hours. Contributions welcome: an issue or a
+Sensorless edge cases, runs of hours. Contributions welcome: an issue or a
 pull request with a scenario.
 
 ## License
