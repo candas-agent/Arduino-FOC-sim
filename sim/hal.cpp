@@ -351,6 +351,8 @@ int main(int argc, char** argv) {
   // perfect board by default; the variants of tests/variants.yaml set the imperfections
   pp.vbus = C("vbus", 12); pp.cbus = 0; pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = 0; pp.noise = 0;
   pp.vf = C("vf", 0.8); pp.rds = C("rds", 0.005);
+  pp.dta = C("dta", 0); pp.dtb = C("dtb", 0); pp.dtc = C("dtc", 0);  // per leg dead time and edge shift [s]
+  pp.dsa = C("dsa", 0); pp.dsb = C("dsb", 0); pp.dsc = C("dsc", 0);
   pp.cog = C("cog", 0); pp.ncog = C("ncog", 132); pp.h5 = C("h5", 0); pp.h7 = C("h7", 0);
   pp.hea = C("hea", 0); pp.heb = C("heb", 0); pp.hec = C("hec", 0); pp.hjit = C("hjit", 0);
   pp.R = C("R", 5); pp.Ld = C("Ld", C("L", 2e-3)); pp.Lq = C("Lq", C("L", 2e-3)); pp.kv = C("kv", 100);
