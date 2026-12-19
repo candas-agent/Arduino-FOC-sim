@@ -337,9 +337,11 @@ static void writeDuty3(float a, float b, float c) {
   if (P("pin_en") < -999) g_plant->setEnabled(true);  // no enable pin: always switching
 }
 // ---------------------------------------------------------------- stepper drivers (2PWM, 4PWM): two H-bridges
-// 4PWM: each coil between two PWM legs, coil voltage (duty 1A - duty 1B) x bus. 2PWM: one PWM per coil and direction
-// pins (pin_dir_a, pin_dir_b: the first direction pin of each coil, low = positive voltage, as StepperDriver2PWM
-// writes them before the duty). Enable: pin_en switches the bridge of coil A (and of coil B when pin_en2 is not
+// The positive coil voltage is the one the library sets for a positive phase voltage, so that a correctly wired
+// current sense reads it positive: 4PWM, each coil between two PWM legs, coil voltage (duty 1B - duty 1A) x bus
+// (StepperDriver4PWM drives 1B for a positive voltage); 2PWM, one PWM per coil and direction pins (pin_dir_a,
+// pin_dir_b: the first direction pin of each coil, low = positive voltage, as StepperDriver2PWM writes them before the
+// duty). Enable: pin_en switches the bridge of coil A (and of coil B when pin_en2 is not
 // wired), pin_en2 the bridge of coil B; no enable pin: both switch from the first duty written.
 static void stepperEnable() {
   int mask;
@@ -370,7 +372,7 @@ static double dirSign(const char* pin) { return P(pin) < -999 || digitalRead(P(p
 void* _configure2PWM(long f, const int, const int) { configureStepper(f); return &g_pwm; }
 void _writeDutyCycle2PWM(float a, float b, void*) { writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
 void* _configure4PWM(long f, const int, const int, const int, const int) { configureStepper(f); return &g_pwm; }
-void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { writeCoils(a1 - b1, a2 - b2); }
+void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { writeCoils(b1 - a1, b2 - a2); }
 #endif
 
 #ifndef SIM_HWAPI_V22

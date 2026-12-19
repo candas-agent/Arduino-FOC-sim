@@ -145,3 +145,50 @@ scenarios:
       - {t: 0.5, send: M2, quantity: speed, target: 2}
       - {t: 3.0, send: M10, quantity: speed, target: 10}
       - {t: 6.0, send: M5, quantity: speed, target: 5}
+
+  # stepper motor: current sense alignment of the two coils (CurrentSense::alignStepperDriver)
+  stepper_current_encoder/cs_pins_swapped:
+    summary: "Stepper, current sense pins of coils A and B swapped: currents 0.1, -0.1, 0 A"
+    example: stepper_current_encoder
+    motor: nema17_load
+    series: full
+    about: >-
+      The sketch's current sense pins are wired the other way round (A0 measures coil B, A2 coil A). The current sense
+      alignment in initFOC() must find it and swap them; the motor then runs as with the right wiring.
+    override: {monitors: {i_max: 4.5}, model: {pin_cs_a: 16, pin_cs_b: 14}}
+    steps:
+      - {t: 0.5, send: T0.1, quantity: iq, target: 0.1}
+      - {t: 2.5, send: T-0.1, quantity: iq, target: -0.1}
+      - {t: 4.5, send: T0, quantity: iq, target: 0}
+
+  stepper_current_encoder/cs_coil_a_inverted:
+    summary: "Stepper, current sense of coil A inverted: currents 0.1, -0.1, 0 A"
+    example: stepper_current_encoder
+    motor: nema17_load
+    series: full
+    about: >-
+      The amplifier of coil A is wired the other way round (its reading has the wrong sign). The alignment must find
+      it and invert the gain.
+    override: {monitors: {i_max: 4.5}, model: {cs_inv_a: 1}}
+    steps:
+      - {t: 0.5, send: T0.1, quantity: iq, target: 0.1}
+      - {t: 2.5, send: T-0.1, quantity: iq, target: -0.1}
+      - {t: 4.5, send: T0, quantity: iq, target: 0}
+
+  stepper_current_encoder/cs_swapped_coil_a_inverted:
+    summary: "Stepper, current sense pins swapped and coil A inverted: currents 0.1, -0.1, 0 A"
+    example: stepper_current_encoder
+    motor: nema17_load
+    series: full
+    known_bug: >-
+      open upstream PR simplefoc/Arduino-FOC#574 fixes it: after "CS: Switch A-B" alignStepperDriver() checks the sign
+      of the reading taken before the swap (coil B, ~0 A), so the inverted coil A is not found ("Success: 2"); the
+      coil A current loop runs away (8.5 A)
+    about: >-
+      Both faults at once: pins of coils A and B swapped, and the reading of coil A inverted. After swapping the pins
+      the alignment must check the sign of the reading now used for coil A.
+    override: {monitors: {i_max: 4.5}, model: {pin_cs_a: 16, pin_cs_b: 14, cs_inv_a: 1}}
+    steps:
+      - {t: 0.5, send: T0.1, quantity: iq, target: 0.1}
+      - {t: 2.5, send: T-0.1, quantity: iq, target: -0.1}
+      - {t: 4.5, send: T0, quantity: iq, target: 0}
