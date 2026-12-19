@@ -5,7 +5,7 @@ import json
 import os
 import re
 
-UNITS = {"speed": "rad/s", "iq": "A", "angle": "rad"}
+UNITS = {"speed": "rad/s", "iq": "A", "angle": "rad", "id": "A"}
 
 
 def fmt(x):
@@ -45,7 +45,7 @@ def plot(path, s, a):
             qty.append(p["quantity"])
     qty = qty or ["speed"]  # nothing measured (replies, random scripts): show the speed
     fig, axes = plt.subplots(len(qty) + 1, 1, figsize=(9, 2.2 * (len(qty) + 1)), sharex=True)
-    col = {"speed": "w", "iq": "iq", "angle": "angle"}
+    col = {"speed": "w", "iq": "iq", "angle": "angle", "id": "id"}
     for ax, q in zip(axes, qty):
         ax.plot(t, tr[col[q]], lw=0.8, color="#1f5fa8", label="true %s" % q)
         for k, p in enumerate(s["phases"]):
