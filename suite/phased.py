@@ -427,10 +427,12 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         wait(step / 2)
         cmds.append((t[0], "%ffv " + num(rate)))
         cmds.append((t[0], "%ramp " + num(rate)))  # target moved at every loop (code: no Commander command)
-        # judged on the mean speed over the second half of the ramp (angle travelled / time): with dry friction
-        # (hub) or a coarse sensor the speed sticks and slips around the ramp rate
+        # judged on the mean speed over the last quarter of the ramp (angle travelled / time): with dry friction
+        # (hub) or a coarse sensor the speed sticks and slips around the ramp rate, and a light rotor first stays
+        # stuck by the static friction until the velocity integral breaks it (0.3 s on gimbal_light), then catches
+        # up the angle lag, faster than the ramp, for a few tenths of a second more
         measure("speed", None, "P5 ff ramp speed")
-        extra.append(("mean_speed", "5 ff", t[0] + dur / 2, t[0] + dur, {"target": rate, "floor": floor}))
+        extra.append(("mean_speed", "5 ff", t[0] + 0.75 * dur, t[0] + dur, {"target": rate, "floor": floor}))
         wait(dur)
         cmds.append((t[0], "%ffv 0"))
         cmds.append((t[0], "%ramp 0"))
