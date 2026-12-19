@@ -1,0 +1,165 @@
+# Phased suite (python3 suite/phased.py): one scenario, played on combinations of motor, sensor, driver and current
+# sense, torque type, angle mode, board / motor variant and injected fault. The combinations are all pairs of these
+# values (pairwise), not the full product. Each run plays the phases one after the other:
+#   prologue  setup(): sensor init, alignment, index search, current sense alignment (sensorless: open loop spin-up
+#             and loop closing at the start of the trunk)
+#   1 tune    current controller auto-tuning (tuneCurrentController) from the true R and L; the gains must be the
+#             textbook ones (P = L 2 pi bw, I = R 2 pi bw); then a current step with the rotor held
+#   2 torque  the torque type of the combination, rotor held by a braking load: current targets (voltage: free)
+#   3 velocity step, reversal, slow speed, stop
+#   4 angle   cascade (angle -> velocity -> torque) or no-cascade (angle -> torque); moves measured as deltas
+#   5 ff      angle ramp with the velocity feed-forward: the speed must follow the ramp rate
+#   6 limits  current (or voltage) limit lowered during a speed step: the true current stays under it; velocity
+#             limit lowered during an angle move: the speed settles at it
+#   7 fault   the combination's fault while turning: no runaway (current, speed). Optional (--faults), with the
+#             wiring-fault variants below: fault injection tests special cases more than the library itself
+# Optional (--phase0): phase 0 = characteriseMotor then tuneCurrentController with the measured R and L, compared
+# with phase 1.
+# A run that fails in a phase is played again from the next phase (start_phase): the alignment is skipped with the
+# true values, as a stored calibration would be, so that an early failure does not hide the later phases.
+# drive: the phases are run by the sketch's own code ("code"); a few runs (one per sensor) are played again through
+# the Commander ("commander"), and must give exactly the same trace.
+axes:
+  motor: [gimbal, gimbal_load, gimbal_light, hub, drone, nema17, nema17_load]
+  sensor: [hall, encoder, magnetic, observer, openloop]
+  driver: [3pwm, 3pwm_cs, 2pwm, 4pwm_cs]
+  torque: [voltage, dc_current, foc_current, estimated_current]
+  angle: [cascade, nocascade, cascade_ff]
+  variant: [perfect, cogging, bemf_harmonics, motor_values, hall_errors, dead_time, slow_mcu, sense_errors, adc_10bit,
+            adc_16bit, cs_a_inverted, hall_swapped]
+  modulation: [sine, svpwm, trap120, trap150]   # trap120 / trap150 only with --trapezoid (rarely used: release runs)
+  fault: [loop_pause, sensor_loss, load_step]
+seed: 1          # pairwise generator (deterministic)
+
+# reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
+known_bugs:
+  - match: "phased/*-observer-*"
+    about: >-
+      upstream PR simplefoc/Arduino-FOC#583 fixes it: _atan2(0, 0) is NaN; the observer flux starts at exactly 0,
+      its angle is NaN for ever once the loop closes (all observer runs pass with that PR)
+
+# configuration faults: wiring mistakes present from power-up (the library must find them or survive them)
+config_variants:
+  cs_a_inverted: {about: "phase A current sense amplifier wired the other way round", needs: cs, fault: true, model: {cs_inv_a: 1}}
+  hall_swapped: {about: "hall wires A and B swapped at power-up", needs: hall, fault: true, model: {hall_swap0: 1}}
+
+# Per motor: settings of the sketch and targets of the phases. The gains are not here: they are computed from the
+# motor values (suite/phased.py, gains()) for the bandwidths below.
+#   align_v, voltage_limit, current_limit, cs_mv_per_a: sketch settings; pwm [Hz]
+#   bw_current [Hz]: current loop bandwidth (auto-tuning and the gains built in); w_velocity [rad/s]: velocity loop
+#   speeds: [step, reversal, slow, limit test]; angle_move [rad]; iq [A] and volts [V]: torque phase targets;
+#   hold [Nm]: braking load holding the rotor in the torque phases; i_lim, u_lim, w_lim: lowered limits of phase 6
+#   step: seconds per setpoint; band: settling band of the speed [rad/s]; monitors: true current / speed limits
+motors:
+  gimbal: &gimbal
+    align_v: 3
+    voltage_limit: 6
+    current_limit: 1
+    cs_mv_per_a: 500
+    bw_current: 300
+    w_velocity: 20
+    speeds: [5, -10, 2, 20]
+    angle_move: 6.2832
+    iq: 0.2
+    volts: 1
+    hold: 0.1
+    i_lim: 0.15
+    u_lim: 1.5
+    w_lim: 3
+    step: 2.0
+    band: 0.3
+    monitors: {i_max: 2.0, i_t: 0.001, w_max: 150, i_max_setup: 2.0}
+  gimbal_load: *gimbal
+  gimbal_light: *gimbal
+  hub:
+    angle_tol: 0.25     # dry friction 0.17 N m on a soft angle loop
+    align_v: 1.2
+    voltage_limit: 6
+    current_limit: 2
+    cs_mv_per_a: 100
+    bw_current: 200
+    w_velocity: 10
+    speeds: [3, -6, 1, 10]
+    angle_move: 3
+    iq: 1
+    volts: 0.3
+    hold: 2
+    i_lim: 1
+    u_lim: 1.5
+    w_lim: 2
+    step: 3.0
+    band: 0.3
+    monitors: {i_max: 15.0, i_t: 0.002, w_max: 150, i_max_setup: 18.0}  # hoverboard motor: 15 A is normal
+  drone:
+    align_v: 0.4
+    voltage_limit: 2
+    current_limit: 4
+    cs_mv_per_a: 50
+    pwm: 50000
+    bw_current: 500
+    w_velocity: 30
+    speeds: [30, -60, 10, 100]
+    angle_move: 6.2832
+    iq: 1
+    volts: 0.1
+    hold: 0.05
+    i_lim: 1
+    u_lim: 0.5
+    w_lim: 10
+    step: 2.0
+    band: 1.0
+    monitors: {i_max: 10.0, i_t: 0.002, w_max: 700, i_max_setup: 10.0}
+  nema17:
+    # bare shaft: the detent torque (0.02 Nm, 200 periods a turn) shakes the light rotor (+-2.4 rad/s at 5 rad/s,
+    # more slower): physics, not the library. Faster speeds, and speeds judged on their mean (speed_mean)
+    speed_mean: true
+    align_v: 3
+    voltage_limit: 6
+    current_limit: 1.5
+    cs_mv_per_a: 500
+    bw_current: 300
+    w_velocity: 300
+    speeds: [8, -10, 5, 15]
+    angle_move: 3
+    iq: 0.3
+    volts: 0.5
+    hold: 1
+    i_lim: 0.5
+    u_lim: 1.5
+    w_lim: 5
+    step: 2.0
+    band: 3.0
+    monitors: {i_max: 4.5, i_t: 0.001, w_max: 150, i_max_setup: 4.5}
+  nema17_load:
+    align_v: 3
+    voltage_limit: 6
+    current_limit: 1.5
+    cs_mv_per_a: 500
+    bw_current: 300
+    w_velocity: 100
+    speeds: [5, -8, 2, 12]
+    angle_move: 3
+    iq: 0.3
+    volts: 0.5
+    hold: 1
+    i_lim: 0.5
+    u_lim: 1.5
+    w_lim: 2
+    step: 2.0
+    band: 1.0
+    monitors: {i_max: 4.5, i_t: 0.001, w_max: 150, i_max_setup: 4.5}
+
+limits:
+  overshoot_pct: 150      # [% of the step], as tests/scenarios.yaml
+  settling_time: 2.5      # [s]
+  delta_error: 0.15       # angle move vs commanded [rad]
+  mean_speed_rel: 0.02    # open loop: mean speed (angle travelled / time) vs target, relative
+  zero_error: 0.15        # alignment zero angle [electrical rad]
+  zero_error_hall: 0.6
+  gain_rel: 0.001         # auto-tuned gains vs P = L 2 pi bw, I = R 2 pi bw (phase 1)
+  charac_rel: 0.20        # phase 0: measured R, L vs the model
+  gain_rel_measured: 0.10 # phase 0: gains from the measured R, L vs phase 1
+  limit_factor: 1.3       # phase 6: true current <= 1.3 x the lowered limit
+  limit_factor_estimated: 1.6  # same with estimated_current (no current measure: the true current follows the estimate)
+  fault_factor: 2.0       # phase 7: true current <= 2 x the current limit, except for 20 ms
+  fault_time: 0.02

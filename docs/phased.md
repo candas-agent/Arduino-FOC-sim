@@ -1,0 +1,59 @@
+# Phased suite
+
+`python3 suite/phased.py` plays **one generic sketch** ([sketches/phased](../sketches/phased/phased.ino)) through the
+phases of a motor's life, on many combinations of hardware and settings. It complements the example-based suite
+(`run_tests.sh`): instead of a scenario written for each sketch, the same phases run everywhere and the same rules
+judge them.
+
+## Combinations
+
+Axes ([tests/phased.yaml](../tests/phased.yaml)): motor, sensor (hall, encoder, magnetic, MXLEMMING observer, open
+loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with current sense), torque mode
+(voltage, dc_current, foc_current, estimated_current), angle mode (cascade, no cascade, cascade with velocity
+feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `--trapezoid`), board / motor variant
+([tests/variants.yaml](../tests/variants.yaml)) and injected fault (`--faults`). The runs are all **pairs** of these
+values (a greedy pairwise generator with a fixed seed), not the full product: every value of every axis meets every
+value of every other axis at least once. Impossible pairs are excluded (`valid()` in
+[suite/phased.py](../suite/phased.py)): a stepper has no hall sensor, a current mode needs current sense, voltage open
+loop only on motors of 1 Ohm or more, the observer needs current sense, and so on. `--trapezoid` and `--faults` add
+their own pairwise sets to the default one, which stays the same.
+
+One build per motor, sensor and driver: the rest (variant, modulation, start phase) is set at run time.
+
+## Phases
+
+| phase | what runs | pass if |
+|---|---|---|
+| prologue | `setup()`: sensor init and alignment, index search, current sense alignment; sensorless: open-loop spin-up, then the loop closes at speed | direction and zero angle of the alignment = the model's; no warning; hall state decoded by the library = the model's |
+| 0 (`--phase0`) | `characteriseMotor()` then `tuneCurrentController()` with the measured R and L | R, L within 20 % of the model; gains within 10 % of phase 1 |
+| 1 tune | `tuneCurrentController()` with the true R and L; then an iq step, rotor held | gains = P L 2 pi bw, I R 2 pi bw; the true iq reaches the target |
+| 2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
+| 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop and bare stepper: mean speed |
+| 4 angle | cascade, no cascade or angle_openloop: hold, then relative moves +a, -a | each move within the angle tolerance |
+| 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the speed follows the ramp rate; the move matches the ramp |
+| 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current); the speed settles at the limit |
+| 7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | no runaway: true current above 2 x the limit for at most 20 ms |
+
+A run that fails in a phase is played again **from the next phase** (`~fromN` in the report): the sensor alignment is
+skipped with the model's true direction and zero angle, as a stored calibration would be, so that an early failure
+does not hide the later phases.
+
+**Gains** are not tuned by hand: they are computed from the true motor values (`gains()`): current loop from R, L and
+a bandwidth (at most a tenth of the loop rate); velocity PI from J, the friction B (plus the back-emf damping kt ke / R
+in voltage mode) and the torque constant for a velocity bandwidth; angle P a quarter of it (cascade), or a PD stiff
+enough for the friction and detent torques (no cascade).
+
+**Drive**: the phases are driven by the sketch's own code (`%` script lines of the scenario). One run per sensor is
+played again through the Commander (`@commander`, same commands as `M...` lines) and must give exactly the same
+trace. Relative moves, the target ramp and the feed-forward have no Commander command and stay code.
+
+## Status
+
+- `pass` / `fail`; `known bug`: a failed run matching `known_bugs:` in phased.yaml (reported upstream, does not fail the
+  suite); `informative`: a trapezoid run that fails where dev fails too (a phase that passed in the reference and
+  fails now is a `fail`).
+- Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
+  Regenerate it with `python3 suite/phased.py --no-reference --trapezoid --faults --save-reference tests/reference/phased.json`.
+
+Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--trapezoid`, `--no-continue`.
+Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.

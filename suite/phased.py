@@ -1,0 +1,871 @@
+#!/usr/bin/env python3
+"""Phased suite: one scenario (tests/phased.yaml) played on all pairs of motor, sensor, driver, torque type, angle
+mode, variant and fault, with sketches/phased built for each motor, sensor and driver.
+
+    python3 suite/phased.py                       # dev, compared with tests/reference/phased.json
+    python3 suite/phased.py --list                # the combinations
+    python3 suite/phased.py --lib pull/123
+    python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json
+Report: out/phased/report.md (one line per run, the phases in columns).
+"""
+import argparse
+import copy
+import datetime
+import fnmatch
+import itertools
+import json
+import math
+import os
+import random
+import re
+import sys
+
+import yaml
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build  # noqa: E402
+import measures  # noqa: E402
+import run_suite as rs  # noqa: E402
+
+ROOT = build.ROOT
+TESTS = os.path.join(ROOT, "tests")
+DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
+SKETCH = "sketches/phased/phased.ino"
+PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault"]
+MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
+TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
+FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)")
+CTRL = {"torque": 0, "velocity": 1, "angle": 2, "velocity_openloop": 3, "angle_openloop": 4, "angle_nocascade": 5}
+SENSOR_DEFINE = {"hall": ("SENSOR_HALL", 1), "encoder": ("SENSOR_ENCODER", 2048), "magnetic": ("SENSOR_MAGNETIC", 1),
+                 "observer": ("SENSOR_OBSERVER", 1), "openloop": ("SENSOR_NONE", 1)}
+
+
+def load(name):
+    with open(os.path.join(TESTS, name)) as f:
+        return yaml.safe_load(f)
+
+
+# ------------------------------------------------------------------------------------------------ combinations
+def is_stepper(motors, m):
+    return bool(motors[m]["model"].get("stepper"))
+
+
+def has_cs(c):
+    return c["driver"].endswith("_cs")
+
+
+def valid(c, motors, variants, cfgv):
+    """Constraints between the values of a (partial) combination."""
+    g = c.get
+    if g("motor") and g("driver"):
+        if is_stepper(motors, g("motor")) != (g("driver") in ("2pwm", "4pwm_cs")):
+            return False
+    if g("motor") and g("sensor") and is_stepper(motors, g("motor")) and g("sensor") in ("hall", "observer"):
+        return False
+    if g("sensor") == "observer" and g("driver") and g("driver") != "3pwm_cs":
+        return False
+    if g("torque") in ("dc_current", "foc_current") and g("driver") and not has_cs(c):
+        return False
+    if g("modulation") and g("modulation") != "sine" and g("motor") and is_stepper(motors, g("motor")):
+        return False  # a stepper has no modulation choice
+    if g("sensor") == "observer" and g("variant") == "motor_values":
+        return False  # the observer with wrong motor values: a user error, not a library test
+    if g("torque") == "estimated_current" and g("variant") in ("motor_values", "dead_time"):
+        return False  # open-loop current estimate with a wrong R / a voltage lost in the dead time: wrong by design
+    if g("sensor") == "openloop" and g("torque") == "voltage" and g("motor") and motors[g("motor")]["model"]["R"] < 1:
+        return False  # voltage open loop on a low-R motor (hub, drone): the open-loop voltage is a stall current
+    if g("sensor") in ("openloop", "observer") and g("angle") and g("angle") != "cascade":
+        return False  # no angle mode to choose (open loop: angle_openloop; observer: no angle phase)
+    if g("fault") == "sensor_loss" and g("sensor") and g("sensor") != "hall":
+        return False
+    v = g("variant")
+    if v:
+        spec = variants.get(v) or cfgv.get(v)
+        need = spec.get("needs")
+        if need in ("pin_hall_a", "hall") and g("sensor") and g("sensor") != "hall":
+            return False
+        if need in ("pin_cs_a", "cs") and g("driver") and not has_cs(c):
+            return False
+        mods = spec.get("models")
+        if mods and g("motor") and ("stepper" if is_stepper(motors, g("motor")) else "three_phase") not in mods:
+            return False
+    return True
+
+
+def pairwise(axes, ok, seed):
+    """Greedy all-pairs: combinations (dicts) until every valid pair of values of two axes is in one of them."""
+    names = list(axes)
+    rnd = random.Random(seed)
+    todo = set()
+    for a, b in itertools.combinations(names, 2):
+        for va in axes[a]:
+            for vb in axes[b]:
+                if ok({a: va, b: vb}):
+                    todo.add((a, va, b, vb))
+    out = []
+
+    def pairs(c):
+        return {(a, c[a], b, c[b]) for a, b in itertools.combinations(names, 2)}
+
+    while todo:
+        best, gain = None, -1
+        for _ in range(400):
+            # start from an uncovered pair, fill the other axes at random (valid only)
+            a, va, b, vb = rnd.choice(sorted(todo))
+            c = {a: va, b: vb}
+            for n in rnd.sample(names, len(names)):
+                if n in c:
+                    continue
+                opts = [v for v in axes[n] if ok(dict(c, **{n: v}))]
+                if not opts:
+                    break
+                # prefer the value covering most uncovered pairs with what is chosen
+                rnd.shuffle(opts)
+                c[n] = max(opts, key=lambda v: sum((x, c[x], n, v) in todo or (n, v, x, c[x]) in todo for x in c))
+            if len(c) < len(names) or not ok(c):
+                continue
+            g = len(pairs(c) & todo)
+            if g > gain:
+                best, gain = c, g
+        if best is None or gain <= 0:
+            break
+        out.append(best)
+        todo -= pairs(best)
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ gains
+def kt(model):
+    """Torque per amp of the simulated motor [Nm/A] (model/plant.cpp: psi = 1 / (kv sqrt3 0.1047) / pp)."""
+    if model.get("stepper"):
+        return model["kt"]
+    return 1.5 / (model["kv"] * math.sqrt(3) * 0.104719755)
+
+
+def gains(model, mp, torque):
+    """Gains from the motor values (design choice): current loop from R, L and its bandwidth (as
+    tuneCurrentController); velocity PI from J, B and the torque constant for a velocity bandwidth; angle P a quarter
+    of it (cascade), or a PD on the torque (no cascade). Voltage torque mode: torque per volt = kt / R."""
+    R, L, J, B = model["R"], model.get("L", 2e-3), model["J"], model["B"]
+    wc = 2 * math.pi * mp["bw_current"]
+    k = kt(model) / (R if torque == "voltage" else 1.0)
+    if torque == "voltage":
+        # voltage mode: the back-emf acts as a viscous friction kt ke / R (ke = kt for a stepper, 2/3 kt for a
+        # three-phase motor, q-axis amplitude); on the hub motor it is 300 times the mechanical B
+        ke = kt(model) if model.get("stepper") else kt(model) / 1.5
+        B = B + kt(model) * ke / R
+    wv = mp["w_velocity"]
+    # PI: the zero cancels the plant pole B / J; at least a quarter of the bandwidth
+    vp = J * wv / k
+    vi = max(vp * wv / 4, B * wv / k)
+    wn = wv / 3
+    # no cascade (PD on the torque, no integral): stiff enough that the friction and detent torques leave less than
+    # 0.05 rad of error; the D gives a damping of 0.7 at the resulting natural frequency
+    np_ = max(J * wn * wn / k, (model.get("tc", 0) + model.get("det", 0)) / k / 0.05)
+    wn = math.sqrt(np_ * k / J)
+    return {"CUR_P": L * wc, "CUR_I": R * wc, "CUR_TF": 1 / (wc * 5), "VEL_P": vp, "VEL_I": vi,
+            "VEL_TF": 1 / (5 * wv), "ANGLE_P": wv / 4, "NC_P": np_, "NC_D": 2 * 0.7 * J * wn / k}
+
+
+def num(x):
+    return "%.6g" % x
+
+
+# ------------------------------------------------------------------------------------------------ scenario
+def build_key(c):
+    return "phased_%s_%s_%s" % (c["motor"], c["sensor"], c["driver"])
+
+
+def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=False):
+    """Scenario of one combination (dict in the format of run_suite: cfg, commands, phases...)."""
+    mname = c["motor"]
+    model = dict(motors[mname]["model"])
+    mp = dict(spec["motors"][mname])
+    # current loop bandwidth at most a tenth of the loop rate (slow MCU variant: 2.5 kHz loop -> 250 Hz)
+    var = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
+    loop_us = var.get("settings", {}).get("loop_us", load("scenarios.yaml")["defaults"]["loop_us"])
+    mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
+    stepper = bool(model.get("stepper"))
+    cs = has_cs(c)
+    sensor = c["sensor"]
+    torque = c["torque"]
+    g0 = gains(model, mp, "voltage")
+    gt = gains(model, mp, torque)
+    defines = {"POLE_PAIRS": model["pp"], "SUPPLY_V": model["vbus"], "ALIGN_V": mp["align_v"],
+               "VOLTAGE_LIMIT": mp["voltage_limit"], "CURRENT_LIMIT": mp["current_limit"], "VELOCITY_LIMIT": 1000}
+    for k in ("CUR_P", "CUR_I", "CUR_TF", "VEL_P", "VEL_I", "VEL_TF", "ANGLE_P"):
+        defines[k] = num(g0[k])
+    defines[SENSOR_DEFINE[sensor][0]] = SENSOR_DEFINE[sensor][1]
+    if sensor == "observer":  # motor values in the constructor (see the sketch)
+        defines.update(MOTOR_R=num(model["R"]), MOTOR_KV=num(model["kv"]), MOTOR_L=num(model.get("L", 2e-3)))
+    defines["DRIVER_" + c["driver"].split("_")[0].upper()] = 1
+    if stepper:
+        defines["MOTOR_STEPPER"] = 1
+    if cs:
+        defines["CS_MV_PER_A"] = mp["cs_mv_per_a"]
+    wiring = {"pin_en_a": 8, "pin_en_b": 7, "pin_en_c": 12}  # one enable per phase (Trapezoid_120 floats one)
+    if c["driver"] == "2pwm":
+        wiring = {"pin_en": 17, "pin_en2": 18, "pin_dir_a": 4, "pin_dir_b": 12}
+    if sensor == "hall":
+        wiring.update(pin_hall_a=2, pin_hall_b=3, pin_hall_c=4)
+    if sensor == "encoder":
+        wiring.update(pin_enc_a=2, pin_enc_b=3, pin_enc_i=15)
+        model["ppr"] = 2048
+    if cs:
+        wiring.update(pin_cs_a=14, pin_cs_b=16, cs_gain=mp["cs_mv_per_a"] / 1000.0)
+
+    cmds, phases = [], []   # (t, line); measured phases (run_suite format)
+    extra = []              # checks of this suite: (kind, phase, t0, t1, params)
+    marks = {}              # phase name -> start time
+    t = [0.0]
+    step = mp["step"]
+    commander = drive == "commander"
+
+    def say(line, at=None):
+        """A script line, or its Commander command in the commander drive (lines without one stay script)."""
+        tt = t[0] if at is None else at
+        if commander:
+            w = line.split()
+            m = {"ctrl": "MC%s", "torque": "MT%s", "target": "M%s", "tune": "MFC%s", "charac": "MFP%s"}
+            if w[0] in m:
+                cmds.append((tt, m[w[0]] % w[1]))
+                if w[0] == "tune":
+                    for q in ("MQP", "MQI", "MDP", "MDI"):
+                        cmds.append((tt, q))
+                return
+            if w[0] == "rl":
+                cmds.extend([(tt, "MR" + w[1]), (tt, "MI" + w[2]), (tt, "MK" + w[3])])
+                return
+            if w[0] == "lim":
+                cmds.append((tt, "ML%s%s" % (w[1].upper(), w[2])))
+                return
+            if w[0] == "pid":
+                cmds.append((tt, "M%s%s" % (w[1].upper(), w[2])))
+                return
+        cmds.append((tt, "%" + line))
+
+    def sim(line, at=None):
+        cmds.append((t[0] if at is None else at, "!" + line))
+
+    def measure(q, target, label, delta=None, settle_from=None, at=None):
+        p = {"t": t[0] if at is None else at, "quantity": q, "target": target, "label": label}
+        if delta is not None:
+            p["delta"] = delta
+        if settle_from is not None:
+            p["settle_from"] = settle_from
+        phases.append(p)
+
+    def begin(name):
+        marks[name] = t[0]
+
+    def wait(s):
+        t[0] = round(t[0] + s, 6)
+
+    want = lambda n: start_phase <= PHASES.index(n)  # noqa: E731
+    v1, v2, vslow, vhi = mp["speeds"]
+    R, L = model["R"], model.get("L", 2e-3)
+    # stepper: the KV for which StepperMotor::estimateBEMF (vel / (KV sqrt2) / rpm_to_rads) gives the model's back-emf
+    # amplitude kt * w (KV 0 would divide by zero in estimated_current)
+    KV = model["kv"] if not stepper else 1 / (model["kt"] * math.sqrt(2) * 0.104719755)
+    if commander:
+        cmds.append((0.0, "#6"))  # 6 decimals in the Commander replies (gains read back)
+    wait(0.1)  # a few loops first: tuneCurrentController refuses a bandwidth above half the measured loop rate
+    if sensor == "observer":  # prologue of the sensorless run: open loop spin-up, then the loop closes at speed
+        begin("prologue")
+        # the observer needs R, L and KV; open loop at the current limit (foc_current), as the observer example
+        say("rl %s %s %s" % (num(R), num(L), num(KV)))
+        say("torque %d" % TORQUE["foc_current"])
+        say("lim u %s" % num(mp["voltage_limit"]))
+        n = 20
+        for k in range(1, n + 1):
+            say("target %s" % num(v1 * k / n), at=round(0.05 * k, 6))
+        wait(0.05 * n + step)
+        say("ctrl %d" % CTRL["velocity"])
+        gfc = gains(model, mp, "foc_current")
+        say("pid vp %s" % num(gfc["VEL_P"]))
+        say("pid vi %s" % num(gfc["VEL_I"]))
+        measure("speed", v1, "prologue loop closed")
+        wait(step)
+    if phase0 and want("0 charac") and cs:
+        begin("0 charac")
+        say("charac %s" % num(mp["align_v"]))
+        say("tune %s" % num(mp["bw_current"]))
+        extra.append(("charac", "0 charac", t[0], None, {"R": R, "L": L, "bw": mp["bw_current"]}))
+        wait(30.0)
+    if want("1 tune"):
+        begin("1 tune")
+        say("rl %s %s %s" % (num(R), num(L), num(KV)))
+        say("tune %s" % num(mp["bw_current"]))
+        extra.append(("gains", "1 tune", t[0], None, {"P": L * 2 * math.pi * mp["bw_current"],
+                                                      "I": R * 2 * math.pi * mp["bw_current"]}))
+        wait(0.1)
+        if cs and sensor not in ("openloop", "observer"):
+            sim("load=%s" % num(mp["hold"]))
+            say("ctrl %d" % CTRL["torque"])
+            say("torque %d" % TORQUE["foc_current"])
+            wait(0.05)
+            say("target %s" % num(mp["iq"]))
+            measure("iq", mp["iq"], "P1 iq step")
+            wait(step / 2)
+            say("target 0")
+            measure("iq", 0.0, "P1 iq 0")
+            wait(step / 2)
+            sim("load=0")
+            say("torque %d" % TORQUE["voltage"])
+            say("ctrl %d" % CTRL["velocity"])
+            wait(0.1)
+    if want("2 torque") and sensor not in ("openloop", "observer"):
+        begin("2 torque")
+        sim("load=%s" % num(mp["hold"]))
+        say("ctrl %d" % CTRL["torque"])
+        say("torque %d" % TORQUE[torque])
+        wait(0.05)
+        x = mp["volts"] if torque == "voltage" else mp["iq"]
+        # estimated_current: the library writes current x R; the board's MOSFETs (model rds, 5 mOhm) are in series,
+        # so the true current is lower by R / (R + rds) (-8 % on the drone motor): the check expects that
+        est = R / (R + model.get("rds", 0.005)) if torque == "estimated_current" else 1.0
+        for k, val in enumerate((x, -x, 0.0)):
+            say("target %s" % num(val))
+            measure("iq", None if torque == "voltage" else val * est, "P2 %s %s" % (torque, num(val)))
+            wait(step / 2)
+        sim("load=0")
+        wait(0.1)
+    else:
+        say("torque %d" % TORQUE[torque])
+        if sensor == "openloop" and torque != "voltage":
+            say("lim u %s" % num(mp["voltage_limit"]))  # open loop at the current limit from now on
+    if want("3 velocity"):
+        begin("3 velocity")
+        if sensor == "openloop":
+            say("ctrl %d" % CTRL["velocity_openloop"])
+            seq = (vslow, -vslow, 0.0)
+        else:
+            say("ctrl %d" % CTRL["velocity"])
+            say("pid vp %s" % num(gt["VEL_P"]))
+            say("pid vi %s" % num(gt["VEL_I"]))
+            seq = (v1, 1.5 * v1, v1) if sensor == "observer" else (v1, v2, vslow, 0.0)
+        for val in seq:
+            say("target %s" % num(val))
+            dur = step * (1.5 if val == vslow else 1)
+            if sensor == "openloop":
+                # open loop: the rotor swings around the turning field (no damping), so the speed is judged on its
+                # mean over the second half (angle travelled / time), not on settling
+                measure("speed", None, "P3 v %s open loop" % num(val))
+                extra.append(("mean_speed", "3 velocity", t[0] + dur / 2, t[0] + dur, {"target": val}))
+            else:
+                measure("speed", val, "P3 v %s" % num(val))
+            wait(dur)
+    if want("4 angle") and sensor != "observer":
+        begin("4 angle")
+        if sensor == "openloop":
+            # angle_openloop moves at velocity_limit: a speed the rotor can follow (1000 = one jump, it stalls)
+            say("lim v %s" % num(abs(vslow)))
+            say("ctrl %d" % CTRL["angle_openloop"])
+        elif c["angle"] == "nocascade":
+            say("ctrl %d" % CTRL["angle_nocascade"])
+            say("pid ap %s" % num(gt["NC_P"]))
+            say("pid ad %s" % num(gt["NC_D"]))
+        else:
+            say("ctrl %d" % CTRL["angle"])
+            say("pid ap %s" % num(gt["ANGLE_P"]))
+        measure("angle", None, "P4 hold")
+        wait(step / 2)
+        a = mp["angle_move"] if sensor != "openloop" else min(mp["angle_move"], 3.0, 0.6 * abs(vslow) * step)
+        for d in (a, -a):
+            cmds.append((t[0], "%move " + num(d)))  # relative move: no Commander command (always code)
+            measure("angle", None, "P4 move %s" % num(d), delta=d)
+            wait(step)
+        if sensor == "openloop":
+            say("lim v 1000")
+    if want("5 ff") and c["angle"] == "cascade_ff" and sensor not in ("observer", "openloop"):
+        begin("5 ff")
+        rate, dur = abs(vslow), 2.0
+        tb = t[0]
+        measure("angle", None, "P5 before")
+        wait(step / 2)
+        cmds.append((t[0], "%ffv " + num(rate)))
+        cmds.append((t[0], "%ramp " + num(rate)))  # target moved at every loop (code: no Commander command)
+        measure("speed", rate, "P5 ff ramp speed", settle_from=t[0])
+        wait(dur)
+        cmds.append((t[0], "%ffv 0"))
+        cmds.append((t[0], "%ramp 0"))
+        measure("angle", None, "P5 ff end")
+        wait(step / 2)
+        # the move between the two holds (the angle phases' delta check needs the phase just before)
+        extra.append(("move", "5 ff", tb, t[0], {"t_end0": t[0] - step / 4, "t_end1": t[0],
+                                                 "t_before1": tb + step / 2, "delta": rate * dur}))
+    if want("6 limits"):
+        begin("6 limits")
+        cur = torque != "voltage"
+        say("ctrl %d" % CTRL["velocity_openloop" if sensor == "openloop" else "velocity"])
+        if sensor != "openloop":
+            say("pid vp %s" % num(gt["VEL_P"]))
+            say("pid vi %s" % num(gt["VEL_I"]))
+        # voltage open loop: the open-loop voltage is the voltage limit (ALIGN_V), lowered to half
+        ulim, uhi = (mp["align_v"] / 2, mp["align_v"]) if sensor == "openloop" else (mp["u_lim"], mp["voltage_limit"])
+        say("lim %s %s" % (("c", num(mp["i_lim"])) if cur else ("u", num(ulim))))
+        wait(0.05)
+        tgt = vslow if sensor == "openloop" else (v1 if sensor == "observer" else vhi)
+        say("target %s" % num(tgt))
+        measure("speed", None, "P6 limited step")
+        ilim = mp["i_lim"] if cur else ulim / R
+        extra.append(("current_limit", "6 limits", t[0], t[0] + step, {"limit": ilim}))
+        wait(step)
+        say("lim %s %s" % (("c", num(mp["current_limit"])) if cur else ("u", num(uhi))))
+        say("target %s" % num(0.0 if sensor not in ("observer",) else v1))
+        wait(step / 2)
+        if sensor not in ("openloop", "observer") and c["angle"] != "nocascade":
+            say("ctrl %d" % CTRL["angle"])
+            say("pid ap %s" % num(gt["ANGLE_P"]))
+            say("lim v %s" % num(mp["w_lim"]))
+            wait(0.05)
+            cmds.append((t[0], "%move " + num(mp["w_lim"] * step * 2)))
+            measure("speed", mp["w_lim"], "P6 velocity limit")
+            wait(step)
+            measure("speed", None, "P6 move end")
+            wait(step * 1.25)  # the move takes 2 steps at w_lim: back to the high limit once it is done
+            say("lim v 1000")
+            wait(step)
+            say("ctrl %d" % CTRL["velocity"])
+            wait(0.05)
+    if want("7 fault") and c["fault"] != "none":
+        begin("7 fault")
+        tgt = vslow if sensor == "openloop" else v1
+        say("target %s" % num(tgt))
+        measure("speed", tgt, "P7 before fault")
+        wait(step)
+        f = c["fault"]
+        if f == "loop_pause":
+            sim("loop_pause=0.02")
+        elif f == "load_step":
+            sim("load=%s" % num(mp["hold"] / 2))
+        else:
+            sim("hall_open=c")  # sensor_loss: hall only (no encoder / magnetic faults for now)
+        fault_t = t[0]
+        measure("speed", None, "P7 after %s" % f)
+        cur_lim = mp["current_limit"] if torque != "voltage" else \
+            (mp["align_v"] if sensor == "openloop" else mp["voltage_limit"]) / R
+        extra.append(("fault", "7 fault", t[0], t[0] + step, {"limit": cur_lim}))
+        wait(step)
+        marks["_fault"] = fault_t
+    # bare stepper (speed_mean): the detent torque shakes the light rotor, so every speed target is judged on the
+    # mean speed over the second half of its window (angle travelled / time) instead of settling
+    if mp.get("speed_mean"):
+        ph_sorted = sorted(phases, key=lambda p: p["t"])
+        for k, p in enumerate(ph_sorted):
+            if p["quantity"] == "speed" and p["target"] is not None:
+                t1 = ph_sorted[k + 1]["t"] if k + 1 < len(ph_sorted) else t[0]
+                t0 = p.get("settle_from", p["t"])
+                extra.append(("mean_speed", phase_name(p["label"]), (t0 + t1) / 2, t1, {"target": p["target"]}))
+                p["target"] = None
+                p["label"] += " (mean)"
+    # ---- scenario dict
+    d = load("scenarios.yaml")["defaults"]
+    s = rs.merge(d, {"monitors": mp["monitors"], "limits": spec["limits"],
+                     "settle": {"band_abs": {"speed": mp["band"]}}})
+    # band relative to the target for speed and current only (an angle is an absolute position: 5 % of 28 rad is
+    # not a settling band)
+    br = s["settle"]["band_rel"]
+    s["settle"]["band_rel"] = {"speed": br, "iq": br, "id": br, "angle": 0.0}
+    # angle moves: the motor's tolerance; hall sensors: at least 2.5 hall sectors (6 per electrical turn)
+    tol = mp.get("angle_tol", spec["limits"]["delta_error"])
+    if sensor == "hall":
+        tol = max(tol, 2.5 * 2 * math.pi / (6 * model["pp"]))
+    s["limits"] = dict(s["limits"], delta_error=tol)
+    s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], angle=max(s["settle"]["band_abs"]["angle"], tol))
+    # current sense errors (offset drift, gain, coarse ADC): the true current is off by up to ~30 mA
+    if c["variant"] in ("sense_errors", "adc_10bit"):
+        s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + 0.03)
+    tag = "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"],
+                    c["fault"]])
+    sid = "phased/%s%s%s" % (tag, "" if drive == "code" else "@commander",
+                              "" if not start_phase else "~from%d" % start_phase)
+    s.update(id=sid, combo=c, drive=drive, start_phase=start_phase, example=build_key(c), motor=mname,
+             series="phased", variant=c["variant"], summary=tag, src=("tests/phased.yaml", 1), about="")
+    cfg = dict(model)
+    cfg["modulation"] = MODULATION[c["modulation"]]
+    if stepper:
+        cfg.setdefault("th0", 0)  # the stepper model's own default (the sensor truth defaults to 20 deg otherwise)
+    cfg.update(wiring)
+    cfg.update({"loop_us": s["loop_us"], "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
+                "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
+                "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
+    v = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
+    cfg.update(v.get("model", {}))
+    for k, f in v.get("scale", {}).items():
+        if k in cfg or k == "L":
+            cfg[k] = cfg.get(k, 2e-3) * f
+    for k, val in v.get("settings", {}).items():
+        s[k] = val
+        cfg[k] = val
+    if start_phase > 0 and sensor in ("hall", "encoder", "magnetic"):
+        tr = rs.alignment_truth(cfg)
+        cfg.update(start_phase=start_phase, true_dir=1 if tr["direction"] == "CW" else -1, true_zero=tr["zero"])
+    s["tsim"] = t[0] + 0.5
+    cfg["tsim"] = s["tsim"]
+    s["cfg"] = cfg
+    s["commands"] = sorted(cmds, key=lambda x: x[0])
+    s["expects"] = []
+    s["aligns"] = [(None, "setup")] if start_phase == 0 and sensor in ("hall", "encoder", "magnetic") else []
+    s["phases"] = sorted(phases, key=lambda p: p["t"])
+    s["ino"] = [SKETCH]
+    s["ino_root"] = "suite"
+    s["derive"] = None
+    s["serial_ok"] = ["Phased sketch ready"]
+    s["arch"] = "64"
+    s["defines"] = defines
+    s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else []
+    s["marks"] = marks
+    s["step_s"] = step
+    s["extra"] = extra
+    s["known_bugs"] = spec.get("known_bugs", [])
+    s["phase_list"] = [p for p in PHASES if p in marks or p == "prologue"]
+    return s
+
+
+def combos(spec, motors, variants, faults=False, trapezoid=False):
+    """Pairwise combinations. The default set has no trapezoid modulation, no fault phase and no wiring-fault variant
+    (trapezoids are rarely used, fault injection tests special cases more than the library); --trapezoid
+    and --faults ADD their own pairwise sets (all pairs of the trapezoid values / of the faults with the other axes),
+    so the default combinations, and their reference, stay the same whatever the options."""
+    cfgv = spec["config_variants"]
+    ok = lambda c: valid(c, motors, variants, cfgv)  # noqa: E731
+    full = spec["axes"]
+    fault_vars = [v for v in full["variant"] if (cfgv.get(v) or {}).get("fault")]
+    base = dict(full, modulation=[m for m in full["modulation"] if not m.startswith("trap")], fault=["none"],
+                variant=[v for v in full["variant"] if v not in fault_vars])
+    out = pairwise(base, ok, spec.get("seed", 1))
+    if trapezoid:
+        out += pairwise(dict(base, modulation=[m for m in full["modulation"] if m.startswith("trap")]), ok,
+                        spec.get("seed", 1))
+    if faults:
+        out += pairwise(dict(base, fault=full["fault"]), ok, spec.get("seed", 1))
+        out += pairwise(dict(base, variant=fault_vars), ok, spec.get("seed", 1))
+    seen, uniq = set(), []
+    for c in out:
+        k = tuple(sorted(c.items()))
+        if k not in seen:
+            seen.add(k)
+            uniq.append(c)
+    return uniq
+
+
+# ------------------------------------------------------------------------------------------------ checks
+def phase_name(label):
+    """The phase of a measured phase label (P<n> ...)."""
+    m = re.search(r"\bP(\d)\b", label)
+    return next(p for p in PHASES if p.startswith(m.group(1) + " ")) if m else "prologue"
+
+
+def phase_of(s, label_or_time):
+    """The phase a check belongs to: from its label (P<n> ...) or from a time after setup()."""
+    if isinstance(label_or_time, str):
+        m = re.search(r"\bP(\d)\b", label_or_time)
+        if m:
+            return next(p for p in PHASES if p.startswith(m.group(1) + " "))
+        if "prologue" in label_or_time or "align" in label_or_time or label_or_time.startswith("setup"):
+            return "prologue"
+        if label_or_time.startswith("p0 start"):
+            return "prologue"
+        return None
+    best = "prologue"
+    for p, t0 in sorted(s["marks"].items(), key=lambda kv: kv[1]):
+        if not p.startswith("_") and label_or_time >= t0:
+            best = p
+    return best
+
+
+def extra_checks(s, a):
+    """The pass criteria of this suite beyond the measures: auto-tuned gains, current under the lowered limit, no
+    runaway after the fault, hall state decoded by the library."""
+    out = []
+    lim = s["limits"]
+    serial = a.get("serial", "")
+    tr = a.get("trace")
+    for kind, ph, t0, t1, p in s["extra"]:
+        if kind == "gains":
+            # code drive: "gains q P: a I: b ..."; commander drive: replies "PID curr q| P: a" ...
+            m = re.search(r"gains q P: (\S+) I: (\S+) d P: (\S+) I: (\S+)", serial)
+            vals = [float(x) for x in m.groups()] if m else None
+            if not vals:
+                got = [re.findall(r"PID curr %s\| %s: (-?[0-9.]+)" % (ax, g), serial) for ax, g in
+                       (("q", "P"), ("q", "I"), ("d", "P"), ("d", "I"))]
+                vals = [float(x[-1]) for x in got] if all(got) else None
+            if not vals:
+                out.append({"name": "%s gains" % ph, "ok": False, "phase": ph, "detail": "gains not printed"})
+                continue
+            for name, v, want in (("q P", vals[0], p["P"]), ("q I", vals[1], p["I"]), ("d P", vals[2], p["P"]),
+                                  ("d I", vals[3], p["I"])):
+                ok = abs(v - want) <= lim["gain_rel"] * abs(want) + 1e-6
+                out.append({"name": "%s gain %s" % (ph, name), "kind": "limit", "value": v, "limit": want,
+                            "ok": ok, "phase": ph, "detail": "%.6g, expected %.6g (R, L x 2 pi bw)" % (v, want)})
+        elif kind == "charac":
+            m = re.search(r"measured R: (\S+) L: (\S+)", serial)
+            if not m:
+                out.append({"name": "%s R, L" % ph, "ok": False, "phase": ph, "detail": "not printed"})
+                continue
+            for name, v, want in (("R", float(m.group(1)), p["R"]), ("L", float(m.group(2)), p["L"])):
+                ok = abs(v - want) <= lim["charac_rel"] * want
+                out.append({"name": "%s measured %s" % (ph, name), "kind": "limit", "value": v, "limit": want,
+                            "ok": ok, "phase": ph, "detail": "%.4g, model %.4g" % (v, want)})
+        elif kind in ("current_limit", "fault") and tr:
+            t = tr["t"]
+            peak, over = 0.0, 0.0
+            bound = p["limit"] * (lim["limit_factor"] if kind == "current_limit" else lim["fault_factor"])
+            if kind == "current_limit" and s["combo"]["torque"] == "estimated_current":
+                bound = p["limit"] * lim["limit_factor_estimated"]  # the limit bounds an estimate, not a measure
+            dt = t[1] - t[0] if len(t) > 1 else 1e-3
+            run = 0.0
+            for k, tk in enumerate(t):
+                if not (t0 <= tk < t1):
+                    continue
+                i = max(abs(tr["ia"][k]), abs(tr["ib"][k]), abs(tr["ic"][k]))
+                peak = max(peak, i)
+                run = run + dt if i > bound else 0.0
+                over = max(over, run)
+            if kind == "current_limit":
+                # the limit bounds the current vector the library asks for: its amplitude sqrt(id^2 + iq^2), averaged
+                # over 10 ms (current loop transients and the hall / PWM ripple are not what the limit is about)
+                amp = [math.hypot(tr["id"][k], tr["iq"][k]) for k, tk in enumerate(t) if t0 <= tk < t1]
+                n = max(1, int(round(0.01 / dt)))
+                avg = max((sum(amp[j:j + n]) / n for j in range(0, max(1, len(amp) - n + 1))), default=0.0)
+                ok = avg <= bound
+                out.append({"name": "%s true current" % ph, "kind": "limit", "value": avg, "limit": bound,
+                            "ok": ok, "phase": ph, "detail": "current amplitude, 10 ms mean, max %.3g A (phase peak "
+                            "%.3g A), allowed %.3g A" % (avg, peak, bound)})
+            else:
+                ok = over <= lim["fault_time"]
+                out.append({"name": "%s current after fault" % ph, "kind": "limit", "value": over,
+                            "limit": lim["fault_time"], "ok": ok, "phase": ph,
+                            "detail": "above %.3g A for %.3f s (peak %.3g A)" % (bound, over, peak)})
+        if kind == "mean_speed" and tr:
+            t = tr["t"]
+            ks = [k for k, tk in enumerate(t) if t0 <= tk <= t1]
+            mean = (tr["angle"][ks[-1]] - tr["angle"][ks[0]]) / (t[ks[-1]] - t[ks[0]]) if len(ks) > 1 else math.nan
+            err = mean - p["target"]
+            tol = max(lim["mean_speed_rel"] * abs(p["target"]), 0.05)
+            out.append({"name": "%s mean speed %s" % (ph, num(p["target"])), "kind": "limit", "value": err,
+                        "limit": tol, "ok": abs(err) <= tol, "phase": ph,
+                        "detail": "mean %.4g rad/s (angle travelled / time), target %s" % (mean, num(p["target"]))})
+        if kind == "move" and tr:
+            ts = tr["t"]
+            a0 = measures.mean(measures.window(ts, tr["angle"], p["t_before1"] - step_q(s), p["t_before1"]))
+            a1 = measures.mean(measures.window(ts, tr["angle"], p["t_end0"], p["t_end1"]))
+            err = a1 - a0 - p["delta"]
+            out.append({"name": "%s move" % ph, "kind": "limit", "value": err, "limit": lim["delta_error"],
+                        "ok": abs(err) <= lim["delta_error"], "phase": ph,
+                        "detail": "move %.4g rad, commanded %.4g rad" % (a1 - a0, p["delta"])})
+    fault_t = s["marks"].get("_fault", 1e9)
+    for e in a.get("events", []):
+        if e["kind"] in ("hall_state_invalid", "hall_state_wrong"):
+            first = float(e["first"]) - a["info"].get("t_setup", 0)
+            if first >= fault_t:
+                continue  # after the hall fault: expected
+            if s["combo"]["variant"] == "hall_swapped" and e["kind"] == "hall_state_wrong":
+                continue  # wires swapped: the library reads the pins, not the model
+            out.append({"name": "hall state (%s)" % e["kind"], "ok": False, "phase": phase_of(s, first),
+                        "detail": "%s: first at %.3f s, %s times" % (e["detail"], first, e["count"])})
+    return out
+
+
+def step_q(s):
+    return s["step_s"] / 4
+
+
+def tag_phases(s, checks):
+    for c in checks:
+        if c.get("phase"):
+            continue
+        ph = phase_of(s, c["name"])
+        if ph is None:
+            m = re.search(r"first at (-?[0-9.]+) s", c.get("detail", ""))
+            ph = phase_of(s, float(m.group(1))) if m else "prologue"
+        c["phase"] = ph
+    return checks
+
+
+def verdict(s, a, ref):
+    v = rs.judge(s, a, ref)
+    # phases measured only to cut the time line (the limited step is checked on its true current, the end of the
+    # velocity-limited move only lets it finish): their speed is not judged
+    v["checks"] = [c for c in v["checks"] if not any(x in c["name"] for x in FREE_PHASES)]
+    a["serial"] = open(os.path.join(a["dir"], "serial.log"), errors="replace").read() if a.get("dir") else ""
+    checks = tag_phases(s, v["checks"] + extra_checks(s, a))
+    failed = [c for c in checks if not c["ok"]]
+    per = {}
+    for p in s["phase_list"]:
+        per[p] = "fail" if any(c["phase"] == p for c in failed) else "pass"
+    first = next((p for p in s["phase_list"] if per[p] == "fail"), None)
+    status = "fail" if failed else "pass"
+    kb = next((k for k in s.get("known_bugs", []) if fnmatch.fnmatch(s["id"], k["match"])), None)
+    if failed and kb:
+        status = "known bug"  # reported upstream: shown, does not fail the suite
+    elif failed and s["combo"].get("modulation", "").startswith("trap"):
+        # trapezoid modulations: a poor commutation, what fails on dev too is shown only; a phase that
+        # passed in the reference (dev) and fails now is a regression
+        was = (ref or {}).get("_phases", {})
+        regress = [p for p in s["phase_list"] if per[p] == "fail" and was.get(p) == "pass"]
+        status = "fail" if regress else "informative"
+    if failed and not kb and ref is not None and ref.get("_status") in ("fail", "dev fails too"):
+        status = "dev fails too"
+    return {"status": status, "checks": checks, "phases": per, "first_fail": first,
+            "known_bug": kb["about"] if kb else None}
+
+
+# ------------------------------------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--lib", default="dev")
+    ap.add_argument("--drivers", default=rs.DEFAULT_DRIVERS)
+    ap.add_argument("--filter", default="*")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--reference", default=DEFAULT_REFERENCE)
+    g.add_argument("--no-reference", action="store_true")
+    ap.add_argument("--save-reference")
+    ap.add_argument("--out", default=os.path.join(ROOT, "out", "phased"))
+    ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
+    ap.add_argument("--faults", action="store_true",
+                    help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
+    ap.add_argument("--trapezoid", action="store_true",
+                    help="also the trapezoid modulations Trapezoid_120 / _150 (optional, off by default)")
+    ap.add_argument("--no-continue", action="store_true", help="do not play failed runs again from the next phase")
+    ap.add_argument("--list", action="store_true")
+    args = ap.parse_args()
+    args.plots = "none"
+
+    spec = load("phased.yaml")
+    motors = load("motors.yaml")["motors"]
+    variants = load("variants.yaml")["variants"]
+    cfgs = spec["config_variants"]
+    cs = combos(spec, motors, variants, args.faults, args.trapezoid)
+    scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
+    # commander drive: the first combination of each sensor, played through the Commander
+    seen = set()
+    for c in cs:
+        if c["sensor"] not in seen:
+            seen.add(c["sensor"])
+            scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
+    scen = [s for s in scen if fnmatch.fnmatch(s["id"], args.filter)]
+    if args.list:
+        for s in scen:
+            print(s["id"])
+        print("%d runs (%d combinations)" % (len(scen), len(cs)))
+        return 0
+    os.makedirs(args.out, exist_ok=True)
+    ref = None
+    if not args.no_reference and os.path.exists(args.reference):
+        with open(args.reference) as f:
+            ref = json.load(f)["scenarios"]
+
+    def play(batch, sub):
+        lib, res = rs.run_library(args.lib, batch, args, os.path.join(args.out, sub))
+        out = {}
+        for s in batch:
+            a = res[s["id"]]
+            r = (ref.get(s["id"]) or {}) if ref is not None else None
+            out[s["id"]] = (a, verdict(s, a, r))
+        return lib, out
+
+    lib, results = play(scen, "lib")
+    # runs that failed in a phase: again from the next phase (up to 3 times)
+    allscen = list(scen)
+    pending = [s for s in scen if results[s["id"]][1]["first_fail"] and s["drive"] == "code"]
+    for rnd in range(3):
+        if args.no_continue or not pending:
+            break
+        nxt = []
+        for s in pending:
+            ff = results[s["id"]][1]["first_fail"]
+            later = [p for p in PHASES[PHASES.index(ff) + 1:] if p != "0 charac"]
+            if not later:
+                continue
+            c = make(s["combo"], cfgs, motors, variants, spec, start_phase=PHASES.index(later[0]))
+            if len(c["phase_list"]) <= 1:
+                continue
+            c["parent"] = s["id"]
+            nxt.append(c)
+        if not nxt:
+            break
+        _, more = play(nxt, "cont%d" % rnd)
+        results.update(more)
+        allscen += nxt
+        pending = [s for s in nxt if more[s["id"]][1]["first_fail"]]
+
+    # commander drive vs code drive: the same trace
+    for s in allscen:
+        if s["drive"] != "commander":
+            continue
+        twin = s["id"].replace("@commander", "")
+        a1, a0 = results[s["id"]][0], results.get(twin, (None,))[0]
+        same, diff = False, "no code run"
+        if a0 and a0.get("trace") and a1.get("trace"):
+            t0, t1 = a0["trace"], a1["trace"]
+            n = min(len(t0["t"]), len(t1["t"]))
+            diff = max(max(abs(t0[k][i] - t1[k][i]) for i in range(n)) for k in ("w", "iq", "angle"))
+            same = diff == 0 and len(t0["t"]) == len(t1["t"])
+            diff = "max difference %.3g (w, iq, angle)" % diff
+        v = results[s["id"]][1]
+        v["checks"].append({"name": "same trace as the code drive", "ok": same, "phase": "prologue", "detail": diff})
+        if not same:
+            v["status"] = "fail"
+    write_report(args.out, lib, allscen, results, spec, cs)
+    if args.save_reference:
+        refd = {sid: dict({k: ph["values"] for k, ph in a["measures"].items()}, _status=v["status"],
+                          _phases=v["phases"])
+                for sid, (a, v) in results.items()}
+        with open(args.save_reference, "w") as f:
+            json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
+                       "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+                       "scenarios": refd}, f, indent=1, sort_keys=True)
+        print("reference written: %s" % args.save_reference)
+    nfail = sum(v["status"] == "fail" for sid, (a, v) in results.items() if "~from" not in sid)
+    print("%d runs (+%d continuations), %d failed -> %s" % (
+        len(scen), len(allscen) - len(scen), nfail, os.path.join(args.out, "report.md")))
+    return 1 if nfail else 0
+
+
+def write_report(out, lib, scen, results, spec, cs):
+    sym = {"pass": "●", "fail": "✗", None: "—"}
+    cols = [p for p in PHASES]
+    lines = ["# Phased suite", "",
+             "Library %s @ %s. %d combinations (all pairs), %d runs with the continuations and the Commander drive." % (
+                 lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
+             "● phase passed, ✗ failed, — not played (skipped for this sensor, or not reached: see the continuation "
+             "line `~fromN`, played again from phase N with the true alignment).", "",
+             "| run | status | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
+    for s in scen:
+        a, v = results[s["id"]]
+        row = [sym[v["phases"].get(p)] if p in v["phases"] else "—" for p in cols]
+        lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""), v["status"], " | ".join(row)))
+    lines += ["", "## Failed checks", ""]
+    for s in scen:
+        a, v = results[s["id"]]
+        bad = [c for c in v["checks"] if not c["ok"]]
+        if not bad:
+            continue
+        lines.append("### %s (%s)" % (s["id"], v["status"]))
+        if v.get("known_bug"):
+            lines.append("Known bug: %s" % v["known_bug"])
+        for c in bad[:12]:
+            lines.append("- [%s] %s: %s" % (c.get("phase"), c["name"], rs_describe(c)))
+        if len(bad) > 12:
+            lines.append("- ... %d more" % (len(bad) - 12))
+        lines.append("")
+    with open(os.path.join(out, "report.md"), "w") as f:
+        f.write("\n".join(lines) + "\n")
+    summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
+                      "first_fail": results[s["id"]][1]["first_fail"]} for s in scen}
+    with open(os.path.join(out, "summary.json"), "w") as f:
+        json.dump(summ, f, indent=1, sort_keys=True)
+
+
+def rs_describe(c):
+    import report
+    return report.describe(c)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

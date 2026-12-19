@@ -300,7 +300,7 @@ def analyse(s, run_dir):
             health.append({"name": "serial", "ok": False, "detail": "sketch printed %r" % ln.strip()})
     if s.get("expects"):
         # the reply to command k: the serial output between its "[sim t s] > ..." line and the next command line
-        marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: ).*\n", serial))
+        marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: |script: ).*\n", serial))
         for k, cmd, pat in s["expects"]:
             if k >= len(marks):
                 health.append({"name": "reply to %s" % cmd, "ok": False, "detail": "command not reached"})
@@ -317,7 +317,7 @@ def analyse(s, run_dir):
                 "got" if ok else "unexpected reply", reply.strip()[:120], pat)})
     align_out = {}
     if s.get("aligns"):
-        marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: ).*\n", serial))
+        marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: |script: ).*\n", serial))
         for k, cmd in s["aligns"]:
             if k is None:
                 text = setup_out
@@ -365,7 +365,7 @@ def analyse(s, run_dir):
             continue
         q = p["quantity"]
         before = phases[k - 1]["target"] if k and phases[k - 1]["quantity"] == q else None
-        m = measures.phase_measures(t, series["sensor_angle" if p.get("frame") == "sensor" else q], p["t"], t1, p["target"], before, st["band_rel"], st["band_abs"][q],
+        m = measures.phase_measures(t, series["sensor_angle" if p.get("frame") == "sensor" else q], p["t"], t1, p["target"], before, br.get(q, 0.0) if isinstance(br := st["band_rel"], dict) else br, st["band_abs"][q],
                                     st["hold"], settle_from=p.get("settle_from"))
         key = "p%d %s %s" % (k, p["label"], q)
         if not m["settled"]:
@@ -574,9 +574,12 @@ def run_library(spec, scen, args, out_dir):
         cfg = os.path.join(d, "scenario.cfg")
         write_cfg(s, cfg)
         try:
-            subprocess.run([bins[s["example"]], cfg, d], timeout=args.timeout, capture_output=True)
+            p = subprocess.run([bins[s["example"]], cfg, d], timeout=args.timeout, capture_output=True)
         except subprocess.TimeoutExpired:
             return s["id"], {"timeout": args.timeout}
+        if not os.path.exists(os.path.join(d, "info.txt")):  # the simulated firmware crashed (e.g. segfault)
+            return s["id"], {"crash": "the simulator stopped without a result (exit code %d): the sketch or the "
+                                      "library crashed, see %s" % (p.returncode, d)}
         return s["id"], {"dir": d}
 
     t0 = time.time()
@@ -590,8 +593,8 @@ def run_library(spec, scen, args, out_dir):
             results[s["id"]] = analyse(s, r["dir"])
             results[s["id"]]["dir"] = r["dir"]
         else:
-            detail = ("build failed: " + r["build_error"][:2000]) if "build_error" in r else \
-                "no result after %d s (wall clock)" % r["timeout"]
+            detail = ("build failed: " + r["build_error"][:2000]) if "build_error" in r else r["crash"] \
+                if "crash" in r else "no result after %d s (wall clock)" % r["timeout"]
             results[s["id"]] = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}],
                                 "info": {}, "events": []}
     return lib, results
