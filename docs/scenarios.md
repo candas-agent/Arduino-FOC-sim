@@ -53,6 +53,11 @@ mode after an amplifier was wired the other way round. The same routines run on 
 through the suite sketch `sketches/startup_routines` (built per motor and sensor), with `cases` x `runs` and value
 sweeps (`sweep: {key: mag_offset, values: [...]}`, or `scale: true` for a factor of the motor's own value).
 
+**Other files**: [tests/features.yaml](../tests/features.yaml) holds examples, profiles, matrix entries and
+scenarios in the same format as `examples.yaml` and `scenarios.yaml` (later examples and the newer control modes);
+the suite reads it as if they were written there. A measured phase can also be `quantity: id` (d axis current, e.g.
+a feed-forward d current); give it a settling band and a reference tolerance in `override`.
+
 **Long runs**: the model step can be made coarser for one scenario (`override: {model: {model_div: 8}}`, 2.6x
 faster, speed within 0.01 rad/s): `full_control_magnetic/long_run` turns for 16 simulated minutes in about a minute.
 

@@ -254,9 +254,5 @@ examples:
 # for one MCU); the suite only compiles generic code.
 not_in_suite:
   - {path: "examples/**/magnetic_sensor (I2C variants)", reason: "only the SPI angle sensor (AS5047 / AS5147) is simulated yet"}
-  - {path: "examples/motion_control/position_motion_control/{encoder,hall_sensor}", reason: "not wired yet (next version)"}
-  - {path: "examples/motion_control/torque_control/{encoder,hall_sensor}/voltage_control", reason: "not wired yet"}
-  - {path: examples/motion_control/open_loop_motor_control/open_loop_position_example, reason: "not wired yet"}
-  - {path: examples/motion_control/custom_motion_control, reason: "not wired yet"}
-  - {path: examples/motor_commands_serial_examples/encoder, reason: "not wired yet"}
+  - {path: examples/motion_control/custom_motion_control, reason: "low-side current sense and board pin names (D4, D6...); a copy with an inline current sense runs as the suite sketch custom_control (tests/features.yaml)"}
   - {path: examples/utils, reason: "not wired yet; ESP32 / STM32 variants are MCU-specific"}

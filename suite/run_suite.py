@@ -173,7 +173,7 @@ def expand(examples, motors, spec):
                     out[-1]["summary"] = "%s: %s" % (
                         ex.get("title", ex_name), steps_text(prof["steps"], qty, ex["target"]["command"],
                                                              ex["target"].get("unit")))
-                    out[-1]["src"] = src_line(["scenarios.yaml"], "examples: [", ex_name, prof_name)
+                    out[-1]["src"] = src_line([m.get("src_file", "scenarios.yaml")], "examples: [", ex_name, prof_name)
                     out[-1]["variants_all"] = m.get("variants", "all") == "all"
     def roundtrip_steps(rt):
         """Read, set, read back each parameter: the replies to the set and to the second read end with the new
@@ -201,7 +201,8 @@ def expand(examples, motors, spec):
         out[-1]["compare"] = sc.get("compare")
         out[-1]["summary"] = sc.get("summary") or re.split(r"(?<=\.)\s", (sc.get("about") or sid).strip())[0][:140]
         out[-1]["src"] = (src_line([sc.get("src_file", "fuzz.yaml")], *sc["src_needles"]) if sc.get("src_needles")
-                          else src_line(["scenarios.yaml", "edge_cases.yaml", "calibration.yaml"], "  %s:" % sid))
+                          else src_line(["scenarios.yaml", "edge_cases.yaml", "calibration.yaml", "features.yaml"],
+                                   "  %s:" % sid))
         out[-1]["variants_all"] = sc.get("variants") == "all"
         if sc.get("measure") is False:  # replies only (expect steps): no motion phase is measured
             out[-1]["phases"] = []
@@ -340,7 +341,7 @@ def analyse(s, run_dir):
                         (truth["zero"] - truth["width"]) % (2 * math.pi), truth["zero"]), truth["about"])}
     tr = read_trace(os.path.join(run_dir, "trace.csv"), info["t_setup"])
     t = tr["t"]
-    series = {"speed": tr["w"], "iq": tr["iq"], "angle": tr["angle"]}
+    series = {"speed": tr["w"], "iq": tr["iq"], "angle": tr["angle"], "id": tr.get("id")}
     if any(p.get("frame") == "sensor" for p in s["phases"]):
         # angle in the magnetic sensor's frame = the shaft angle a correct library reports: the sensor reading at
         # power-up (rotor angle + mag_offset turns, within one turn) plus the true rotation since
@@ -621,6 +622,12 @@ def main():
     spec["scenarios"].update(calib.get("scenarios") or {})
     spec["scenarios"].update(calibration_scenarios(calib, motors))
     spec["scenarios"].update(fuzz.scenarios(load_yaml("fuzz.yaml")))  # random campaign, full series
+    feat = load_yaml("features.yaml")  # library examples and modes added later (same format as above, own file)
+    examples.update(feat.get("examples") or {})
+    for qty, profs in (feat.get("profiles") or {}).items():
+        spec["profiles"].setdefault(qty, {}).update(profs)
+    spec["matrix"] = list(spec.get("matrix") or []) + [dict(m, src_file="features.yaml") for m in feat.get("matrix") or []]
+    spec["scenarios"].update(feat.get("scenarios") or {})
     variants = load_yaml("variants.yaml")["variants"]
     scen = [s for s in apply_variants(expand(examples, motors, spec), variants)
             if (args.series == "full" or s["series"] == "quick") and fnmatch.fnmatch(s["id"], args.filter)]

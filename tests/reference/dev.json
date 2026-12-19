@@ -1,6 +1,6 @@
 {
  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
- "created": "2026-12-18 17:16 UTC",
+ "created": "2026-12-19 11:41 UTC",
  "library": {
   "drivers": {
    "label": "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a4aee13b5c",
@@ -14,6 +14,1486 @@
   "sha": "ae7b3add93b7ddb863cbb21ed31aae44330ae216"
  },
  "scenarios": {
+  "angle_encoder/gimbal_light/half": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.028552379301000002,
+    "ripple_pp": 0.030256597000000003,
+    "ripple_rms": 0.0050978604202944495,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.011428835387286451,
+    "mean": 3.1587235439137133,
+    "ripple_pp": 0.3058700000000001,
+    "ripple_rms": 0.044733757917886606,
+    "settling_time": 0.702
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.022695546691382074,
+    "mean": 0.039819090605095545,
+    "ripple_pp": 0.15211940000000002,
+    "ripple_rms": 0.02268806242320702,
+    "settling_time": 0.7440000000000007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006760624340975241,
+    "mean": -3.0950202850539292,
+    "ripple_pp": 0.3055500000000002,
+    "ripple_rms": 0.044657185950377244,
+    "settling_time": 0.7020000000000008
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.02762492204540834,
+    "mean": 0.01895479290066225,
+    "ripple_pp": 0.14908649999999998,
+    "ripple_rms": 0.027796059444793426,
+    "settling_time": 0.7450000000000001
+   }
+  },
+  "angle_encoder/gimbal_light/half@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.02907503554,
+    "ripple_pp": 0.030198930000000002,
+    "ripple_rms": 0.005077910310185294,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.011960767435223119,
+    "mean": 3.158714268104777,
+    "ripple_pp": 0.30520999999999976,
+    "ripple_rms": 0.044623114131099,
+    "settling_time": 0.702
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.02308081215000035,
+    "mean": 0.04019508025477707,
+    "ripple_pp": 0.1502376,
+    "ripple_rms": 0.022344720545209588,
+    "settling_time": 0.7440000000000007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006798841162788172,
+    "mean": -3.0946060785824345,
+    "ripple_pp": 0.30601999999999974,
+    "ripple_rms": 0.04466895463601379,
+    "settling_time": 0.7020000000000008
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.028793162869946265,
+    "mean": 0.018200758547619048,
+    "ripple_pp": 0.151294,
+    "ripple_rms": 0.02786165544104964,
+    "settling_time": 0.7440000000000007
+   }
+  },
+  "angle_encoder/gimbal_light/half@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.02015056216,
+    "ripple_pp": 0.021716660000000002,
+    "ripple_rms": 0.003909873375857502,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.011760061389583853,
+    "mean": 3.149990500770416,
+    "ripple_pp": 0.3068200000000001,
+    "ripple_rms": 0.04491701609244626,
+    "settling_time": 0.702
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.02300572104487042,
+    "mean": 0.031396221815286625,
+    "ripple_pp": 0.1502856,
+    "ripple_rms": 0.022415187975346033,
+    "settling_time": 0.7440000000000007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.00689124351599224,
+    "mean": -3.103312534668721,
+    "ripple_pp": 0.3051499999999998,
+    "ripple_rms": 0.044643624815215346,
+    "settling_time": 0.7020000000000008
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.028480056308791912,
+    "mean": 0.009807409022486772,
+    "ripple_pp": 0.1506319,
+    "ripple_rms": 0.027859283647096257,
+    "settling_time": 0.7440000000000007
+   }
+  },
+  "angle_encoder/gimbal_light/half@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.028770512970000002,
+    "ripple_pp": 0.03092435,
+    "ripple_rms": 0.0056922814714928036,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.011953704951495947,
+    "mean": 3.158416808018504,
+    "ripple_pp": 0.3050600000000001,
+    "ripple_rms": 0.04454471862208168,
+    "settling_time": 0.7030000000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.023516818855499277,
+    "mean": 0.04033362687400319,
+    "ripple_pp": 0.1503551,
+    "ripple_rms": 0.022370004690499865,
+    "settling_time": 0.7459999999999996
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006247907435942501,
+    "mean": -3.095018465690054,
+    "ripple_pp": 0.30345999999999984,
+    "ripple_rms": 0.04431580640513597,
+    "settling_time": 0.7030000000000003
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.028380758982359477,
+    "mean": 0.018200775327586207,
+    "ripple_pp": 0.149481,
+    "ripple_rms": 0.02748419461833984,
+    "settling_time": 0.7459999999999996
+   }
+  },
+  "angle_encoder/gimbal_light/half@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.028701839120000003,
+    "ripple_pp": 0.030142860000000004,
+    "ripple_rms": 0.005231411995685795,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.011987355298736624,
+    "mean": 3.1583144838212633,
+    "ripple_pp": 0.3082699999999998,
+    "ripple_rms": 0.04509990402505818,
+    "settling_time": 0.702
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.023268537118227073,
+    "mean": 0.039983020939490445,
+    "ripple_pp": 0.1514514,
+    "ripple_rms": 0.022539375834511183,
+    "settling_time": 0.7440000000000007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006555096344460498,
+    "mean": -3.095061882716049,
+    "ripple_pp": 0.3019499999999997,
+    "ripple_rms": 0.0439812261242641,
+    "settling_time": 0.7039999999999997
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.02827297115299876,
+    "mean": 0.01826514613095238,
+    "ripple_pp": 0.150433,
+    "ripple_rms": 0.027773142800022948,
+    "settling_time": 0.7440000000000007
+   }
+  },
+  "angle_encoder/gimbal_light/half@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.029068461348,
+    "ripple_pp": 0.030482297000000002,
+    "ripple_rms": 0.0051504677395785,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.012684174532271442,
+    "mean": 3.1579842868157284,
+    "ripple_pp": 0.30486999999999975,
+    "ripple_rms": 0.04449865239931316,
+    "settling_time": 0.7030070000000004
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.02371498221293411,
+    "mean": 0.04009926902866242,
+    "ripple_pp": 0.1492579,
+    "ripple_rms": 0.022446835250192212,
+    "settling_time": 0.7440000000000007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0070109160137432625,
+    "mean": -3.094489814957594,
+    "ripple_pp": 0.3043199999999997,
+    "ripple_rms": 0.04443211819720973,
+    "settling_time": 0.7030070000000004
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.02945222330924846,
+    "mean": 0.0176579617331572,
+    "ripple_pp": 0.1512123,
+    "ripple_rms": 0.027810845152073542,
+    "settling_time": 0.7430069999999995
+   }
+  },
+  "angle_encoder/gimbal_light/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.028552379301000002,
+    "ripple_pp": 0.030256597000000003,
+    "ripple_rms": 0.0050978604202944495,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.00017459329900000597,
+    "mean": 0.12872697260000002,
+    "ripple_pp": 0.10056419999999999,
+    "ripple_rms": 0.010432477143292441,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.006847633249999985,
+    "mean": 0.035574605849999996,
+    "ripple_pp": 0.0999017,
+    "ripple_rms": 0.011639040743177712,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.0003674021525000015,
+    "mean": -0.06479279630250001,
+    "ripple_pp": 0.10002950000000001,
+    "ripple_rms": 0.010805815356149658,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.008011950026833331,
+    "mean": 0.027195253670666667,
+    "ripple_pp": 0.0998924,
+    "ripple_rms": 0.013019593475479395,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_encoder/gimbal_light/small@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.02907503554,
+    "ripple_pp": 0.030198930000000002,
+    "ripple_rms": 0.005077910310185294,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0004536920899999991,
+    "mean": 0.12862134345,
+    "ripple_pp": 0.1006226,
+    "ripple_rms": 0.010465657660684642,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.00637973855,
+    "mean": 0.035001082,
+    "ripple_pp": 0.1000201,
+    "ripple_rms": 0.010835421745187217,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -3.906929499998546e-05,
+    "mean": -0.06503798729499999,
+    "ripple_pp": 0.100054,
+    "ripple_rms": 0.010812166360533906,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0077808000970000235,
+    "mean": 0.027181212608,
+    "ripple_pp": 0.10004179999999999,
+    "ripple_rms": 0.013218594763307666,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_encoder/gimbal_light/small@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.02015056216,
+    "ripple_pp": 0.021716660000000002,
+    "ripple_rms": 0.003909873375857502,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.00039279066000000307,
+    "mean": 0.1197577715,
+    "ripple_pp": 0.1008357,
+    "ripple_rms": 0.0106925563944689,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.006946009800000014,
+    "mean": 0.0267037813,
+    "ripple_pp": 0.10048109999999999,
+    "ripple_rms": 0.011043913681752964,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.00014866997000001492,
+    "mean": -0.07314754873,
+    "ripple_pp": 0.09997210000000001,
+    "ripple_rms": 0.010965348355499989,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.007956676851333333,
+    "mean": 0.018895774418666668,
+    "ripple_pp": 0.1003603,
+    "ripple_rms": 0.012666073705241202,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_encoder/gimbal_light/small@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.028770512970000002,
+    "ripple_pp": 0.03092435,
+    "ripple_rms": 0.0056922814714928036,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.00019099786999998702,
+    "mean": 0.1285795151,
+    "ripple_pp": 0.09990579999999999,
+    "ripple_rms": 0.01061034378247623,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.006857496299999988,
+    "mean": 0.0354370114,
+    "ripple_pp": 0.10032599999999998,
+    "ripple_rms": 0.01200418407936333,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 5.152941100000641e-05,
+    "mean": -0.06451145918899999,
+    "ripple_pp": 0.1000185,
+    "ripple_rms": 0.011638279522913643,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.00828444527166669,
+    "mean": 0.027204095539333333,
+    "ripple_pp": 0.10022909999999999,
+    "ripple_rms": 0.013136810926162614,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_encoder/gimbal_light/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.028701839120000003,
+    "ripple_pp": 0.030142860000000004,
+    "ripple_rms": 0.005231411995685795,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 8.219832999999122e-05,
+    "mean": 0.12878403745,
+    "ripple_pp": 0.1005337,
+    "ripple_rms": 0.010721684959717504,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.006561716300000006,
+    "mean": 0.03534575375,
+    "ripple_pp": 0.1005724,
+    "ripple_rms": 0.011383156740345181,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.00011419115999999896,
+    "mean": -0.06476843741,
+    "ripple_pp": 0.0999792,
+    "ripple_rms": 0.01150611930270162,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.007693168316666665,
+    "mean": 0.027538394273333332,
+    "ripple_pp": 0.1004942,
+    "ripple_rms": 0.012400199110221341,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_encoder/gimbal_light/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.029068461348,
+    "ripple_pp": 0.030482297000000002,
+    "ripple_rms": 0.0051504677395785,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0005731129479999986,
+    "mean": 0.12849534840000001,
+    "ripple_pp": 0.10054450000000001,
+    "ripple_rms": 0.010760388905358274,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.006613949299999991,
+    "mean": 0.0351092977,
+    "ripple_pp": 0.1003291,
+    "ripple_rms": 0.011057393745167291,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -3.523361099999622e-05,
+    "mean": -0.064925935911,
+    "ripple_pp": 0.0999305,
+    "ripple_rms": 0.011096412336181208,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.00774139977100001,
+    "mean": 0.027332664317999997,
+    "ripple_pp": 0.1002541,
+    "ripple_rms": 0.0124269890426123,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal/half": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18578847911975435,
+    "ripple_pp": 0.2832051,
+    "ripple_rms": 0.07238425861138052,
+    "settling_time": 0.022999999999999687
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.018890508105261272,
+    "mean": 2.974702028985507,
+    "ripple_pp": 0.3054199999999998,
+    "ripple_rms": 0.04887899710881027,
+    "settling_time": 0.758
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0533130300475988,
+    "mean": -0.2202110010620915,
+    "ripple_pp": 0.1662865,
+    "ripple_rms": 0.03228201319113081,
+    "settling_time": 0.7760000000000007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006685628391284393,
+    "mean": -3.3551253726708072,
+    "ripple_pp": 0.3216399999999999,
+    "ripple_rms": 0.05081168133366854,
+    "settling_time": 0.7120000000000006
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.044185380969562704,
+    "mean": -0.1693399917012448,
+    "ripple_pp": 0.16300299999999998,
+    "ripple_rms": 0.03927285433169024,
+    "settling_time": 0.7770000000000001
+   }
+  },
+  "angle_hall/gimbal/half@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18515298225641025,
+    "ripple_pp": 0.2773821,
+    "ripple_rms": 0.07515143406016636,
+    "settling_time": 0.025000000000000355
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.016163119242711854,
+    "mean": 2.9726101369863014,
+    "ripple_pp": 0.30565,
+    "ripple_rms": 0.04807432433739398,
+    "settling_time": 0.7590000000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.048919513087443356,
+    "mean": -0.21790937610114192,
+    "ripple_pp": 0.16834169999999998,
+    "ripple_rms": 0.03160602427261172,
+    "settling_time": 0.774
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006843129014894256,
+    "mean": -3.3526662470862476,
+    "ripple_pp": 0.32823,
+    "ripple_rms": 0.051094525032009494,
+    "settling_time": 0.7130000000000001
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.039770316051765064,
+    "mean": -0.17129593103448276,
+    "ripple_pp": 0.164948,
+    "ripple_rms": 0.03849734667622856,
+    "settling_time": 0.7749999999999995
+   }
+  },
+  "angle_hall/gimbal/half@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1841959836065574,
+    "ripple_pp": 0.27595569999999997,
+    "ripple_rms": 0.07444645796104866,
+    "settling_time": 0.02400000000000002
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.016206836382100853,
+    "mean": 2.9736108527755434,
+    "ripple_pp": 0.30557999999999996,
+    "ripple_rms": 0.048774706105404624,
+    "settling_time": 0.7569999999999997
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.05103751530615552,
+    "mean": -0.21902666253061226,
+    "ripple_pp": 0.1687539,
+    "ripple_rms": 0.03252762708869919,
+    "settling_time": 0.7749999999999995
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.006833719984028264,
+    "mean": -3.3537929425465838,
+    "ripple_pp": 0.3244699999999998,
+    "ripple_rms": 0.05109548634016817,
+    "settling_time": 0.7120000000000006
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.041614178734429075,
+    "mean": -0.1705787638121547,
+    "ripple_pp": 0.16455199999999998,
+    "ripple_rms": 0.03946466620006576,
+    "settling_time": 0.7760000000000007
+   }
+  },
+  "angle_hall/gimbal/half@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18663030873586844,
+    "ripple_pp": 0.2721945,
+    "ripple_rms": 0.07233392598544522,
+    "settling_time": 0.027000000000000135
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.02209884474514423,
+    "mean": 2.932870846518987,
+    "ripple_pp": 0.36258999999999997,
+    "ripple_rms": 0.04808145693121563,
+    "settling_time": 0.7359999999999998
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.029851915321012612,
+    "mean": -0.17887723816,
+    "ripple_pp": 0.22232190000000002,
+    "ripple_rms": 0.030759053188781086,
+    "settling_time": 0.7500000000000009
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.007178542166284441,
+    "mean": -3.3132986959937156,
+    "ripple_pp": 0.37880999999999965,
+    "ripple_rms": 0.0508467712181546,
+    "settling_time": 0.7269999999999994
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.03395228400628447,
+    "mean": -0.20565098,
+    "ripple_pp": 0.22275299999999998,
+    "ripple_rms": 0.039325546618429436,
+    "settling_time": 0.7500000000000009
+   }
+  },
+  "angle_hall/gimbal/half@hall_errors": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18426799408766564,
+    "ripple_pp": 0.2766091,
+    "ripple_rms": 0.07261069581148606,
+    "settling_time": 0.019000000000000128
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.02035885347817601,
+    "mean": 2.9369731524341582,
+    "ripple_pp": 0.2956400000000001,
+    "ripple_rms": 0.04191117615327189,
+    "settling_time": 0.7469999999999999
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.05419373987940812,
+    "mean": -0.15043310768643378,
+    "ripple_pp": 0.15729122,
+    "ripple_rms": 0.017292860302074654,
+    "settling_time": 0.7689999999999992
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004826863518470503,
+    "mean": -3.287206244167963,
+    "ripple_pp": 0.31206999999999985,
+    "ripple_rms": 0.044588315180865694,
+    "settling_time": 0.7139999999999995
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.08184312218210454,
+    "mean": -0.22744936635006782,
+    "ripple_pp": 0.15812099999999998,
+    "ripple_rms": 0.02224752537154438,
+    "settling_time": 0.7630000000000008
+   }
+  },
+  "angle_hall/gimbal/half@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18692296423432683,
+    "ripple_pp": 0.2200055,
+    "ripple_rms": 0.03347328210285208,
+    "settling_time": 0.027000000000000135
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.005075701576099156,
+    "mean": 2.9597527373417725,
+    "ripple_pp": 0.32479000000000013,
+    "ripple_rms": 0.04811322590581434,
+    "settling_time": 0.7359999999999998
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.022728959572976937,
+    "mean": -0.20457622223120453,
+    "ripple_pp": 0.18762189999999998,
+    "ripple_rms": 0.031705075176959474,
+    "settling_time": 0.7630000000000008
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.007393769106204484,
+    "mean": -3.338782453125,
+    "ripple_pp": 0.3460399999999999,
+    "ripple_rms": 0.051163659322141675,
+    "settling_time": 0.7199999999999998
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.013714593070651926,
+    "mean": -0.18346786005434781,
+    "ripple_pp": 0.18218099999999998,
+    "ripple_rms": 0.038839396754675536,
+    "settling_time": 0.7640000000000002
+   }
+  },
+  "angle_hall/gimbal/half@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1864616670419652,
+    "ripple_pp": 0.28994529999999996,
+    "ripple_rms": 0.07776635808666836,
+    "settling_time": 0.023006999999999778
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.014576098951715633,
+    "mean": 2.9697144319097504,
+    "ripple_pp": 0.3124500000000001,
+    "ripple_rms": 0.048193873678430865,
+    "settling_time": 0.7590070000000004
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.04289852108794401,
+    "mean": -0.21478408917819364,
+    "ripple_pp": 0.1744848,
+    "ripple_rms": 0.030928740168030357,
+    "settling_time": 0.771007
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.01011239399934416,
+    "mean": -3.3462716951788494,
+    "ripple_pp": 0.3370199999999999,
+    "ripple_rms": 0.050399190313120325,
+    "settling_time": 0.7139999999999995
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.029640754002378866,
+    "mean": -0.17503094117647058,
+    "ripple_pp": 0.173075,
+    "ripple_rms": 0.037640080038586224,
+    "settling_time": 0.7690069999999993
+   }
+  },
+  "angle_hall/gimbal/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18578847911975435,
+    "ripple_pp": 0.2832051,
+    "ripple_rms": 0.07238425861138052,
+    "settling_time": 0.022999999999999687
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.0004768040837339338,
+    "mean": -0.08531167503602041,
+    "ripple_pp": 0.25638289999999997,
+    "ripple_rms": 0.08143218998074163,
+    "settling_time": 0.040000000000000036
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.031138268963979587,
+    "mean": -0.216449944,
+    "ripple_pp": 0.102009,
+    "ripple_rms": 0.019224141588582416,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.014324746999999999,
+    "mean": -0.302125197,
+    "ripple_pp": 0.125098,
+    "ripple_rms": 0.028731527683682104,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.0034898456666666577,
+    "mean": -0.19863535133333335,
+    "ripple_pp": 0.19497799999999998,
+    "ripple_rms": 0.028431056466967565,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal/small@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18515298225641025,
+    "ripple_pp": 0.2773821,
+    "ripple_rms": 0.07515143406016636,
+    "settling_time": 0.025000000000000355
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.00034238127814670283,
+    "mean": -0.08481060097826354,
+    "ripple_pp": 0.2598843,
+    "ripple_rms": 0.08150156183531249,
+    "settling_time": 0.041999999999999815
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.004398633721736461,
+    "mean": -0.1892092347,
+    "ripple_pp": 0.2648431,
+    "ripple_rms": 0.08097801682214288,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.004805658949193575,
+    "mean": -0.2940148936491936,
+    "ripple_pp": 0.268435,
+    "ripple_rms": 0.08106426974449935,
+    "settling_time": 0.016000000000000902
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.032356404982526926,
+    "mean": -0.16165848866666666,
+    "ripple_pp": 0.10888500000000001,
+    "ripple_rms": 0.023787764536736214,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal/small@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1841959836065574,
+    "ripple_pp": 0.27595569999999997,
+    "ripple_rms": 0.07444645796104866,
+    "settling_time": 0.02400000000000002
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0010861307528000769,
+    "mean": -0.08528211435935747,
+    "ripple_pp": 0.2554947,
+    "ripple_rms": 0.08136168249358444,
+    "settling_time": 0.0389999999999997
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.026956953640642517,
+    "mean": -0.212239068,
+    "ripple_pp": 0.098243,
+    "ripple_rms": 0.017965429304315998,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.03206724350000001,
+    "mean": -0.2801718245,
+    "ripple_pp": 0.13294299999999998,
+    "ripple_rms": 0.037101127987780896,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.016184957566666686,
+    "mean": -0.19635678206666668,
+    "ripple_pp": 0.2629794,
+    "ripple_rms": 0.07323603886295967,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal/small@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18663030873586844,
+    "ripple_pp": 0.2721945,
+    "ripple_rms": 0.07233392598544522,
+    "settling_time": 0.027000000000000135
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.006918553200586555,
+    "mean": -0.093548861936455,
+    "ripple_pp": 0.2624632,
+    "ripple_rms": 0.08001085047005793,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.003417566273318337,
+    "mean": -0.19013129566313666,
+    "ripple_pp": 0.2649592,
+    "ripple_rms": 0.07970458135632917,
+    "settling_time": 0.017000000000000348
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.026174942733487805,
+    "mean": -0.3163062383966245,
+    "ripple_pp": 0.18469000000000002,
+    "ripple_rms": 0.027456498923558503,
+    "settling_time": 0.10400000000000009
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.019799783063291138,
+    "mean": -0.19650645533333333,
+    "ripple_pp": 0.210423,
+    "ripple_rms": 0.03468672897925091,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal/small@hall_errors": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18426799408766564,
+    "ripple_pp": 0.2766091,
+    "ripple_rms": 0.07261069581148606,
+    "settling_time": 0.019000000000000128
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.022964339599147898,
+    "mean": -0.061303654488517746,
+    "ripple_pp": 0.15364440000000001,
+    "ripple_rms": 0.030259990180351075,
+    "settling_time": 0.08399999999999963
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.02213540841148226,
+    "mean": -0.1834390629,
+    "ripple_pp": 0.24607249999999997,
+    "ripple_rms": 0.07021503494945633,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.0022096227272219437,
+    "mean": -0.28564868562722195,
+    "ripple_pp": 0.267926,
+    "ripple_rms": 0.0833727631876571,
+    "settling_time": 0.030999999999999694
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.003168240039444714,
+    "mean": -0.18881692566666666,
+    "ripple_pp": 0.2089335,
+    "ripple_rms": 0.0707772114778102,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18692296423432683,
+    "ripple_pp": 0.2200055,
+    "ripple_rms": 0.03347328210285208,
+    "settling_time": 0.027000000000000135
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.011426745615673167,
+    "mean": -0.09834970985,
+    "ripple_pp": 0.1588451,
+    "ripple_rms": 0.03162278860674036,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.027499815449999993,
+    "mean": -0.1708498944,
+    "ripple_pp": 0.21072000000000002,
+    "ripple_rms": 0.029642126600394218,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.020434438599999993,
+    "mean": -0.291284333,
+    "ripple_pp": 0.233559,
+    "ripple_rms": 0.07566625132346726,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0016844821006711252,
+    "mean": -0.19296881510067113,
+    "ripple_pp": 0.26182890000000003,
+    "ripple_rms": 0.07821549163831808,
+    "settling_time": 0.010000000000000675
+   }
+  },
+  "angle_hall/gimbal/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1864616670419652,
+    "ripple_pp": 0.28994529999999996,
+    "ripple_rms": 0.07776635808666836,
+    "settling_time": 0.023006999999999778
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.0021906675062144387,
+    "mean": -0.08427099953575076,
+    "ripple_pp": 0.2584811,
+    "ripple_rms": 0.08313811861047096,
+    "settling_time": 0.041999999999999815
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.004650797314249222,
+    "mean": -0.18892179685,
+    "ripple_pp": 0.2521917,
+    "ripple_rms": 0.0825398401947738,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.00442939551564539,
+    "mean": -0.2933511923656454,
+    "ripple_pp": 0.274153,
+    "ripple_rms": 0.0829633905759887,
+    "settling_time": 0.009006999999999543
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.034007432301021295,
+    "mean": -0.22735862466666668,
+    "ripple_pp": 0.15019100000000002,
+    "ripple_rms": 0.023892262206073985,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal_load/half": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18939587560462673,
+    "ripple_pp": 0.2822446,
+    "ripple_rms": 0.07126003917688484,
+    "settling_time": 0.04900000000000038
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0028639361793336704,
+    "mean": 2.9493401882160395,
+    "ripple_pp": 0.4267400000000001,
+    "ripple_rms": 0.08586027397093442,
+    "settling_time": 0.7780000000000005
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0026300190842065696,
+    "mean": -0.1948898308681672,
+    "ripple_pp": 0.28190679999999996,
+    "ripple_rms": 0.07576948221058086,
+    "settling_time": 0.7559999999999993
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.008524283666830446,
+    "mean": -3.3279655472013365,
+    "ripple_pp": 0.45135999999999976,
+    "ripple_rms": 0.08989263860848382,
+    "settling_time": 0.8029999999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.006918769165865868,
+    "mean": -0.17944677803547066,
+    "ripple_pp": 0.26350450000000003,
+    "ripple_rms": 0.08630669126755505,
+    "settling_time": 0.7670000000000003
+   }
+  },
+  "angle_hall/gimbal_load/half@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.19426768008565312,
+    "ripple_pp": 0.28221280000000004,
+    "ripple_rms": 0.07528565288238219,
+    "settling_time": 0.06599999999999984
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.0017939954451304807,
+    "mean": 2.9491263153594773,
+    "ripple_pp": 0.43260999999999994,
+    "ripple_rms": 0.08744449220353379,
+    "settling_time": 0.7759999999999998
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0033053861324243705,
+    "mean": -0.19577907077294684,
+    "ripple_pp": 0.2871523,
+    "ripple_rms": 0.07766818391169364,
+    "settling_time": 0.758
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.009859037550355776,
+    "mean": -3.327520033222591,
+    "ripple_pp": 0.45725000000000016,
+    "ripple_rms": 0.09136408639007225,
+    "settling_time": 0.7960000000000003
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.0061288905028109575,
+    "mean": -0.1797911427197802,
+    "ripple_pp": 0.269631,
+    "ripple_rms": 0.08928339078800415,
+    "settling_time": 0.7719999999999994
+   }
+  },
+  "angle_hall/gimbal_load/half@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1892309838235294,
+    "ripple_pp": 0.2816672,
+    "ripple_rms": 0.07050553760070795,
+    "settling_time": 0.04800000000000004
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0030250455882354643,
+    "mean": 2.949343970588235,
+    "ripple_pp": 0.42600000000000016,
+    "ripple_rms": 0.08441687353836672,
+    "settling_time": 0.7759999999999998
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0025089664048079108,
+    "mean": -0.1947649958165728,
+    "ripple_pp": 0.2795771,
+    "ripple_rms": 0.0741554921388501,
+    "settling_time": 0.7570000000000006
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.008011098635809955,
+    "mean": -3.328353897180763,
+    "ripple_pp": 0.45147000000000004,
+    "ripple_rms": 0.08830605922447934,
+    "settling_time": 0.7939999999999996
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.007176449633079063,
+    "mean": -0.1795774475476839,
+    "ripple_pp": 0.2616339,
+    "ripple_rms": 0.08442284929897667,
+    "settling_time": 0.7660000000000009
+   }
+  },
+  "angle_hall/gimbal_load/half@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.20409504420131291,
+    "ripple_pp": 0.2495475,
+    "ripple_rms": 0.06997308134455868,
+    "settling_time": 0.0860000000000003
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.011655622326313342,
+    "mean": 2.9491605781250003,
+    "ripple_pp": 0.44887999999999995,
+    "ripple_rms": 0.08782724878798022,
+    "settling_time": 0.7199999999999998
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0015030988369746368,
+    "mean": -0.1939425207119741,
+    "ripple_pp": 0.3160033,
+    "ripple_rms": 0.08164443437832744,
+    "settling_time": 0.7640000000000002
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.012058081768079543,
+    "mean": -3.3234844389438947,
+    "ripple_pp": 0.48150000000000004,
+    "ripple_rms": 0.09246199961267865,
+    "settling_time": 0.7879999999999994
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.005958209096744049,
+    "mean": -0.1878426480406386,
+    "ripple_pp": 0.3109148,
+    "ripple_rms": 0.09634256956812602,
+    "settling_time": 0.8110000000000008
+   }
+  },
+  "angle_hall/gimbal_load/half@hall_errors": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1885072944734098,
+    "ripple_pp": 0.2883537,
+    "ripple_rms": 0.0692276241510268,
+    "settling_time": 0.04100000000000037
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0025260305057046573,
+    "mean": 2.9505666750208857,
+    "ripple_pp": 0.42086000000000023,
+    "ripple_rms": 0.07798833745130228,
+    "settling_time": 0.8029999999999999
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0026403196375253124,
+    "mean": -0.19367364461663947,
+    "ripple_pp": 0.275566,
+    "ripple_rms": 0.06432123819184173,
+    "settling_time": 0.774
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.007021011283306233,
+    "mean": -3.3282526333333333,
+    "ripple_pp": 0.44008999999999965,
+    "ripple_rms": 0.08001800323197412,
+    "settling_time": 0.7999999999999998
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.006426243721144864,
+    "mean": -0.18022638961218837,
+    "ripple_pp": 0.2603707,
+    "ripple_rms": 0.07305992586376131,
+    "settling_time": 0.7779999999999996
+   }
+  },
+  "angle_hall/gimbal_load/half@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.20776977306843267,
+    "ripple_pp": 0.2372379,
+    "ripple_rms": 0.06629884018152281,
+    "settling_time": 0.0940000000000003
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.009671240459736996,
+    "mean": 2.9435014673913042,
+    "ripple_pp": 0.46872000000000025,
+    "ripple_rms": 0.09339634760557314,
+    "settling_time": 0.7119999999999997
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.023501885647911447,
+    "mean": -0.17459664696078434,
+    "ripple_pp": 0.2728104,
+    "ripple_rms": 0.08050853534814122,
+    "settling_time": 0.9799999999999995
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": -0.006627517763380553,
+    "mean": -3.3228241647241648,
+    "ripple_pp": 0.4860000000000002,
+    "ripple_rms": 0.0951714417805889,
+    "settling_time": 0.7130000000000001
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.04344154230708508,
+    "mean": -0.22466570703125,
+    "ripple_pp": 0.2679685,
+    "ripple_rms": 0.0893157287501695,
+    "settling_time": 0.9880000000000004
+   }
+  },
+  "angle_hall/gimbal_load/half@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18855577219307448,
+    "ripple_pp": 0.2856669,
+    "ripple_rms": 0.07354704923308882,
+    "settling_time": 0.0470069999999998
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0037547298645388416,
+    "mean": 2.9492894979423867,
+    "ripple_pp": 0.4301499999999998,
+    "ripple_rms": 0.08781281719486374,
+    "settling_time": 0.7850070000000002
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0029542113668239445,
+    "mean": -0.1952647134244373,
+    "ripple_pp": 0.285495,
+    "ripple_rms": 0.07787786005490895,
+    "settling_time": 0.7559999999999993
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0089054974110927,
+    "mean": -3.3279592160133444,
+    "ripple_pp": 0.45479999999999965,
+    "ripple_rms": 0.09166389357615405,
+    "settling_time": 0.8010069999999994
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.00696879404881523,
+    "mean": -0.17939042196452934,
+    "ripple_pp": 0.2671693,
+    "ripple_rms": 0.08827525476882045,
+    "settling_time": 0.7670070000000004
+   }
+  },
+  "angle_hall/gimbal_load/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18939587560462673,
+    "ripple_pp": 0.2822446,
+    "ripple_rms": 0.07126003917688484,
+    "settling_time": 0.04900000000000038
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.02440583455462672,
+    "mean": -0.06499004105,
+    "ripple_pp": 0.11013669999999999,
+    "ripple_rms": 0.031783345147764576,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.026290215100000014,
+    "mean": -0.19128025615000002,
+    "ripple_pp": 0.26236489999999996,
+    "ripple_rms": 0.06255206302342739,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.04025187615000003,
+    "mean": -0.25102838,
+    "ripple_pp": 0.153608,
+    "ripple_rms": 0.03476171789219572,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.08669459333333338,
+    "mean": -0.23772297333333336,
+    "ripple_pp": 0.0008120000000000072,
+    "ripple_rms": 8.520830528116858e-05,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal_load/small@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.19426768008565312,
+    "ripple_pp": 0.28221280000000004,
+    "ripple_rms": 0.07528565288238219,
+    "settling_time": 0.06599999999999984
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.004103032885653113,
+    "mean": -0.0901646472,
+    "ripple_pp": 0.11097270000000001,
+    "ripple_rms": 0.036298901006528723,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.018450939339453326,
+    "mean": -0.20861558653945333,
+    "ripple_pp": 0.23364089999999998,
+    "ripple_rms": 0.05332968902930575,
+    "settling_time": 0.06100000000000083
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.02966398203945339,
+    "mean": -0.27895160449999995,
+    "ripple_pp": 0.11041099999999998,
+    "ripple_rms": 0.03769419955060831,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0020508282586207405,
+    "mean": -0.18100243275862068,
+    "ripple_pp": 0.22581649999999998,
+    "ripple_rms": 0.05778835085457045,
+    "settling_time": 0.04999999999999982
+   }
+  },
+  "angle_hall/gimbal_load/small@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1892309838235294,
+    "ripple_pp": 0.2816672,
+    "ripple_rms": 0.07050553760070795,
+    "settling_time": 0.04800000000000004
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.022200794873529398,
+    "mean": -0.06703018895,
+    "ripple_pp": 0.10646050000000001,
+    "ripple_rms": 0.0321407511618511,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.040602666258884174,
+    "mean": -0.2076328552088842,
+    "ripple_pp": 0.24051089999999997,
+    "ripple_rms": 0.05371569842792305,
+    "settling_time": 0.10900000000000087
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.006122440291115777,
+    "mean": -0.3137552955,
+    "ripple_pp": 0.10639400000000002,
+    "ripple_rms": 0.03088968392396044,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.0337430220365148,
+    "mean": -0.18001227346348517,
+    "ripple_pp": 0.23104240000000004,
+    "ripple_rms": 0.05933644548788995,
+    "settling_time": 0.11699999999999999
+   }
+  },
+  "angle_hall/gimbal_load/small@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.20409504420131291,
+    "ripple_pp": 0.2495475,
+    "ripple_rms": 0.06997308134455868,
+    "settling_time": 0.0860000000000003
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.006407770798687096,
+    "mean": -0.110502815,
+    "ripple_pp": 0.018080000000000013,
+    "ripple_rms": 0.0014617506599194678,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.053720508,
+    "mean": -0.156782307,
+    "ripple_pp": 0.14757000000000003,
+    "ripple_rms": 0.036862047808833835,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.016246244266586246,
+    "mean": -0.27302855126658626,
+    "ripple_pp": 0.204886,
+    "ripple_rms": 0.04226657822193748,
+    "settling_time": 0.34199999999999964
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.017705721266586233,
+    "mean": -0.15532283000000002,
+    "ripple_pp": 0.11035599999999998,
+    "ripple_rms": 0.028202503228751993,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal_load/small@hall_errors": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.1885072944734098,
+    "ripple_pp": 0.2883537,
+    "ripple_rms": 0.0692276241510268,
+    "settling_time": 0.04100000000000037
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0289871979265902,
+    "mean": -0.1174944924,
+    "ripple_pp": 0.16420079999999998,
+    "ripple_rms": 0.03438456393944836,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.020322579400000026,
+    "mean": -0.19717191299999998,
+    "ripple_pp": 0.116559,
+    "ripple_rms": 0.019088723221824738,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.04683321649999997,
+    "mean": -0.2503386965,
+    "ripple_pp": 0.14772600000000002,
+    "ripple_rms": 0.03215474030307799,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0529134408333333,
+    "mean": -0.2032521373333333,
+    "ripple_pp": 0.039852,
+    "ripple_rms": 0.008929660341943186,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal_load/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.20776977306843267,
+    "ripple_pp": 0.2372379,
+    "ripple_rms": 0.06629884018152281,
+    "settling_time": 0.0940000000000003
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.03292541706843266,
+    "mean": -0.074844356,
+    "ripple_pp": 0.1310431,
+    "ripple_rms": 0.015878602815062287,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0029524992999999944,
+    "mean": -0.1718918567,
+    "ripple_pp": 0.2117133,
+    "ripple_rms": 0.05161201532882062,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.028520722938752047,
+    "mean": -0.30041257963875206,
+    "ripple_pp": 0.265392,
+    "ripple_rms": 0.06466981671355872,
+    "settling_time": 0.17300000000000093
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.00880703917208539,
+    "mean": -0.19160554046666667,
+    "ripple_pp": 0.2471499,
+    "ripple_rms": 0.06450366532521198,
+    "settling_time": 8.881784197001252e-16
+   }
+  },
+  "angle_hall/gimbal_load/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.18855577219307448,
+    "ripple_pp": 0.2856669,
+    "ripple_rms": 0.07354704923308882,
+    "settling_time": 0.0470069999999998
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.014887480143074491,
+    "mean": -0.07366829204999999,
+    "ripple_pp": 0.1250048,
+    "ripple_rms": 0.029448575633594095,
+    "settling_time": 0.0
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0332614600538961,
+    "mean": -0.2069297521038961,
+    "ripple_pp": 0.2230661,
+    "ripple_rms": 0.05270739709700611,
+    "settling_time": 0.07500599999999924
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.03252123060389611,
+    "mean": -0.2744085215,
+    "ripple_pp": 0.11154,
+    "ripple_rms": 0.03678395761588926,
+    "settling_time": 8.881784197001252e-16
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0075109114491525575,
+    "mean": -0.18191943294915255,
+    "ripple_pp": 0.21881850000000003,
+    "ripple_rms": 0.05706444848218095,
+    "settling_time": 0.025006000000000306
+   }
+  },
   "angle_magnetic/gimbal_light/small": {
    "_status": "pass",
    "p0 start angle": {
@@ -474,6 +1954,533 @@
     "settling_time": 0.11698800000000009
    }
   },
+  "angle_openloop/gimbal/half": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.1406748464,
+    "ripple_pp": 0.1917017,
+    "ripple_rms": 0.02103583431993766,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0025687248067085555,
+    "mean": 3.2797061215932914,
+    "ripple_pp": 0.3691,
+    "ripple_rms": 0.038649301992361315,
+    "settling_time": 0.5690010000000001
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.00420260456825261,
+    "mean": 0.14230872616154397,
+    "ripple_pp": 0.2098374,
+    "ripple_rms": 0.016738145773202928,
+    "settling_time": 0.6010010000000001
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004497842465907009,
+    "mean": -2.994793431372549,
+    "ripple_pp": 0.35321999999999987,
+    "ripple_rms": 0.03614474420443215,
+    "settling_time": 0.5720010000000002
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.004276257904425318,
+    "mean": 0.1425303107230256,
+    "ripple_pp": 0.20984247,
+    "ripple_rms": 0.020842895420144045,
+    "settling_time": 0.6010010000000001
+   }
+  },
+  "angle_openloop/gimbal/half@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.1438526117,
+    "ripple_pp": 0.19226970000000002,
+    "ripple_rms": 0.02126475033491607,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.008987353320111247,
+    "mean": 3.2764652583798886,
+    "ripple_pp": 0.3756199999999996,
+    "ripple_rms": 0.039076315067249054,
+    "settling_time": 0.5680010000000002
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.010628776905825532,
+    "mean": 0.14549403528571428,
+    "ripple_pp": 0.21609620000000002,
+    "ripple_rms": 0.01716785097957094,
+    "settling_time": 0.6000009999999998
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004543081579226005,
+    "mean": -2.99156288313506,
+    "ripple_pp": 0.3596600000000003,
+    "ripple_rms": 0.03659887556274511,
+    "settling_time": 0.5710009999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.010480929720495524,
+    "mean": 0.13955618714444443,
+    "ripple_pp": 0.21610000000000001,
+    "ripple_rms": 0.021393609206445906,
+    "settling_time": 0.6000010000000007
+   }
+  },
+  "angle_openloop/gimbal/half@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14074596879999998,
+    "ripple_pp": 0.2052481,
+    "ripple_rms": 0.022704963475688893,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.001561188925785828,
+    "mean": 3.2807847798742142,
+    "ripple_pp": 0.3690899999999999,
+    "ripple_rms": 0.038841393472611674,
+    "settling_time": 0.5690010000000001
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0020430295610966986,
+    "mean": 0.14122780943531094,
+    "ripple_pp": 0.21001630000000002,
+    "ripple_rms": 0.01685892788449894,
+    "settling_time": 0.6010010000000001
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004482652749563165,
+    "mean": -2.995889537815126,
+    "ripple_pp": 0.35322999999999993,
+    "ripple_rms": 0.03633311421529817,
+    "settling_time": 0.5720010000000002
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0022332136976661587,
+    "mean": 0.143477248487208,
+    "ripple_pp": 0.21002385999999998,
+    "ripple_rms": 0.020979435402187774,
+    "settling_time": 0.6010010000000001
+   }
+  },
+  "angle_openloop/gimbal/half@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.1438318489,
+    "ripple_pp": 0.1936247,
+    "ripple_rms": 0.022195675841809794,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.007997292645632204,
+    "mean": 3.277434556254368,
+    "ripple_pp": 0.37219999999999986,
+    "ripple_rms": 0.03842015521792445,
+    "settling_time": 0.5690010000000001
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.00902419071208449,
+    "mean": 0.14485874696645254,
+    "ripple_pp": 0.2163577,
+    "ripple_rms": 0.017555424040712975,
+    "settling_time": 0.5990010000000003
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0043499365069368245,
+    "mean": -2.9923913165266107,
+    "ripple_pp": 0.35592000000000024,
+    "ripple_rms": 0.03587788471819644,
+    "settling_time": 0.5720010000000002
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009030746953966329,
+    "mean": 0.14017793651942287,
+    "ripple_pp": 0.2163507,
+    "ripple_rms": 0.021870625883562395,
+    "settling_time": 0.5990009999999995
+   }
+  },
+  "angle_openloop/gimbal/half@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14201075740000002,
+    "ripple_pp": 0.1899207,
+    "ripple_rms": 0.021197560056504267,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0018479792334500367,
+    "mean": 3.28176277816655,
+    "ripple_pp": 0.3706499999999999,
+    "ripple_rms": 0.0389113488320451,
+    "settling_time": 0.5710009999999999
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.00020515080340688385,
+    "mean": 0.1403679289699571,
+    "ripple_pp": 0.21563519999999997,
+    "ripple_rms": 0.01702324491098391,
+    "settling_time": 0.6020009999999996
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004351229515316302,
+    "mean": -2.9968808415147263,
+    "ripple_pp": 0.35663,
+    "ripple_rms": 0.03648060915874889,
+    "settling_time": 0.574001
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0003458328839371916,
+    "mean": 0.14437332560133628,
+    "ripple_pp": 0.21561312,
+    "ripple_rms": 0.02118939637352164,
+    "settling_time": 0.6020009999999996
+   }
+  },
+  "angle_openloop/gimbal/half@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14064016280000002,
+    "ripple_pp": 0.19174170000000001,
+    "ripple_rms": 0.021125475821782955,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": -0.0024788271356639413,
+    "mean": 3.279761335664336,
+    "ripple_pp": 0.3677100000000002,
+    "ripple_rms": 0.0384303622002886,
+    "settling_time": 0.570001
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.004224536458608874,
+    "mean": 0.14238587212294498,
+    "ripple_pp": 0.21322400000000002,
+    "ripple_rms": 0.017104419780712227,
+    "settling_time": 0.6010030000000004
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004367940070468368,
+    "mean": -2.9948461878065866,
+    "ripple_pp": 0.35182,
+    "ripple_rms": 0.03593176712939556,
+    "settling_time": 0.5730029999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.004345599990966065,
+    "mean": 0.14240821220244718,
+    "ripple_pp": 0.2132297,
+    "ripple_rms": 0.021296123026377227,
+    "settling_time": 0.6010030000000004
+   }
+  },
+  "angle_openloop/gimbal/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.1406748464,
+    "ripple_pp": 0.1917017,
+    "ripple_rms": 0.02103583431993766,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 7.090209999999209e-05,
+    "mean": 0.2407457485,
+    "ripple_pp": 0.171301,
+    "ripple_rms": 0.01433586361253649,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.003414725699999982,
+    "mean": 0.14416047419999997,
+    "ripple_pp": 0.1651355,
+    "ripple_rms": 0.013899691031789316,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.00043528213400004234,
+    "mean": 0.044595756334,
+    "ripple_pp": 0.16906649999999998,
+    "ripple_rms": 0.01417812525546964,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0033923484006666837,
+    "mean": 0.14120340793333333,
+    "ripple_pp": 0.1656171,
+    "ripple_rms": 0.016085396443947027,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/gimbal/small@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.1438526117,
+    "ripple_pp": 0.19226970000000002,
+    "ripple_rms": 0.02126475033491607,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.0037201333000000114,
+    "mean": 0.247572745,
+    "ripple_pp": 0.16499700000000003,
+    "ripple_rms": 0.014287776935827877,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.00928445080000001,
+    "mean": 0.1382882942,
+    "ripple_pp": 0.1793751,
+    "ripple_rms": 0.015552203544916595,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0010385741355000144,
+    "mean": 0.0393268683355,
+    "ripple_pp": 0.1583092,
+    "ripple_rms": 0.013598826090342239,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.006997586131166661,
+    "mean": 0.14632445446666667,
+    "ripple_pp": 0.1769226,
+    "ripple_rms": 0.01764422289860641,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/gimbal/small@cogging": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14074596879999998,
+    "ripple_pp": 0.2052481,
+    "ripple_rms": 0.022704963475688893,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.001160903700000021,
+    "mean": 0.2419068725,
+    "ripple_pp": 0.17109600000000003,
+    "ripple_rms": 0.01435826490629156,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0016047017000000163,
+    "mean": 0.14351157420000002,
+    "ripple_pp": 0.1675182,
+    "ripple_rms": 0.014123921524424949,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.00021418476500001393,
+    "mean": 0.043297389435,
+    "ripple_pp": 0.1680081,
+    "ripple_rms": 0.01413876868122366,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0015115947683333186,
+    "mean": 0.1417857946666667,
+    "ripple_pp": 0.1682592,
+    "ripple_rms": 0.016364864680389658,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/gimbal/small@dead_time": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.1438318489,
+    "ripple_pp": 0.1936247,
+    "ripple_rms": 0.022195675841809794,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.004531020400000002,
+    "mean": 0.2393008285,
+    "ripple_pp": 0.165571,
+    "ripple_rms": 0.01414275184209522,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0064908330500000055,
+    "mean": 0.14579166155,
+    "ripple_pp": 0.1648635,
+    "ripple_rms": 0.01431697199300769,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0014341514604999939,
+    "mean": 0.047225813010499995,
+    "ripple_pp": 0.1738341,
+    "ripple_rms": 0.014768868583108268,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.007666025810499993,
+    "mean": 0.1395597872,
+    "ripple_pp": 0.16311330000000002,
+    "ripple_rms": 0.01636719478810372,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/gimbal/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14201075740000002,
+    "ripple_pp": 0.1899207,
+    "ripple_rms": 0.021197560056504267,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.002992567599999968,
+    "mean": 0.245003325,
+    "ripple_pp": 0.167579,
+    "ripple_rms": 0.014574169777327797,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0038824029999999787,
+    "mean": 0.141120922,
+    "ripple_pp": 0.17241059999999997,
+    "ripple_rms": 0.014901073360618891,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.0015252962710000095,
+    "mean": 0.039595625729,
+    "ripple_pp": 0.1623666,
+    "ripple_rms": 0.014261364719958838,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.004331734137666687,
+    "mean": 0.1439273598666667,
+    "ripple_pp": 0.17422890000000002,
+    "ripple_rms": 0.017333703266966045,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/gimbal/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14064016280000002,
+    "ripple_pp": 0.19174170000000001,
+    "ripple_rms": 0.021125475821782955,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 6.741019999997877e-05,
+    "mean": 0.240707573,
+    "ripple_pp": 0.171301,
+    "ripple_rms": 0.01446806952442761,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0034899129499999793,
+    "mean": 0.14419748594999998,
+    "ripple_pp": 0.16515829999999998,
+    "ripple_rms": 0.014027509066438973,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.00043645647265003196,
+    "mean": 0.04463394242265,
+    "ripple_pp": 0.1690755,
+    "ripple_rms": 0.014308894768159795,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0034800226893166863,
+    "mean": 0.14115391973333333,
+    "ripple_pp": 0.1656376,
+    "ripple_rms": 0.016232936801875705,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/gimbal_load/half": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14371601039999998,
+    "ripple_pp": 0.1816277,
+    "ripple_rms": 0.026904440846904285,
+    "settling_time": 0.0
+   },
+   "p1 T3.1416 angle": {
+    "delta_error": 0.002860155914305995,
+    "mean": 3.288176166314306,
+    "ripple_pp": 0.5048400000000002,
+    "ripple_rms": 0.06224130055191459,
+    "settling_time": 0.5810010000000001
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.0027228627021087526,
+    "mean": 0.14385330361219703,
+    "ripple_pp": 0.2746223,
+    "ripple_rms": 0.03534802346581495,
+    "settling_time": 0.7210010000000002
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": -0.00527297192553533,
+    "mean": -3.003019668313338,
+    "ripple_pp": 0.48956,
+    "ripple_rms": 0.06072686887721349,
+    "settling_time": 0.5830010000000003
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.002752797928722739,
+    "mean": 0.14133312961538463,
+    "ripple_pp": 0.2768789,
+    "ripple_rms": 0.045578179693555196,
+    "settling_time": 0.7200009999999999
+   }
+  },
+  "angle_openloop/gimbal_load/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.14371601039999998,
+    "ripple_pp": 0.1816277,
+    "ripple_rms": 0.026904440846904285,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 angle": {
+    "delta_error": 0.0058545571000000185,
+    "mean": 0.2495705675,
+    "ripple_pp": 0.156565,
+    "ripple_rms": 0.01820206992343024,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": -0.009128712900000002,
+    "mean": 0.1404418546,
+    "ripple_pp": 0.17813400000000001,
+    "ripple_rms": 0.019983585184661656,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.004029091466999993,
+    "mean": 0.036412763133,
+    "ripple_pp": 0.15480439999999998,
+    "ripple_rms": 0.017957119187316628,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": 0.008277753533666651,
+    "mean": 0.14469051666666666,
+    "ripple_pp": 0.1773606,
+    "ripple_rms": 0.02296136197095639,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "angle_openloop/velocity_command": {
+   "_status": "known bug",
+   "p1 V2 angle": {
+    "mean": 0.140740747,
+    "ripple_pp": 0.18400270000000002,
+    "ripple_rms": 0.02066595056871498,
+    "settling_time": 0.0
+   }
+  },
   "calibrated_magnetic/off_centre_magnet": {
    "_status": "pass",
    "p0 start speed": {
@@ -510,6 +2517,300 @@
   },
   "characterise_hub/values": {
    "_status": "known bug"
+  },
+  "commander_cs_encoder/estimated_current": {
+   "_status": "pass",
+   "p1 MR5 speed": {
+    "iq_rms": 0.00010581276037871015,
+    "mean": 7.323889950708565,
+    "ripple_pp": 0.7028600000000003,
+    "ripple_rms": 0.1893830832595397,
+    "settling_time": 1.3770000000000007
+   },
+   "p2 M0 speed": {
+    "iq_rms": 0.00022981326394060577,
+    "mean": 0.0029355890574564235,
+    "ripple_pp": 0.29905,
+    "ripple_rms": 0.024160104663272113,
+    "settling_time": 0.4510000000000005
+   },
+   "p3 M0.15 speed": {
+    "iq_rms": 3.8289545923462854e-05,
+    "mean": 7.1905829747899155,
+    "ripple_pp": 0.6856299999999997,
+    "ripple_rms": 0.1817708475828359,
+    "settling_time": 1.2149999999999999
+   },
+   "p4 M0 speed": {
+    "iq_rms": 0.0007390237697625253,
+    "mean": 0.0028622813174807196,
+    "ripple_pp": 0.293827,
+    "ripple_rms": 0.023636286805771574,
+    "settling_time": 0.44399999999999906
+   },
+   "p5 M5 speed": {
+    "abs_mean_error": 0.0211579686434904,
+    "iq_rms": 0.015543261790357945,
+    "ripple_pp": 0.9886900000000001,
+    "ripple_rms": 0.14984640673098745,
+    "settling_time": 0.5330000000000013
+   },
+   "p6 M-5 speed": {
+    "abs_mean_error": 0.01088274619695806,
+    "iq_rms": 0.013082783141097346,
+    "overshoot_pct": 43.53009999999999,
+    "ripple_pp": 0.8723400000000003,
+    "ripple_rms": 0.13545674497858198,
+    "settling_time": 0.7510000000000012
+   },
+   "p7 M0 speed": {
+    "abs_mean_error": 0.00240062899408284,
+    "iq_rms": 0.0035430038270356243,
+    "overshoot_pct": 32.383799999999994,
+    "ripple_pp": 0.287356,
+    "ripple_rms": 0.021546508340643103,
+    "settling_time": 0.31700000000000017
+   }
+  },
+  "commander_cs_encoder/feed_forward": {
+   "_status": "pass",
+   "p1 angle angle": {
+    "mean": 0.186051,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p10 U0 speed": {
+    "iq_rms": 0.0002942776404386529,
+    "mean": 0.003487488094650206,
+    "ripple_pp": 0.29658,
+    "ripple_rms": 0.02615150282590353,
+    "settling_time": 0.28500000000000014
+   },
+   "p2 F2 angle": {
+    "delta_error": -0.0026140599999999736,
+    "mean": 0.28343694,
+    "ripple_pp": 0.162672,
+    "ripple_rms": 0.03192054574202014,
+    "settling_time": 0.0
+   },
+   "p3 F0 angle": {
+    "delta_error": 0.007447449999999994,
+    "mean": 0.19088439000000001,
+    "ripple_pp": 0.177437,
+    "ripple_rms": 0.034689252911190904,
+    "settling_time": 0.0
+   },
+   "p4 M3 speed": {
+    "abs_mean_error": 0.0012784684684681302,
+    "iq_rms": 0.009521396307670967,
+    "ripple_pp": 0.6543000000000001,
+    "ripple_rms": 0.11588855967704827,
+    "settling_time": 0.5019989999999996
+   },
+   "p5 D-0.3 id": {
+    "abs_mean_error": 0.00572386013513515,
+    "ripple_pp": 0.04200200000000004,
+    "ripple_rms": 0.004183205234484223,
+    "settling_time": 0.020998999999999768
+   },
+   "p6 D0 id": {
+    "abs_mean_error": 0.004796719240506329,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.019684385999999998,
+    "ripple_rms": 0.0018002644082269067,
+    "settling_time": 0.04899900000000024
+   },
+   "p7 M1 speed": {
+    "iq_rms": 0.0014693112936871192,
+    "mean": 5.946336006144393,
+    "ripple_pp": 0.6008200000000006,
+    "ripple_rms": 0.13340895574372355,
+    "settling_time": 0.4969999999999999
+   },
+   "p8 M0 speed": {
+    "iq_rms": 0.00024942896395352393,
+    "mean": 0.0024854454110787173,
+    "ripple_pp": 0.297498,
+    "ripple_rms": 0.022166401613320428,
+    "settling_time": 0.28500000000000014
+   },
+   "p9 U1 speed": {
+    "iq_rms": 0.0014838604200721954,
+    "mean": 5.943915669831224,
+    "ripple_pp": 0.6008100000000001,
+    "ripple_rms": 0.13467356743977785,
+    "settling_time": 0.6039999999999992
+   }
+  },
+  "commander_cs_encoder/nocascade": {
+   "_status": "pass",
+   "p1 MAP1 angle": {
+    "mean": 0.0911545206,
+    "ripple_pp": 0.1312282,
+    "ripple_rms": 0.053630905543260554,
+    "settling_time": 0.0
+   },
+   "p2 M6.2832 angle": {
+    "delta_error": -0.06967717882784807,
+    "mean": 6.304677341772152,
+    "ripple_pp": 0.6510100000000003,
+    "ripple_rms": 0.08982209624947371,
+    "settling_time": 0.5779999999999994
+   },
+   "p3 M0 angle": {
+    "delta_error": 0.020074430757857087,
+    "mean": 0.04155177253000924,
+    "ripple_pp": 0.15137989999999998,
+    "ripple_rms": 0.021738705329501506,
+    "settling_time": 0.8339999999999996
+   },
+   "p4 M3.1416 angle": {
+    "delta_error": -0.01965549447063264,
+    "mean": 3.1634962780593767,
+    "ripple_pp": 0.45096000000000025,
+    "ripple_rms": 0.0659902608555509,
+    "settling_time": 0.6189999999999998
+   },
+   "p5 M5 speed": {
+    "abs_mean_error": 0.010943633265167563,
+    "iq_rms": 0.01218232785810605,
+    "ripple_pp": 0.8763700000000005,
+    "ripple_rms": 0.12430505674372956,
+    "settling_time": 0.5339990000000014
+   },
+   "p6 M0 speed": {
+    "abs_mean_error": 0.002940303751058425,
+    "iq_rms": 0.003265362567459158,
+    "overshoot_pct": 29.797799999999995,
+    "ripple_pp": 0.29998,
+    "ripple_rms": 0.024297759117344823,
+    "settling_time": 0.31999899999999926
+   }
+  },
+  "commander_cs_encoder/tune_current": {
+   "_status": "pass",
+   "p1 MR5 speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.0030080904856957247,
+    "iq_rms": 0.008912535631577812,
+    "overshoot_pct": 38.9042,
+    "ripple_pp": 0.7628699999999995,
+    "ripple_rms": 0.10659824323579577,
+    "settling_time": 0.4979990000000001
+   },
+   "p3 M-10 speed": {
+    "abs_mean_error": 0.03528586373021447,
+    "iq_rms": 0.022546384228956,
+    "overshoot_pct": 38.13733333333333,
+    "ripple_pp": 1.4274400000000007,
+    "ripple_rms": 0.2059933070095221,
+    "settling_time": 0.547998999999999
+   },
+   "p4 M0 speed": {
+    "abs_mean_error": 0.0009942316165670367,
+    "iq_rms": 0.018184768140306114,
+    "overshoot_pct": 34.0713,
+    "ripple_pp": 0.3370169,
+    "ripple_rms": 0.018128506851810118,
+    "settling_time": 0.32999899999999904
+   }
+  },
+  "commander_cs_encoder/tune_current_bad_bandwidth": {
+   "_status": "known bug",
+   "p1 MFC0 speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p3 M0 speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p5 M0 speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   }
+  },
+  "commander_cs_encoder/tune_current_characterise": {
+   "_status": "known bug",
+   "p1 M0 speed": {
+    "abs_mean_error": 0.00011062956718652381,
+    "iq_rms": 0.012887155273413916,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0147333,
+    "ripple_rms": 0.0010517388576989494,
+    "settling_time": 0.0
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.005600392809586907,
+    "iq_rms": 0.0083800276452415,
+    "overshoot_pct": 37.91779999999999,
+    "ripple_pp": 0.7506199999999996,
+    "ripple_rms": 0.10811232379815039,
+    "settling_time": 0.4980019999999996
+   },
+   "p3 M-10 speed": {
+    "abs_mean_error": 0.031904792817678995,
+    "iq_rms": 0.021126705883036914,
+    "overshoot_pct": 36.83866666666667,
+    "ripple_pp": 1.3813499999999994,
+    "ripple_rms": 0.19655866899970345,
+    "settling_time": 0.5520019999999981
+   },
+   "p4 M0 speed": {
+    "abs_mean_error": 0.03147014843053173,
+    "iq_rms": 0.013987318032481058,
+    "overshoot_pct": 33.2076,
+    "ripple_pp": 0.587439,
+    "ripple_rms": 0.0835301198280027,
+    "settling_time": 0.33400199999999813
+   }
+  },
+  "commander_cs_encoder/tune_current_only_lq": {
+   "_status": "known bug",
+   "p1 MR5 speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p2 M5 speed": {
+    "abs_mean_error": 0.004594872994652555,
+    "iq_rms": 0.0233772204640158,
+    "overshoot_pct": 45.2406,
+    "ripple_pp": 0.83176,
+    "ripple_rms": 0.10958892489546208,
+    "settling_time": 0.5049989999999998
+   },
+   "p3 M0 speed": {
+    "abs_mean_error": 0.0030952366248955723,
+    "iq_rms": 0.004616061890012968,
+    "overshoot_pct": 25.9614,
+    "ripple_pp": 0.296924,
+    "ripple_rms": 0.0247716856268184,
+    "settling_time": 0.30399899999999924
+   }
   },
   "current_encoder/alignment": {
    "_status": "pass",
@@ -1089,6 +3390,43 @@
     "settling_time": 0.038000000000000256
    }
   },
+  "custom_control/steps": {
+   "_status": "pass",
+   "p1 M0 angle": {
+    "mean": 0.07139557592407593,
+    "ripple_pp": 0.131442,
+    "ripple_rms": 0.03678063118795904,
+    "settling_time": 0.0
+   },
+   "p2 M6.2832 angle": {
+    "delta_error": -0.050030892379773206,
+    "mean": 6.304564683544303,
+    "ripple_pp": 0.6487100000000003,
+    "ripple_rms": 0.08935400742497598,
+    "settling_time": 0.5789989999999996
+   },
+   "p3 M0 angle": {
+    "delta_error": 0.02469760762964679,
+    "mean": 0.046062291173950304,
+    "ripple_pp": 0.1512643,
+    "ripple_rms": 0.02897448090774266,
+    "settling_time": 0.8339990000000004
+   },
+   "p4 M-3.1416 angle": {
+    "delta_error": 0.02214935173168442,
+    "mean": -3.073388357094365,
+    "ripple_pp": 0.38686,
+    "ripple_rms": 0.04913606840408143,
+    "settling_time": 0.5279989999999994
+   },
+   "p5 M0 angle": {
+    "delta_error": -0.08055659205386245,
+    "mean": -0.012344949148227712,
+    "ripple_pp": 0.2315037,
+    "ripple_rms": 0.03447684519665412,
+    "settling_time": 0.5699989999999993
+   }
+  },
   "edge_hub_hall/baseline": {
    "_status": "pass",
    "p0 start speed": {
@@ -1191,6 +3529,25 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0
+   }
+  },
+  "edge_hub_hall/estimated_current_no_r": {
+   "_status": "known bug",
+   "p1 M10 speed": {
+    "abs_mean_error": 0.07901116016829413,
+    "iq_rms": 0.6613435955880083,
+    "overshoot_pct": 6.776999999999997,
+    "ripple_pp": 11.76914,
+    "ripple_rms": 1.1367014864180098,
+    "settling_time": 0.0789989999999996
+   },
+   "p2 M0 speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 6.328581937000253e-06,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 8.881784197001252e-16
    }
   },
   "edge_hub_hall/hall_unplugged": {
@@ -1801,6 +4158,59 @@
     "settling_time": 1.1973550000000008
    }
   },
+  "full_control_encoder/modes": {
+   "_status": "pass",
+   "p1 A0 angle": {
+    "mean": 0.02993011755733333,
+    "ripple_pp": 0.031084304000000004,
+    "ripple_rms": 0.004434448459970103,
+    "settling_time": 0.0
+   },
+   "p2 A6.2832 angle": {
+    "delta_error": -0.012926327278796279,
+    "mean": 6.300203790278537,
+    "ripple_pp": 0.46272,
+    "ripple_rms": 0.052578925260909265,
+    "settling_time": 0.16900000000000048
+   },
+   "p3 A0 angle": {
+    "delta_error": 0.021281193570647616,
+    "mean": 0.038284983849184016,
+    "ripple_pp": 0.1460139,
+    "ripple_rms": 0.02129304268578426,
+    "settling_time": 0.22299999999999986
+   },
+   "p4 A5 speed": {
+    "abs_mean_error": 1.960689283819761e-05,
+    "iq_rms": 0.0015235683322735174,
+    "ripple_pp": 0.9131299999999998,
+    "ripple_rms": 0.04786629566338667,
+    "settling_time": 0.1429999999999998
+   },
+   "p5 A-10 speed": {
+    "abs_mean_error": 0.0017788074398250586,
+    "iq_rms": 0.002753962962760342,
+    "overshoot_pct": 104.42266666666666,
+    "ripple_pp": 1.4001800000000006,
+    "ripple_rms": 0.07744698431180878,
+    "settling_time": 0.1719999999999997
+   },
+   "p6 A0 speed": {
+    "abs_mean_error": 0.002320778672061928,
+    "iq_rms": 0.005058499796152982,
+    "overshoot_pct": 100.25499999999998,
+    "ripple_pp": 0.443835,
+    "ripple_rms": 0.02147242166545166,
+    "settling_time": 0.07900000000000063
+   },
+   "p7 A2 speed": {
+    "iq_rms": 0.0019109168299073756,
+    "mean": 33.39088137595552,
+    "ripple_pp": 1.9680999999999997,
+    "ripple_rms": 0.17117503426729958,
+    "settling_time": 0.06099999999999994
+   }
+  },
   "full_control_hall/alignment": {
    "_status": "pass",
    "align AFR zero": {
@@ -1835,8 +4245,22 @@
   "full_control_hall/commander": {
    "_status": "pass"
   },
+  "full_control_hall/commander_new_modes": {
+   "_status": "pass"
+  },
   "full_control_hall/commander_params": {
    "_status": "pass"
+  },
+  "full_control_hall/current_mode_without_sense": {
+   "_status": "known bug",
+   "p2 A0 speed": {
+    "abs_mean_error": 0.006551721294964029,
+    "iq_rms": 0.002098375671361575,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.299425,
+    "ripple_rms": 0.036458629120859454,
+    "settling_time": 0.8049999999999997
+   }
   },
   "full_control_hall/modes": {
    "_status": "pass",
@@ -14328,6 +16752,409 @@
     "ripple_pp": 0.295067,
     "ripple_rms": 0.027644821866109948,
     "settling_time": 0.21400099999999966
+   }
+  },
+  "voltage_encoder/gimbal_load/volt_step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.004017422244442391,
+    "mean": 13.862763895486937,
+    "ripple_pp": 1.2782999999999998,
+    "ripple_rms": 0.3624274801445422,
+    "settling_time": 0.5789999999999997
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.0016550978686894167,
+    "mean": 6.148929278115501,
+    "ripple_pp": 0.60574,
+    "ripple_rms": 0.15011656777139454,
+    "settling_time": 0.6840000000000002
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.0016673238940832047,
+    "mean": -5.88437880620155,
+    "ripple_pp": 0.6034499999999996,
+    "ripple_rms": 0.15010851884620924,
+    "settling_time": 0.71
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0002840965922508503,
+    "mean": -0.0033266292510288065,
+    "ripple_pp": 0.289262,
+    "ripple_rms": 0.025234335550363696,
+    "settling_time": 0.28499999999999925
+   }
+  },
+  "voltage_encoder/gimbal_load/volt_step@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.005149536603813882,
+    "mean": 13.757664858490566,
+    "ripple_pp": 1.2691999999999997,
+    "ripple_rms": 0.3595448050726042,
+    "settling_time": 0.5759999999999996
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.002187341637710065,
+    "mean": 6.117611271763815,
+    "ripple_pp": 0.6047700000000003,
+    "ripple_rms": 0.14937075935888014,
+    "settling_time": 0.6790000000000003
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.0021410669037236507,
+    "mean": -5.89772811627907,
+    "ripple_pp": 0.6051700000000002,
+    "ripple_rms": 0.15016329338868176,
+    "settling_time": 0.71
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.000283356696185481,
+    "mean": -0.0033971755802469136,
+    "ripple_pp": 0.292327,
+    "ripple_rms": 0.02563193686867637,
+    "settling_time": 0.28499999999999925
+   }
+  },
+  "voltage_encoder/gimbal_load/volt_step@cogging": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.004016942555452823,
+    "mean": 13.865142280285037,
+    "ripple_pp": 1.2790999999999997,
+    "ripple_rms": 0.3628067351200664,
+    "settling_time": 0.5789999999999997
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.0016561969451259683,
+    "mean": 6.148470425531915,
+    "ripple_pp": 0.60703,
+    "ripple_rms": 0.15030671582571195,
+    "settling_time": 0.6840000000000002
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.0016702284569403356,
+    "mean": -5.880364520123838,
+    "ripple_pp": 0.6063300000000007,
+    "ripple_rms": 0.1502789180616463,
+    "settling_time": 0.7079999999999993
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0002959859260033822,
+    "mean": -0.0036108707001647443,
+    "ripple_pp": 0.290329,
+    "ripple_rms": 0.026335716206211904,
+    "settling_time": 0.2860000000000005
+   }
+  },
+  "voltage_encoder/gimbal_load/volt_step@dead_time": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.003950766717575985,
+    "mean": 13.137566745283019,
+    "ripple_pp": 1.2242999999999995,
+    "ripple_rms": 0.3470431557944148,
+    "settling_time": 0.5759999999999996
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.0017347344084841052,
+    "mean": 5.394619907692308,
+    "ripple_pp": 0.56827,
+    "ripple_rms": 0.14122291711875215,
+    "settling_time": 0.7000000000000002
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.0017489350912515296,
+    "mean": -5.162642985529322,
+    "ripple_pp": 0.5688599999999999,
+    "ripple_rms": 0.14086776976635385,
+    "settling_time": 0.6870000000000003
+   },
+   "p3 T0 speed": {
+    "iq_rms": 8.52287320975316e-06,
+    "mean": -0.0035668817651956703,
+    "ripple_pp": 0.293266,
+    "ripple_rms": 0.02633511858562048,
+    "settling_time": 0.2990000000000004
+   }
+  },
+  "voltage_encoder/gimbal_load/volt_step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.0030642415754437245,
+    "mean": 11.728207582938388,
+    "ripple_pp": 1.1445000000000007,
+    "ripple_rms": 0.3247725758992639,
+    "settling_time": 0.5780000000000003
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.0012873627076706033,
+    "mean": 4.998687974006116,
+    "ripple_pp": 0.5485800000000003,
+    "ripple_rms": 0.1369158948295667,
+    "settling_time": 0.6920000000000002
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.00129601849298335,
+    "mean": -4.746333957382039,
+    "ripple_pp": 0.5467599999999999,
+    "ripple_rms": 0.13614905337486505,
+    "settling_time": 0.6860000000000008
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.00024218860072602972,
+    "mean": -0.0032691545679999997,
+    "ripple_pp": 0.290709,
+    "ripple_rms": 0.025083206603529716,
+    "settling_time": 0.2500000000000009
+   }
+  },
+  "voltage_encoder/gimbal_load/volt_step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.004517059529787824,
+    "mean": 13.844612322274882,
+    "ripple_pp": 1.2765000000000004,
+    "ripple_rms": 0.36181814471936247,
+    "settling_time": 0.5780000000000003
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.001930944182500297,
+    "mean": 6.148783115501519,
+    "ripple_pp": 0.6051099999999998,
+    "ripple_rms": 0.14993783734737923,
+    "settling_time": 0.6840000000000002
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.0019403956203430254,
+    "mean": -5.877164856700232,
+    "ripple_pp": 0.6050700000000004,
+    "ripple_rms": 0.1504184953370574,
+    "settling_time": 0.7090039999999993
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.00028874919449347144,
+    "mean": -0.0034000777283950618,
+    "ripple_pp": 0.292594,
+    "ripple_rms": 0.025653435604499446,
+    "settling_time": 0.2850039999999998
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.017977307955566468,
+    "mean": 13.099164235294118,
+    "ripple_pp": 1.2245000000000008,
+    "ripple_rms": 0.34525162430550804,
+    "settling_time": 0.5750000000000002
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.0083625186476541,
+    "mean": 5.752146817838247,
+    "ripple_pp": 0.5906799999999999,
+    "ripple_rms": 0.1460487534760727,
+    "settling_time": 0.6770000000000005
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.00835988513774965,
+    "mean": -5.516300631254811,
+    "ripple_pp": 0.59084,
+    "ripple_rms": 0.14701323596777602,
+    "settling_time": 0.7009999999999996
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0002885063226725378,
+    "mean": -0.003384776503667482,
+    "ripple_pp": 0.293444,
+    "ripple_rms": 0.02563326657589701,
+    "settling_time": 0.2730000000000006
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step@bemf_harmonics": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.02088675246697068,
+    "mean": 12.898805868544601,
+    "ripple_pp": 1.2136999999999993,
+    "ripple_rms": 0.3437695775230102,
+    "settling_time": 0.5739999999999998
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.009597788249239987,
+    "mean": 5.639029576399395,
+    "ripple_pp": 0.5858099999999995,
+    "ripple_rms": 0.1437237008059058,
+    "settling_time": 0.6779999999999999
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.009527705618917488,
+    "mean": -5.407616044376435,
+    "ripple_pp": 0.5846900000000002,
+    "ripple_rms": 0.14460416313317936,
+    "settling_time": 0.6930000000000005
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0002873296253985007,
+    "mean": -0.003273068382113821,
+    "ripple_pp": 0.288872,
+    "ripple_rms": 0.02501594173151808,
+    "settling_time": 0.27000000000000046
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step@cogging": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.017999628232035613,
+    "mean": 13.098741411764706,
+    "ripple_pp": 1.2249999999999996,
+    "ripple_rms": 0.34544518370341953,
+    "settling_time": 0.5750000000000002
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.008360913033534412,
+    "mean": 5.752103129251701,
+    "ripple_pp": 0.5902799999999999,
+    "ripple_rms": 0.1460565927117346,
+    "settling_time": 0.6770000000000005
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.008328279340945677,
+    "mean": -5.516044021571648,
+    "ripple_pp": 0.5916299999999994,
+    "ripple_rms": 0.1472718738536215,
+    "settling_time": 0.7020000000000008
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0002901489237633768,
+    "mean": -0.0034476103346938775,
+    "ripple_pp": 0.29078,
+    "ripple_rms": 0.025796777487104364,
+    "settling_time": 0.27499999999999947
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step@dead_time": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.01655349013400712,
+    "mean": 12.55622412177986,
+    "ripple_pp": 1.1882000000000001,
+    "ripple_rms": 0.3357186979085313,
+    "settling_time": 0.5730000000000004
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.006837054996984522,
+    "mean": 5.182314505747127,
+    "ripple_pp": 0.5617700000000001,
+    "ripple_rms": 0.1375333714189923,
+    "settling_time": 0.6950000000000003
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.0067925701857123495,
+    "mean": -4.9594914188163886,
+    "ripple_pp": 0.5602100000000005,
+    "ripple_rms": 0.138997071068384,
+    "settling_time": 0.6819999999999995
+   },
+   "p3 T0 speed": {
+    "iq_rms": 8.586294591699303e-06,
+    "mean": -0.0035939654590570725,
+    "ripple_pp": 0.29544,
+    "ripple_rms": 0.02653115660084866,
+    "settling_time": 0.2909999999999995
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step@hall_errors": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.02009558328097684,
+    "mean": 13.03383427230047,
+    "ripple_pp": 1.225299999999999,
+    "ripple_rms": 0.344481201063922,
+    "settling_time": 0.5739999999999998
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.009483560476333287,
+    "mean": 5.723904898113208,
+    "ripple_pp": 0.5932700000000004,
+    "ripple_rms": 0.14601842879429863,
+    "settling_time": 0.6749999999999998
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.009080067410333235,
+    "mean": -5.5015168388589055,
+    "ripple_pp": 0.5911800000000005,
+    "ripple_rms": 0.14431989085823124,
+    "settling_time": 0.7030000000000003
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.00029544129769399887,
+    "mean": -0.003493937320846906,
+    "ripple_pp": 0.298517,
+    "ripple_rms": 0.026258065130441637,
+    "settling_time": 0.27199999999999935
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.013773984139746466,
+    "mean": 11.056298368298368,
+    "ripple_pp": 1.0973000000000006,
+    "ripple_rms": 0.3116950920642126,
+    "settling_time": 0.5709999999999997
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.00641538199035873,
+    "mean": 4.656379552012149,
+    "ripple_pp": 0.5379999999999994,
+    "ripple_rms": 0.13366777333192098,
+    "settling_time": 0.6829999999999998
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.006420279078326574,
+    "mean": -4.438428721633889,
+    "ripple_pp": 0.5368500000000003,
+    "ripple_rms": 0.13345375529400544,
+    "settling_time": 0.6779999999999999
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.00025175795330293347,
+    "mean": -0.0034336083835182253,
+    "ripple_pp": 0.299824,
+    "ripple_rms": 0.02609225392714168,
+    "settling_time": 0.23800000000000043
+   }
+  },
+  "voltage_hall/gimbal_load/volt_step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.019049474423232945,
+    "mean": 13.069975821596243,
+    "ripple_pp": 1.222999999999999,
+    "ripple_rms": 0.3449529620276494,
+    "settling_time": 0.5739999999999998
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.008530128745137013,
+    "mean": 5.747918508705526,
+    "ripple_pp": 0.5879700000000003,
+    "ripple_rms": 0.14468136461406336,
+    "settling_time": 0.6790039999999999
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.008510863005746865,
+    "mean": -5.515328181818182,
+    "ripple_pp": 0.5913200000000005,
+    "ripple_rms": 0.14431437112331838,
+    "settling_time": 0.7020000000000008
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0002968132972709821,
+    "mean": -0.003516915851670742,
+    "ripple_pp": 0.299393,
+    "ripple_rms": 0.026381517738064762,
+    "settling_time": 0.27300399999999936
    }
   },
   "voltage_magnetic/gimbal_load/volt_step": {
