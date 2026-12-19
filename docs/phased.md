@@ -40,7 +40,7 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 | 2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
 | 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop, bare stepper and hall: mean speed (angle travelled / time) within 2 % (hall, hall_smooth: or half the band) |
 | 4 angle | cascade, no cascade or angle_openloop: hold, then relative moves +a, -a | each move within the angle tolerance |
-| 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the mean speed over the second half of the ramp = the ramp rate; the move matches the ramp |
+| 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the mean speed over the last quarter of the ramp (hall sensors: second half, stick-slip on the hub) = the ramp rate; the move matches the ramp |
 | 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current; hall: the true torque current iq, 50 ms mean, see below); the speed settles at the limit |
 | 7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | no runaway: true current above 2 x the limit for at most 20 ms |
 

@@ -28206,11 +28206,11 @@
   "phased/gimbal-hall-3pwm_cs-dc_current-cascade_ff-sine-sense_errors-none~from5": {
    "_phases": {
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "known bug",
+   "_status": "pass",
    "p0 P4 hold angle": {
     "mean": 0.193974633,
     "ripple_pp": 4.000000000004e-06,
@@ -28256,34 +28256,6 @@
     "ripple_pp": 0.29924425000000004,
     "ripple_rms": 0.01667875012659942,
     "settling_time": 2.6759999999999984
-   }
-  },
-  "phased/gimbal-hall-3pwm_cs-dc_current-cascade_ff-sine-sense_errors-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.007532229234125207,
-    "mean": -0.002363231581896135,
-    "ripple_pp": 0.271481,
-    "ripple_rms": 0.016658922868869556,
-    "settling_time": 2.2230000000000003
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.010092196887740946,
-    "mean": 2.9749509617755856,
-    "ripple_pp": 0.7596799999999999,
-    "ripple_rms": 0.1184654781060602,
-    "settling_time": 0.3789990000000003
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.008263722485244693,
-    "mean": 0.0005449593942742582,
-    "ripple_pp": 0.27749795,
-    "ripple_rms": 0.01010590932175685,
-    "settling_time": 2.555999000000001
    }
   },
   "phased/gimbal-hall-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none": {
@@ -32480,11 +32452,11 @@
   "phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-sine-hall_errors-none~from5": {
    "_phases": {
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "known bug",
+   "_status": "pass",
    "p0 P4 hold angle": {
     "mean": 0.193972,
     "ripple_pp": 0.0,
@@ -32537,34 +32509,6 @@
     "ripple_pp": 0.295116,
     "ripple_rms": 0.016480354377520167,
     "settling_time": 2.5040000000000013
-   }
-  },
-  "phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-sine-hall_errors-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.0038288351305865395,
-    "mean": -0.02303034027729636,
-    "ripple_pp": 0.343559,
-    "ripple_rms": 0.07179545105419148,
-    "settling_time": 2.472998
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.007486533843303629,
-    "mean": 2.9386797323022007,
-    "ripple_pp": 0.6367799999999999,
-    "ripple_rms": 0.12075635920376879,
-    "settling_time": 0.31899999999999995
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.005289935146531024,
-    "mean": -9.647781751604378e-05,
-    "ripple_pp": 0.35041350000000004,
-    "ripple_rms": 0.011297501485795303,
-    "settling_time": 2.4019999999999992
    }
   },
   "phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-sine-perfect-none": {
@@ -93872,11 +93816,11 @@
   "phased/hub-hall-3pwm_cs-dc_current-cascade_ff-sine-perfect-none~from5": {
    "_phases": {
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "known bug",
+   "_status": "pass",
    "p0 P4 hold angle": {
     "mean": 0.134867,
     "ripple_pp": 0.0,
@@ -93929,34 +93873,6 @@
     "ripple_pp": 0.7284189999999999,
     "ripple_rms": 0.09519734758528879,
     "settling_time": 3.452999000000002
-   }
-  },
-  "phased/hub-hall-3pwm_cs-dc_current-cascade_ff-sine-perfect-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.021133357298081763,
-    "mean": 0.05940083405489691,
-    "ripple_pp": 0.328713,
-    "ripple_rms": 0.07535080816349915,
-    "settling_time": 3.387000000000001
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.5916707784178019,
-    "mean": 1.9786205104782375,
-    "ripple_pp": 0.7800600000000002,
-    "ripple_rms": 0.21108142607577593,
-    "settling_time": 1.1399990000000004
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.23774898381903672,
-    "mean": -0.019155114545862068,
-    "ripple_pp": 0.729303,
-    "ripple_rms": 0.09337223627620586,
-    "settling_time": 3.4139989999999996
    }
   },
   "phased/hub-hall-3pwm_cs-dc_current-cascade_ff-svpwm-dead_time-none": {
@@ -95150,11 +95066,11 @@
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -95274,45 +95190,17 @@
     "settling_time": 0.0010000000000012221
    }
   },
-  "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-sine-adc_16bit-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.00671337442737559,
-    "mean": -0.001408659665038381,
-    "ripple_pp": 0.293764,
-    "ripple_rms": 0.016930658576702128,
-    "settling_time": 3.1169990000000003
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.08130270408385161,
-    "mean": 1.9895260822021117,
-    "ripple_pp": 0.43991999999999987,
-    "ripple_rms": 0.044759181368913166,
-    "settling_time": 0.34799999999999986
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.04693837651308214,
-    "mean": 0.0004609074678800857,
-    "ripple_pp": 0.286522,
-    "ripple_rms": 0.00959671246593283,
-    "settling_time": 3.5650000000000004
-   }
-  },
   "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-sine-cogging-none": {
    "_phases": {
     "1 tune": "pass",
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -95430,34 +95318,6 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0010000000000012221
-   }
-  },
-  "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-sine-cogging-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.007082037143107458,
-    "mean": -0.001450830656424581,
-    "ripple_pp": 0.296661,
-    "ripple_rms": 0.017259966982770557,
-    "settling_time": 3.1179990000000006
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.08051841304249341,
-    "mean": 1.9895570894677237,
-    "ripple_pp": 0.4382999999999999,
-    "ripple_rms": 0.04462993903038316,
-    "settling_time": 0.351
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.047087917269832094,
-    "mean": 0.0004989373361861461,
-    "ripple_pp": 0.295014,
-    "ripple_rms": 0.010107661996285267,
-    "settling_time": 3.5620000000000003
    }
   },
   "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-sine-hall_errors-none": {
@@ -95596,11 +95456,11 @@
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -95718,34 +95578,6 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0010000000000012221
-   }
-  },
-  "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-sine-perfect-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.007013383459177558,
-    "mean": -0.0014262250698324022,
-    "ripple_pp": 0.294286,
-    "ripple_rms": 0.017042838867904003,
-    "settling_time": 3.1179990000000006
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.0804793546347874,
-    "mean": 1.9895745149112871,
-    "ripple_pp": 0.4377700000000002,
-    "ripple_rms": 0.044709319169633735,
-    "settling_time": 0.351
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.04708892383733376,
-    "mean": 0.0004975519925113667,
-    "ripple_pp": 0.294865,
-    "ripple_rms": 0.0100914906836283,
-    "settling_time": 3.5620000000000003
    }
   },
   "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-svpwm-bemf_harmonics-none": {
@@ -95884,11 +95716,11 @@
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -96006,34 +95838,6 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0010000000000012221
-   }
-  },
-  "phased/hub-hall-3pwm_cs-foc_current-cascade_ff-svpwm-perfect-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.006971271943430344,
-    "mean": -0.0014173784217877095,
-    "ripple_pp": 0.293344,
-    "ripple_rms": 0.016962326965335294,
-    "settling_time": 3.1179990000000006
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.08061013493576151,
-    "mean": 1.9894424490566038,
-    "ripple_pp": 0.4454600000000002,
-    "ripple_rms": 0.04512860999161958,
-    "settling_time": 0.35000000000000053
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.047014948275753705,
-    "mean": 0.0004963230542925916,
-    "ripple_pp": 0.294489,
-    "ripple_rms": 0.010074126195561616,
-    "settling_time": 3.5620000000000003
    }
   },
   "phased/hub-hall-3pwm_cs-voltage-cascade-sine-adc_10bit-none": {
@@ -98758,11 +98562,11 @@
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "pass",
+    "5 ff": "fail",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "pass",
+   "_status": "known bug",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -98880,6 +98684,34 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0010000000000012221
+   }
+  },
+  "phased/hub-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none~from7": {
+   "_phases": {
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P6 limited step speed": {
+    "iq_rms": 0.009129164508554423,
+    "mean": -0.006607286332607118,
+    "ripple_pp": 0.298769,
+    "ripple_rms": 0.038984548520063174,
+    "settling_time": 3.172998
+   },
+   "p1 P6 velocity limit (mean) speed": {
+    "iq_rms": 0.013038131262262762,
+    "mean": 2.032195307017544,
+    "ripple_pp": 0.3993199999999999,
+    "ripple_rms": 0.06094073689250056,
+    "settling_time": 1.404
+   },
+   "p2 P6 move end speed": {
+    "iq_rms": 0.04366248624281639,
+    "mean": 0.001215086425041186,
+    "ripple_pp": 0.291954,
+    "ripple_rms": 0.015620830596281032,
+    "settling_time": 3.6590000000000016
    }
   },
   "phased/hub-hall_smooth-3pwm_cs-dc_current-nocascade-sine-perfect-none": {
@@ -100271,11 +100103,11 @@
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -100388,45 +100220,17 @@
     "settling_time": 0.0
    }
   },
-  "phased/hub-hall_smooth-3pwm_cs-foc_current-cascade_ff-sine-perfect-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.03655377571849573,
-    "mean": -0.004833454231974922,
-    "ripple_pp": 0.294753,
-    "ripple_rms": 0.031091445115412755,
-    "settling_time": 3.2740000000000005
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.029903627660102287,
-    "mean": 1.98640997515087,
-    "ripple_pp": 0.69939,
-    "ripple_rms": 0.0841035714590127,
-    "settling_time": 0.18299999999999983
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.04270602411276062,
-    "mean": 0.0006531143673417073,
-    "ripple_pp": 0.293467,
-    "ripple_rms": 0.01151273338725704,
-    "settling_time": 3.399
-   }
-  },
   "phased/hub-hall_smooth-3pwm_cs-foc_current-cascade_ff-svpwm-perfect-none": {
    "_phases": {
     "1 tune": "pass",
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
-    "5 ff": "fail",
+    "5 ff": "pass",
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.004395102393195405
    },
@@ -100537,34 +100341,6 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0
-   }
-  },
-  "phased/hub-hall_smooth-3pwm_cs-foc_current-cascade_ff-svpwm-perfect-none~from7": {
-   "_phases": {
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P6 limited step speed": {
-    "iq_rms": 0.03648683966599443,
-    "mean": -0.004936788590446359,
-    "ripple_pp": 0.298309,
-    "ripple_rms": 0.03163514866709895,
-    "settling_time": 3.273
-   },
-   "p1 P6 velocity limit (mean) speed": {
-    "iq_rms": 0.009547469237165214,
-    "mean": 1.9885778413424866,
-    "ripple_pp": 0.4474600000000002,
-    "ripple_rms": 0.05579822864757188,
-    "settling_time": 0.3780000000000001
-   },
-   "p2 P6 move end speed": {
-    "iq_rms": 0.042673198963973584,
-    "mean": 0.0006510211302230198,
-    "ripple_pp": 0.292941,
-    "ripple_rms": 0.011484562048112164,
-    "settling_time": 3.399
    }
   },
   "phased/hub-hall_smooth-3pwm_cs-foc_current-nocascade-sine-perfect-none": {

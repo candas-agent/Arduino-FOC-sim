@@ -433,7 +433,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         # stuck by the static friction until the velocity integral breaks it (0.3 s on gimbal_light), then catches
         # up the angle lag, faster than the ramp, for a few tenths of a second more
         measure("speed", None, "P5 ff ramp speed")
-        extra.append(("mean_speed", "5 ff", t[0] + 0.75 * dur, t[0] + dur, {"target": rate, "floor": floor}))
+        # judged on the last quarter; hall sensors: on the second half (on the hub the stick-slip period is ~0.35 s at
+        # 1 rad/s, a quarter of the ramp holds about one cycle)
+        q = 0.5 if sensor in HALLS else 0.75
+        extra.append(("mean_speed", "5 ff", t[0] + q * dur, t[0] + dur, {"target": rate, "floor": floor}))
         wait(dur)
         cmds.append((t[0], "%ffv 0"))
         cmds.append((t[0], "%ramp 0"))
