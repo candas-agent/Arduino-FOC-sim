@@ -17,7 +17,7 @@ Sketches that use Arduino-FOC-drivers take it at a pinned commit; `--drivers own
 
 **Another sketch** (a library example, a sketch of this repository in [sketches/](../sketches), or your own code): an
 entry in [tests/examples.yaml](../tests/examples.yaml) with its path, the pins written in the sketch mapped to the
-simulated signals (`pin_en`, `pin_hall_a`..., `pin_enc_a`..., `pin_cs_a`..., current sense gain), the quantity its
+simulated signals (`pin_en`, or one enable per phase `pin_en_a` / `pin_en_b` / `pin_en_c`: a low pin lets that phase float, `pin_hall_a`..., `pin_enc_a`..., `pin_cs_a`..., current sense gain), the quantity its
 target command controls, then a matrix entry. Any sketch that uses the generic SimpleFOC classes and the Arduino API
 runs unchanged; code that needs MCU registers or another library needs a stub in [sim/arduino](../sim/arduino).
 

@@ -169,9 +169,19 @@ static int g_index = 0;  // encoder index level
 static void stepperEnable();
 static int g_coil_open = 0;  // bit 0: coil A unplugged, bit 1: coil B (fault "coil_open")
 void pinMode(int, int) {}
+// one enable pin per leg (pin_en_a, pin_en_b, pin_en_c: BLDCDriver3PWM with three enable pins): a leg whose pin is
+// low has both MOSFETs off, its phase floats (Trapezoid_120 disables the third phase this way, setPhaseState)
+static void legEnable() {
+  static const char* k[3] = {"pin_en_a", "pin_en_b", "pin_en_c"};
+  int m = 0;
+  for (int x = 0; x < 3; x++) if (g_out[P(k[x])] != 0) m |= 1 << x;
+  g_plant->setPhaseEnable(m);
+}
 void digitalWrite(int pin, int v) {
   g_out[pin] = v;
   if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
+  if (g_plant && P("pin_en_a") > -999 && (pin == P("pin_en_a") || pin == P("pin_en_b") || pin == P("pin_en_c")))
+    legEnable();
   if (g_stepper) stepperEnable();
 }
 // sensor faults injected by the scenario ("!" lines, applyFault): g_hall_map[j] = which model hall drives hall pin j
@@ -364,7 +374,7 @@ static void writeDuty3(float a, float b, float c) {
   for (float& x : d)
     if (!std::isfinite(x)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); x = 0; }
   g_plant->setDuty(d[0], d[1], d[2]);
-  if (P("pin_en") < -999) g_plant->setEnabled(true);  // no enable pin: always switching
+  if (P("pin_en") < -999 && P("pin_en_a") < -999) g_plant->setEnabled(true);  // no enable pin: always switching
 }
 // ---------------------------------------------------------------- stepper drivers (2PWM, 4PWM): two H-bridges
 // The positive coil voltage is the one the library sets for a positive phase voltage, so that a correctly wired
@@ -412,6 +422,26 @@ void _writeDutyCycle3PWM(float a, float b, float c, void*) { writeDuty3(a, b, c)
 void _configure3PWM(long f, const int, const int, const int) { configure3(f); }
 void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(a, b, c); }
 #endif
+
+// ---------------------------------------------------------------- hooks for the suite sketches of this repository
+// sim_cfg: a value of the scenario file (e.g. the true sensor zero to skip the alignment when a run starts at a later
+// phase). sim_script_next: the next "%<line>" of the scenario (script lines given to the sketch's own code instead of
+// the Commander; the sketch reads them where it would run the Commander, so both arrive in the same loop).
+// sim_check_hall: the hall state the library decoded (HallSensor::hall_state), compared after every loop with the
+// true hall state of the model: events hall_state_invalid (000 / 111) and hall_state_wrong (other than the model).
+static std::vector<std::string> g_script;
+double sim_cfg(const char* k, double d) { return C(k, d); }
+bool sim_script_next(char* buf, int n) {
+  if (g_script.empty()) return false;
+  snprintf(buf, n, "%s", g_script.front().c_str());
+  g_script.erase(g_script.begin());
+  return true;
+}
+void sim_check_hall(int state) {
+  if (!g_m || g_t_setup < 0) return;
+  if (state == 0 || state == 7) event("hall_state_invalid", state, "the library's hall state is 000 or 111");
+  if (state != g_m->hallCode()) event("hall_state_wrong", state, "the library's hall state differs from the model's");
+}
 
 // ---------------------------------------------------------------- simulation and trace
 static FILE* g_trace = nullptr;
@@ -514,6 +544,8 @@ int main(int argc, char** argv) {
     g_plant->onEnc = encEdge;
     g_m = m;
   }
+  // hall_swap0: hall wires A and B swapped from power-up (a wiring mistake the start-up must find or survive)
+  if (C("hall_swap0", 0) != 0) std::swap(g_hall_map[0], g_hall_map[1]);
   record();
   g_next_rec = C("rec_dt", 1e-3);
 
@@ -527,6 +559,12 @@ int main(int argc, char** argv) {
       if (!cmds[ci].line.empty() && cmds[ci].line[0] == '!') {
         fprintf(g_serial, "\n[sim %.3f s] simulator: %s\n", g_m->time() - g_t_setup, cmds[ci].line.c_str() + 1);
         applyFault(cmds[ci].line);
+        ci++;
+        continue;
+      }
+      if (!cmds[ci].line.empty() && cmds[ci].line[0] == '%') {
+        fprintf(g_serial, "\n[sim %.3f s] script: %s\n", g_m->time() - g_t_setup, cmds[ci].line.c_str() + 1);
+        g_script.push_back(cmds[ci].line.substr(1));
         ci++;
         continue;
       }

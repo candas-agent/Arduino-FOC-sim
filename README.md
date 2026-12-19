@@ -69,6 +69,10 @@ It is **not** made for:
   sweeps of sensor position, index position, start angle and motor values: [tests/calibration.yaml](tests/calibration.yaml)
 - **Newer modes of the library**: custom motion control, `angle_nocascade`, `estimated_current`, feed-forward
   (velocity, d current, q voltage), current loop auto-tuning (`FC`): [tests/features.yaml](tests/features.yaml)
+- **Phased suite** (`python3 suite/phased.py`): one generic sketch played through the phases of a motor's life
+  (current loop tuning, torque, velocity, angle, feed-forward, limits; optional characterisation and fault injection)
+  on generated combinations of motor, sensor, driver, torque mode, angle mode, modulation and variant (full product
+  of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
   [commander_params](tests/scenarios.yaml#L148)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
