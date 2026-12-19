@@ -15,6 +15,13 @@ struct PlantParams {
   double vf = 0.8;           // body diode drop
   double rds = 0.005;        // MOSFET on resistance
   double coss = 5e-9;        // phase node capacitance, sets the commutation time during the dead time (fitted)
+  // per leg (half-bridge) switching differences, legs A, B, C (gate drives of one board are not identical):
+  // dta/dtb/dtc: extra dead time of the leg [s], adds to td + tsw at each edge (loss that follows the current sign);
+  // dsa/dsb/dsc: shift of the leg's switching edges [s per PWM period], positive = the high side conducts that much
+  // less and the low side that much more (a voltage offset of the leg that does not depend on the current).
+  // 0: all legs alike. A leg whose dead time becomes negative conducts through both MOSFETs: not modelled, keep
+  // td + tsw + dtx >= 0.
+  double dta = 0, dtb = 0, dtc = 0, dsa = 0, dsb = 0, dsc = 0;
   double R = 0.48;           // real phase resistance incl. wiring (fitted, calibration gives ~0.50)
   double Ld = 0.36858e-3, Lq = 0.36858e-3;
   // magnetic saturation: both inductances drop by the fraction lsat at the current isat [A] (L / (1 + x lsat /
@@ -81,7 +88,7 @@ class Plant {
   double duty(int x) const { return D[x]; }    // duty applied in the current period (0..1)
   // PWM frequency and dead time as configured by the driver (takes effect at the next period)
   void configure(double fpwm, double td) { P.fpwm = fpwm; P.td = td; Ts = 1.0 / fpwm; tdf = (P.td + P.tsw) / Ts; }
-  void retime() { tdf = (P.td + P.tsw) / Ts; }  // after a change of P.tsw
+  void retime() { tdf = (P.td + P.tsw) / Ts; }  // after a change of P.tsw (per leg values: read at each period)
   void advance(double dt);                     // run the model for dt seconds
   double time() const { return t; }
   // current sense: phase currents sampled at the start of the period (low sides on) + noise

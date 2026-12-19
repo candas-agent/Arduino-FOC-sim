@@ -132,8 +132,11 @@ void Plant::newPeriod() {
   per_end = t0 + Ts;
   std::vector<double> pts = {0, Ts};
   double hh[3], ll[3];
+  const double dt[3] = {P.dta, P.dtb, P.dtc}, ds[3] = {P.dsa, P.dsb, P.dsc};
   for (int x = 0; x < 3; x++) {
-    hh[x] = D[x] - tdf; ll[x] = D[x] + tdf;  // high side on when carrier < hh, low side on when carrier > ll
+    // high side on when carrier < hh, low side on when carrier > ll (carrier 0..1 over half a period: hh is the
+    // high side time per period over Ts); per leg: dead time + dt[x] at each edge, edges shifted by ds[x]
+    hh[x] = D[x] - tdf - (dt[x] + ds[x]) / Ts; ll[x] = D[x] + tdf + (dt[x] - ds[x]) / Ts;
     // duty exactly 0 or 1: the compare never matches, no edge, so no dead time either: one side on all period
     if (D[x] <= 0) { hh[x] = -1; ll[x] = -1; } else if (D[x] >= 1) { hh[x] = 2; ll[x] = 2; }
     for (double v : {hh[x], ll[x]}) if (v > 0 && v < 1) { pts.push_back((1 - v) * Ts / 2); pts.push_back((1 + v) * Ts / 2); }
