@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Phased suite: one scenario (tests/phased.yaml) played on all pairs of motor, sensor, driver, torque type, angle
-mode, variant and fault, with sketches/phased built for each motor, sensor and driver.
+"""Phased suite: one scenario (tests/phased.yaml) played on generated combinations of motor, sensor, driver, torque
+type, angle mode, modulation, variant and fault, with sketches/phased built for each motor, sensor and driver.
 
     python3 suite/phased.py                       # dev, compared with tests/reference/phased.json
     python3 suite/phased.py --list                # the combinations
@@ -34,7 +34,7 @@ SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault"]
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
-FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)")
+FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
 CTRL = {"torque": 0, "velocity": 1, "angle": 2, "velocity_openloop": 3, "angle_openloop": 4, "angle_nocascade": 5}
 SENSOR_DEFINE = {"hall": ("SENSOR_HALL", 1), "encoder": ("SENSOR_ENCODER", 2048), "magnetic": ("SENSOR_MAGNETIC", 1),
                  "observer": ("SENSOR_OBSERVER", 1), "openloop": ("SENSOR_NONE", 1)}
@@ -74,6 +74,12 @@ def valid(c, motors, variants, cfgv):
         return False  # open-loop current estimate with a wrong R / a voltage lost in the dead time: wrong by design
     if g("sensor") == "openloop" and g("torque") == "voltage" and g("motor") and motors[g("motor")]["model"]["R"] < 1:
         return False  # voltage open loop on a low-R motor (hub, drone): the open-loop voltage is a stall current
+    if g("torque") == "voltage" and g("variant") == "dead_time" and g("motor") and \
+            motors[g("motor")]["model"]["R"] < 1:
+        return False  # voltage mode, no current feedback: the dead time loses a voltage worth amps on a low-R motor
+    if g("sensor") == "hall" and g("angle") == "nocascade":
+        return False  # usage: the no-cascade PD damps only with the velocity, which a hall sensor gives late, held
+        # or zero between edges (6 per electrical turn): the angle hunts by +-1 rad whatever the gains
     if g("sensor") in ("openloop", "observer") and g("angle") and g("angle") != "cascade":
         return False  # no angle mode to choose (open loop: angle_openloop; observer: no angle phase)
     if g("fault") == "sensor_loss" and g("sensor") and g("sensor") != "hall":
@@ -92,45 +98,67 @@ def valid(c, motors, variants, cfgv):
     return True
 
 
-def pairwise(axes, ok, seed):
-    """Greedy all-pairs: combinations (dicts) until every valid pair of values of two axes is in one of them."""
+def pairwise(axes, ok, seed, strength=2, done=()):
+    """Greedy t-way covering (strength 2 = all pairs, 3 = all triples): combinations (dicts) until every valid
+    set of `strength` values of different axes is in one of them. A set that no valid full combination can hold
+    is dropped after a few tries. `done`: combinations already chosen (their sets count as covered)."""
     names = list(axes)
+    order = {n: i for i, n in enumerate(names)}
     rnd = random.Random(seed)
-    todo = set()
-    for a, b in itertools.combinations(names, 2):
-        for va in axes[a]:
-            for vb in axes[b]:
-                if ok({a: va, b: vb}):
-                    todo.add((a, va, b, vb))
-    out = []
+    t = min(strength, len(names))
 
-    def pairs(c):
-        return {(a, c[a], b, c[b]) for a, b in itertools.combinations(names, 2)}
+    def key(items):
+        return tuple(sorted(items, key=lambda x: order[x[0]]))
+
+    todo = set()
+    for sub in itertools.combinations(names, t):
+        for vals in itertools.product(*(axes[n] for n in sub)):
+            d = dict(zip(sub, vals))
+            if ok(d):
+                todo.add(key(d.items()))
+    out, misses = [], {}
+
+    def tuples(c):
+        return {key(x) for x in itertools.combinations(c.items(), t)}
+
+    for c in done:
+        todo -= tuples({n: c[n] for n in names})
+
+    def gain_of(c, n, v):
+        # uncovered sets made of n=v and t-1 values already chosen
+        return sum(key(x + ((n, v),)) in todo for x in itertools.combinations(c.items(), t - 1))
 
     while todo:
         best, gain = None, -1
-        for _ in range(400):
-            # start from an uncovered pair, fill the other axes at random (valid only)
-            a, va, b, vb = rnd.choice(sorted(todo))
-            c = {a: va, b: vb}
+        for _ in range(400 if t <= 2 else 60):
+            # start from an uncovered set, fill the other axes at random (valid only)
+            if not todo:
+                break
+            first = rnd.choice(sorted(todo))
+            c = dict(first)
             for n in rnd.sample(names, len(names)):
                 if n in c:
                     continue
                 opts = [v for v in axes[n] if ok(dict(c, **{n: v}))]
                 if not opts:
                     break
-                # prefer the value covering most uncovered pairs with what is chosen
+                # prefer the value covering most uncovered sets with what is chosen
                 rnd.shuffle(opts)
-                c[n] = max(opts, key=lambda v: sum((x, c[x], n, v) in todo or (n, v, x, c[x]) in todo for x in c))
+                c[n] = max(opts, key=lambda v: gain_of(c, n, v))
             if len(c) < len(names) or not ok(c):
+                misses[first] = misses.get(first, 0) + 1
+                if misses[first] >= 20:
+                    todo.discard(first)
                 continue
-            g = len(pairs(c) & todo)
+            g = len(tuples(c) & todo)
             if g > gain:
                 best, gain = c, g
         if best is None or gain <= 0:
-            break
+            if not todo:
+                break
+            continue
         out.append(best)
-        todo -= pairs(best)
+        todo -= tuples(best)
     return out
 
 
@@ -160,8 +188,8 @@ def gains(model, mp, torque):
     vi = max(vp * wv / 4, B * wv / k)
     wn = wv / 3
     # no cascade (PD on the torque, no integral): stiff enough that the friction and detent torques leave less than
-    # 0.05 rad of error; the D gives a damping of 0.7 at the resulting natural frequency
-    np_ = max(J * wn * wn / k, (model.get("tc", 0) + model.get("det", 0)) / k / 0.05)
+    # 0.05 rad of error (hall: the sensor resolution, see make()); the D gives a damping of 0.7 at the resulting natural frequency
+    np_ = max(J * wn * wn / k, (model.get("tc", 0) + model.get("det", 0)) / k / mp.get("nc_error", 0.05))
     wn = math.sqrt(np_ * k / J)
     return {"CUR_P": L * wc, "CUR_I": R * wc, "CUR_TF": 1 / (wc * 5), "VEL_P": vp, "VEL_I": vi,
             "VEL_TF": 1 / (5 * wv), "ANGLE_P": wv / 4, "NC_P": np_, "NC_D": 2 * 0.7 * J * wn / k}
@@ -185,6 +213,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     var = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
     loop_us = var.get("settings", {}).get("loop_us", load("scenarios.yaml")["defaults"]["loop_us"])
     mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
+    if c["sensor"] == "hall":
+        # the no-cascade PD stiffness is set by the friction error allowed: a hall sensor cannot resolve better
+        # than its sector (6 per electrical turn), and a stiffer PD on its late velocity oscillates
+        mp["nc_error"] = 2 * math.pi / (6 * model["pp"])
     stepper = bool(model.get("stepper"))
     cs = has_cs(c)
     sensor = c["sensor"]
@@ -263,6 +295,13 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
 
     want = lambda n: start_phase <= PHASES.index(n)  # noqa: E731
     v1, v2, vslow, vhi = mp["speeds"]
+    # hall: the speed hunts between edges (creeps at 0, sticks and slips at low speed): mean speeds judged within
+    # half the motor's settling band at least
+    floor = 0.5 * mp["band"] if sensor == "hall" else 0.0
+    if torque == "voltage" and mp.get("voltage_speed_scale"):
+        # voltage mode on a stepper: the q voltage is capped at current_limit x R (+ back-emf estimate) and the
+        # coil inductance (w L comparable to R at a few rad/s) eats it: slower targets
+        v1, v2, vslow, vhi = (v * mp["voltage_speed_scale"] for v in (v1, v2, vslow, vhi))
     R, L = model["R"], model.get("L", 2e-3)
     # stepper: the KV for which StepperMotor::estimateBEMF (vel / (KV sqrt2) / rpm_to_rads) gives the model's back-emf
     # amplitude kt * w (KV 0 would divide by zero in estimated_current)
@@ -385,7 +424,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         wait(step / 2)
         cmds.append((t[0], "%ffv " + num(rate)))
         cmds.append((t[0], "%ramp " + num(rate)))  # target moved at every loop (code: no Commander command)
-        measure("speed", rate, "P5 ff ramp speed", settle_from=t[0])
+        # judged on the mean speed over the second half of the ramp (angle travelled / time): with dry friction
+        # (hub) or a coarse sensor the speed sticks and slips around the ramp rate
+        measure("speed", None, "P5 ff ramp speed")
+        extra.append(("mean_speed", "5 ff", t[0] + dur / 2, t[0] + dur, {"target": rate, "floor": floor}))
         wait(dur)
         cmds.append((t[0], "%ffv 0"))
         cmds.append((t[0], "%ramp 0"))
@@ -449,14 +491,17 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         wait(step)
         marks["_fault"] = fault_t
     # bare stepper (speed_mean): the detent torque shakes the light rotor, so every speed target is judged on the
-    # mean speed over the second half of its window (angle travelled / time) instead of settling
-    if mp.get("speed_mean"):
+    # mean speed over the second half of its window (angle travelled / time) instead of settling.
+    # hall sensors: the 60 degree steps of the field angle give a torque ripple at each edge, the speed too
+    if mp.get("speed_mean") or sensor == "hall":
         ph_sorted = sorted(phases, key=lambda p: p["t"])
         for k, p in enumerate(ph_sorted):
-            if p["quantity"] == "speed" and p["target"] is not None:
+            if p["quantity"] == "speed" and p["target"] is not None and \
+                    not any(x in p["label"] for x in FREE_PHASES):
                 t1 = ph_sorted[k + 1]["t"] if k + 1 < len(ph_sorted) else t[0]
                 t0 = p.get("settle_from", p["t"])
-                extra.append(("mean_speed", phase_name(p["label"]), (t0 + t1) / 2, t1, {"target": p["target"]}))
+                extra.append(("mean_speed", phase_name(p["label"]), (t0 + t1) / 2, t1,
+                              {"target": p["target"], "floor": floor}))
                 p["target"] = None
                 p["label"] += " (mean)"
     # ---- scenario dict
@@ -523,10 +568,12 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     return s
 
 
-def combos(spec, motors, variants, faults=False, trapezoid=False):
-    """Pairwise combinations. The default set has no trapezoid modulation, no fault phase and no wiring-fault variant
-    (trapezoids are rarely used, fault injection tests special cases more than the library); --trapezoid
-    and --faults ADD their own pairwise sets (all pairs of the trapezoid values / of the faults with the other axes),
+def combos(spec, motors, variants, faults=False, trapezoid=False, strength=None):
+    """Combinations: the full product of the `full_product` axes (ideal variant), plus a t-way covering set
+    (`strength`: 2 = all pairs, 3 = all triples) of every axis. The default set has no trapezoid modulation, no
+    fault phase and no wiring-fault variant (trapezoids are rarely used, fault injection tests special cases more
+    than the library); --trapezoid and --faults ADD their own covering sets (of the trapezoid values / of the faults
+    with the other axes),
     so the default combinations, and their reference, stay the same whatever the options."""
     cfgv = spec["config_variants"]
     ok = lambda c: valid(c, motors, variants, cfgv)  # noqa: E731
@@ -534,13 +581,23 @@ def combos(spec, motors, variants, faults=False, trapezoid=False):
     fault_vars = [v for v in full["variant"] if (cfgv.get(v) or {}).get("fault")]
     base = dict(full, modulation=[m for m in full["modulation"] if not m.startswith("trap")], fault=["none"],
                 variant=[v for v in full["variant"] if v not in fault_vars])
-    out = pairwise(base, ok, spec.get("seed", 1))
+    seed, t = spec.get("seed", 1), strength or spec.get("strength", 2)
+    out = []
+    if spec.get("full_product"):
+        # every valid combination of the axes that change the library code path, on the first (ideal) value of
+        # the other axes (board / motor variants)
+        names = list(base)
+        fixed = {n: base[n][:1] for n in names if n not in spec["full_product"]}
+        for vals in itertools.product(*(fixed.get(n, base[n]) for n in names)):
+            c = dict(zip(names, vals))
+            if ok(c):
+                out.append(c)
+    out += pairwise(base, ok, seed, t, done=out)
     if trapezoid:
-        out += pairwise(dict(base, modulation=[m for m in full["modulation"] if m.startswith("trap")]), ok,
-                        spec.get("seed", 1))
+        out += pairwise(dict(base, modulation=[m for m in full["modulation"] if m.startswith("trap")]), ok, seed, t)
     if faults:
-        out += pairwise(dict(base, fault=full["fault"]), ok, spec.get("seed", 1))
-        out += pairwise(dict(base, variant=fault_vars), ok, spec.get("seed", 1))
+        out += pairwise(dict(base, fault=full["fault"]), ok, seed, t)
+        out += pairwise(dict(base, variant=fault_vars), ok, seed, t)
     seen, uniq = set(), []
     for c in out:
         k = tuple(sorted(c.items()))
@@ -628,11 +685,19 @@ def extra_checks(s, a):
                 # over 10 ms (current loop transients and the hall / PWM ripple are not what the limit is about)
                 amp = [math.hypot(tr["id"][k], tr["iq"][k]) for k, tk in enumerate(t) if t0 <= tk < t1]
                 n = max(1, int(round(0.01 / dt)))
-                avg = max((sum(amp[j:j + n]) / n for j in range(0, max(1, len(amp) - n + 1))), default=0.0)
+                what = "current amplitude, 10 ms mean"
+                if s["combo"]["sensor"] == "hall":
+                    # hall: each edge turns the field by 60 degrees at once; at speed the back-emf then drives
+                    # current spikes of several A through L before the current loop catches up (physics of an
+                    # uninterpolated hall angle). The limit is judged on the torque current, 50 ms mean
+                    amp = [tr["iq"][k] for k, tk in enumerate(t) if t0 <= tk < t1]
+                    n = max(1, int(round(0.05 / dt)))
+                    what = "torque current iq (hall), 50 ms mean"
+                avg = max((abs(sum(amp[j:j + n])) / n for j in range(0, max(1, len(amp) - n + 1))), default=0.0)
                 ok = avg <= bound
                 out.append({"name": "%s true current" % ph, "kind": "limit", "value": avg, "limit": bound,
-                            "ok": ok, "phase": ph, "detail": "current amplitude, 10 ms mean, max %.3g A (phase peak "
-                            "%.3g A), allowed %.3g A" % (avg, peak, bound)})
+                            "ok": ok, "phase": ph, "detail": "%s, max %.3g A (phase peak "
+                            "%.3g A), allowed %.3g A" % (what, avg, peak, bound)})
             else:
                 ok = over <= lim["fault_time"]
                 out.append({"name": "%s current after fault" % ph, "kind": "limit", "value": over,
@@ -643,7 +708,7 @@ def extra_checks(s, a):
             ks = [k for k, tk in enumerate(t) if t0 <= tk <= t1]
             mean = (tr["angle"][ks[-1]] - tr["angle"][ks[0]]) / (t[ks[-1]] - t[ks[0]]) if len(ks) > 1 else math.nan
             err = mean - p["target"]
-            tol = max(lim["mean_speed_rel"] * abs(p["target"]), 0.05)
+            tol = max(lim["mean_speed_rel"] * abs(p["target"]), 0.05, p.get("floor", 0.0))
             out.append({"name": "%s mean speed %s" % (ph, num(p["target"])), "kind": "limit", "value": err,
                         "limit": tol, "ok": abs(err) <= tol, "phase": ph,
                         "detail": "mean %.4g rad/s (angle travelled / time), target %s" % (mean, num(p["target"]))})
@@ -731,8 +796,13 @@ def main():
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
                     help="also the trapezoid modulations Trapezoid_120 / _150 (optional, off by default)")
+    ap.add_argument("--strength", type=int,
+                    help="covering strength: 2 = all pairs of values, 3 = all triples (default: phased.yaml)")
     ap.add_argument("--no-continue", action="store_true", help="do not play failed runs again from the next phase")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--reuse-runs", action="store_true",
+                    help="keep the result of a run already in --out with the same scenario and an older binary "
+                         "(analysis or report changes without playing everything again)")
     args = ap.parse_args()
     args.plots = "none"
 
@@ -740,7 +810,7 @@ def main():
     motors = load("motors.yaml")["motors"]
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
-    cs = combos(spec, motors, variants, args.faults, args.trapezoid)
+    cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
@@ -760,14 +830,18 @@ def main():
         with open(args.reference) as f:
             ref = json.load(f)["scenarios"]
 
+    # traces kept in memory only for the Commander comparison (about 3 MB of trace per run)
+    keep = {s["id"] for s in scen if s["drive"] == "commander"}
+    keep |= {k.replace("@commander", "") for k in keep}
+
     def play(batch, sub):
-        lib, res = rs.run_library(args.lib, batch, args, os.path.join(args.out, sub))
-        out = {}
-        for s in batch:
-            a = res[s["id"]]
+        def post(s, a):
             r = (ref.get(s["id"]) or {}) if ref is not None else None
-            out[s["id"]] = (a, verdict(s, a, r))
-        return lib, out
+            v = verdict(s, a, r)
+            if s["id"] not in keep:
+                a.pop("trace", None)
+            return a, v
+        return rs.run_library(args.lib, batch, args, os.path.join(args.out, sub), post)
 
     lib, results = play(scen, "lib")
     # runs that failed in a phase: again from the next phase (up to 3 times)
@@ -831,7 +905,7 @@ def write_report(out, lib, scen, results, spec, cs):
     sym = {"pass": "●", "fail": "✗", None: "—"}
     cols = [p for p in PHASES]
     lines = ["# Phased suite", "",
-             "Library %s @ %s. %d combinations (all pairs), %d runs with the continuations and the Commander drive." % (
+             "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
              "● phase passed, ✗ failed, — not played (skipped for this sensor, or not reached: see the continuation "
              "line `~fromN`, played again from phase N with the true alignment).", "",

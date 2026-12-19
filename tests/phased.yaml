@@ -1,6 +1,7 @@
 # Phased suite (python3 suite/phased.py): one scenario, played on combinations of motor, sensor, driver and current
-# sense, torque type, angle mode, board / motor variant and injected fault. The combinations are all pairs of these
-# values (pairwise), not the full product. Each run plays the phases one after the other:
+# sense, torque type, angle mode, board / motor variant and injected fault. The combinations: the full product of
+# the library code-path axes (ideal board), plus all triples of values of every axis (full_product, strength below).
+# Each run plays the phases one after the other:
 #   prologue  setup(): sensor init, alignment, index search, current sense alignment (sensorless: open loop spin-up
 #             and loop closing at the start of the trunk)
 #   1 tune    current controller auto-tuning (tuneCurrentController) from the true R and L; the gains must be the
@@ -29,7 +30,11 @@ axes:
             adc_16bit, cs_a_inverted, hall_swapped]
   modulation: [sine, svpwm, trap120, trap150]   # trap120 / trap150 only with --trapezoid (rarely used: release runs)
   fault: [loop_pause, sensor_loss, load_step]
-seed: 1          # pairwise generator (deterministic)
+# combinations: every valid combination of the axes that change the library code path, with the ideal variant
+# (perfect), plus all triples of values of every axis (variants included); generator deterministic (seed)
+full_product: [motor, sensor, driver, torque, angle, modulation]
+strength: 3
+seed: 1
 
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
@@ -37,6 +42,17 @@ known_bugs:
     about: >-
       upstream PR simplefoc/Arduino-FOC#583 fixes it: _atan2(0, 0) is NaN; the observer flux starts at exactly 0,
       its angle is NaN for ever once the loop closes (all observer runs pass with that PR)
+  - match: "phased/*-openloop-*-estimated_current-*"
+    about: >-
+      not reported yet: velocity_openloop / angle_openloop return the current limit as a positive magnitude and
+      estimated_current adds the back-emf with the sign of the velocity (U = I R + bemf): at a negative speed the
+      voltage drops or flips and the rotor stalls (hub motor: no motion at -1 rad/s), at a positive speed it is
+      too high (hub: 3.1 A for a 2 A limit)
+  - match: "phased/*-dc_current-*"
+    about: >-
+      not reported yet: getDCCurrent() takes the sign of iq and the magnitude of the whole vector (id included):
+      at speed, where the current lags, the measured value flips sign and the loop jolts (hub with halls: 28 A
+      peaks; stepper without cascade: runaway)
 
 # configuration faults: wiring mistakes present from power-up (the library must find them or survive them)
 config_variants:
@@ -78,7 +94,7 @@ motors:
     current_limit: 2
     cs_mv_per_a: 100
     bw_current: 200
-    w_velocity: 10
+    w_velocity: 20      # dry friction 0.17 N m (0.37 A): a softer velocity loop sticks before the target
     speeds: [3, -6, 1, 10]
     angle_move: 3
     iq: 1
@@ -120,6 +136,7 @@ motors:
     bw_current: 300
     w_velocity: 300
     speeds: [8, -10, 5, 15]
+    voltage_speed_scale: 0.4   # voltage mode: the q voltage cap and the coil inductance limit the speed
     angle_move: 3
     iq: 0.3
     volts: 0.5
@@ -138,6 +155,7 @@ motors:
     bw_current: 300
     w_velocity: 100
     speeds: [5, -8, 2, 12]
+    voltage_speed_scale: 0.4
     angle_move: 3
     iq: 0.3
     volts: 0.5

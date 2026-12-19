@@ -11,12 +11,21 @@ Axes ([tests/phased.yaml](../tests/phased.yaml)): motor, sensor (hall, encoder, 
 loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with current sense), torque mode
 (voltage, dc_current, foc_current, estimated_current), angle mode (cascade, no cascade, cascade with velocity
 feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `--trapezoid`), board / motor variant
-([tests/variants.yaml](../tests/variants.yaml)) and injected fault (`--faults`). The runs are all **pairs** of these
-values (a greedy pairwise generator with a fixed seed), not the full product: every value of every axis meets every
-value of every other axis at least once. Impossible pairs are excluded (`valid()` in
+([tests/variants.yaml](../tests/variants.yaml)) and injected fault (`--faults`). The combinations are:
+
+- the **full product** of the axes that change the library code path (motor, sensor, driver, torque mode, angle mode,
+  modulation: `full_product` in the yaml) on the ideal variant (`perfect`), about 700 combinations;
+- plus all **triples** of values of every axis, variants included (`strength: 3`; a greedy covering generator with a
+  fixed seed): every board / motor variant meets every pair of values of two other axes at least once. `--strength 2`
+  plays all pairs instead.
+
+Impossible combinations are excluded (`valid()` in
 [suite/phased.py](../suite/phased.py)): a stepper has no hall sensor, a current mode needs current sense, voltage open
-loop only on motors of 1 Ohm or more, the observer needs current sense, and so on. `--trapezoid` and `--faults` add
-their own pairwise sets to the default one, which stays the same.
+loop only on motors of 1 Ohm or more, the observer needs current sense, and so on. Two exclusions are physics or
+usage rather than impossibility: voltage mode with the dead time variant on a motor under 1 Ohm (no current feedback,
+the voltage lost in the dead time is worth amps), and a hall sensor with the no-cascade angle mode (the PD damps only
+with the velocity, which a hall sensor gives late, held or zero between edges: the angle hunts by about 1 rad). `--trapezoid` and `--faults` add
+their own covering sets to the default one, which stays the same.
 
 One build per motor, sensor and driver: the rest (variant, modulation, start phase) is set at run time.
 
@@ -28,10 +37,10 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 | 0 (`--phase0`) | `characteriseMotor()` then `tuneCurrentController()` with the measured R and L | R, L within 20 % of the model; gains within 10 % of phase 1 |
 | 1 tune | `tuneCurrentController()` with the true R and L; then an iq step, rotor held | gains = P L 2 pi bw, I R 2 pi bw; the true iq reaches the target |
 | 2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
-| 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop and bare stepper: mean speed |
+| 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop, bare stepper and hall: mean speed (angle travelled / time) within 2 % (hall: or half the band) |
 | 4 angle | cascade, no cascade or angle_openloop: hold, then relative moves +a, -a | each move within the angle tolerance |
-| 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the speed follows the ramp rate; the move matches the ramp |
-| 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current); the speed settles at the limit |
+| 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the mean speed over the second half of the ramp = the ramp rate; the move matches the ramp |
+| 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current; hall: the true torque current iq, 50 ms mean, see below); the speed settles at the limit |
 | 7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | no runaway: true current above 2 x the limit for at most 20 ms |
 
 A run that fails in a phase is played again **from the next phase** (`~fromN` in the report): the sensor alignment is
@@ -41,7 +50,15 @@ does not hide the later phases.
 **Gains** are not tuned by hand: they are computed from the true motor values (`gains()`): current loop from R, L and
 a bandwidth (at most a tenth of the loop rate); velocity PI from J, the friction B (plus the back-emf damping kt ke / R
 in voltage mode) and the torque constant for a velocity bandwidth; angle P a quarter of it (cascade), or a PD stiff
-enough for the friction and detent torques (no cascade).
+enough for the friction and detent torques (no cascade). Per motor, only bandwidths and targets are chosen
+(phased.yaml): the hub motor's velocity bandwidth is 20 rad/s because its dry friction (0.37 A) makes a softer loop
+stick before the target; stepper speeds are scaled down in voltage mode (the q voltage is capped at current limit x R
+and the coil inductance eats it).
+
+**Hall sensors** (no angle interpolation in `HallSensor`): the field turns by 60 electrical degrees at each edge. At
+speed the back-emf then drives phase current spikes of about 2.5 x the current limit through the inductance before the
+current loop catches up, and the speed ripples between edges. Both are physics of an uninterpolated hall angle, so the
+limit phase judges the torque current iq instead of the amplitude, and speeds are judged on their mean.
 
 **Drive**: the phases are driven by the sketch's own code (`%` script lines of the scenario). One run per sensor is
 played again through the Commander (`@commander`, same commands as `M...` lines) and must give exactly the same
@@ -53,7 +70,10 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
   suite); `informative`: a trapezoid run that fails where dev fails too (a phase that passed in the reference and
   fails now is a `fail`).
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
-  Regenerate it with `python3 suite/phased.py --no-reference --trapezoid --faults --save-reference tests/reference/phased.json`.
+  Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
+set; `--trapezoid` / `--faults` runs have no reference: release / exploration runs).
 
-Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--trapezoid`, `--no-continue`.
+Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--trapezoid`, `--strength 2|3`,
+`--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+analysis or report changes).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.

@@ -9,6 +9,7 @@ See README.md for the options and for how a test passes.
 import argparse
 import copy
 import csv
+import hashlib
 import datetime
 import fnmatch
 import json
@@ -526,8 +527,23 @@ def judge(s, a, ref):
 
 
 # ------------------------------------------------------------------------------------------------ running
-def run_library(spec, scen, args, out_dir):
-    """Builds the library and the examples, runs every scenario. Returns (library info, {id: analysis})."""
+def _sha(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def run_library(spec, scen, args, out_dir, post=None):
+    """Builds the library and the examples, runs every scenario. Returns (library info, {id: analysis}).
+    post(scenario, analysis): if given, stored instead of the analysis, called as soon as a run is analysed (lets the
+    caller drop the trace of each run: a large suite cannot keep every trace in memory)."""
     lib = library.resolve(spec, os.path.join(args.cache, "lib"))
     print("library %s: %s (%s)" % (spec, lib["sha"], lib["path"]), flush=True)
     t0 = time.time()
@@ -572,7 +588,18 @@ def run_library(spec, scen, args, out_dir):
         if s["example"] not in bins:
             return s["id"], {"build_error": build_err.get(s["example"], "not built")}
         cfg = os.path.join(d, "scenario.cfg")
+        if getattr(args, "reuse_runs", False) and os.path.exists(os.path.join(d, "info.txt")) and os.path.exists(cfg):
+            # same scenario already played in this directory (same cfg, same build): keep its result
+            write_cfg(s, cfg + ".new")
+            with open(cfg) as f1, open(cfg + ".new") as f2:
+                same = f1.read() == f2.read()
+            os.remove(cfg + ".new")
+            if same and _read(os.path.join(d, "bin.sha256")) == _sha(bins[s["example"]]):
+                return s["id"], {"dir": d}
         write_cfg(s, cfg)
+        if getattr(args, "reuse_runs", False):
+            with open(os.path.join(d, "bin.sha256"), "w") as f:
+                f.write(_sha(bins[s["example"]]))
         try:
             p = subprocess.run([bins[s["example"]], cfg, d], timeout=args.timeout, capture_output=True)
         except subprocess.TimeoutExpired:
@@ -590,13 +617,13 @@ def run_library(spec, scen, args, out_dir):
     for s in scen:
         r = runs[s["id"]]
         if "dir" in r:
-            results[s["id"]] = analyse(s, r["dir"])
-            results[s["id"]]["dir"] = r["dir"]
+            a = analyse(s, r["dir"])
+            a["dir"] = r["dir"]
         else:
             detail = ("build failed: " + r["build_error"][:2000]) if "build_error" in r else r["crash"] \
                 if "crash" in r else "no result after %d s (wall clock)" % r["timeout"]
-            results[s["id"]] = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}],
-                                "info": {}, "events": []}
+            a = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}], "info": {}, "events": []}
+        results[s["id"]] = post(s, a) if post else a
     return lib, results
 
 

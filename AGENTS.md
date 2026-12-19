@@ -24,7 +24,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   the same scenario) plus the absolute limits of `scenarios.yaml`. After adding or changing scenarios, or after a
   deliberate change of dev, regenerate it:
   `./run_tests.sh --series full --no-reference --save-reference tests/reference/dev.json`.
-  Phased suite: `python3 suite/phased.py --no-reference --trapezoid --faults --save-reference tests/reference/phased.json`.
+  Phased suite: `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (about 40 min
+  on 4 cores).
 - A reported library bug stays in the suite with `known_bug: "<issue>: <what happens>"`; it does not fail the suite.
 - Public repository: English only; no private links or names.
 
