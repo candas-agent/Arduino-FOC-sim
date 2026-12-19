@@ -20,3 +20,14 @@ entry in [tests/examples.yaml](../tests/examples.yaml) with its path, the pins w
 simulated signals (`pin_en`, `pin_hall_a`..., `pin_enc_a`..., `pin_cs_a`..., current sense gain), the quantity its
 target command controls, then a matrix entry. Any sketch that uses the generic SimpleFOC classes and the Arduino API
 runs unchanged; code that needs MCU registers or another library needs a stub in [sim/arduino](../sim/arduino).
+
+**A stepper motor** (`StepperMotor` with `StepperDriver4PWM` or `StepperDriver2PWM`): an example that carries the
+stepper lines commented out under the BLDC ones is declared with `derive: stepper` (built with those lines used,
+nothing else changed); other sketches go in `sketches/`. The motor is one with `stepper: 1` in
+[tests/motors.yaml](../tests/motors.yaml) (`nema17`, `nema17_load`). Wiring: `pin_en` enables coil A (both coils when
+`pin_en2` is not given), `pin_en2` coil B, `pin_dir_a` / `pin_dir_b` are the first direction pin of each coil of a
+`StepperDriver2PWM` (low = positive voltage); `pin_cs_a` / `pin_cs_b` measure coils A and B. A stepper driver on a
+three phase motor fails the run (monitor `wrong_driver`). A `BLDCDriver3PWM` on a stepper motor is a hybrid stepper
+(`HybridStepperMotor`): coil A between legs A and C, coil B between legs B and C; `pin_cs_a` / `pin_cs_b` then measure
+legs A and B (coil A and B current). `LowsideCurrentSense` on a stepper reads one shunt in the low-side return of each
+H-bridge: the size of the coil current, without its sign.

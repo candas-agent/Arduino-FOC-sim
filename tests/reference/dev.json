@@ -1,6 +1,6 @@
 {
  "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
- "created": "2026-12-18 17:16 UTC",
+ "created": "2026-12-19 11:32 UTC",
  "library": {
   "drivers": {
    "label": "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a4aee13b5c",
@@ -2519,6 +2519,807 @@
   },
   "fuzz/full_control_magnetic/9": {
    "_status": "pass"
+  },
+  "hybrid_current_encoder/currents": {
+   "_status": "known bug",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414437430008e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.0036298780012978815,
+    "overshoot_pct": 19.483749999999993,
+    "ripple_pp": 0.16586599999999999,
+    "ripple_rms": 0.035699899668878404,
+    "settling_time": 0.45899999999999963
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0013368992527675277,
+    "overshoot_pct": 17.2077,
+    "ripple_pp": 0.01875821,
+    "ripple_rms": 0.0007415177526899346,
+    "settling_time": 0.41600000000000037
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414437430008e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.00018208530591774796,
+    "overshoot_pct": 116.232,
+    "ripple_pp": 0.026188300000000005,
+    "ripple_rms": 0.000921512609538441,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.000508184157416755,
+    "overshoot_pct": 110.51499999999999,
+    "ripple_pp": 0.0248653,
+    "ripple_rms": 0.0006760228327615914,
+    "settling_time": 0.018000000000000682
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0012221610627530365,
+    "overshoot_pct": 106.8082,
+    "ripple_pp": 0.019553634,
+    "ripple_rms": 0.0006354112731112846,
+    "settling_time": 0.018000000000000682
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small@adc_10bit": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414437430008e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.0038966204613841496,
+    "overshoot_pct": 115.46999999999998,
+    "ripple_pp": 0.0264697,
+    "ripple_rms": 0.0008191398905213428,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.008271527043390514,
+    "overshoot_pct": 108.76399999999997,
+    "ripple_pp": 0.024840099999999997,
+    "ripple_rms": 0.0007537130505961721,
+    "settling_time": 0.018000000000000682
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.004697107796221323,
+    "overshoot_pct": 112.93159999999997,
+    "ripple_pp": 0.017445298,
+    "ripple_rms": 0.0005232085352147282,
+    "settling_time": 0.018000000000000682
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small@adc_16bit": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414437430008e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 8.101755265797761e-06,
+    "overshoot_pct": 116.27799999999999,
+    "ripple_pp": 0.026510399999999996,
+    "ripple_rms": 0.0009341587854273498,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 6.44123674911623e-05,
+    "overshoot_pct": 110.62699999999998,
+    "ripple_pp": 0.016788200000000003,
+    "ripple_rms": 0.0003857476603027871,
+    "settling_time": 0.019000000000000128
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.00011816744770580295,
+    "overshoot_pct": 105.9092,
+    "ripple_pp": 0.020519084,
+    "ripple_rms": 0.0007052167573403293,
+    "settling_time": 0.018000000000000682
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small@detent_x1p5": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.5906539922320064e-207,
+    "ripple_pp": 5.9343e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.00021076434302908648,
+    "overshoot_pct": 115.27599999999998,
+    "ripple_pp": 0.020700599999999993,
+    "ripple_rms": 0.0008356587495470134,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0007608821986888545,
+    "overshoot_pct": 107.66199999999999,
+    "ripple_pp": 0.018637499999999994,
+    "ripple_rms": 0.0004508322340835461,
+    "settling_time": 0.01699999999999946
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.001227977739986514,
+    "overshoot_pct": 98.07820000000001,
+    "ripple_pp": 0.01560208,
+    "ripple_rms": 0.0004236173312220661,
+    "settling_time": 0.01699999999999946
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small@motor_values": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 2.363342256581338e-180,
+    "ripple_pp": 7.86478e-178,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 4.571942771083859e-05,
+    "overshoot_pct": 89.64239999999998,
+    "ripple_pp": 0.016882100000000004,
+    "ripple_rms": 0.0004434470810863115,
+    "settling_time": 0.008000000000000895
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0010221859437751085,
+    "overshoot_pct": 79.894,
+    "ripple_pp": 0.025226900000000003,
+    "ripple_rms": 0.0009863791336216464,
+    "settling_time": 0.008000000000000895
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0009599351276624248,
+    "overshoot_pct": 79.2274,
+    "ripple_pp": 0.01879019,
+    "ripple_rms": 0.0007695077698173668,
+    "settling_time": 0.006999999999999673
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small@sense_errors": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 0.00042891640142,
+    "ripple_pp": 0.014426000000000001,
+    "ripple_rms": 0.002240480616757275,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.001699839869608831,
+    "overshoot_pct": 114.71799999999999,
+    "ripple_pp": 0.026387300000000002,
+    "ripple_rms": 0.0025130649050853614,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0007211964682139263,
+    "overshoot_pct": 110.507,
+    "ripple_pp": 0.027708299999999998,
+    "ripple_rms": 0.002372963938106014,
+    "settling_time": 0.018000000000000682
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.00048615448576434843,
+    "overshoot_pct": 108.03259999999999,
+    "ripple_pp": 0.02347064,
+    "ripple_rms": 0.002536656194886462,
+    "settling_time": 0.019000000000000128
+   }
+  },
+  "hybrid_current_encoder/nema17_load/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8037142973810935e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.00017488193677871883,
+    "overshoot_pct": 114.61199999999998,
+    "ripple_pp": 0.0273898,
+    "ripple_rms": 0.0009262546098848996,
+    "settling_time": 0.007008000000000791
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.00048425315497224036,
+    "overshoot_pct": 106.90200000000002,
+    "ripple_pp": 0.021473400000000004,
+    "ripple_rms": 0.000588043494397971,
+    "settling_time": 0.01900799999999947
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0011897128966239028,
+    "overshoot_pct": 102.2808,
+    "ripple_pp": 0.018693748,
+    "ripple_rms": 0.0005903138606519632,
+    "settling_time": 0.01900799999999947
+   }
+  },
+  "hybrid_openloop/nema17_load/ol_step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0011766511168032788,
+    "iq_rms": 0.01915205959259524,
+    "ripple_pp": 1.761015,
+    "ripple_rms": 0.05851492403951908,
+    "settling_time": 0.02400100000000016
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0001407290095523095,
+    "iq_rms": 0.028030534052012723,
+    "overshoot_pct": 29.97500000000001,
+    "ripple_pp": 1.6427000000000005,
+    "ripple_rms": 0.19750796968047044,
+    "settling_time": 0.011000999999999816
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0009202000502512562,
+    "iq_rms": 0.012225504741251425,
+    "overshoot_pct": 29.070399999999996,
+    "ripple_pp": 1.3460830000000001,
+    "ripple_rms": 0.03299784031956002,
+    "settling_time": 0.010000999999999927
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0012231494483447847,
+    "iq_rms": 0.028840966802773028,
+    "overshoot_pct": 15.242000000000006,
+    "ripple_pp": 1.4099599999999999,
+    "ripple_rms": 0.19612286523839764,
+    "settling_time": 0.006001000000000367
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.0010478991946308725,
+    "iq_rms": 0.014799796867310002,
+    "overshoot_pct": 32.3566,
+    "ripple_pp": 1.6367440000000002,
+    "ripple_rms": 0.04702583670352833,
+    "settling_time": 0.010001000000000815
+   }
+  },
+  "hybrid_openloop/nema17_load/ol_step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.00026705123456790126,
+    "iq_rms": 0.011988414755595582,
+    "ripple_pp": 1.338787,
+    "ripple_rms": 0.03832840489428668,
+    "settling_time": 0.028000000000000025
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.00013205128205129313,
+    "iq_rms": 0.04046787256111707,
+    "overshoot_pct": 34.5182,
+    "ripple_pp": 2.0458499999999997,
+    "ripple_rms": 0.29336229074985487,
+    "settling_time": 0.011000999999999816
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0009837751758793969,
+    "iq_rms": 0.012780945277529751,
+    "overshoot_pct": 31.0288,
+    "ripple_pp": 1.3868619999999998,
+    "ripple_rms": 0.0353193741034177,
+    "settling_time": 0.010000999999999927
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0010505516549654814,
+    "iq_rms": 0.0400148580336354,
+    "overshoot_pct": 16.634600000000006,
+    "ripple_pp": 1.46556,
+    "ripple_rms": 0.29002122765146343,
+    "settling_time": 0.006001000000000367
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 3.975208613728128e-05,
+    "iq_rms": 0.009779607244885462,
+    "overshoot_pct": 35.5958,
+    "ripple_pp": 1.4250479999999999,
+    "ripple_rms": 0.03351094928214514,
+    "settling_time": 0.014001000000000374
+   }
+  },
+  "hybrid_openloop/nema17_load/ol_step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.002291789381443299,
+    "iq_rms": 0.017858952023945197,
+    "ripple_pp": 1.393429,
+    "ripple_rms": 0.0629063640730736,
+    "settling_time": 0.029999999999999805
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 1.6058615462277714e-05,
+    "iq_rms": 0.019144583438841293,
+    "overshoot_pct": 42.365399999999994,
+    "ripple_pp": 2.12902,
+    "ripple_rms": 0.1789734967834992,
+    "settling_time": 0.021001000000000047
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0014545644690488174,
+    "iq_rms": 0.013263277194195601,
+    "overshoot_pct": 36.5158,
+    "ripple_pp": 1.2726199999999999,
+    "ripple_rms": 0.03955035095212191,
+    "settling_time": 0.01300100000000004
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0001704078549851218,
+    "iq_rms": 0.02077698161265234,
+    "overshoot_pct": 31.191600000000008,
+    "ripple_pp": 2.1235,
+    "ripple_rms": 0.18168302474460088,
+    "settling_time": 0.014001000000000374
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.000863069608636977,
+    "iq_rms": 0.010783594375634692,
+    "overshoot_pct": 41.6526,
+    "ripple_pp": 1.225415,
+    "ripple_rms": 0.031150315429983942,
+    "settling_time": 0.018000999999999934
+   }
+  },
+  "hybrid_openloop/nema17_load/ol_step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0018423588717948716,
+    "iq_rms": 0.0173038380458132,
+    "ripple_pp": 1.280779,
+    "ripple_rms": 0.05286489077080622,
+    "settling_time": 0.025002999999999886
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.000474934607646027,
+    "iq_rms": 0.027982774065423214,
+    "overshoot_pct": 30.035799999999995,
+    "ripple_pp": 1.4880000000000004,
+    "ripple_rms": 0.19703512903078685,
+    "settling_time": 0.01200100000000015
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0010220975314228255,
+    "iq_rms": 0.0119836924135241,
+    "overshoot_pct": 29.4774,
+    "ripple_pp": 1.211994,
+    "ripple_rms": 0.03306707714230448,
+    "settling_time": 0.011002999999999652
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0010920822880082781,
+    "iq_rms": 0.028563700099385612,
+    "overshoot_pct": 15.921599999999996,
+    "ripple_pp": 1.4345499999999998,
+    "ripple_rms": 0.19622890509967542,
+    "settling_time": 0.0070030000000000925
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.00120339442578912,
+    "iq_rms": 0.014440280874986593,
+    "overshoot_pct": 32.411,
+    "ripple_pp": 1.43439,
+    "ripple_rms": 0.04552431332688332,
+    "settling_time": 0.01100300000000054
+   }
+  },
+  "hybrid_openloop/nema17_load/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0011766511168032788,
+    "iq_rms": 0.01915205959259524,
+    "ripple_pp": 1.761015,
+    "ripple_rms": 0.05851492403951908,
+    "settling_time": 0.02400100000000016
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00047637061769623124,
+    "iq_rms": 0.13825039388397858,
+    "overshoot_pct": 32.2805,
+    "ripple_pp": 1.33173,
+    "ripple_rms": 0.41699177641493,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0002617963272122381,
+    "iq_rms": 0.13861172956669002,
+    "overshoot_pct": 16.764999999999997,
+    "ripple_pp": 1.51497,
+    "ripple_rms": 0.41728501095125164,
+    "settling_time": 0.005001000000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0001663770320855615,
+    "iq_rms": 0.01053721750075652,
+    "overshoot_pct": 11.382100000000001,
+    "ripple_pp": 0.777877,
+    "ripple_rms": 0.01687435877291747,
+    "settling_time": 0.004001000000000587
+   }
+  },
+  "hybrid_openloop/nema17_load/slow@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.00026705123456790126,
+    "iq_rms": 0.011988414755595582,
+    "ripple_pp": 1.338787,
+    "ripple_rms": 0.03832840489428668,
+    "settling_time": 0.028000000000000025
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00047294056761271186,
+    "iq_rms": 0.20010523917262846,
+    "overshoot_pct": 44.30449999999999,
+    "ripple_pp": 1.8973069999999999,
+    "ripple_rms": 0.6082785323563373,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 3.7859766277570372e-06,
+    "iq_rms": 0.2002908597934061,
+    "overshoot_pct": 23.470000000000002,
+    "ripple_pp": 2.008468,
+    "ripple_rms": 0.6081532769879041,
+    "settling_time": 0.005001000000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 4.019258021390372e-05,
+    "iq_rms": 0.010184072457826323,
+    "overshoot_pct": 18.712799999999998,
+    "ripple_pp": 0.6424399999999999,
+    "ripple_rms": 0.01667863034048351,
+    "settling_time": 0.004001000000000587
+   }
+  },
+  "hybrid_openloop/nema17_load/slow@motor_values": {
+   "_status": "fail",
+   "p0 start speed": {
+    "abs_mean_error": 0.002291789381443299,
+    "iq_rms": 0.017858952023945197,
+    "ripple_pp": 1.393429,
+    "ripple_rms": 0.0629063640730736,
+    "settling_time": 0.029999999999999805
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0006945007176391683,
+    "iq_rms": 0.010554563304369498,
+    "overshoot_pct": 55.730500000000006,
+    "ripple_pp": 1.404913,
+    "ripple_rms": 0.03572064765850678,
+    "settling_time": 0.009000999999999593
+   }
+  },
+  "hybrid_openloop/nema17_load/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0018423588717948716,
+    "iq_rms": 0.0173038380458132,
+    "ripple_pp": 1.280779,
+    "ripple_rms": 0.05286489077080622,
+    "settling_time": 0.025002999999999886
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00016708514190333368,
+    "iq_rms": 0.1383670867544578,
+    "overshoot_pct": 31.830500000000008,
+    "ripple_pp": 1.6989200000000002,
+    "ripple_rms": 0.4176720766462222,
+    "settling_time": 0.005002999999999869
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.00013853707414845928,
+    "iq_rms": 0.13850936991590238,
+    "overshoot_pct": 17.393749999999997,
+    "ripple_pp": 1.4393999999999998,
+    "ripple_rms": 0.417594514833911,
+    "settling_time": 0.006001000000000367
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 4.996606688963208e-05,
+    "iq_rms": 0.009749863224547791,
+    "overshoot_pct": 12.318750000000001,
+    "ripple_pp": 0.64003,
+    "ripple_rms": 0.013690177405343739,
+    "settling_time": 0.005003000000000313
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.066217777559024e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00024612483311070577,
+    "iq_rms": 0.06185921886664668,
+    "overshoot_pct": 48.07300000000001,
+    "ripple_pp": 1.9003500000000002,
+    "ripple_rms": 0.5271877530154468,
+    "settling_time": 0.004985999999999713
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0016211285475793424,
+    "iq_rms": 0.06146384354763035,
+    "overshoot_pct": 23.305750000000003,
+    "ripple_pp": 1.72666,
+    "ripple_rms": 0.5275689199755821,
+    "settling_time": 0.005986000000000047
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.001522501604278075,
+    "iq_rms": 0.008022516953127105,
+    "overshoot_pct": 29.561300000000003,
+    "ripple_pp": 1.357157,
+    "ripple_rms": 0.037303303080539044,
+    "settling_time": 0.004986000000000601
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/slow@detent_x1p5": {
+   "_status": "fail",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.0662558378152337e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0025416577926421404,
+    "iq_rms": 0.007668809159369775,
+    "overshoot_pct": 40.207300000000004,
+    "ripple_pp": 1.078445,
+    "ripple_rms": 0.04200012177634748,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/slow@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.599345936804033e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0007053474320244391,
+    "iq_rms": 0.036797239592871234,
+    "overshoot_pct": 65.39649999999999,
+    "ripple_pp": 1.84874,
+    "ripple_rms": 0.47316625094002523,
+    "settling_time": 0.02198600000000006
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0002507116482042271,
+    "iq_rms": 0.03619612964749242,
+    "overshoot_pct": 33.6345,
+    "ripple_pp": 1.7445699999999997,
+    "ripple_rms": 0.47173181252337637,
+    "settling_time": 0.02198600000000006
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.003199126622073579,
+    "iq_rms": 0.007197496632916383,
+    "overshoot_pct": 40.403549999999996,
+    "ripple_pp": 1.557966,
+    "ripple_rms": 0.05298480865683754,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6761775801793245e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0005400033388980319,
+    "iq_rms": 0.05928720750007676,
+    "overshoot_pct": 50.693999999999996,
+    "ripple_pp": 1.88052,
+    "ripple_rms": 0.5224986332574403,
+    "settling_time": 0.005986000000000047
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0021409913188650265,
+    "iq_rms": 0.058971365433745926,
+    "overshoot_pct": 26.173999999999996,
+    "ripple_pp": 2.126521,
+    "ripple_rms": 0.5230988343118502,
+    "settling_time": 0.005986000000000047
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.002235527139037433,
+    "iq_rms": 0.008228453639207645,
+    "overshoot_pct": 36.080600000000004,
+    "ripple_pp": 1.473309,
+    "ripple_rms": 0.04421853337329752,
+    "settling_time": 0.004986000000000601
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.066217777559024e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.004672021116138403,
+    "iq_rms": 0.011464663945403762,
+    "overshoot_pct": 25.450199999999988,
+    "ripple_pp": 1.27243,
+    "ripple_rms": 0.17055286289377997,
+    "settling_time": 0.011986000000000274
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.007932530364373136,
+    "iq_rms": 0.00415074298420997,
+    "overshoot_pct": 14.069999999999999,
+    "ripple_pp": 1.5786300000000004,
+    "ripple_rms": 0.11490039074253638,
+    "settling_time": 0.024986000000000175
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008622094974168706,
+    "iq_rms": 0.009631706565561206,
+    "overshoot_pct": 28.7148,
+    "ripple_pp": 0.93497,
+    "ripple_rms": 0.058624145527246284,
+    "settling_time": 0.01698599999999928
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.0662558378152337e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.00504054801407694,
+    "iq_rms": 0.01691906605139275,
+    "overshoot_pct": 28.2306,
+    "ripple_pp": 1.4528699999999999,
+    "ripple_rms": 0.24971878021991298,
+    "settling_time": 0.011986000000000274
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.00777245445344299,
+    "iq_rms": 0.005217828155443356,
+    "overshoot_pct": 14.154666666666671,
+    "ripple_pp": 1.6281100000000013,
+    "ripple_rms": 0.13987942546246918,
+    "settling_time": 0.024986000000000175
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.010840282222222221,
+    "iq_rms": 0.026056699067490644,
+    "overshoot_pct": 29.608099999999997,
+    "ripple_pp": 0.986916,
+    "ripple_rms": 0.07512888084940308,
+    "settling_time": 0.015985999999999834
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.599345936804033e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.006176999495713709,
+    "iq_rms": 0.0072791956232716205,
+    "overshoot_pct": 28.78119999999999,
+    "ripple_pp": 1.4990699999999997,
+    "ripple_rms": 0.16884005591122145,
+    "settling_time": 0.0179860000000005
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.006326446028513288,
+    "iq_rms": 0.003990615745568482,
+    "overshoot_pct": 15.553999999999998,
+    "ripple_pp": 1.683349999999999,
+    "ripple_rms": 0.11475891488825864,
+    "settling_time": 0.03698600000000063
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.007213987391598916,
+    "iq_rms": 0.0020551922030078917,
+    "overshoot_pct": 37.038399999999996,
+    "ripple_pp": 0.941492,
+    "ripple_rms": 0.06301730262130366,
+    "settling_time": 0.024986000000000175
+   }
+  },
+  "hybrid_velocity_magnetic/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6761775801793245e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.004925120724346144,
+    "iq_rms": 0.01136628945563099,
+    "overshoot_pct": 25.717000000000002,
+    "ripple_pp": 1.2410300000000003,
+    "ripple_rms": 0.17052057582123614,
+    "settling_time": 0.01298599999999972
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.017218163983903523,
+    "iq_rms": 0.005179952508624068,
+    "overshoot_pct": 13.470666666666666,
+    "ripple_pp": 1.5976100000000013,
+    "ripple_rms": 0.1484129171760582,
+    "settling_time": 0.01298599999999972
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008941850742240215,
+    "iq_rms": 0.004609241022276038,
+    "overshoot_pct": 16.7902,
+    "ripple_pp": 0.947218,
+    "ripple_rms": 0.082964983590801,
+    "settling_time": 0.018985999999999947
+   }
+  },
+  "hybrid_voltage_limit/top_speed": {
+   "_status": "known bug",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.9945634564991253e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0012524292197858234,
+    "iq_rms": 0.005084839687983525,
+    "ripple_pp": 0.938368,
+    "ripple_rms": 0.029187331257832034,
+    "settling_time": 0.039985999999999855
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.000512453146374829,
+    "iq_rms": 0.006170423511116446,
+    "ripple_pp": 0.5700265,
+    "ripple_rms": 0.015538998984001134,
+    "settling_time": 0.03898599999999952
+   }
   },
   "motion_downsample/gimbal_load/ramp": {
    "_status": "pass",
@@ -6734,6 +7535,3734 @@
    "_status": "pass",
    "align setup zero": {
     "zero_error": 0.04840734641020683
+   }
+  },
+  "stepper_angle_magnetic/nema17/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6186468125665602,
+    "ripple_pp": 0.179884,
+    "ripple_rms": 0.02759133130216031,
+    "settling_time": 0.061988000000000376
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.012222821433439807,
+    "mean": -0.530869634,
+    "ripple_pp": 0.099665,
+    "ripple_rms": 0.011074608004848023,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.00554211400000007,
+    "mean": -0.6253275199999999,
+    "ripple_pp": 0.09963,
+    "ripple_rms": 0.011633252284576307,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -6.747300000006784e-05,
+    "mean": -0.725394993,
+    "ripple_pp": 0.09997999999999996,
+    "ripple_rms": 0.011059340198942747,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.006409230333333321,
+    "mean": -0.6318042233333333,
+    "ripple_pp": 0.09963,
+    "ripple_rms": 0.013295680340074953,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17/small@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.618720451544196,
+    "ripple_pp": 0.18040600000000007,
+    "ripple_rms": 0.027682574756912336,
+    "settling_time": 0.061988000000000376
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.012218710955803985,
+    "mean": -0.5309391625,
+    "ripple_pp": 0.099661,
+    "ripple_rms": 0.011193988395299228,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005682503499999908,
+    "mean": -0.625256659,
+    "ripple_pp": 0.099634,
+    "ripple_rms": 0.012075467459097359,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -5.822599999991129e-05,
+    "mean": -0.725314885,
+    "ripple_pp": 0.09998099999999999,
+    "ripple_rms": 0.011228907449426008,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.00658778966666676,
+    "mean": -0.6319026746666667,
+    "ripple_pp": 0.09963500000000003,
+    "ripple_rms": 0.013792957870189585,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6186530820895523,
+    "ripple_pp": 0.18123099999999998,
+    "ripple_rms": 0.027523619977076322,
+    "settling_time": 0.06298799999999982
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.012298974410447722,
+    "mean": -0.5309520565,
+    "ripple_pp": 0.09970400000000001,
+    "ripple_rms": 0.011182799988880597,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005668143000000098,
+    "mean": -0.6252839134999999,
+    "ripple_pp": 0.09965799999999991,
+    "ripple_rms": 0.011887838853720117,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -4.022500000008811e-05,
+    "mean": -0.7253241385,
+    "ripple_pp": 0.10002599999999995,
+    "ripple_rms": 0.011125341365069099,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.006541758166666717,
+    "mean": -0.6318658966666667,
+    "ripple_pp": 0.09965599999999997,
+    "ripple_rms": 0.013573618741980912,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6187830575079872,
+    "ripple_pp": 0.17753500000000005,
+    "ripple_rms": 0.0271551037534845,
+    "settling_time": 0.061988000000000376
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.012106026992012825,
+    "mean": -0.5308890845,
+    "ripple_pp": 0.099723,
+    "ripple_rms": 0.011169652593763138,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005582351499999999,
+    "mean": -0.6253067330000001,
+    "ripple_pp": 0.099715,
+    "ripple_rms": 0.011725961410933907,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -8.943349999998573e-05,
+    "mean": -0.7253961665,
+    "ripple_pp": 0.10009599999999996,
+    "ripple_rms": 0.011068609308886899,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.006408696166666644,
+    "mean": -0.6318048626666667,
+    "ripple_pp": 0.099715,
+    "ripple_rms": 0.013307377776399303,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17/step": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6186468125665602,
+    "ripple_pp": 0.179884,
+    "ripple_rms": 0.02759133130216031,
+    "settling_time": 0.061988000000000376
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.022013895398041328,
+    "mean": 5.642539292035399,
+    "ripple_pp": 0.42989999999999995,
+    "ripple_rms": 0.05021920144091392,
+    "settling_time": 0.30598800000000015
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.018033356482447083,
+    "mean": -0.6226273514821536,
+    "ripple_pp": 0.18113600000000002,
+    "ripple_rms": 0.021432149563427556,
+    "settling_time": 0.34798800000000085
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003731208081827475,
+    "mean": -3.760496143400326,
+    "ripple_pp": 0.33782999999999985,
+    "ripple_rms": 0.038454354409715105,
+    "settling_time": 0.15998800000000024
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.01609751156150585,
+    "mean": -0.634993654961832,
+    "ripple_pp": 0.18013400000000002,
+    "ripple_rms": 0.02373359179014212,
+    "settling_time": 0.19098800000000082
+   }
+  },
+  "stepper_angle_magnetic/nema17/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.618720451544196,
+    "ripple_pp": 0.18040600000000007,
+    "ripple_rms": 0.027682574756912336,
+    "settling_time": 0.061988000000000376
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.021931282969078758,
+    "mean": 5.642548265486726,
+    "ripple_pp": 0.42952999999999975,
+    "ripple_rms": 0.05037737947973424,
+    "settling_time": 0.30598800000000015
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.017881313205768024,
+    "mean": -0.622770421307506,
+    "ripple_pp": 0.17779699999999998,
+    "ripple_rms": 0.021075171817043374,
+    "settling_time": 0.3489880000000003
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003862306152699002,
+    "mean": -3.760508115154807,
+    "ripple_pp": 0.33759000000000006,
+    "ripple_rms": 0.038645042910204576,
+    "settling_time": 0.15998800000000024
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.016045002402444553,
+    "mean": -0.6349531175572519,
+    "ripple_pp": 0.18072,
+    "ripple_rms": 0.0238108389567193,
+    "settling_time": 0.19098800000000082
+   }
+  },
+  "stepper_angle_magnetic/nema17/step@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6186530820895523,
+    "ripple_pp": 0.18123099999999998,
+    "ripple_rms": 0.027523619977076322,
+    "settling_time": 0.06298799999999982
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.022224805816052573,
+    "mean": 5.642322112094395,
+    "ripple_pp": 0.4262800000000002,
+    "ripple_rms": 0.0504994357808295,
+    "settling_time": 0.30598800000000015
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.01813147032984741,
+    "mean": -0.6227464175757575,
+    "ripple_pp": 0.17718499999999998,
+    "ripple_rms": 0.020901064300482476,
+    "settling_time": 0.35098800000000097
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.004059627787599052,
+    "mean": -3.7602867897881582,
+    "ripple_pp": 0.3368899999999999,
+    "ripple_rms": 0.03898046672722746,
+    "settling_time": 0.15998800000000024
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0162995878876826,
+    "mean": -0.634986377675841,
+    "ripple_pp": 0.18077299999999996,
+    "ripple_rms": 0.023621509614263632,
+    "settling_time": 0.19298799999999972
+   }
+  },
+  "stepper_angle_magnetic/nema17/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6187830575079872,
+    "ripple_pp": 0.17753500000000005,
+    "ripple_rms": 0.0271551037534845,
+    "settling_time": 0.061988000000000376
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02083202693109598,
+    "mean": 5.643584915560917,
+    "ripple_pp": 0.42607000000000017,
+    "ripple_rms": 0.046662560287583726,
+    "settling_time": 0.34298800000000007
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.016940969907063952,
+    "mean": -0.6226741145320197,
+    "ripple_pp": 0.178423,
+    "ripple_rms": 0.02106554100119061,
+    "settling_time": 0.37698800000000077
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003016628193222015,
+    "mean": -3.7612574863387978,
+    "ripple_pp": 0.33199000000000023,
+    "ripple_rms": 0.03564118828274526,
+    "settling_time": 0.17098799999999947
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.015277760783228178,
+    "mean": -0.6349352471220261,
+    "ripple_pp": 0.1799179999999999,
+    "ripple_rms": 0.02348035869950186,
+    "settling_time": 0.1979880000000005
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6183594622741764,
+    "ripple_pp": 0.180604,
+    "ripple_rms": 0.028324594527243323,
+    "settling_time": 0.05998799999999971
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.012615045225823601,
+    "mean": -0.5309745075,
+    "ripple_pp": 0.09973100000000001,
+    "ripple_rms": 0.011678143552634718,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005706716000000084,
+    "mean": -0.6252677914999999,
+    "ripple_pp": 0.09972899999999996,
+    "ripple_rms": 0.011992794449377828,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.0001386800000001409,
+    "mean": -0.7254064715,
+    "ripple_pp": 0.10008899999999998,
+    "ripple_rms": 0.011217803548564569,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.006481463833333284,
+    "mean": -0.6318879353333333,
+    "ripple_pp": 0.09972800000000004,
+    "ripple_rms": 0.01371594687281262,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/small@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6184005302869288,
+    "ripple_pp": 0.18038000000000004,
+    "ripple_rms": 0.028507532251821007,
+    "settling_time": 0.05998799999999971
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.01264819321307134,
+    "mean": -0.5310487235000001,
+    "ripple_pp": 0.09972199999999998,
+    "ripple_rms": 0.011827556094309914,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005844477000000153,
+    "mean": -0.6252042465,
+    "ripple_pp": 0.09972100000000006,
+    "ripple_rms": 0.012482258471996877,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.00011417649999997947,
+    "mean": -0.7253184229999999,
+    "ripple_pp": 0.10008600000000001,
+    "ripple_rms": 0.011409541791459938,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.00665734766666673,
+    "mean": -0.6319757706666667,
+    "ripple_pp": 0.099719,
+    "ripple_rms": 0.014269351191863622,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.618749135881104,
+    "ripple_pp": 0.17969000000000002,
+    "ripple_rms": 0.029046795177642925,
+    "settling_time": 0.05898800000000026
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.01215976761889595,
+    "mean": -0.5309089035,
+    "ripple_pp": 0.10009299999999999,
+    "ripple_rms": 0.011194327997704364,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005275846999999861,
+    "mean": -0.6256330565000001,
+    "ripple_pp": 0.10101300000000002,
+    "ripple_rms": 0.012694669150722595,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0005042945000000298,
+    "mean": -0.7251287620000001,
+    "ripple_pp": 0.099723,
+    "ripple_rms": 0.012008793581636592,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.006404669333333307,
+    "mean": -0.6315334313333334,
+    "ripple_pp": 0.10069100000000009,
+    "ripple_rms": 0.014524878604470947,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6183609840764331,
+    "ripple_pp": 0.18029699999999993,
+    "ripple_rms": 0.028272083008055768,
+    "settling_time": 0.05898800000000026
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.012631229423566787,
+    "mean": -0.5309922134999999,
+    "ripple_pp": 0.09973699999999996,
+    "ripple_rms": 0.011771930042559624,
+    "settling_time": 0.000988000000000433
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.005743648499999893,
+    "mean": -0.625248565,
+    "ripple_pp": 0.099738,
+    "ripple_rms": 0.012083568296897027,
+    "settling_time": 0.0009879999999995448
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": -0.00015702749999998988,
+    "mean": -0.7254055925,
+    "ripple_pp": 0.10009800000000002,
+    "ripple_rms": 0.011232113316933894,
+    "settling_time": 0.0009879999999995448
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.006479500833333401,
+    "mean": -0.6318850933333334,
+    "ripple_pp": 0.09973299999999996,
+    "ripple_rms": 0.013728330734383627,
+    "settling_time": 0.0009879999999995448
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/step": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6183594622741764,
+    "ripple_pp": 0.180604,
+    "ripple_rms": 0.028324594527243323,
+    "settling_time": 0.05998799999999971
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.022212404153969523,
+    "mean": 5.642628133571854,
+    "ripple_pp": 0.43217000000000017,
+    "ripple_rms": 0.049358157089109386,
+    "settling_time": 0.32398799999999994
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.01804021833607994,
+    "mean": -0.6225316480920654,
+    "ripple_pp": 0.17912899999999998,
+    "ripple_rms": 0.021705306257572922,
+    "settling_time": 0.34998799999999974
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0038480141974428506,
+    "mean": -3.7602836338946224,
+    "ripple_pp": 0.33526999999999996,
+    "ripple_rms": 0.03886624376491689,
+    "settling_time": 0.15998800000000024
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0165145546111245,
+    "mean": -0.6351981885057472,
+    "ripple_pp": 0.18061700000000003,
+    "ripple_rms": 0.02432625600280263,
+    "settling_time": 0.19598799999999983
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6184005302869288,
+    "ripple_pp": 0.18038000000000004,
+    "ripple_rms": 0.028507532251821007,
+    "settling_time": 0.05998799999999971
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02216431169279698,
+    "mean": 5.6426351580202745,
+    "ripple_pp": 0.43252999999999986,
+    "ripple_rms": 0.04946124141502635,
+    "settling_time": 0.32398799999999994
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.018014279290445856,
+    "mean": -0.6225505626892792,
+    "ripple_pp": 0.179014,
+    "ripple_rms": 0.021848665770682004,
+    "settling_time": 0.34998799999999974
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0038540281971548573,
+    "mean": -3.760296534492124,
+    "ripple_pp": 0.33558999999999983,
+    "ripple_rms": 0.038977080621015375,
+    "settling_time": 0.15998800000000024
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.016482277768412157,
+    "mean": -0.6351788122605363,
+    "ripple_pp": 0.18044100000000007,
+    "ripple_rms": 0.024480481960907498,
+    "settling_time": 0.19598799999999983
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.618749135881104,
+    "ripple_pp": 0.17969000000000002,
+    "ripple_rms": 0.029046795177642925,
+    "settling_time": 0.05898800000000026
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.020995040340983984,
+    "mean": 5.643455823777912,
+    "ripple_pp": 0.42405000000000026,
+    "ripple_rms": 0.04720767251258892,
+    "settling_time": 0.3439880000000004
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.016761512006401524,
+    "mean": -0.6229826642156863,
+    "ripple_pp": 0.17885999999999996,
+    "ripple_rms": 0.021856969894898833,
+    "settling_time": 0.36898799999999987
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0043142982026145305,
+    "mean": -3.760268366013072,
+    "ripple_pp": 0.33772,
+    "ripple_rms": 0.04012330522213768,
+    "settling_time": 0.16498799999999925
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.01617555765693579,
+    "mean": -0.6348439236700077,
+    "ripple_pp": 0.18180600000000002,
+    "ripple_rms": 0.024938020563393427,
+    "settling_time": 0.20398800000000072
+   }
+  },
+  "stepper_angle_magnetic/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": -0.6183609840764331,
+    "ripple_pp": 0.18029699999999993,
+    "ripple_rms": 0.028272083008055768,
+    "settling_time": 0.05898800000000026
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.021009564628868382,
+    "mean": 5.643829451294699,
+    "ripple_pp": 0.43194,
+    "ripple_rms": 0.04562123956573266,
+    "settling_time": 0.37898799999999966
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.01703342292697041,
+    "mean": -0.6223371257783312,
+    "ripple_pp": 0.17925499999999994,
+    "ripple_rms": 0.022097585444479782,
+    "settling_time": 0.3949879999999997
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.002907136755279538,
+    "mean": -3.7610299890230516,
+    "ripple_pp": 0.3358000000000003,
+    "ripple_rms": 0.036004225616435334,
+    "settling_time": 0.17898800000000037
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.01582008146494207,
+    "mean": -0.6352500704879938,
+    "ripple_pp": 0.18063700000000005,
+    "ripple_rms": 0.024334173629544757,
+    "settling_time": 0.20998800000000095
+   }
+  },
+  "stepper_current_encoder/cs_coil_a_inverted": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 3.6126828632636e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 iq": {
+    "abs_mean_error": 0.0008878448310640497,
+    "overshoot_pct": 106.58599999999998,
+    "ripple_pp": 0.0236407,
+    "ripple_rms": 0.0013327440284684508,
+    "settling_time": 0.01699999999999946
+   },
+   "p2 T-0.1 iq": {
+    "abs_mean_error": 0.0019324648544755685,
+    "overshoot_pct": 103.91699999999999,
+    "ripple_pp": 0.028845600000000013,
+    "ripple_rms": 0.0043102211326891595,
+    "settling_time": 0.17900000000000027
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.001129755883195177,
+    "overshoot_pct": 60.6508,
+    "ripple_pp": 0.03501,
+    "ripple_rms": 0.0013553138358963798,
+    "settling_time": 0.17300000000000004
+   }
+  },
+  "stepper_current_encoder/cs_pins_swapped": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 3.6126828632636e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.1 iq": {
+    "abs_mean_error": 0.0008878448310640497,
+    "overshoot_pct": 106.58599999999998,
+    "ripple_pp": 0.0236407,
+    "ripple_rms": 0.0013327440284684508,
+    "settling_time": 0.01699999999999946
+   },
+   "p2 T-0.1 iq": {
+    "abs_mean_error": 0.0019324648544755685,
+    "overshoot_pct": 103.91699999999999,
+    "ripple_pp": 0.028845600000000013,
+    "ripple_rms": 0.0043102211326891595,
+    "settling_time": 0.17900000000000027
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.001129755883195177,
+    "overshoot_pct": 60.6508,
+    "ripple_pp": 0.03501,
+    "ripple_rms": 0.0013553138358963798,
+    "settling_time": 0.17300000000000004
+   }
+  },
+  "stepper_current_encoder/cs_swapped_coil_a_inverted": {
+   "_status": "known bug",
+   "p0 start iq": {
+    "abs_mean_error": 3.6126828632636e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   }
+  },
+  "stepper_current_encoder/nema17_load/small": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414316318e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.00018241955867603216,
+    "overshoot_pct": 116.27199999999998,
+    "ripple_pp": 0.0265385,
+    "ripple_rms": 0.0009224741926345888,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0005169583038869274,
+    "overshoot_pct": 110.67,
+    "ripple_pp": 0.016778999999999995,
+    "ripple_rms": 0.0004465685304018076,
+    "settling_time": 0.019000000000000128
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0011954802016869096,
+    "overshoot_pct": 106.6802,
+    "ripple_pp": 0.020688730000000002,
+    "ripple_rms": 0.0006608722721762028,
+    "settling_time": 0.018000000000000682
+   }
+  },
+  "stepper_current_encoder/nema17_load/small@adc_10bit": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414316318e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.0038433233199598738,
+    "overshoot_pct": 115.822,
+    "ripple_pp": 0.0266148,
+    "ripple_rms": 0.0008213149411220656,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.003725381584258329,
+    "overshoot_pct": 108.617,
+    "ripple_pp": 0.025955699999999998,
+    "ripple_rms": 0.0007887677307078215,
+    "settling_time": 0.018000000000000682
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.004241829006612685,
+    "overshoot_pct": 110.3366,
+    "ripple_pp": 0.019089818,
+    "ripple_rms": 0.0005973272561379912,
+    "settling_time": 0.018000000000000682
+   }
+  },
+  "stepper_current_encoder/nema17_load/small@adc_16bit": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414316318e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 8.186810431291824e-06,
+    "overshoot_pct": 116.27799999999999,
+    "ripple_pp": 0.026539199999999992,
+    "ripple_rms": 0.0009336738396990526,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 6.439828369509543e-05,
+    "overshoot_pct": 110.63099999999999,
+    "ripple_pp": 0.0167867,
+    "ripple_rms": 0.00038564722652795647,
+    "settling_time": 0.019000000000000128
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.00011660664777327935,
+    "overshoot_pct": 105.9194,
+    "ripple_pp": 0.020529086,
+    "ripple_rms": 0.0007054034125290738,
+    "settling_time": 0.018000000000000682
+   }
+  },
+  "stepper_current_encoder/nema17_load/small@detent_x1p5": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.590718956185082e-207,
+    "ripple_pp": 5.93454e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.00021100672016047956,
+    "overshoot_pct": 115.30399999999999,
+    "ripple_pp": 0.0212037,
+    "ripple_rms": 0.0008416942580814227,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0007615008572869342,
+    "overshoot_pct": 107.74699999999999,
+    "ripple_pp": 0.019133500000000005,
+    "ripple_rms": 0.0004626444896969709,
+    "settling_time": 0.01699999999999946
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.001189468987862441,
+    "overshoot_pct": 97.98039999999999,
+    "ripple_pp": 0.01602404,
+    "ripple_rms": 0.0004233176646287851,
+    "settling_time": 0.01699999999999946
+   }
+  },
+  "stepper_current_encoder/nema17_load/small@motor_values": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 2.3637250103860654e-180,
+    "ripple_pp": 7.86605e-178,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 1.693493975903071e-05,
+    "overshoot_pct": 89.39639999999999,
+    "ripple_pp": 0.016894200000000005,
+    "ripple_rms": 0.00044528162778884284,
+    "settling_time": 0.007999999999999119
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0007977844377509979,
+    "overshoot_pct": 79.94399999999999,
+    "ripple_pp": 0.027611600000000007,
+    "ripple_rms": 0.0010307049186094768,
+    "settling_time": 0.007999999999999119
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.00030037484259879435,
+    "overshoot_pct": 77.46359999999999,
+    "ripple_pp": 0.01882132,
+    "ripple_rms": 0.0008416055859761458,
+    "settling_time": 0.006999999999999673
+   }
+  },
+  "stepper_current_encoder/nema17_load/small@sense_errors": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 0.00047464672700503523,
+    "ripple_pp": 0.02382694,
+    "ripple_rms": 0.002306773189264818,
+    "settling_time": 0.006999999999999673
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.001709768555666999,
+    "overshoot_pct": 117.03999999999999,
+    "ripple_pp": 0.026395600000000005,
+    "ripple_rms": 0.0025087270326766657,
+    "settling_time": 0.006000000000000227
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0007215857719475305,
+    "overshoot_pct": 108.49499999999999,
+    "ripple_pp": 0.0230126,
+    "ripple_rms": 0.002336358954131911,
+    "settling_time": 0.018000000000000682
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0004566313960485502,
+    "overshoot_pct": 112.0174,
+    "ripple_pp": 0.0260449,
+    "ripple_rms": 0.002588427731723555,
+    "settling_time": 0.01699999999999946
+   }
+  },
+  "stepper_current_encoder/nema17_load/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8037141862789822e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.05 iq": {
+    "abs_mean_error": 0.0001757309583542352,
+    "overshoot_pct": 114.624,
+    "ripple_pp": 0.0276495,
+    "ripple_rms": 0.000926894657948898,
+    "settling_time": 0.007007999999999015
+   },
+   "p2 T-0.05 iq": {
+    "abs_mean_error": 0.0004825420494699653,
+    "overshoot_pct": 107.202,
+    "ripple_pp": 0.0220708,
+    "ripple_rms": 0.000595084749540287,
+    "settling_time": 0.01900799999999947
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0010979734274814315,
+    "overshoot_pct": 102.373,
+    "ripple_pp": 0.01980748,
+    "ripple_rms": 0.0006235821655754468,
+    "settling_time": 0.01900799999999947
+   }
+  },
+  "stepper_current_encoder/nema17_load/step": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414316318e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.003586335119047629,
+    "overshoot_pct": 100.9545,
+    "ripple_pp": 0.082484,
+    "ripple_rms": 0.0070210307456346896,
+    "settling_time": 0.3200000000000003
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.0038970597302505072,
+    "overshoot_pct": 11.828999999999999,
+    "ripple_pp": 0.08180900000000002,
+    "ripple_rms": 0.00719395994302265,
+    "settling_time": 0.4429999999999996
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0013061537351598171,
+    "overshoot_pct": 17.3378,
+    "ripple_pp": 0.01508676,
+    "ripple_rms": 0.0005797124858919433,
+    "settling_time": 0.40499999999999936
+   }
+  },
+  "stepper_current_encoder/nema17_load/step@adc_10bit": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414316318e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.002262920593931572,
+    "overshoot_pct": 100.79199999999999,
+    "ripple_pp": 0.07492200000000002,
+    "ripple_rms": 0.0058200603195719385,
+    "settling_time": 0.4510000000000005
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.003814734283862614,
+    "overshoot_pct": 10.7115,
+    "ripple_pp": 0.07701,
+    "ripple_rms": 0.007191969921197654,
+    "settling_time": 0.45700000000000074
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.005307925996488148,
+    "overshoot_pct": 9.7669,
+    "ripple_pp": 0.012906269999999997,
+    "ripple_rms": 0.00042158253208793127,
+    "settling_time": 0.36100000000000065
+   }
+  },
+  "stepper_current_encoder/nema17_load/step@adc_16bit": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414316318e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.0036035699821322376,
+    "overshoot_pct": 100.88649999999998,
+    "ripple_pp": 0.07239799999999999,
+    "ripple_rms": 0.007276566461160441,
+    "settling_time": 0.32099999999999973
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.002562943938332174,
+    "overshoot_pct": 11.6,
+    "ripple_pp": 0.081149,
+    "ripple_rms": 0.005789067372540134,
+    "settling_time": 0.5730000000000004
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.00030871477009507346,
+    "overshoot_pct": 9.45495,
+    "ripple_pp": 0.01899379,
+    "ripple_rms": 0.001643128204635236,
+    "settling_time": 0.34299999999999997
+   }
+  },
+  "stepper_current_encoder/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.590718956185082e-207,
+    "ripple_pp": 5.93454e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.003661102441929742,
+    "overshoot_pct": 100.88849999999998,
+    "ripple_pp": 0.07186500000000001,
+    "ripple_rms": 0.007172448346992812,
+    "settling_time": 0.32099999999999973
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.003915638726445736,
+    "overshoot_pct": 9.917499999999995,
+    "ripple_pp": 0.073655,
+    "ripple_rms": 0.007416679732039739,
+    "settling_time": 0.4610000000000003
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0011789341182053493,
+    "overshoot_pct": 21.18665,
+    "ripple_pp": 0.0315541,
+    "ripple_rms": 0.0011497242974826357,
+    "settling_time": 0.3409999999999993
+   }
+  },
+  "stepper_current_encoder/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 2.3637250103860654e-180,
+    "ripple_pp": 7.86605e-178,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.0036202783389450155,
+    "overshoot_pct": 70.69749999999999,
+    "ripple_pp": 0.04064499999999999,
+    "ripple_rms": 0.006581689588337482,
+    "settling_time": 0.21799999999999997
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.0033210723926380414,
+    "overshoot_pct": 3.6142499999999993,
+    "ripple_pp": 0.04408000000000001,
+    "ripple_rms": 0.005651799067904109,
+    "settling_time": 0.3699999999999992
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.001501840430327869,
+    "overshoot_pct": 7.3987,
+    "ripple_pp": 0.021473370000000002,
+    "ripple_rms": 0.0016842399777983758,
+    "settling_time": 0.27999999999999936
+   }
+  },
+  "stepper_current_encoder/nema17_load/step@sense_errors": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 0.00047464672700503523,
+    "ripple_pp": 0.02382694,
+    "ripple_rms": 0.002306773189264818,
+    "settling_time": 0.006999999999999673
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.005546425773847147,
+    "overshoot_pct": 100.19649999999997,
+    "ripple_pp": 0.09041099999999999,
+    "ripple_rms": 0.009470967659242558,
+    "settling_time": 0.4169999999999998
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.006500037037037054,
+    "overshoot_pct": 11.324749999999995,
+    "ripple_pp": 0.08629299999999998,
+    "ripple_rms": 0.009021322197599988,
+    "settling_time": 0.4610000000000003
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.000532045021362069,
+    "overshoot_pct": 10.203899999999999,
+    "ripple_pp": 0.030363599999999998,
+    "ripple_rms": 0.0026289671385404437,
+    "settling_time": 0.33999999999999986
+   }
+  },
+  "stepper_current_encoder/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start iq": {
+    "abs_mean_error": 1.8037141862789822e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   },
+   "p1 T0.2 iq": {
+    "abs_mean_error": 0.006071727074235811,
+    "overshoot_pct": 98.408,
+    "ripple_pp": 0.052414000000000016,
+    "ripple_rms": 0.009798642933868612,
+    "settling_time": 0.6259999999999994
+   },
+   "p2 T-0.2 iq": {
+    "abs_mean_error": 0.00620322065727702,
+    "overshoot_pct": 5.359499999999996,
+    "ripple_pp": 0.05140899999999998,
+    "ripple_rms": 0.009641999773818775,
+    "settling_time": 0.7219999999999995
+   },
+   "p3 T0 iq": {
+    "abs_mean_error": 0.0013712846798646363,
+    "overshoot_pct": 9.522199999999998,
+    "ripple_pp": 0.018756349999999998,
+    "ripple_rms": 0.0014447485006287562,
+    "settling_time": 0.3179999999999996
+   }
+  },
+  "stepper_current_lowside/currents": {
+   "_status": "known bug",
+   "p0 start iq": {
+    "abs_mean_error": 1.8063414438430008e-207,
+    "ripple_pp": 6.73897e-205,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0
+   }
+  },
+  "stepper_full_control_magnetic/coil_a_unplugged": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.002093484832195424,
+    "mean": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 A5 speed": {
+    "abs_mean_error": 0.003660324649298552,
+    "iq_rms": 0.016613357600120927,
+    "ripple_pp": 2.21628,
+    "ripple_rms": 0.17213982020385185,
+    "settling_time": 0.005986000000000047
+   },
+   "p2 coil_open=a speed": {
+    "iq_rms": 0.06236885452422161,
+    "mean": 4.99761387,
+    "ripple_pp": 1.3984899999999998,
+    "ripple_rms": 0.3131909611761219,
+    "settling_time": 0.0009859999999992652
+   },
+   "p3 coil_open=none speed": {
+    "abs_mean_error": 0.003161866666666846,
+    "iq_rms": 0.01189195111984153,
+    "ripple_pp": 0.8651499999999999,
+    "ripple_rms": 0.16524841307997148,
+    "settling_time": 0.0009859999999992652
+   }
+  },
+  "stepper_full_control_magnetic/commander_params": {
+   "_status": "pass"
+  },
+  "stepper_full_control_magnetic/disable_while_running": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.002093484832195424,
+    "mean": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 A5 speed": {
+    "abs_mean_error": 0.003660324649298552,
+    "iq_rms": 0.016613357600120927,
+    "ripple_pp": 2.21628,
+    "ripple_rms": 0.17213982020385185,
+    "settling_time": 0.005986000000000047
+   },
+   "p2 AE0 speed": {
+    "abs_mean_error": 0.0016668169692307692,
+    "iq_rms": 0.0,
+    "overshoot_pct": 21.601200000000002,
+    "ripple_pp": 0.9652332,
+    "ripple_rms": 0.03529658578046678,
+    "settling_time": 0.050985000000000724
+   },
+   "p3 AE1 speed": {
+    "abs_mean_error": 0.006476668896320703,
+    "iq_rms": 0.01760651193481221,
+    "overshoot_pct": 22.474000000000007,
+    "ripple_pp": 1.8374100000000002,
+    "ripple_rms": 0.17588229942448316,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "stepper_full_control_magnetic/load_step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.002093484832195424,
+    "mean": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 A5 speed": {
+    "abs_mean_error": 0.003660324649298552,
+    "iq_rms": 0.016613357600120927,
+    "ripple_pp": 2.21628,
+    "ripple_rms": 0.17213982020385185,
+    "settling_time": 0.005986000000000047
+   },
+   "p2 load=0.05 speed": {
+    "abs_mean_error": 0.0048851582119544545,
+    "iq_rms": 0.013089486897675326,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.2828400000000002,
+    "ripple_rms": 0.17254984111604932,
+    "settling_time": 0.009985999999999606
+   },
+   "p3 load=0 speed": {
+    "abs_mean_error": 0.006368328859060135,
+    "iq_rms": 0.01151180113939896,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.2389600000000005,
+    "ripple_rms": 0.17418402759501433,
+    "settling_time": 0.010986000000000828
+   }
+  },
+  "stepper_full_control_magnetic/modes": {
+   "_status": "pass",
+   "p1 A0 angle": {
+    "mean": -0.6216730069396252,
+    "ripple_pp": 0.180935,
+    "ripple_rms": 0.023381233034769223,
+    "settling_time": 0.05998799999999971
+   },
+   "p2 A6.2832 angle": {
+    "delta_error": -0.0163478009699789,
+    "mean": 5.645179192090396,
+    "ripple_pp": 0.4237000000000002,
+    "ripple_rms": 0.041087905344741854,
+    "settling_time": 0.23098799999999997
+   },
+   "p3 A0 angle": {
+    "delta_error": 0.015260281262039932,
+    "mean": -0.6227605266475644,
+    "ripple_pp": 0.18105,
+    "ripple_rms": 0.021395572693372104,
+    "settling_time": 0.2559880000000003
+   },
+   "p4 A5 speed": {
+    "abs_mean_error": 0.004308234704113012,
+    "iq_rms": 0.015420970549975026,
+    "ripple_pp": 1.6853699999999998,
+    "ripple_rms": 0.17086022551718827,
+    "settling_time": 0.006985999999999493
+   },
+   "p5 A-10 speed": {
+    "abs_mean_error": 0.01200841023069188,
+    "iq_rms": 0.0147905391652165,
+    "overshoot_pct": 7.784666666666666,
+    "ripple_pp": 1.2818500000000004,
+    "ripple_rms": 0.12187842042225558,
+    "settling_time": 0.006985999999999493
+   },
+   "p6 A0 speed": {
+    "abs_mean_error": 0.0015381453566621801,
+    "iq_rms": 0.005534335362962312,
+    "overshoot_pct": 17.366999999999997,
+    "ripple_pp": 0.947856,
+    "ripple_rms": 0.03223293042363489,
+    "settling_time": 0.014986000000000388
+   },
+   "p7 A2 speed": {
+    "iq_rms": 0.012548241498416915,
+    "mean": 8.10121216722408,
+    "ripple_pp": 0.822890000000001,
+    "ripple_rms": 0.09483583679559747,
+    "settling_time": 0.005985000000000795
+   }
+  },
+  "stepper_full_control_magnetic/supply_drop": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.002093484832195424,
+    "mean": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 A10 speed": {
+    "abs_mean_error": 0.004827233360064298,
+    "iq_rms": 0.0090292383522136,
+    "ripple_pp": 0.97546,
+    "ripple_rms": 0.08528725848018466,
+    "settling_time": 0.006986000000000381
+   },
+   "p2 vbus=8 speed": {
+    "abs_mean_error": 0.011652992922144279,
+    "iq_rms": 0.0037030427992249355,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.4232099999999992,
+    "ripple_rms": 0.11610920166274205,
+    "settling_time": 0.022985999999999507
+   },
+   "p3 vbus=12 speed": {
+    "abs_mean_error": 0.010548044654939304,
+    "iq_rms": 0.004779821877305217,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.5969300000000004,
+    "ripple_rms": 0.12272877588160484,
+    "settling_time": 0.022985999999999507
+   }
+  },
+  "stepper_openloop/nema17/ol_ramp": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0005720370570264767,
+    "iq_rms": 0.0043213979468365036,
+    "ripple_pp": 1.3090410000000001,
+    "ripple_rms": 0.035351069759623675,
+    "settling_time": 0.018000999999999934
+   },
+   "p1 ramp to 15 speed": {
+    "abs_mean_error": 0.00032812903225831747,
+    "iq_rms": 0.01524294862615281,
+    "overshoot_pct": 7.060000000000007,
+    "ripple_pp": 2.5802000000000014,
+    "ripple_rms": 0.7009240221922608,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 ramp to -15 speed": {
+    "abs_mean_error": 0.0013865714285721253,
+    "iq_rms": 0.015215655935550326,
+    "overshoot_pct": 4.577666666666668,
+    "ripple_pp": 2.764100000000001,
+    "ripple_rms": 0.704100996219162,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0013171933895743178,
+    "iq_rms": 0.00048443548491817394,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.456757,
+    "ripple_rms": 0.01934179879132509,
+    "settling_time": 1.0000000010279564e-06
+   }
+  },
+  "stepper_openloop/nema17/ol_ramp@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0004510132517838939,
+    "iq_rms": 0.0035909418635759307,
+    "ripple_pp": 1.2228050000000001,
+    "ripple_rms": 0.02952553909780708,
+    "settling_time": 0.019000999999999824
+   },
+   "p1 ramp to 15 speed": {
+    "abs_mean_error": 0.00026589147286770753,
+    "iq_rms": 0.022821008001238246,
+    "overshoot_pct": 20.669333333333338,
+    "ripple_pp": 3.0184000000000015,
+    "ripple_rms": 1.0482976736947467,
+    "settling_time": 0.0020009999999999195
+   },
+   "p2 ramp to -15 speed": {
+    "abs_mean_error": 0.0011552681992323954,
+    "iq_rms": 0.02277874362374391,
+    "overshoot_pct": 9.23566666666667,
+    "ripple_pp": 3.1151,
+    "ripple_rms": 1.050346465070838,
+    "settling_time": 0.006001000000000367
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0012445161205341304,
+    "iq_rms": 0.0007131269027596395,
+    "overshoot_pct": 8.619933333333334,
+    "ripple_pp": 0.433666,
+    "ripple_rms": 0.018328246022981717,
+    "settling_time": 1.0000000010279564e-06
+   }
+  },
+  "stepper_openloop/nema17/ol_ramp@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 2.527446153846155e-05,
+    "iq_rms": 0.002368648779619521,
+    "ripple_pp": 1.152065,
+    "ripple_rms": 0.02843601525579506,
+    "settling_time": 0.02500100000000005
+   },
+   "p1 ramp to 15 speed": {
+    "abs_mean_error": 0.0001946451612901967,
+    "iq_rms": 0.009445634475592875,
+    "overshoot_pct": 8.262,
+    "ripple_pp": 2.6186000000000007,
+    "ripple_rms": 0.6461965386163198,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 ramp to -15 speed": {
+    "abs_mean_error": 0.0011388571428572192,
+    "iq_rms": 0.009479005910410288,
+    "overshoot_pct": 4.398333333333338,
+    "ripple_pp": 2.640900000000002,
+    "ripple_rms": 0.6490013208252966,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0013104565638042973,
+    "iq_rms": 0.0006356102247621748,
+    "overshoot_pct": 10.855733333333333,
+    "ripple_pp": 0.436773,
+    "ripple_rms": 0.018934462142198256,
+    "settling_time": 1.0000000010279564e-06
+   }
+  },
+  "stepper_openloop/nema17/ol_ramp@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0004498334693877551,
+    "iq_rms": 0.0020010174278130978,
+    "ripple_pp": 0.941176,
+    "ripple_rms": 0.023904141417697217,
+    "settling_time": 0.020001000000000158
+   },
+   "p1 ramp to 15 speed": {
+    "abs_mean_error": 0.0008021290322570707,
+    "iq_rms": 0.015172070464932757,
+    "overshoot_pct": 8.833999999999993,
+    "ripple_pp": 2.6738999999999997,
+    "ripple_rms": 0.7019169868953461,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 ramp to -15 speed": {
+    "abs_mean_error": 0.000944285714286508,
+    "iq_rms": 0.015237780957194351,
+    "overshoot_pct": 4.020333333333331,
+    "ripple_pp": 2.4672,
+    "ripple_rms": 0.7006945739429279,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0015510148209741314,
+    "iq_rms": 0.0005658426358487387,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.458523,
+    "ripple_rms": 0.02186330671738346,
+    "settling_time": 0.0
+   }
+  },
+  "stepper_openloop/nema17/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0005720370570264767,
+    "iq_rms": 0.0043213979468365036,
+    "ripple_pp": 1.3090410000000001,
+    "ripple_rms": 0.035351069759623675,
+    "settling_time": 0.018000999999999934
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0014757464130796816,
+    "iq_rms": 0.07092798591864057,
+    "overshoot_pct": 17.869,
+    "ripple_pp": 1.388242,
+    "ripple_rms": 0.21600875824181356,
+    "settling_time": 0.0030009999999998094
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.001282891485809845,
+    "iq_rms": 0.07096172203088387,
+    "overshoot_pct": 9.036999999999995,
+    "ripple_pp": 1.2637599999999998,
+    "ripple_rms": 0.21531698966093607,
+    "settling_time": 0.005001000000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0026964532361397936,
+    "iq_rms": 0.0031540012513408375,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.975498,
+    "ripple_rms": 0.04053109697464125,
+    "settling_time": 0.0020009999999999195
+   }
+  },
+  "stepper_openloop/nema17/slow@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0004510132517838939,
+    "iq_rms": 0.0035909418635759307,
+    "ripple_pp": 1.2228050000000001,
+    "ripple_rms": 0.02952553909780708,
+    "settling_time": 0.019000999999999824
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0006444941569281326,
+    "iq_rms": 0.10651015365504489,
+    "overshoot_pct": 30.006,
+    "ripple_pp": 1.23379,
+    "ripple_rms": 0.3254813487152611,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0010455225375625155,
+    "iq_rms": 0.10653904455361835,
+    "overshoot_pct": 15.009499999999997,
+    "ripple_pp": 1.54176,
+    "ripple_rms": 0.32583378634280685,
+    "settling_time": 0.005001000000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.002491227006374878,
+    "iq_rms": 0.004044097493424492,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.899786,
+    "ripple_rms": 0.038212491826668256,
+    "settling_time": 0.0020009999999999195
+   }
+  },
+  "stepper_openloop/nema17/slow@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 2.527446153846155e-05,
+    "iq_rms": 0.002368648779619521,
+    "ripple_pp": 1.152065,
+    "ripple_rms": 0.02843601525579506,
+    "settling_time": 0.02500100000000005
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0013732505839172404,
+    "iq_rms": 0.08127493124289098,
+    "overshoot_pct": 33.996500000000005,
+    "ripple_pp": 1.7693920000000003,
+    "ripple_rms": 0.3431597464649559,
+    "settling_time": 0.0030009999999998094
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0008120908483635336,
+    "iq_rms": 0.08130694756338076,
+    "overshoot_pct": 16.947749999999996,
+    "ripple_pp": 1.3656399999999997,
+    "ripple_rms": 0.34200187762813933,
+    "settling_time": 0.006001000000000367
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0019345006292136202,
+    "iq_rms": 0.002501669174478039,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.682763,
+    "ripple_rms": 0.03004119182739319,
+    "settling_time": 0.0030009999999993653
+   }
+  },
+  "stepper_openloop/nema17/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0004498334693877551,
+    "iq_rms": 0.0020010174278130978,
+    "ripple_pp": 0.941176,
+    "ripple_rms": 0.023904141417697217,
+    "settling_time": 0.020001000000000158
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0010471548214880944,
+    "iq_rms": 0.07092709511634578,
+    "overshoot_pct": 17.909,
+    "ripple_pp": 1.396388,
+    "ripple_rms": 0.21670240629244442,
+    "settling_time": 0.003003000000000089
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0005857471609886922,
+    "iq_rms": 0.07096002296999883,
+    "overshoot_pct": 8.975999999999996,
+    "ripple_pp": 1.3654169999999999,
+    "ripple_rms": 0.21548791044953236,
+    "settling_time": 0.006001000000000367
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.002470098482267273,
+    "iq_rms": 0.002853528615266565,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.817014,
+    "ripple_rms": 0.03722171870727492,
+    "settling_time": 0.003002999999999645
+   }
+  },
+  "stepper_openloop/nema17_load/ol_step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0011766511168032788,
+    "iq_rms": 0.01915205959259524,
+    "ripple_pp": 1.761015,
+    "ripple_rms": 0.05851492403951908,
+    "settling_time": 0.02400100000000016
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0001407290095523095,
+    "iq_rms": 0.028030534052012723,
+    "overshoot_pct": 29.97500000000001,
+    "ripple_pp": 1.6427000000000005,
+    "ripple_rms": 0.19750796968047044,
+    "settling_time": 0.011000999999999816
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0009202000502512562,
+    "iq_rms": 0.012225504741251425,
+    "overshoot_pct": 29.070399999999996,
+    "ripple_pp": 1.3460830000000001,
+    "ripple_rms": 0.03299784031956002,
+    "settling_time": 0.010000999999999927
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0012231494483447847,
+    "iq_rms": 0.028840966802773028,
+    "overshoot_pct": 15.242000000000006,
+    "ripple_pp": 1.4099599999999999,
+    "ripple_rms": 0.19612286523839764,
+    "settling_time": 0.006001000000000367
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.0010478991946308725,
+    "iq_rms": 0.014799796867310002,
+    "overshoot_pct": 32.3566,
+    "ripple_pp": 1.6367440000000002,
+    "ripple_rms": 0.04702583670352833,
+    "settling_time": 0.010001000000000815
+   }
+  },
+  "stepper_openloop/nema17_load/ol_step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.00026705123456790126,
+    "iq_rms": 0.011988414755595582,
+    "ripple_pp": 1.338787,
+    "ripple_rms": 0.03832840489428668,
+    "settling_time": 0.028000000000000025
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.00013205128205129313,
+    "iq_rms": 0.04046787256111707,
+    "overshoot_pct": 34.5182,
+    "ripple_pp": 2.0458499999999997,
+    "ripple_rms": 0.29336229074985487,
+    "settling_time": 0.011000999999999816
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0009837751758793969,
+    "iq_rms": 0.012780945277529751,
+    "overshoot_pct": 31.0288,
+    "ripple_pp": 1.3868619999999998,
+    "ripple_rms": 0.0353193741034177,
+    "settling_time": 0.010000999999999927
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0010505516549654814,
+    "iq_rms": 0.0400148580336354,
+    "overshoot_pct": 16.634600000000006,
+    "ripple_pp": 1.46556,
+    "ripple_rms": 0.29002122765146343,
+    "settling_time": 0.006001000000000367
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 3.975208613728128e-05,
+    "iq_rms": 0.009779607244885462,
+    "overshoot_pct": 35.5958,
+    "ripple_pp": 1.4250479999999999,
+    "ripple_rms": 0.03351094928214514,
+    "settling_time": 0.014001000000000374
+   }
+  },
+  "stepper_openloop/nema17_load/ol_step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.002291789381443299,
+    "iq_rms": 0.017858952023945197,
+    "ripple_pp": 1.393429,
+    "ripple_rms": 0.0629063640730736,
+    "settling_time": 0.029999999999999805
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 1.6058615462277714e-05,
+    "iq_rms": 0.019144583438841293,
+    "overshoot_pct": 42.365399999999994,
+    "ripple_pp": 2.12902,
+    "ripple_rms": 0.1789734967834992,
+    "settling_time": 0.021001000000000047
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0014545644690488174,
+    "iq_rms": 0.013263277194195601,
+    "overshoot_pct": 36.5158,
+    "ripple_pp": 1.2726199999999999,
+    "ripple_rms": 0.03955035095212191,
+    "settling_time": 0.01300100000000004
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0001704078549851218,
+    "iq_rms": 0.02077698161265234,
+    "overshoot_pct": 31.191600000000008,
+    "ripple_pp": 2.1235,
+    "ripple_rms": 0.18168302474460088,
+    "settling_time": 0.014001000000000374
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.000863069608636977,
+    "iq_rms": 0.010783594375634692,
+    "overshoot_pct": 41.6526,
+    "ripple_pp": 1.225415,
+    "ripple_rms": 0.031150315429983942,
+    "settling_time": 0.018000999999999934
+   }
+  },
+  "stepper_openloop/nema17_load/ol_step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0018423588717948716,
+    "iq_rms": 0.0173038380458132,
+    "ripple_pp": 1.280779,
+    "ripple_rms": 0.05286489077080622,
+    "settling_time": 0.025002999999999886
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.000474934607646027,
+    "iq_rms": 0.027982774065423214,
+    "overshoot_pct": 30.035799999999995,
+    "ripple_pp": 1.4880000000000004,
+    "ripple_rms": 0.19703512903078685,
+    "settling_time": 0.01200100000000015
+   },
+   "p2 T0 speed": {
+    "abs_mean_error": 0.0010220975314228255,
+    "iq_rms": 0.0119836924135241,
+    "overshoot_pct": 29.4774,
+    "ripple_pp": 1.211994,
+    "ripple_rms": 0.03306707714230448,
+    "settling_time": 0.011002999999999652
+   },
+   "p3 T-5 speed": {
+    "abs_mean_error": 0.0010920822880082781,
+    "iq_rms": 0.028563700099385612,
+    "overshoot_pct": 15.921599999999996,
+    "ripple_pp": 1.4345499999999998,
+    "ripple_rms": 0.19622890509967542,
+    "settling_time": 0.0070030000000000925
+   },
+   "p4 T0 speed": {
+    "abs_mean_error": 0.00120339442578912,
+    "iq_rms": 0.014440280874986593,
+    "overshoot_pct": 32.411,
+    "ripple_pp": 1.43439,
+    "ripple_rms": 0.04552431332688332,
+    "settling_time": 0.01100300000000054
+   }
+  },
+  "stepper_openloop/nema17_load/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0011766511168032788,
+    "iq_rms": 0.01915205959259524,
+    "ripple_pp": 1.761015,
+    "ripple_rms": 0.05851492403951908,
+    "settling_time": 0.02400100000000016
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00047637061769623124,
+    "iq_rms": 0.13825039388397858,
+    "overshoot_pct": 32.2805,
+    "ripple_pp": 1.33173,
+    "ripple_rms": 0.41699177641493,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0002617963272122381,
+    "iq_rms": 0.13861172956669002,
+    "overshoot_pct": 16.764999999999997,
+    "ripple_pp": 1.51497,
+    "ripple_rms": 0.41728501095125164,
+    "settling_time": 0.005001000000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0001663770320855615,
+    "iq_rms": 0.01053721750075652,
+    "overshoot_pct": 11.382100000000001,
+    "ripple_pp": 0.777877,
+    "ripple_rms": 0.01687435877291747,
+    "settling_time": 0.004001000000000587
+   }
+  },
+  "stepper_openloop/nema17_load/slow@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.00026705123456790126,
+    "iq_rms": 0.011988414755595582,
+    "ripple_pp": 1.338787,
+    "ripple_rms": 0.03832840489428668,
+    "settling_time": 0.028000000000000025
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00047294056761271186,
+    "iq_rms": 0.20010523917262846,
+    "overshoot_pct": 44.30449999999999,
+    "ripple_pp": 1.8973069999999999,
+    "ripple_rms": 0.6082785323563373,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 3.7859766277570372e-06,
+    "iq_rms": 0.2002908597934061,
+    "overshoot_pct": 23.470000000000002,
+    "ripple_pp": 2.008468,
+    "ripple_rms": 0.6081532769879041,
+    "settling_time": 0.005001000000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 4.019258021390372e-05,
+    "iq_rms": 0.010184072457826323,
+    "overshoot_pct": 18.712799999999998,
+    "ripple_pp": 0.6424399999999999,
+    "ripple_rms": 0.01667863034048351,
+    "settling_time": 0.004001000000000587
+   }
+  },
+  "stepper_openloop/nema17_load/slow@motor_values": {
+   "_status": "fail",
+   "p0 start speed": {
+    "abs_mean_error": 0.002291789381443299,
+    "iq_rms": 0.017858952023945197,
+    "ripple_pp": 1.393429,
+    "ripple_rms": 0.0629063640730736,
+    "settling_time": 0.029999999999999805
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0006945007176391683,
+    "iq_rms": 0.010554563304369498,
+    "overshoot_pct": 55.730500000000006,
+    "ripple_pp": 1.404913,
+    "ripple_rms": 0.03572064765850678,
+    "settling_time": 0.009000999999999593
+   }
+  },
+  "stepper_openloop/nema17_load/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0018423588717948716,
+    "iq_rms": 0.0173038380458132,
+    "ripple_pp": 1.280779,
+    "ripple_rms": 0.05286489077080622,
+    "settling_time": 0.025002999999999886
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00016708514190333368,
+    "iq_rms": 0.1383670867544578,
+    "overshoot_pct": 31.830500000000008,
+    "ripple_pp": 1.6989200000000002,
+    "ripple_rms": 0.4176720766462222,
+    "settling_time": 0.005002999999999869
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.00013853707414845928,
+    "iq_rms": 0.13850936991590238,
+    "overshoot_pct": 17.393749999999997,
+    "ripple_pp": 1.4393999999999998,
+    "ripple_rms": 0.417594514833911,
+    "settling_time": 0.006001000000000367
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 4.996606688963208e-05,
+    "iq_rms": 0.009749863224547791,
+    "overshoot_pct": 12.318750000000001,
+    "ripple_pp": 0.64003,
+    "ripple_rms": 0.013690177405343739,
+    "settling_time": 0.005003000000000313
+   }
+  },
+  "stepper_openloop_position/nema17/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031243790009999998,
+    "ripple_pp": 0.0327693,
+    "ripple_rms": 0.001477487667435603,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0013978140600000022,
+    "mean": 0.12984597595,
+    "ripple_pp": 0.09920129999999999,
+    "ripple_rms": 0.007110012432137274,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0023848162500000047,
+    "mean": 0.0322307922,
+    "ripple_pp": 0.0990104,
+    "ripple_rms": 0.007155454777988549,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0007549721085000072,
+    "mean": -0.0670142356915,
+    "ripple_pp": 0.09923789999999999,
+    "ripple_rms": 0.0071105113581643705,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0026183917805000095,
+    "mean": 0.030367372527999998,
+    "ripple_pp": 0.0990106,
+    "ripple_rms": 0.00824916278051223,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17/small@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.03134318013,
+    "ripple_pp": 0.0329924,
+    "ripple_rms": 0.0014875044567247801,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.001812902430000013,
+    "mean": 0.1295302777,
+    "ripple_pp": 0.0987803,
+    "ripple_rms": 0.007085793884139074,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0026916240500000077,
+    "mean": 0.03222190175,
+    "ripple_pp": 0.0986984,
+    "ripple_rms": 0.007153978669341413,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0010794759780000107,
+    "mean": -0.066698622272,
+    "ripple_pp": 0.0989101,
+    "ripple_rms": 0.007087761319707279,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.002924819926666669,
+    "mean": 0.030376557801333335,
+    "ripple_pp": 0.0986988,
+    "ripple_rms": 0.00824751061912667,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.0313496894,
+    "ripple_pp": 0.0354246,
+    "ripple_rms": 0.0015918578626898947,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0018424149999999861,
+    "mean": 0.1295072744,
+    "ripple_pp": 0.09875370000000001,
+    "ripple_rms": 0.007129527729539641,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0027682654500000015,
+    "mean": 0.03227553985,
+    "ripple_pp": 0.0986332,
+    "ripple_rms": 0.0071946274108550595,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.001049465926500015,
+    "mean": -0.0666749942235,
+    "ripple_pp": 0.09894069999999999,
+    "ripple_rms": 0.007132029267352806,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.003003897937833344,
+    "mean": 0.030321107838666667,
+    "ripple_pp": 0.098633,
+    "ripple_rms": 0.008294308127158569,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031233994151999997,
+    "ripple_pp": 0.0326119,
+    "ripple_rms": 0.0015802930959338223,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0014256747520000196,
+    "mean": 0.12980831939999998,
+    "ripple_pp": 0.09920099999999998,
+    "ripple_rms": 0.007364590792979174,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.002460049600000014,
+    "mean": 0.032268369,
+    "ripple_pp": 0.0990104,
+    "ripple_rms": 0.007407514597143161,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0007550670450000019,
+    "mean": -0.066976563955,
+    "ripple_pp": 0.09923789999999999,
+    "ripple_rms": 0.0073652807130173935,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.002706166494333334,
+    "mean": 0.030317269550666666,
+    "ripple_pp": 0.0990106,
+    "ripple_rms": 0.008539262145275148,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17/step": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031243790009999998,
+    "ripple_pp": 0.0327693,
+    "ripple_rms": 0.001477487667435603,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.025688573663845915,
+    "mean": 6.288755216346154,
+    "ripple_pp": 0.46070999999999973,
+    "ripple_rms": 0.0852718085245043,
+    "settling_time": 1.1680010000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.029021250666832366,
+    "mean": 0.034576467012987014,
+    "ripple_pp": 0.1507824,
+    "ripple_rms": 0.017267665377810305,
+    "settling_time": 1.2300009999999997
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003552560278825556,
+    "mean": -3.1034709727081875,
+    "ripple_pp": 0.3048099999999998,
+    "ripple_rms": 0.03610007255466417,
+    "settling_time": 0.5710009999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009414141579117352,
+    "mean": 0.028714885712694874,
+    "ripple_pp": 0.14998329999999999,
+    "ripple_rms": 0.01590848784123214,
+    "settling_time": 0.6020009999999996
+   }
+  },
+  "stepper_openloop_position/nema17/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.03134318013,
+    "ripple_pp": 0.0329924,
+    "ripple_rms": 0.0014875044567247801,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.025781617629999865,
+    "mean": 6.2887615625,
+    "ripple_pp": 0.46067000000000036,
+    "ripple_rms": 0.08528736928090044,
+    "settling_time": 1.1680010000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.029006462954544787,
+    "mean": 0.03456802545454545,
+    "ripple_pp": 0.15100940000000002,
+    "ripple_rms": 0.017279170450601396,
+    "settling_time": 1.2300009999999997
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003551869576945421,
+    "mean": -3.1034801049685092,
+    "ripple_pp": 0.30474999999999985,
+    "ripple_rms": 0.03610983053630368,
+    "settling_time": 0.5710009999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009396494835499425,
+    "mean": 0.02872340019599109,
+    "ripple_pp": 0.15010030000000002,
+    "ripple_rms": 0.015918232345087564,
+    "settling_time": 0.6020009999999996
+   }
+  },
+  "stepper_openloop_position/nema17/step@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.0313496894,
+    "ripple_pp": 0.0354246,
+    "ripple_rms": 0.0015918578626898947,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02588548266922963,
+    "mean": 6.28866420673077,
+    "ripple_pp": 0.4623900000000001,
+    "ripple_rms": 0.08540307936483169,
+    "settling_time": 1.1680010000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.028976203672351097,
+    "mean": 0.03444041040312094,
+    "ripple_pp": 0.1470242,
+    "ripple_rms": 0.01651772383705809,
+    "settling_time": 1.231001
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0035380909974396246,
+    "mean": -3.1036214985994395,
+    "ripple_pp": 0.30061000000000027,
+    "ripple_rms": 0.035319052035548394,
+    "settling_time": 0.5720010000000002
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009152740720515862,
+    "mean": 0.028825760680044596,
+    "ripple_pp": 0.1461311,
+    "ripple_rms": 0.01521005725478527,
+    "settling_time": 0.6030010000000008
+   }
+  },
+  "stepper_openloop_position/nema17/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031233994151999997,
+    "ripple_pp": 0.0326119,
+    "ripple_rms": 0.0015802930959338223,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02618294847892333,
+    "mean": 6.288251045673077,
+    "ripple_pp": 0.4653999999999998,
+    "ripple_rms": 0.08647496312983081,
+    "settling_time": 1.1680010000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.029514008813269044,
+    "mean": 0.0345650544863459,
+    "ripple_pp": 0.1503594,
+    "ripple_rms": 0.017212526295171195,
+    "settling_time": 1.2310030000000003
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.0035103516761187947,
+    "mean": -3.1035245938375353,
+    "ripple_pp": 0.30342,
+    "ripple_rms": 0.035875787222981514,
+    "settling_time": 0.5720010000000002
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009316886863691032,
+    "mean": 0.02875851929877369,
+    "ripple_pp": 0.1484933,
+    "ripple_rms": 0.01570092161965612,
+    "settling_time": 0.6030029999999993
+   }
+  },
+  "stepper_openloop_position/nema17_load/small": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031116211301,
+    "ripple_pp": 0.041709,
+    "ripple_rms": 0.002123027412293635,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0014186204009999925,
+    "mean": 0.12969759090000002,
+    "ripple_pp": 0.1028365,
+    "ripple_rms": 0.007274604020766162,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0026782376499999844,
+    "mean": 0.03237582855,
+    "ripple_pp": 0.10195180000000001,
+    "ripple_rms": 0.007304515727799475,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0007575735340000084,
+    "mean": -0.066866597916,
+    "ripple_pp": 0.1029108,
+    "ripple_rms": 0.0072757789643354605,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0029118802506666736,
+    "mean": 0.030221521833333338,
+    "ripple_pp": 0.1019533,
+    "ripple_rms": 0.008421489356154497,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17_load/small@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031087071222999998,
+    "ripple_pp": 0.0415882,
+    "ripple_rms": 0.002124364502763985,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0016004484730000323,
+    "mean": 0.12948662274999997,
+    "ripple_pp": 0.10293749999999999,
+    "ripple_rms": 0.007261643730044006,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0027900656500000343,
+    "mean": 0.032276688399999996,
+    "ripple_pp": 0.1019252,
+    "ripple_rms": 0.00730830524029651,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0010676659799500055,
+    "mean": -0.06665564562005,
+    "ripple_pp": 0.1028978,
+    "ripple_rms": 0.007261132861617585,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.003024150459950012,
+    "mean": 0.030320203919999997,
+    "ripple_pp": 0.1019265,
+    "ripple_rms": 0.008425807283458915,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17_load/small@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031092699984899996,
+    "ripple_pp": 0.0438846,
+    "ripple_rms": 0.002363834893507889,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0013545803848999949,
+    "mean": 0.1297381196,
+    "ripple_pp": 0.1031964,
+    "ripple_rms": 0.007427889235376081,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0024546643499999965,
+    "mean": 0.03219278395,
+    "ripple_pp": 0.1027758,
+    "ripple_rms": 0.0074578747597407,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0008921830450000084,
+    "mean": -0.066915033005,
+    "ripple_pp": 0.1030442,
+    "ripple_rms": 0.007427419527753641,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.002685277348333334,
+    "mean": 0.03039968964666667,
+    "ripple_pp": 0.102786,
+    "ripple_rms": 0.008598410376064439,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17_load/small@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.0311059598327,
+    "ripple_pp": 0.0416007,
+    "ripple_rms": 0.0021945759072294476,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T0.1 angle": {
+    "delta_error": -0.0014460067327000115,
+    "mean": 0.1296599531,
+    "ripple_pp": 0.1027208,
+    "ripple_rms": 0.007523467612420512,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.0027536535000000084,
+    "mean": 0.0324136066,
+    "ripple_pp": 0.10191060000000002,
+    "ripple_rms": 0.007550161061906987,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 T-0.1 angle": {
+    "delta_error": 0.0007577754449999974,
+    "mean": -0.06682861795500002,
+    "ripple_pp": 0.1027929,
+    "ripple_rms": 0.007524987940036527,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.0030001312043333173,
+    "mean": 0.03017125084066667,
+    "ripple_pp": 0.10191170000000001,
+    "ripple_rms": 0.00870417960878548,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
+  "stepper_openloop_position/nema17_load/step": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031116211301,
+    "ripple_pp": 0.041709,
+    "ripple_rms": 0.002123027412293635,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02619252582681053,
+    "mean": 6.288123685474189,
+    "ripple_pp": 0.46816000000000013,
+    "ripple_rms": 0.08672124944963111,
+    "settling_time": 1.167001
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.02970882972061606,
+    "mean": 0.034632515194805195,
+    "ripple_pp": 0.1529583,
+    "ripple_rms": 0.0173531282399813,
+    "settling_time": 1.2300009999999997
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003574069829687776,
+    "mean": -3.103393414975507,
+    "ripple_pp": 0.30728,
+    "ripple_rms": 0.03619596789763783,
+    "settling_time": 0.5710009999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009547853020038577,
+    "mean": 0.028658732004454346,
+    "ripple_pp": 0.1522909,
+    "ripple_rms": 0.015988973274732227,
+    "settling_time": 0.6020009999999996
+   }
+  },
+  "stepper_openloop_position/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031087071222999998,
+    "ripple_pp": 0.0415882,
+    "ripple_rms": 0.002124364502763985,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02618950819779009,
+    "mean": 6.28809756302521,
+    "ripple_pp": 0.4682599999999999,
+    "ripple_rms": 0.08671355206141641,
+    "settling_time": 1.167001
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.029769599572192718,
+    "mean": 0.034667162597402594,
+    "ripple_pp": 0.1530502,
+    "ripple_rms": 0.01734675339607269,
+    "settling_time": 1.2300009999999997
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003567819907845493,
+    "mean": -3.103365017494752,
+    "ripple_pp": 0.30738999999999983,
+    "ripple_rms": 0.03619130933809543,
+    "settling_time": 0.5710009999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009612515445114322,
+    "mean": 0.028622467060133633,
+    "ripple_pp": 0.1523812,
+    "ripple_rms": 0.01598299800788195,
+    "settling_time": 0.6020009999999996
+   }
+  },
+  "stepper_openloop_position/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.031092699984899996,
+    "ripple_pp": 0.0438846,
+    "ripple_rms": 0.002363834893507889,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.025863156715669078,
+    "mean": 6.288429543269231,
+    "ripple_pp": 0.4663699999999995,
+    "ripple_rms": 0.0855942203172298,
+    "settling_time": 1.1680010000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.02958821426323599,
+    "mean": 0.03481775753246753,
+    "ripple_pp": 0.1561844,
+    "ripple_rms": 0.017460848594741757,
+    "settling_time": 1.2300009999999997
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003585188583697274,
+    "mean": -3.103197053883835,
+    "ripple_pp": 0.3104199999999997,
+    "ripple_rms": 0.036303202800685774,
+    "settling_time": 0.5710009999999999
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009929740223069139,
+    "mean": 0.028473205893095765,
+    "ripple_pp": 0.15544950000000002,
+    "ripple_rms": 0.016088139168535038,
+    "settling_time": 0.6020009999999996
+   }
+  },
+  "stepper_openloop_position/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start angle": {
+    "mean": 0.0311059598327,
+    "ripple_pp": 0.0416007,
+    "ripple_rms": 0.0021945759072294476,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p1 T6.2832 angle": {
+    "delta_error": -0.02614943339039133,
+    "mean": 6.288156526442308,
+    "ripple_pp": 0.4675799999999999,
+    "ripple_rms": 0.08662597883827469,
+    "settling_time": 1.1680010000000003
+   },
+   "p2 T0 angle": {
+    "delta_error": 0.02966122557329598,
+    "mean": 0.034617752015604686,
+    "ripple_pp": 0.15259599999999998,
+    "ripple_rms": 0.017299496627797808,
+    "settling_time": 1.2310030000000003
+   },
+   "p3 T-3.1416 angle": {
+    "delta_error": 0.003525875435375525,
+    "mean": -3.1034563725490196,
+    "ripple_pp": 0.3060299999999998,
+    "ripple_rms": 0.03597498367319959,
+    "settling_time": 0.5720010000000002
+   },
+   "p4 T0 angle": {
+    "delta_error": -0.009440287450980467,
+    "mean": 0.02870334,
+    "ripple_pp": 0.1509657,
+    "ripple_rms": 0.015784467586373037,
+    "settling_time": 0.6030029999999993
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/ramp_10": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 6.500000000020378e-05
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0027210380952382707,
+    "iq_rms": 0.003851796196669284,
+    "overshoot_pct": 3.0189999999999984,
+    "ripple_pp": 0.9163599999999992,
+    "ripple_rms": 0.08380827992717026,
+    "settling_time": 6.500000000042583e-05
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0003919619047625389,
+    "iq_rms": 0.0037118143202612094,
+    "overshoot_pct": 0.6210000000000004,
+    "ripple_pp": 0.7028400000000001,
+    "ripple_rms": 0.07969019868130092,
+    "settling_time": 6.49999999993156e-05
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 4.576939799999999e-05,
+    "iq_rms": 0.012711501402241216,
+    "overshoot_pct": 1.06536,
+    "ripple_pp": 0.327844,
+    "ripple_rms": 0.0117376234121434,
+    "settling_time": 6.49999999993156e-05
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/ramp_10@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00011499999999919908
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.002804552380952785,
+    "iq_rms": 0.005063838914468632,
+    "overshoot_pct": 3.1129999999999924,
+    "ripple_pp": 0.94374,
+    "ripple_rms": 0.11752984900720663,
+    "settling_time": 0.00011499999999942112
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.00032436190476126114,
+    "iq_rms": 0.004867317556640791,
+    "overshoot_pct": 0.9140000000000015,
+    "ripple_pp": 0.7784300000000002,
+    "ripple_rms": 0.11476971335771419,
+    "settling_time": 0.00011499999999919908
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0006200403719333333,
+    "iq_rms": 0.013730438350168114,
+    "overshoot_pct": 1.95104,
+    "ripple_pp": 0.252006,
+    "ripple_rms": 0.012405927779404032,
+    "settling_time": 0.00011499999999919908
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/ramp_10@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005950000000005673
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0032612666666658185,
+    "iq_rms": 0.0029587836368667516,
+    "overshoot_pct": 2.9490000000000016,
+    "ripple_pp": 0.8657800000000009,
+    "ripple_rms": 0.08390121524640824,
+    "settling_time": 0.0005950000000007893
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0007227238095239841,
+    "iq_rms": 0.0026622553179724445,
+    "overshoot_pct": 0.7735000000000003,
+    "ripple_pp": 0.7142,
+    "ripple_rms": 0.07942191949815454,
+    "settling_time": 0.0005949999999996791
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 9.67022146666667e-05,
+    "iq_rms": 0.010473094901019015,
+    "overshoot_pct": 0.84368,
+    "ripple_pp": 0.254626,
+    "ripple_rms": 0.010585466940758263,
+    "settling_time": 0.0005949999999996791
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/ramp_10@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 6.500000000020378e-05
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0006808476190460766,
+    "iq_rms": 0.004140724199630531,
+    "overshoot_pct": 3.122000000000007,
+    "ripple_pp": 0.8704900000000002,
+    "ripple_rms": 0.08674499477996858,
+    "settling_time": 6.500000000042583e-05
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0035894095238084844,
+    "iq_rms": 0.003857662311122849,
+    "overshoot_pct": 0.605500000000001,
+    "ripple_pp": 0.6842400000000008,
+    "ripple_rms": 0.08152913242127396,
+    "settling_time": 6.49999999993156e-05
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00032089768733333337,
+    "iq_rms": 0.012617379023816546,
+    "overshoot_pct": 1.1307,
+    "ripple_pp": 0.372652,
+    "ripple_rms": 0.014863824333550097,
+    "settling_time": 6.49999999993156e-05
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 6.500000000020378e-05
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00013415358931556653,
+    "iq_rms": 0.06158818623246235,
+    "overshoot_pct": 48.75149999999999,
+    "ripple_pp": 1.8764399999999999,
+    "ripple_rms": 0.5268878592161322,
+    "settling_time": 0.005065000000000097
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0015077120908482122,
+    "iq_rms": 0.06120767012183256,
+    "overshoot_pct": 24.346749999999993,
+    "ripple_pp": 1.67762,
+    "ripple_rms": 0.527385422663937,
+    "settling_time": 0.006065000000000431
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0012028849258564817,
+    "iq_rms": 0.01782930396074849,
+    "overshoot_pct": 29.15695,
+    "ripple_pp": 1.28508,
+    "ripple_rms": 0.03685157919414649,
+    "settling_time": 0.005064999999999209
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/slow@detent_x1p5": {
+   "_status": "fail",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00011499999999919908
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0018044546220735785,
+    "iq_rms": 0.013494970448483407,
+    "overshoot_pct": 40.87555,
+    "ripple_pp": 1.6631559999999999,
+    "ripple_rms": 0.04733584771934686,
+    "settling_time": 0.0051149999999990925
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/slow@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005950000000005673
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00032928475486881936,
+    "iq_rms": 0.03657978184243442,
+    "overshoot_pct": 65.894,
+    "ripple_pp": 1.63841,
+    "ripple_rms": 0.4724021328642721,
+    "settling_time": 0.02259500000000081
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.00023131587781133334,
+    "iq_rms": 0.03602572617369602,
+    "overshoot_pct": 34.686249999999994,
+    "ripple_pp": 1.8456700000000001,
+    "ripple_rms": 0.47140765167957155,
+    "settling_time": 0.021594999999999587
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.002496132702341137,
+    "iq_rms": 0.015725876852326962,
+    "overshoot_pct": 42.607549999999996,
+    "ripple_pp": 1.782576,
+    "ripple_rms": 0.05905438557109523,
+    "settling_time": 0.0055949999999995725
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 6.500000000020378e-05
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 4.662992651982556e-05,
+    "iq_rms": 0.058974916712700734,
+    "overshoot_pct": 51.99499999999999,
+    "ripple_pp": 1.88041,
+    "ripple_rms": 0.5220422737366853,
+    "settling_time": 0.006065000000000431
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.000353260650788334,
+    "iq_rms": 0.05792481787733024,
+    "overshoot_pct": 28.383000000000003,
+    "ripple_pp": 1.6770499999999997,
+    "ripple_rms": 0.5216003328998973,
+    "settling_time": 0.01906500000000033
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.002265556579651941,
+    "iq_rms": 0.013407565392977749,
+    "overshoot_pct": 36.72655,
+    "ripple_pp": 1.062143,
+    "ripple_rms": 0.04190439225833584,
+    "settling_time": 0.006065000000000431
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 6.500000000020378e-05
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.006358511066397732,
+    "iq_rms": 0.01134120798633585,
+    "overshoot_pct": 25.823999999999998,
+    "ripple_pp": 1.2810199999999998,
+    "ripple_rms": 0.17082879986282115,
+    "settling_time": 0.01206499999999977
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.01171426329113956,
+    "iq_rms": 0.004117286921913961,
+    "overshoot_pct": 13.985999999999995,
+    "ripple_pp": 1.5513100000000009,
+    "ripple_rms": 0.11507977874765471,
+    "settling_time": 0.02506500000000056
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.007459534674308833,
+    "iq_rms": 0.02968071352577735,
+    "overshoot_pct": 30.731600000000004,
+    "ripple_pp": 0.9130975,
+    "ripple_rms": 0.046012908311764245,
+    "settling_time": 0.017064999999999664
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00011499999999919908
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0065229527162973255,
+    "iq_rms": 0.016738926715009532,
+    "overshoot_pct": 28.355599999999992,
+    "ripple_pp": 1.4432400000000003,
+    "ripple_rms": 0.24960450947203747,
+    "settling_time": 0.012114999999999654
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.011716369620252465,
+    "iq_rms": 0.005181778627804532,
+    "overshoot_pct": 13.924666666666663,
+    "ripple_pp": 1.5735099999999989,
+    "ripple_rms": 0.14028817255643972,
+    "settling_time": 0.025115000000000443
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0024425981394878707,
+    "iq_rms": 0.018970262571947172,
+    "overshoot_pct": 32.4971,
+    "ripple_pp": 1.344268,
+    "ripple_rms": 0.045983073921208005,
+    "settling_time": 0.0161150000000001
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0005950000000005673
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.007689757820383392,
+    "iq_rms": 0.0072198257566030615,
+    "overshoot_pct": 29.799600000000005,
+    "ripple_pp": 1.4445300000000003,
+    "ripple_rms": 0.16804290635137512,
+    "settling_time": 0.01859500000000036
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.010520876209882957,
+    "iq_rms": 0.003810709445691221,
+    "overshoot_pct": 14.848,
+    "ripple_pp": 1.597949999999999,
+    "ripple_rms": 0.11454182624926147,
+    "settling_time": 0.0375949999999996
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0065253201749152535,
+    "iq_rms": 0.011634948171292092,
+    "overshoot_pct": 37.7706,
+    "ripple_pp": 1.0473424,
+    "ripple_rms": 0.0658871374153108,
+    "settling_time": 0.025595000000000923
+   }
+  },
+  "stepper_velocity_encoder/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 6.500000000020378e-05
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.005514826371413761,
+    "iq_rms": 0.011276860125266186,
+    "overshoot_pct": 26.610600000000005,
+    "ripple_pp": 1.24993,
+    "ripple_rms": 0.17076530859467293,
+    "settling_time": 0.013065000000000104
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.01835335178661346,
+    "iq_rms": 0.0053478372389924094,
+    "overshoot_pct": 12.794666666666668,
+    "ripple_pp": 1.4304499999999987,
+    "ripple_rms": 0.13576935479777044,
+    "settling_time": 0.013065000000000104
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008888235996356277,
+    "iq_rms": 0.021401331992601594,
+    "overshoot_pct": 21.1295,
+    "ripple_pp": 0.9747965999999999,
+    "ripple_rms": 0.0626639311893701,
+    "settling_time": 0.018065000000000886
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/ramp_10": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092221552492098e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0021308190476183597,
+    "iq_rms": 0.0037208607977189663,
+    "overshoot_pct": 1.1330000000000062,
+    "ripple_pp": 0.6381399999999999,
+    "ripple_rms": 0.07843553055487289,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0014553714285714392,
+    "iq_rms": 0.003680221332302078,
+    "overshoot_pct": 0.6299999999999972,
+    "ripple_pp": 0.6538799999999991,
+    "ripple_rms": 0.07818377499995117,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00042243589133333334,
+    "iq_rms": 0.0019186962198490364,
+    "overshoot_pct": 0.0028816300000000005,
+    "ripple_pp": 0.429917163,
+    "ripple_rms": 0.01227619062859715,
+    "settling_time": 0.0009860000000001534
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/ramp_10@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092321960527769e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.002176828571428757,
+    "iq_rms": 0.005042743871596543,
+    "overshoot_pct": 1.651000000000007,
+    "ripple_pp": 0.7088100000000015,
+    "ripple_rms": 0.11378114686302757,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0014595333333318194,
+    "iq_rms": 0.004882388114639384,
+    "overshoot_pct": 0.8800000000000008,
+    "ripple_pp": 0.7599400000000003,
+    "ripple_rms": 0.11363394370928556,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00011052777036048063,
+    "iq_rms": 0.0060836285614922075,
+    "overshoot_pct": 2.61804,
+    "ripple_pp": 1.140576,
+    "ripple_rms": 0.02783117527612522,
+    "settling_time": 0.002985999999999045
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/ramp_10@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.6203400609331587e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0025725904761912943,
+    "iq_rms": 0.0026999346578788566,
+    "overshoot_pct": 1.3320000000000043,
+    "ripple_pp": 0.6503200000000007,
+    "ripple_rms": 0.0788580590220049,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0019337904761904667,
+    "iq_rms": 0.002690631483641154,
+    "overshoot_pct": 0.7610000000000028,
+    "ripple_pp": 0.695920000000001,
+    "ripple_rms": 0.079137536508789,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00023099590361445784,
+    "iq_rms": 0.004395887403177691,
+    "overshoot_pct": 2.05211,
+    "ripple_pp": 1.063864,
+    "ripple_rms": 0.02818269801337874,
+    "settling_time": 0.006986000000000381
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/ramp_10@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6184779709760565e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0037301999999996838,
+    "iq_rms": 0.004013719863452736,
+    "overshoot_pct": 1.1899999999999977,
+    "ripple_pp": 0.6843500000000002,
+    "ripple_rms": 0.08117208964415105,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.003044895238096146,
+    "iq_rms": 0.003869690612537717,
+    "overshoot_pct": 0.5954999999999977,
+    "ripple_pp": 0.6523699999999995,
+    "ripple_rms": 0.07969438384728592,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00016812400000000002,
+    "iq_rms": 0.0015798624852518721,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0940387,
+    "ripple_rms": 0.0036356241920488244,
+    "settling_time": 0.0009860000000001534
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092221552492098e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0002461348464621871,
+    "iq_rms": 0.061859218546516416,
+    "overshoot_pct": 48.07300000000001,
+    "ripple_pp": 1.9003500000000002,
+    "ripple_rms": 0.5271877395745189,
+    "settling_time": 0.004985999999999713
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0016211385642739273,
+    "iq_rms": 0.061463844869664726,
+    "overshoot_pct": 23.305750000000003,
+    "ripple_pp": 1.72666,
+    "ripple_rms": 0.5275688782574102,
+    "settling_time": 0.005986000000000047
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0015225037433155082,
+    "iq_rms": 0.008022514529660348,
+    "overshoot_pct": 29.561300000000003,
+    "ripple_pp": 1.357157,
+    "ripple_rms": 0.03730332753741946,
+    "settling_time": 0.004986000000000601
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/slow@detent_x1p5": {
+   "_status": "fail",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092321960527769e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0025416593311036787,
+    "iq_rms": 0.007668809492511241,
+    "overshoot_pct": 40.207300000000004,
+    "ripple_pp": 1.078444,
+    "ripple_rms": 0.04200012244868587,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/slow@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.6203400609331587e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0007053272910373387,
+    "iq_rms": 0.036797240981248425,
+    "overshoot_pct": 65.39649999999999,
+    "ripple_pp": 1.84874,
+    "ripple_rms": 0.4731662592436813,
+    "settling_time": 0.02198600000000006
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.00025069150721712674,
+    "iq_rms": 0.036196129492344735,
+    "overshoot_pct": 33.6345,
+    "ripple_pp": 1.7445699999999997,
+    "ripple_rms": 0.47173183834079846,
+    "settling_time": 0.02198600000000006
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0031991267558528426,
+    "iq_rms": 0.007197496776906255,
+    "overshoot_pct": 40.403549999999996,
+    "ripple_pp": 1.557966,
+    "ripple_rms": 0.05298480885741064,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6184779709760565e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0005399599332220895,
+    "iq_rms": 0.059287209555309896,
+    "overshoot_pct": 50.693999999999996,
+    "ripple_pp": 1.88052,
+    "ripple_rms": 0.5224986750360449,
+    "settling_time": 0.005986000000000047
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0021409943238732687,
+    "iq_rms": 0.058971365061842806,
+    "overshoot_pct": 26.173999999999996,
+    "ripple_pp": 2.126522,
+    "ripple_rms": 0.5230988714771955,
+    "settling_time": 0.005986000000000047
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0022355289438502676,
+    "iq_rms": 0.008228452041170582,
+    "overshoot_pct": 36.080600000000004,
+    "ripple_pp": 1.473309,
+    "ripple_rms": 0.04421855181691713,
+    "settling_time": 0.004986000000000601
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092221552492098e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0046720060331821855,
+    "iq_rms": 0.011464664254700808,
+    "overshoot_pct": 25.450199999999988,
+    "ripple_pp": 1.27243,
+    "ripple_rms": 0.17055287811211442,
+    "settling_time": 0.011986000000000274
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.00793255060728626,
+    "iq_rms": 0.0041507441803467675,
+    "overshoot_pct": 14.069999999999999,
+    "ripple_pp": 1.5786300000000004,
+    "ripple_rms": 0.11490047215168718,
+    "settling_time": 0.024986000000000175
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008622039012863519,
+    "iq_rms": 0.009631721746602524,
+    "overshoot_pct": 28.7148,
+    "ripple_pp": 0.93497,
+    "ripple_rms": 0.05862417594145634,
+    "settling_time": 0.01698599999999928
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092321960527769e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.005040568124686118,
+    "iq_rms": 0.016919067336377606,
+    "overshoot_pct": 28.2306,
+    "ripple_pp": 1.4528699999999999,
+    "ripple_rms": 0.24971870960568457,
+    "settling_time": 0.011986000000000274
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.007772469635627388,
+    "iq_rms": 0.005217831464082416,
+    "overshoot_pct": 14.154666666666671,
+    "ripple_pp": 1.6281100000000013,
+    "ripple_rms": 0.13987947785458935,
+    "settling_time": 0.024986000000000175
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.010840241723905724,
+    "iq_rms": 0.02605676465626023,
+    "overshoot_pct": 29.608099999999997,
+    "ripple_pp": 0.986916,
+    "ripple_rms": 0.07512847424943919,
+    "settling_time": 0.015985999999999834
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.6203400609331587e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.006176959152798922,
+    "iq_rms": 0.007279195569157379,
+    "overshoot_pct": 28.78119999999999,
+    "ripple_pp": 1.4990699999999997,
+    "ripple_rms": 0.16884006771212406,
+    "settling_time": 0.0179860000000005
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.00632644093686352,
+    "iq_rms": 0.003990616752953173,
+    "overshoot_pct": 15.553999999999998,
+    "ripple_pp": 1.683349999999999,
+    "ripple_rms": 0.11475893794338266,
+    "settling_time": 0.03698600000000063
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.00721399024390244,
+    "iq_rms": 0.002055184261436803,
+    "overshoot_pct": 37.038399999999996,
+    "ripple_pp": 0.941492,
+    "ripple_rms": 0.06301733525260919,
+    "settling_time": 0.024986000000000175
+   }
+  },
+  "stepper_velocity_magnetic/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6184779709760565e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.004925100603621502,
+    "iq_rms": 0.011366288335102918,
+    "overshoot_pct": 25.717000000000002,
+    "ripple_pp": 1.2410300000000003,
+    "ripple_rms": 0.1705206049738973,
+    "settling_time": 0.01298599999999972
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.017192399396376956,
+    "iq_rms": 0.0051805104997404,
+    "overshoot_pct": 13.470666666666666,
+    "ripple_pp": 1.59863,
+    "ripple_rms": 0.14841232946812868,
+    "settling_time": 0.01298599999999972
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008966751282051282,
+    "iq_rms": 0.004637677711997852,
+    "overshoot_pct": 16.6429,
+    "ripple_pp": 0.948863,
+    "ripple_rms": 0.08314429143696425,
+    "settling_time": 0.018985999999999947
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/ramp_10": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092221552492098e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0021308190476183597,
+    "iq_rms": 0.0037208607977189663,
+    "overshoot_pct": 1.1330000000000062,
+    "ripple_pp": 0.6381399999999999,
+    "ripple_rms": 0.07843553055487289,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0014553714285714392,
+    "iq_rms": 0.003680221332302078,
+    "overshoot_pct": 0.6299999999999972,
+    "ripple_pp": 0.6538799999999991,
+    "ripple_rms": 0.07818377499995117,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00042243589133333334,
+    "iq_rms": 0.0019186962198490364,
+    "overshoot_pct": 0.0028816300000000005,
+    "ripple_pp": 0.429917163,
+    "ripple_rms": 0.01227619062859715,
+    "settling_time": 0.0009860000000001534
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/ramp_10@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092321960527769e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.002176828571428757,
+    "iq_rms": 0.005042743871596543,
+    "overshoot_pct": 1.651000000000007,
+    "ripple_pp": 0.7088100000000015,
+    "ripple_rms": 0.11378114686302757,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0014595333333318194,
+    "iq_rms": 0.004882388114639384,
+    "overshoot_pct": 0.8800000000000008,
+    "ripple_pp": 0.7599400000000003,
+    "ripple_rms": 0.11363394370928556,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00011052777036048063,
+    "iq_rms": 0.0060836285614922075,
+    "overshoot_pct": 2.61804,
+    "ripple_pp": 1.140576,
+    "ripple_rms": 0.02783117527612522,
+    "settling_time": 0.002985999999999045
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/ramp_10@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.6203400609331587e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0025725904761912943,
+    "iq_rms": 0.0026999346578788566,
+    "overshoot_pct": 1.3320000000000043,
+    "ripple_pp": 0.6503200000000007,
+    "ripple_rms": 0.0788580590220049,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.0019337904761904667,
+    "iq_rms": 0.002690631483641154,
+    "overshoot_pct": 0.7610000000000028,
+    "ripple_pp": 0.695920000000001,
+    "ripple_rms": 0.079137536508789,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00023099590361445784,
+    "iq_rms": 0.004395887403177691,
+    "overshoot_pct": 2.05211,
+    "ripple_pp": 1.063864,
+    "ripple_rms": 0.02818269801337874,
+    "settling_time": 0.006986000000000381
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/ramp_10@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6184779709760565e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 ramp to 10 speed": {
+    "abs_mean_error": 0.0037301999999996838,
+    "iq_rms": 0.004013719863452736,
+    "overshoot_pct": 1.1899999999999977,
+    "ripple_pp": 0.6843500000000002,
+    "ripple_rms": 0.08117208964415105,
+    "settling_time": 0.0009860000000003755
+   },
+   "p2 ramp to -10 speed": {
+    "abs_mean_error": 0.003044895238096146,
+    "iq_rms": 0.003869690612537717,
+    "overshoot_pct": 0.5954999999999977,
+    "ripple_pp": 0.6523699999999995,
+    "ripple_rms": 0.07969438384728592,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00016812400000000002,
+    "iq_rms": 0.0015798624852518721,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0940387,
+    "ripple_rms": 0.0036356241920488244,
+    "settling_time": 0.0009860000000001534
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092221552492098e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0002461348464621871,
+    "iq_rms": 0.061859218546516416,
+    "overshoot_pct": 48.07300000000001,
+    "ripple_pp": 1.9003500000000002,
+    "ripple_rms": 0.5271877395745189,
+    "settling_time": 0.004985999999999713
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0016211385642739273,
+    "iq_rms": 0.061463844869664726,
+    "overshoot_pct": 23.305750000000003,
+    "ripple_pp": 1.72666,
+    "ripple_rms": 0.5275688782574102,
+    "settling_time": 0.005986000000000047
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0015225037433155082,
+    "iq_rms": 0.008022514529660348,
+    "overshoot_pct": 29.561300000000003,
+    "ripple_pp": 1.357157,
+    "ripple_rms": 0.03730332753741946,
+    "settling_time": 0.004986000000000601
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/slow@detent_x1p5": {
+   "_status": "fail",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092321960527769e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0025416593311036787,
+    "iq_rms": 0.007668809492511241,
+    "overshoot_pct": 40.207300000000004,
+    "ripple_pp": 1.078444,
+    "ripple_rms": 0.04200012244868587,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/slow@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.6203400609331587e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0007053272910373387,
+    "iq_rms": 0.036797240981248425,
+    "overshoot_pct": 65.39649999999999,
+    "ripple_pp": 1.84874,
+    "ripple_rms": 0.4731662592436813,
+    "settling_time": 0.02198600000000006
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.00025069150721712674,
+    "iq_rms": 0.036196129492344735,
+    "overshoot_pct": 33.6345,
+    "ripple_pp": 1.7445699999999997,
+    "ripple_rms": 0.47173183834079846,
+    "settling_time": 0.02198600000000006
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0031991267558528426,
+    "iq_rms": 0.007197496776906255,
+    "overshoot_pct": 40.403549999999996,
+    "ripple_pp": 1.557966,
+    "ripple_rms": 0.05298480885741064,
+    "settling_time": 0.005986000000000047
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/slow@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6184779709760565e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0005399599332220895,
+    "iq_rms": 0.059287209555309896,
+    "overshoot_pct": 50.693999999999996,
+    "ripple_pp": 1.88052,
+    "ripple_rms": 0.5224986750360449,
+    "settling_time": 0.005986000000000047
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0021409943238732687,
+    "iq_rms": 0.058971365061842806,
+    "overshoot_pct": 26.173999999999996,
+    "ripple_pp": 2.126522,
+    "ripple_rms": 0.5230988714771955,
+    "settling_time": 0.005986000000000047
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0022355289438502676,
+    "iq_rms": 0.008228452041170582,
+    "overshoot_pct": 36.080600000000004,
+    "ripple_pp": 1.473309,
+    "ripple_rms": 0.04421855181691713,
+    "settling_time": 0.004986000000000601
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092221552492098e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0046720060331821855,
+    "iq_rms": 0.011464664254700808,
+    "overshoot_pct": 25.450199999999988,
+    "ripple_pp": 1.27243,
+    "ripple_rms": 0.17055287811211442,
+    "settling_time": 0.011986000000000274
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.00793255060728626,
+    "iq_rms": 0.0041507441803467675,
+    "overshoot_pct": 14.069999999999999,
+    "ripple_pp": 1.5786300000000004,
+    "ripple_rms": 0.11490047215168718,
+    "settling_time": 0.024986000000000175
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008622039012863519,
+    "iq_rms": 0.009631721746602524,
+    "overshoot_pct": 28.7148,
+    "ripple_pp": 0.93497,
+    "ripple_rms": 0.05862417594145634,
+    "settling_time": 0.01698599999999928
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.092321960527769e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.005040568124686118,
+    "iq_rms": 0.016919067336377606,
+    "overshoot_pct": 28.2306,
+    "ripple_pp": 1.4528699999999999,
+    "ripple_rms": 0.24971870960568457,
+    "settling_time": 0.011986000000000274
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.007772469635627388,
+    "iq_rms": 0.005217831464082416,
+    "overshoot_pct": 14.154666666666671,
+    "ripple_pp": 1.6281100000000013,
+    "ripple_rms": 0.13987947785458935,
+    "settling_time": 0.024986000000000175
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.010840241723905724,
+    "iq_rms": 0.02605676465626023,
+    "overshoot_pct": 29.608099999999997,
+    "ripple_pp": 0.986916,
+    "ripple_rms": 0.07512847424943919,
+    "settling_time": 0.015985999999999834
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 2.6203400609331587e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.006176959152798922,
+    "iq_rms": 0.007279195569157379,
+    "overshoot_pct": 28.78119999999999,
+    "ripple_pp": 1.4990699999999997,
+    "ripple_rms": 0.16884006771212406,
+    "settling_time": 0.0179860000000005
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.00632644093686352,
+    "iq_rms": 0.003990616752953173,
+    "overshoot_pct": 15.553999999999998,
+    "ripple_pp": 1.683349999999999,
+    "ripple_rms": 0.11475893794338266,
+    "settling_time": 0.03698600000000063
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.00721399024390244,
+    "iq_rms": 0.002055184261436803,
+    "overshoot_pct": 37.038399999999996,
+    "ripple_pp": 0.941492,
+    "ripple_rms": 0.06301733525260919,
+    "settling_time": 0.024986000000000175
+   }
+  },
+  "stepper_velocity_magnetic_2pwm/nema17_load/step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 3.6184779709760565e-07,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009860000000001534
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.004925100603621502,
+    "iq_rms": 0.011366288335102918,
+    "overshoot_pct": 25.717000000000002,
+    "ripple_pp": 1.2410300000000003,
+    "ripple_rms": 0.1705206049738973,
+    "settling_time": 0.01298599999999972
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.017192399396376956,
+    "iq_rms": 0.0051805104997404,
+    "overshoot_pct": 13.470666666666666,
+    "ripple_pp": 1.59863,
+    "ripple_rms": 0.14841232946812868,
+    "settling_time": 0.01298599999999972
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.008966751282051282,
+    "iq_rms": 0.004637677711997852,
+    "overshoot_pct": 16.6429,
+    "ripple_pp": 0.948863,
+    "ripple_rms": 0.08314429143696425,
+    "settling_time": 0.018985999999999947
+   }
+  },
+  "stepper_voltage_magnetic/nema17_load/volt_step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.009264248779448163,
+    "mean": 8.101490352112677,
+    "ripple_pp": 0.4054700000000002,
+    "ripple_rms": 0.093714120760729,
+    "settling_time": 0.006985000000000241
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.01624258762375778,
+    "mean": 4.1551605115346035,
+    "ripple_pp": 0.5807000000000002,
+    "ripple_rms": 0.20264161309022027,
+    "settling_time": 0.006985000000000241
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.016514777822568074,
+    "mean": -4.242341253761284,
+    "ripple_pp": 0.7813300000000005,
+    "ripple_rms": 0.19802179892269064,
+    "settling_time": 0.006985000000000241
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0034503945174055276,
+    "mean": -0.0024109550604530217,
+    "ripple_pp": 0.290919,
+    "ripple_rms": 0.02024914121765061,
+    "settling_time": 0.03298500000000004
+   }
+  },
+  "stepper_voltage_magnetic/nema17_load/volt_step@detent_x1p5": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.011159339342366384,
+    "mean": 8.234250010060363,
+    "ripple_pp": 0.5492600000000003,
+    "ripple_rms": 0.1374523228945753,
+    "settling_time": 0.006985000000000241
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.023477057426769234,
+    "mean": 4.193447176529588,
+    "ripple_pp": 0.8814499999999996,
+    "ripple_rms": 0.30007202766061847,
+    "settling_time": 0.006985000000000241
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.02301569508257454,
+    "mean": -4.193609531957725,
+    "ripple_pp": 0.8509799999999998,
+    "ripple_rms": 0.2987437709685908,
+    "settling_time": 0.013984999999999914
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.00349303482731378,
+    "mean": -0.0009827307509357225,
+    "ripple_pp": 0.145683,
+    "ripple_rms": 0.010080054025625968,
+    "settling_time": 0.009985000000000355
+   }
+  },
+  "stepper_voltage_magnetic/nema17_load/volt_step@motor_values": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.004684308648353067,
+    "mean": 8.15921087790111,
+    "ripple_pp": 0.7629300000000008,
+    "ripple_rms": 0.10052514835403442,
+    "settling_time": 0.009985000000000355
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.009138825058465949,
+    "mean": 4.266559149043303,
+    "ripple_pp": 0.5816499999999998,
+    "ripple_rms": 0.18314677484653602,
+    "settling_time": 0.014985000000000248
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.009825522915567179,
+    "mean": -4.370815625313913,
+    "ripple_pp": 0.7812699999999997,
+    "ripple_rms": 0.1782031157158229,
+    "settling_time": 0.009985000000000355
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.0026880696680125567,
+    "mean": -0.0005141199671034946,
+    "ripple_pp": 0.280336,
+    "ripple_rms": 0.009145036387038483,
+    "settling_time": 0.012985000000000468
+   }
+  },
+  "stepper_voltage_magnetic/nema17_load/volt_step@slow_mcu": {
+   "_status": "pass",
+   "p0 start speed": {
+    "iq_rms": 0.011137680532267004,
+    "mean": 7.7171872132796775,
+    "ripple_pp": 0.6100000000000003,
+    "ripple_rms": 0.09968588897302788,
+    "settling_time": 0.006985000000000241
+   },
+   "p1 T1 speed": {
+    "iq_rms": 0.016963264527812064,
+    "mean": 4.091328053186151,
+    "ripple_pp": 0.5981100000000001,
+    "ripple_rms": 0.20734807534662095,
+    "settling_time": 0.007984999999999687
+   },
+   "p2 T-1 speed": {
+    "iq_rms": 0.015797433796080687,
+    "mean": -4.180592507552871,
+    "ripple_pp": 0.5974799999999996,
+    "ripple_rms": 0.2012675112026683,
+    "settling_time": 0.01498499999999936
+   },
+   "p3 T0 speed": {
+    "iq_rms": 0.00423980035102145,
+    "mean": -1.0048257372654155e-05,
+    "ripple_pp": 0.0651044,
+    "ripple_rms": 0.0012229707266574446,
+    "settling_time": 0.008985000000000909
    }
   },
   "trapezoid_150/gimbal_load/slow": {

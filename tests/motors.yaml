@@ -4,6 +4,9 @@
 # for the edge-case sketches of this repository (tests/edge_cases.yaml).
 # Units: R [Ohm, phase], L [H, phase], kv [rpm/V, SimpleFOC convention], J [kg m^2], tc dry friction [N m],
 # B viscous friction [N m s/rad], vbus [V].
+# Stepper motors (stepper: 1, sim/model/stepper.h): two coils; R, L per coil, kt torque constant [N m/A] (= back-EMF
+# constant [V s/rad]), det detent torque amplitude [N m] (one period per full step). The library examples write
+# StepperMotor(50): 50 pole pairs (200 full steps per turn).
 motors:
   gimbal:
     series: quick
@@ -30,3 +33,15 @@ motors:
     about: drone motor (2306 size, 7 pole pairs) on 16 V (4S), bare rotor without propeller
     source: estimated (typical datasheet values of 2306 1700 kV motors), not measured
     model: {pp: 7, R: 0.06, L: 15.0e-6, kv: 1700, J: 1.0e-5, tc: 2.0e-4, B: 1.0e-7, vbus: 16}
+  nema17:
+    series: quick
+    about: NEMA 17 hybrid stepper motor (2 A, 1.4 Ohm, 59 N cm, 200 steps per turn), bare shaft, on 12 V
+    source: >-
+      estimated (datasheet values of a 17HS19-2004S1: R, L, holding torque at 2 A in both coils gives kt =
+      0.59 / (2 x sqrt 2), rotor inertia 82 g cm2; detent torque and friction estimated), not measured
+    model: {stepper: 1, pp: 50, R: 1.4, L: 3.0e-3, kt: 0.209, det: 0.02, J: 8.2e-6, tc: 0.003, B: 1.0e-5, vbus: 12}
+  nema17_load:
+    series: full
+    about: same motor driving a load (flywheel + viscous load such as a belt and carriage)
+    source: estimated
+    model: {stepper: 1, pp: 50, R: 1.4, L: 3.0e-3, kt: 0.209, det: 0.02, J: 1.0e-4, tc: 0.01, B: 1.0e-3, vbus: 12}

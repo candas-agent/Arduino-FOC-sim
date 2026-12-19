@@ -27,7 +27,7 @@ defaults:
     i_max: 2.0            # phase current limit [A] ...
     i_t: 0.001            # ... exceeded for this long [s]
     w_max: 150            # mechanical speed limit [rad/s] (no-load speed of the gimbal motor at 12 V: ~125)
-    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail}
+    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail}
   serial_fail: ["(?i)failed", "(?i)PP check: fail", "(?i)error"]
   limits:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
@@ -50,6 +50,8 @@ profiles:
     ol_step: {series: quick, steps: [[1, 5], [3, 0], [5, -5], [7, 0]]}
     # voltage torque mode: the command is a voltage, the speed it reaches is free
     volt_step: {steps: [[1, 1], [3, -1], [5, 0]]}
+    # stepper (speed capped near 19 rad/s at 6 V)
+    ramp_10: {steps: [{t: 1, ramp_to: 10, rate: 10}, {t: 3, ramp_to: -10, rate: 10}, {t: 6, ramp_to: 0, rate: 10}]}
     ol_ramp: {steps: [{t: 1, ramp_to: 15, rate: 10}, {t: 4, ramp_to: -15, rate: 10}, {t: 8, ramp_to: 0, rate: 10}]}
   angle:   # angle targets are measured as moves between setpoints (sensor frame, tests/examples.yaml)
     step:    {series: quick, steps: [[1, 6.2832], [3, 0], [5, -3.1416], [7, 0]]}
@@ -76,6 +78,36 @@ matrix:
   - {examples: [phase_resistance], motors: [gimbal_load], profiles: [step, fast]}
   # current control needs a load: on a free rotor a constant current accelerates to the no-load speed
   - {examples: [current_encoder], motors: [gimbal_load], profiles: [step, small], series: {step: quick}}
+
+  # stepper motors (library examples built with their stepper lines, tests/examples.yaml). Monitor: the examples' 6 V voltage
+  # limit drives up to 6 / 1.4 = 4.3 A in a coil (the motor is rated 2 A): over-current above 4.5 A. The detent
+  # torque (200 periods per turn) makes a speed ripple of about +-0.8 rad/s at 2 rad/s even with the load: settling
+  # band 1 rad/s. At 6 V the back-EMF and the coil reactance cap the speed near 19 rad/s: no fast / ramp to 30 profile.
+  # The velocity examples' gains (P 0.2, I 20) are tuned for the gimbal: on the bare stepper rotor the speed swings
+  # by several rad/s, so closed loop speed is tested with the load. Open loop: the bare rotor rings at each speed step
+  # (stepper resonance, almost no damping): steps with the load only; the loaded rotor loses step near 13 rad/s
+  # with the example's 3 V (back-EMF 0.21 V per rad/s): no ramp to 15 with the load.
+  - {examples: [stepper_openloop], motors: [nema17], profiles: [slow, ol_ramp],
+     override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
+  - {examples: [stepper_openloop], motors: [nema17_load], profiles: [ol_step, slow],
+     override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
+  - {examples: [stepper_velocity_encoder, stepper_velocity_magnetic, stepper_velocity_magnetic_2pwm], motors: [nema17_load],
+     profiles: [step, slow, ramp_10], series: {step: quick},
+     override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
+  - {examples: [stepper_angle_magnetic, stepper_openloop_position], motors: [nema17, nema17_load], profiles: [step, small],
+     override: {monitors: {i_max: 4.5}}}
+  - {examples: [stepper_voltage_magnetic], motors: [nema17_load], profiles: [volt_step],
+     override: {monitors: {i_max: 4.5}}}
+  - {examples: [stepper_current_encoder], motors: [nema17_load], profiles: [step, small],
+     series: {step: quick}, override: {monitors: {i_max: 4.5}}}
+  # hybrid steppers (two coils on a 3-leg driver)
+  # hybrid_current_encoder with the 0.2 A step reaches 30 rad/s and clips: see edge case hybrid_current_encoder/currents
+  - {examples: [hybrid_current_encoder], motors: [nema17_load], profiles: [small],
+     override: {monitors: {i_max: 4.5}}}
+  - {examples: [hybrid_openloop], motors: [nema17_load], profiles: [ol_step, slow],
+     override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
+  - {examples: [hybrid_velocity_magnetic], motors: [nema17_load], profiles: [step, slow],
+     override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
 
 # Hand-written scenarios: steps may send any command ("send") and say what to measure after it.
 scenarios:
@@ -155,6 +187,63 @@ scenarios:
       Every numeric motor parameter of the Commander motor commands is read, set to a new value and read back; the
       replies must end with the new value. Then the mode commands (motion type, torque type, modulation, enable) are
       checked by name. The motion is not measured.
+    roundtrip:
+      prefix: A
+      set: {VP: 0.31, VI: 3.1, VD: 0.001, VR: 1001, VL: 11, VF: 0.021,
+            AP: 6.1, AI: 0.1, AD: 0.002, AR: 2001, AL: 21, AF: 0.003,
+            QP: 3.1, QI: 301, QD: 0.004, QR: 3001, QL: 7, QF: 0.005,
+            DP: 3.2, DI: 302, DD: 0.006, DR: 3002, DL: 8, DF: 0.007,
+            LC: 1.1, LU: 6.1, LV: 21, R: 5.1, K: 101, ID: 0.0021, IQ: 0.0022, SM: 0.11, SE: 0.12}
+    steps:
+      - {t: 3.0, send: AC0, expect: "torque\\s*$"}
+      - {t: 3.02, send: AC1, expect: "vel\\s*$"}
+      - {t: 3.04, send: AC2, expect: "angle\\s*$"}
+      - {t: 3.06, send: AC3, expect: "vel open\\s*$"}
+      - {t: 3.08, send: AC4, expect: "angle open\\s*$"}
+      - {t: 3.1, send: AC0, expect: "torque\\s*$"}
+      - {t: 3.12, send: AT1, expect: "dc curr\\s*$"}
+      - {t: 3.14, send: AT2, expect: "foc curr\\s*$"}
+      - {t: 3.16, send: AT0, expect: "volt\\s*$"}
+      - {t: 3.18, send: AE0, expect: "0\\s*$"}
+      - {t: 3.2, send: AE1, expect: "1\\s*$"}
+      - {t: 3.22, send: AMD, expect: "[0-9]+\\s*$"}
+      - {t: 3.24, send: AMD50, expect: "50\\s*$"}
+      - {t: 3.26, send: AMD, expect: "50\\s*$"}
+
+  stepper_full_control_magnetic/modes:
+    summary: "Library example full_control_serial (SPI magnetic), stepper lines: angle, velocity and torque modes switched by Commander"
+    example: stepper_full_control_magnetic
+    motor: nema17_load
+    series: quick
+    about: >-
+      Same commands as full_control_magnetic/modes on the stepper motor with its load, with the sketch's own gains:
+      angle mode (AC2) from the start, hold, one turn forward and back; velocity mode (AC1) at 5, -10 and 0 rad/s;
+      torque mode again (AC0, 2 V: the speed settles where it settles). Over-current monitor at 5 A: the angle
+      steps brake at the 6 V limit plus the back-EMF (peak 4.5 A).
+    override: {monitors: {i_max: 5.0}, settle: {band_abs: {speed: 1.0}}}
+    steps:
+      - {t: 0.0, send: AC2}
+      - {t: 0.0, send: A0, quantity: angle, target: free}
+      - {t: 1.5, send: A6.2832, quantity: angle, target: free, delta: 6.2832}
+      - {t: 3.5, send: A0, quantity: angle, target: free, delta: -6.2832}
+      - {t: 5.5, send: AC1}
+      - {t: 5.5, send: A5, quantity: speed, target: 5}
+      - {t: 7.5, send: A-10, quantity: speed, target: -10}
+      - {t: 9.5, send: A0, quantity: speed, target: 0}
+      - {t: 11.0, send: AC0}
+      - {t: 11.0, send: A2, quantity: speed, target: free}
+
+  stepper_full_control_magnetic/commander_params:
+    example: stepper_full_control_magnetic
+    motor: nema17_load
+    series: full
+    measure: false
+    summary: "Library example full_control_serial (SPI magnetic), stepper lines: every Commander parameter read, set and read back"
+    about: >-
+      Every numeric motor parameter of the Commander motor commands is read, set to a new value and read back; the
+      replies must end with the new value. Then the mode commands (motion type, torque type, modulation, enable) are
+      checked by name. The motion is not measured.
+    override: {monitors: {i_max: 4.5}}
     roundtrip:
       prefix: A
       set: {VP: 0.31, VI: 3.1, VD: 0.001, VR: 1001, VL: 11, VF: 0.021,

@@ -42,3 +42,8 @@ mutants:
     file: src/common/base_classes/CurrentSense.cpp
     old: "            gain_b *= -1;"
     new: "            gain_b *= 1;"
+  - name: stepper_inverse_park_sign
+    about: wrong sign in the stepper motor's inverse Park transform (StepperMotor only)
+    file: src/StepperMotor.cpp
+    old: "Ualpha =  _ca * Ud - _sa * Uq;"
+    new: "Ualpha =  _ca * Ud + _sa * Uq;"

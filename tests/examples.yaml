@@ -250,13 +250,152 @@ examples:
     initial: {target: 0}
     serial_ok: ["MOT: ?Ready"]
 
+  # Stepper motors. The motion_control and Commander examples carry the stepper lines commented out under the BLDC
+  # ones (//StepperMotor motor = StepperMotor(50); //StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6, 8)):
+  # "derive: stepper" builds the example of the tested library version with those lines used instead of the BLDC
+  # ones, nothing else changed (suite/build.py, derive_stepper). Examples without stepper lines (2PWM driver, current
+  # control) are copies in sketches/. Wiring of a stepper driver: pin_en (enable of coil A, of both coils when pin_en2
+  # is not given), pin_en2 (coil B), pin_dir_a / pin_dir_b (StepperDriver2PWM: first direction pin of each coil);
+  # pin_cs_a / pin_cs_b measure coils A, B. (StepperDriver4PWM(9, 5, 10, 6, 8) uses pin 10, also the chip select of the
+  # magnetic sensor examples: no conflict on the simulated board.)
+  stepper_openloop:
+    title: Library example open_loop_velocity, stepper lines
+    path: examples/motion_control/open_loop_motor_control/open_loop_velocity_example/open_loop_velocity_example.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), no sensor, motor.voltage_limit 3 V
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["Motor ready!"]
+  stepper_openloop_position:
+    title: Library example open_loop_position, stepper lines
+    path: examples/motion_control/open_loop_motor_control/open_loop_position_example/open_loop_position_example.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), no sensor; target = open loop angle
+    wiring: {pin_en: 8}
+    target: {quantity: angle, command: T, relative: true}
+    initial: {target: 0}
+    serial_ok: ["Motor ready!"]
+  stepper_velocity_encoder:
+    title: Library example velocity_control (encoder), stepper lines
+    path: examples/motion_control/velocity_motion_control/encoder/velocity_control/velocity_control.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), Encoder(2, 3, 8192, A0), index on a PciManager listener
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_enc_i: 14}
+    model: {ppr: 8192}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_velocity_magnetic:
+    title: Library example velocity_control (SPI magnetic), stepper lines
+    path: examples/motion_control/velocity_motion_control/magnetic_sensor/velocity_control/velocity_control.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), MagneticSensorSPI(AS5147_SPI, 10)
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_velocity_magnetic_2pwm:
+    title: Stepper on a 2PWM driver (velocity_control SPI magnetic example)
+    path: sketches/stepper_velocity_magnetic_2pwm/stepper_velocity_magnetic_2pwm.ino
+    source: suite
+    sketch: StepperMotor(50), StepperDriver2PWM(5, {4, 7}, 6, {2, 3}, A3, A4), MagneticSensorSPI(AS5147_SPI, 10)
+    wiring: {pin_en: 17, pin_en2: 18, pin_dir_a: 4, pin_dir_b: 2}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_angle_magnetic:
+    title: Library example angle_control (SPI magnetic), stepper lines
+    path: examples/motion_control/position_motion_control/magnetic_sensor/angle_control/angle_control.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); target = absolute sensor angle
+    wiring: {pin_en: 8}
+    target: {quantity: angle, command: T, relative: true}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_voltage_magnetic:
+    title: Library example voltage_control (SPI magnetic), stepper lines
+    path: examples/motion_control/torque_control/magnetic_sensor/voltage_control/voltage_control.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); voltage torque mode
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T, free: true, unit: V}
+    initial: {target: free}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_full_control_magnetic:
+    title: Library example full_control_serial (SPI magnetic), stepper lines
+    path: examples/motor_commands_serial_examples/magnetic_sensor/full_control_serial/full_control_serial.ino
+    derive: stepper
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), MagneticSensorSPI(AS5147_SPI, 10); starts in voltage torque mode, target 2 V
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: A}
+    initial: {quantity: speed, target: free}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_current_encoder:
+    title: Stepper with current control (current_control encoder example, inline sense on both coils)
+    path: sketches/stepper_current_encoder/stepper_current_encoder.ino
+    source: suite
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), Encoder(2, 3, 2048) (500 in the example), InlineCurrentSense(0.01, 50, A0, A2)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    model: {ppr: 2048}
+    target: {quantity: iq, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  stepper_current_lowside:
+    title: Stepper with current control and low-side current sense (one shunt in each H-bridge return)
+    path: sketches/stepper_current_lowside/stepper_current_lowside.ino
+    source: suite
+    sketch: StepperMotor(50), StepperDriver4PWM(9, 5, 10, 6, 8), Encoder(2, 3, 2048), LowsideCurrentSense(0.01, 50, A0, A2)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    model: {ppr: 2048}
+    target: {quantity: iq, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  hybrid_openloop:
+    title: Hybrid stepper (two coils on the three legs of a BLDC driver), open_loop_velocity example
+    path: sketches/hybrid_openloop/hybrid_openloop.ino
+    source: suite
+    sketch: HybridStepperMotor(50), BLDCDriver3PWM(9, 5, 6, 8), no sensor, motor.voltage_limit 3 V
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["Motor ready!"]
+  hybrid_velocity_magnetic:
+    title: Hybrid stepper, velocity_control (SPI magnetic) example
+    path: sketches/hybrid_velocity_magnetic/hybrid_velocity_magnetic.ino
+    source: suite
+    sketch: HybridStepperMotor(50), BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10)
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  hybrid_current_encoder:
+    title: Hybrid stepper with current control (current_control encoder example, inline sense on legs A and B)
+    path: sketches/hybrid_current_encoder/hybrid_current_encoder.ino
+    source: suite
+    sketch: HybridStepperMotor(50), BLDCDriver3PWM(9, 5, 6, 8), Encoder(2, 3, 2048), InlineCurrentSense(0.01, 50, A0, A2)
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    model: {ppr: 2048}
+    target: {quantity: iq, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  hybrid_voltage_limit:
+    title: Hybrid stepper, velocity_control (SPI magnetic) with motor.voltage_limit 12 V (whole supply) and space vector PWM
+    path: sketches/hybrid_voltage_limit/hybrid_voltage_limit.ino
+    source: suite
+    sketch: HybridStepperMotor(50), BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorSPI(AS5147_SPI, 10), motor.voltage_limit 12
+    wiring: {pin_en: 8}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
 # Not in the suite yet, with the reason. hardware_specific_examples and osc_control_examples are never used (code
 # for one MCU); the suite only compiles generic code.
 not_in_suite:
   - {path: "examples/**/magnetic_sensor (I2C variants)", reason: "only the SPI angle sensor (AS5047 / AS5147) is simulated yet"}
   - {path: "examples/motion_control/position_motion_control/{encoder,hall_sensor}", reason: "not wired yet (next version)"}
   - {path: "examples/motion_control/torque_control/{encoder,hall_sensor}/voltage_control", reason: "not wired yet"}
-  - {path: examples/motion_control/open_loop_motor_control/open_loop_position_example, reason: "not wired yet"}
+  - {path: examples/motion_control/open_loop_motor_control/open_loop_position_example, reason: "not wired yet for BLDC (stepper version: stepper_openloop_position)"}
   - {path: examples/motion_control/custom_motion_control, reason: "not wired yet"}
   - {path: examples/motor_commands_serial_examples/encoder, reason: "not wired yet"}
   - {path: examples/utils, reason: "not wired yet; ESP32 / STM32 variants are MCU-specific"}
