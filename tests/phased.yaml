@@ -22,7 +22,7 @@
 # the Commander ("commander"), and must give exactly the same trace.
 axes:
   motor: [gimbal, gimbal_load, gimbal_light, hub, drone, nema17, nema17_load]
-  sensor: [hall, encoder, magnetic, observer, openloop]
+  sensor: [hall, hall_smooth, encoder, magnetic, observer, openloop]
   driver: [3pwm, 3pwm_cs, 2pwm, 4pwm_cs]
   torque: [voltage, dc_current, foc_current, estimated_current]
   angle: [cascade, nocascade, cascade_ff]
@@ -35,13 +35,11 @@ axes:
 full_product: [motor, sensor, driver, torque, angle, modulation]
 strength: 3
 seed: 1
+# observer runs: current sense noise of this many ADC LSB (a real sense is never exactly 0 at rest)
+observer_cs_noise_lsb: 1
 
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
-  - match: "phased/*-observer-*"
-    about: >-
-      upstream PR simplefoc/Arduino-FOC#583 fixes it: _atan2(0, 0) is NaN; the observer flux starts at exactly 0,
-      its angle is NaN for ever once the loop closes (all observer runs pass with that PR)
   - match: "phased/*-openloop-*-estimated_current-*"
     about: >-
       not reported yet: velocity_openloop / angle_openloop return the current limit as a positive magnitude and

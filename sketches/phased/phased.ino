@@ -6,7 +6,7 @@
 // Build settings (-D, written by suite/phased.py):
 //   MOTOR_STEPPER (else BLDC), POLE_PAIRS, SUPPLY_V, ALIGN_V, VOLTAGE_LIMIT, CURRENT_LIMIT, VELOCITY_LIMIT
 //   MOTOR_R, MOTOR_KV, MOTOR_L: motor values in the BLDCMotor constructor (observer only)
-//   SENSOR_HALL | SENSOR_ENCODER=<lines> (with index) | SENSOR_MAGNETIC | SENSOR_OBSERVER (MXLEMMING, Arduino-FOC-drivers)
+//   SENSOR_HALL (+ SENSOR_SMOOTHING: behind a SmoothingSensor) | SENSOR_ENCODER=<lines> (with index) | SENSOR_MAGNETIC | SENSOR_OBSERVER (MXLEMMING, Arduino-FOC-drivers)
 //   | SENSOR_NONE (open loop)
 //   DRIVER_3PWM | DRIVER_2PWM | DRIVER_4PWM; CS_MV_PER_A: inline current sense on A0 / A2 (else none)
 //   CUR_P, CUR_I, CUR_TF: current loop; VEL_P, VEL_I, VEL_TF: velocity loop; ANGLE_P: angle loop (cascade); computed
@@ -33,6 +33,9 @@
 #endif
 #ifdef SENSOR_OBSERVER
 #include <encoders/MXLEMMING_observer/MXLEMMINGObserverSensor.h>
+#endif
+#ifdef SENSOR_SMOOTHING
+#include <encoders/smoothing/SmoothingSensor.h>
 #endif
 
 double sim_cfg(const char* k, double d);
@@ -73,6 +76,10 @@ HallSensor sensor = HallSensor(2, 3, 4, POLE_PAIRS);
 void doA() { sensor.handleA(); }
 void doB() { sensor.handleB(); }
 void doC() { sensor.handleC(); }
+#ifdef SENSOR_SMOOTHING
+// the hall angle extrapolated between edges from the velocity (Arduino-FOC-drivers encoders/smoothing)
+SmoothingSensor smooth(sensor, motor);
+#endif
 #elif defined(SENSOR_OBSERVER)
 MXLEMMINGObserverSensor sensor = MXLEMMINGObserverSensor(motor);
 #endif
@@ -155,7 +162,9 @@ void setup() {
 #elif defined(SENSOR_HALL)
   sensor.enableInterrupts(doA, doB, doC);
 #endif
-#ifndef SENSOR_NONE
+#if defined(SENSOR_SMOOTHING)
+  motor.linkSensor(&smooth);
+#elif !defined(SENSOR_NONE)
   motor.linkSensor(&sensor);
 #endif
   driver.voltage_power_supply = SUPPLY_V;

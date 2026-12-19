@@ -36,7 +36,8 @@ MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulatio
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
 FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
 CTRL = {"torque": 0, "velocity": 1, "angle": 2, "velocity_openloop": 3, "angle_openloop": 4, "angle_nocascade": 5}
-SENSOR_DEFINE = {"hall": ("SENSOR_HALL", 1), "encoder": ("SENSOR_ENCODER", 2048), "magnetic": ("SENSOR_MAGNETIC", 1),
+HALLS = ("hall", "hall_smooth")  # hall_smooth: the same hall sensor behind the SmoothingSensor (Arduino-FOC-drivers)
+SENSOR_DEFINE = {"hall": ("SENSOR_HALL", 1), "hall_smooth": ("SENSOR_HALL", 1), "encoder": ("SENSOR_ENCODER", 2048), "magnetic": ("SENSOR_MAGNETIC", 1),
                  "observer": ("SENSOR_OBSERVER", 1), "openloop": ("SENSOR_NONE", 1)}
 
 
@@ -60,7 +61,7 @@ def valid(c, motors, variants, cfgv):
     if g("motor") and g("driver"):
         if is_stepper(motors, g("motor")) != (g("driver") in ("2pwm", "4pwm_cs")):
             return False
-    if g("motor") and g("sensor") and is_stepper(motors, g("motor")) and g("sensor") in ("hall", "observer"):
+    if g("motor") and g("sensor") and is_stepper(motors, g("motor")) and g("sensor") in HALLS + ("observer",):
         return False
     if g("sensor") == "observer" and g("driver") and g("driver") != "3pwm_cs":
         return False
@@ -82,13 +83,13 @@ def valid(c, motors, variants, cfgv):
         # or zero between edges (6 per electrical turn): the angle hunts by +-1 rad whatever the gains
     if g("sensor") in ("openloop", "observer") and g("angle") and g("angle") != "cascade":
         return False  # no angle mode to choose (open loop: angle_openloop; observer: no angle phase)
-    if g("fault") == "sensor_loss" and g("sensor") and g("sensor") != "hall":
+    if g("fault") == "sensor_loss" and g("sensor") and g("sensor") not in HALLS:
         return False
     v = g("variant")
     if v:
         spec = variants.get(v) or cfgv.get(v)
         need = spec.get("needs")
-        if need in ("pin_hall_a", "hall") and g("sensor") and g("sensor") != "hall":
+        if need in ("pin_hall_a", "hall") and g("sensor") and g("sensor") not in HALLS:
             return False
         if need in ("pin_cs_a", "cs") and g("driver") and not has_cs(c):
             return False
@@ -228,6 +229,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     for k in ("CUR_P", "CUR_I", "CUR_TF", "VEL_P", "VEL_I", "VEL_TF", "ANGLE_P"):
         defines[k] = num(g0[k])
     defines[SENSOR_DEFINE[sensor][0]] = SENSOR_DEFINE[sensor][1]
+    if sensor == "hall_smooth":
+        defines["SENSOR_SMOOTHING"] = 1
     if sensor == "observer":  # motor values in the constructor (see the sketch)
         defines.update(MOTOR_R=num(model["R"]), MOTOR_KV=num(model["kv"]), MOTOR_L=num(model.get("L", 2e-3)))
     defines["DRIVER_" + c["driver"].split("_")[0].upper()] = 1
@@ -238,7 +241,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     wiring = {"pin_en_a": 8, "pin_en_b": 7, "pin_en_c": 12}  # one enable per phase (Trapezoid_120 floats one)
     if c["driver"] == "2pwm":
         wiring = {"pin_en": 17, "pin_en2": 18, "pin_dir_a": 4, "pin_dir_b": 12}
-    if sensor == "hall":
+    if sensor in HALLS:
         wiring.update(pin_hall_a=2, pin_hall_b=3, pin_hall_c=4)
     if sensor == "encoder":
         wiring.update(pin_enc_a=2, pin_enc_b=3, pin_enc_i=15)
@@ -514,7 +517,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["settle"]["band_rel"] = {"speed": br, "iq": br, "id": br, "angle": 0.0}
     # angle moves: the motor's tolerance; hall sensors: at least 2.5 hall sectors (6 per electrical turn)
     tol = mp.get("angle_tol", spec["limits"]["delta_error"])
-    if sensor == "hall":
+    if sensor in HALLS:  # the smoothing interpolates while turning, not at rest: same resolution at a hold
         tol = max(tol, 2.5 * 2 * math.pi / (6 * model["pp"]))
     s["limits"] = dict(s["limits"], delta_error=tol)
     s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], angle=max(s["settle"]["band_abs"]["angle"], tol))
@@ -535,6 +538,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     cfg.update({"loop_us": s["loop_us"], "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
                 "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                 "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
+    if sensor == "observer" and spec.get("observer_cs_noise_lsb"):
+        # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits, 3.3 V) so that the observer's
+        # flux does not stay at exactly (0, 0), where _atan2(0, 0) is NaN (#583: kept in the main suite's
+        # perfect-sense scenarios); the variants below may set their own noise
+        cfg["cs_noise"] = spec["observer_cs_noise_lsb"] * 3.3 / 4096 / (mp["cs_mv_per_a"] / 1000.0)
     v = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
     cfg.update(v.get("model", {}))
     for k, f in v.get("scale", {}).items():
@@ -543,7 +551,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     for k, val in v.get("settings", {}).items():
         s[k] = val
         cfg[k] = val
-    if start_phase > 0 and sensor in ("hall", "encoder", "magnetic"):
+    if start_phase > 0 and sensor in HALLS + ("encoder", "magnetic"):
         tr = rs.alignment_truth(cfg)
         cfg.update(start_phase=start_phase, true_dir=1 if tr["direction"] == "CW" else -1, true_zero=tr["zero"])
     s["tsim"] = t[0] + 0.5
@@ -551,7 +559,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["cfg"] = cfg
     s["commands"] = sorted(cmds, key=lambda x: x[0])
     s["expects"] = []
-    s["aligns"] = [(None, "setup")] if start_phase == 0 and sensor in ("hall", "encoder", "magnetic") else []
+    s["aligns"] = [(None, "setup")] if start_phase == 0 and sensor in HALLS + ("encoder", "magnetic") else []
     s["phases"] = sorted(phases, key=lambda p: p["t"])
     s["ino"] = [SKETCH]
     s["ino_root"] = "suite"
@@ -559,7 +567,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["serial_ok"] = ["Phased sketch ready"]
     s["arch"] = "64"
     s["defines"] = defines
-    s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else []
+    s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else \
+        ["encoders/smoothing"] if sensor == "hall_smooth" else []
     s["marks"] = marks
     s["step_s"] = step
     s["extra"] = extra

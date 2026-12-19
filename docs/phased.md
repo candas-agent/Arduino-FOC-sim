@@ -7,7 +7,8 @@ judge them.
 
 ## Combinations
 
-Axes ([tests/phased.yaml](../tests/phased.yaml)): motor, sensor (hall, encoder, magnetic, MXLEMMING observer, open
+Axes ([tests/phased.yaml](../tests/phased.yaml)): motor, sensor (hall, hall behind the SmoothingSensor of
+Arduino-FOC-drivers (`hall_smooth`), encoder, magnetic, MXLEMMING observer, open
 loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with current sense), torque mode
 (voltage, dc_current, foc_current, estimated_current), angle mode (cascade, no cascade, cascade with velocity
 feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `--trapezoid`), board / motor variant
@@ -55,7 +56,11 @@ enough for the friction and detent torques (no cascade). Per motor, only bandwid
 stick before the target; stepper speeds are scaled down in voltage mode (the q voltage is capped at current limit x R
 and the coil inductance eats it).
 
-**Hall sensors** (no angle interpolation in `HallSensor`): the field turns by 60 electrical degrees at each edge. At
+**Observer runs** get one ADC LSB of current sense noise (`observer_cs_noise_lsb`): a real current sense is never
+exactly 0 at rest, and with an exact 0 the observer flux stays at (0, 0), where `_atan2(0, 0)` is NaN on dev
+(simplefoc/Arduino-FOC#583; the main suite keeps a perfect-sense scenario for it).
+
+**Hall sensors** (no angle interpolation in `HallSensor`; `hall_smooth` interpolates and keeps the strict checks): the field turns by 60 electrical degrees at each edge. At
 speed the back-emf then drives phase current spikes of about 2.5 x the current limit through the inductance before the
 current loop catches up, and the speed ripples between edges. Both are physics of an uninterpolated hall angle, so the
 limit phase judges the torque current iq instead of the amplitude, and speeds are judged on their mean.
