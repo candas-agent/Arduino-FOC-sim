@@ -9,7 +9,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 - `sim/`: simulated hardware (`hal.cpp`: strong versions of the library's weak hardware functions, faults, monitors),
   Arduino API for the PC (`arduino/`), motor and inverter model (`model/`)
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
-  `calibration.yaml` (start-up routines), `fuzz.yaml`, `reference/dev.json`
+  `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
+  `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
 
 ## Rules

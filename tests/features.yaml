@@ -1,0 +1,371 @@
+# Library examples and control modes added after the first version, in the same format as examples.yaml (examples),
+# scenarios.yaml (profiles, matrix, scenarios): the suite reads this file as if its entries were written there.
+# Covered here: the remaining generic examples (angle control with encoder and hall sensors, voltage torque control
+# with encoder and hall sensors, full_control_serial with an encoder, angle open loop) and the newer modes of the
+# library: custom motion control, angle_nocascade, estimated_current, feed-forward and the current loop auto-tuning.
+
+examples:
+  angle_encoder:
+    title: Library example angle_control (encoder)
+    path: examples/motion_control/position_motion_control/encoder/angle_control/angle_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), Encoder(2, 3, 8192) without index; velocity limit 4 rad/s
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3}
+    model: {ppr: 8192}
+    target: {quantity: angle, command: T, relative: true}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  angle_hall:
+    title: Library example angle_control (hall)
+    path: examples/motion_control/position_motion_control/hall_sensor/angle_control/angle_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), HallSensor(2, 3, 4, 11), hall C on a PciManager pin-change listener; velocity limit 4 rad/s
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: angle, command: T, relative: true}
+    initial: {target: 0}
+    serial_ok: ["Motor ready\\."]   # this example does not enable the library's debug output
+  voltage_encoder:
+    title: Library example voltage_control (encoder)
+    path: examples/motion_control/torque_control/encoder/voltage_control/voltage_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), Encoder(2, 3, 8192); voltage torque mode, starts at 2 V
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3}
+    model: {ppr: 8192}
+    target: {quantity: speed, command: T, free: true, unit: V}
+    initial: {target: free}
+    serial_ok: ["MOT: ?Ready"]
+  voltage_hall:
+    title: Library example voltage_control (hall)
+    path: examples/motion_control/torque_control/hall_sensor/voltage_control/voltage_control.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), HallSensor(2, 3, 4, 11) on three interrupts; voltage torque mode, starts at 2 V
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    target: {quantity: speed, command: T, free: true, unit: V}
+    initial: {target: free}
+    serial_ok: ["MOT: ?Ready"]
+  full_control_encoder:
+    title: Library example full_control_serial (encoder)
+    path: examples/motor_commands_serial_examples/encoder/full_control_serial/full_control_serial.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), Encoder(2, 3, 8192); starts in voltage torque mode, target 2 V
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3}
+    model: {ppr: 8192}
+    target: {quantity: speed, command: A}
+    initial: {quantity: speed, target: free}
+    serial_ok: ["MOT: ?Ready"]
+  angle_openloop:
+    title: Library example open_loop_position
+    path: examples/motion_control/open_loop_motor_control/open_loop_position_example/open_loop_position_example.ino
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), no sensor, motor.voltage_limit 3 V, velocity limit 5 rad/s
+    wiring: {pin_en: 8}
+    target: {quantity: angle, command: T, relative: true}
+    initial: {target: 0}
+    serial_ok: ["Motor ready!"]
+
+  # Feature tests written for this suite (sketches/ in this repository)
+  custom_control:
+    title: Feature test MotionControlType::custom (library example custom_motion_control, inline current sense)
+    path: sketches/custom_control/custom_control.ino
+    source: suite
+    sketch: current_encoder hardware; a user function (position P controller, P 1 A/rad) gives the current setpoint, foc_current, current limit 1 A
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    model: {ppr: 500}
+    target: {quantity: angle, command: M, relative: true}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  commander_cs_encoder:
+    title: Commander sketch with current sense (encoder, inline sense)
+    path: sketches/commander_current_encoder/commander_current_encoder.ino
+    source: suite
+    sketch: current_encoder hardware driven by the Commander motor commands (M...), velocity mode, foc_current, current limit 1 A; F / U / D set the feed-forward values
+    wiring: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.5}
+    model: {ppr: 500}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
+matrix:
+  - {examples: [angle_encoder], motors: [gimbal_light], profiles: [half, small]}
+  - {examples: [angle_hall], motors: [gimbal, gimbal_load], profiles: [half, small], series: {half: full}}
+  - {examples: [voltage_encoder, voltage_hall], motors: [gimbal_load], profiles: [volt_step]}
+  - {examples: [angle_openloop], motors: [gimbal], profiles: [half, small]}
+  # loaded rotor: the example's 3 V gives 0.6 A; with the motor_values variant (R x 1.3) the rotor slips (physics)
+  - {examples: [angle_openloop], motors: [gimbal_load], profiles: [half, small], variants: none}
+
+profiles:
+  angle:
+    # half turns: the angle examples limit the speed to 4 or 5 rad/s, a full turn alone takes 1.6 s
+    half:    {series: quick, steps: [[1, 3.1416], [3, 0], [5, -3.1416], [7, 0]]}
+
+# the measured d current (feed-forward d current) needs its own settling band and reference tolerance
+_id: &id_override {settle: {band_abs: {id: 0.02}}, reference: {abs: {id: 0.005}}}
+
+scenarios:
+  custom_control/steps:
+    summary: "MotionControlType::custom: a user position P controller (P 1 A/rad, D 0.1) follows angle steps"
+    example: custom_control
+    motor: gimbal_load
+    series: quick
+    about: >-
+      The custom motion control function of the library example (position P controller giving the current setpoint)
+      on the current_encoder hardware. The example's controller has no D term: on this motor (inertia 5e-4, almost
+      no friction) a pure P position loop oscillates for ever, so D = 0.1 A s/rad is set first with the sketch's own
+      custom PID command (CD0.1). Angle steps of one turn forward, back, half a turn backward, back.
+    steps:
+      - {t: 0.0, send: CD0.1}
+      - {t: 0.0, send: M0, quantity: angle, target: free}
+      - {t: 1.0, send: M6.2832, quantity: angle, target: free, delta: 6.2832}
+      - {t: 3.0, send: M0, quantity: angle, target: free, delta: -6.2832}
+      - {t: 5.0, send: M-3.1416, quantity: angle, target: free, delta: -3.1416}
+      - {t: 7.0, send: M0, quantity: angle, target: free, delta: 3.1416}
+
+  full_control_encoder/modes:
+    summary: "Library example full_control_serial (encoder): angle, velocity and torque modes switched by Commander"
+    example: full_control_encoder
+    motor: gimbal_light
+    series: full
+    about: >-
+      Same commands as full_control_magnetic/modes with the sketch's own gains: angle mode (AC2) from the start, hold,
+      one turn forward and back; velocity mode (AC1) at 5, -10 and 0 rad/s; torque mode again (AC0, 2 V).
+    steps:
+      - {t: 0.0, send: AC2}
+      - {t: 0.0, send: A0, quantity: angle, target: free}
+      - {t: 1.5, send: A6.2832, quantity: angle, target: free, delta: 6.2832}
+      - {t: 3.5, send: A0, quantity: angle, target: free, delta: -6.2832}
+      - {t: 5.5, send: AC1}
+      - {t: 5.5, send: A5, quantity: speed, target: 5}
+      - {t: 7.5, send: A-10, quantity: speed, target: -10}
+      - {t: 9.5, send: A0, quantity: speed, target: 0}
+      - {t: 11.0, send: AC0}
+      - {t: 11.0, send: A2, quantity: speed, target: free}
+
+  commander_cs_encoder/nocascade:
+    summary: "angle_nocascade (MC5): position loop straight on the current loop, angle steps, then back to angle and velocity"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: quick
+    about: >-
+      The angle loop drives the current setpoint directly (no velocity loop). As the documentation advises, it needs
+      a D term: P 1 A/rad, D 0.1 A s/rad (MAP1, MAD0.1). Angle steps of one turn forward and back; then the cascaded
+      angle mode (MC2, P angle 5: with this sketch's soft velocity loop, 0.05 A s/rad, the default 20 makes a limit
+      cycle) for a half turn, then velocity mode (MC1) at 5 rad/s and 0.
+    steps:
+      - {t: 0.0, send: MAP1, quantity: angle, target: free}
+      - {t: 0.05, send: MAD0.1}
+      - {t: 0.1, send: MC5, expect: "angle nocascade\\s*$"}
+      - {t: 0.15, send: M0}
+      - {t: 1.0, send: M6.2832, quantity: angle, target: free, delta: 6.2832}
+      - {t: 3.0, send: M0, quantity: angle, target: free, delta: -6.2832}
+      - {t: 5.0, send: MAP5}
+      - {t: 5.05, send: MAD0}
+      - {t: 5.1, send: MC2, expect: "angle\\s*$"}
+      - {t: 6.0, send: M3.1416, quantity: angle, target: free, delta: 3.1416}
+      - {t: 8.0, send: MC1}
+      - {t: 8.0, send: M5, quantity: speed, target: 5}
+      - {t: 10.0, send: M0, quantity: speed, target: 0}
+
+  commander_cs_encoder/estimated_current:
+    summary: "estimated_current (MT3) vs foc_current: the same current setpoint gives the same torque"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: quick
+    about: >-
+      Torque mode (MC0). The motor's resistance and kv are given (MR5, MK100: the simulated motor's values), then
+      0.15 A in foc_current (measured current loop) and in estimated_current (voltage from R, kv and the speed, no
+      current measurement): the speed the load settles at must be the same within 10 %. Then estimated_current in
+      velocity mode (MC1) at 5 and -5 rad/s.
+    steps:
+      - {t: 0.0, send: MR5, quantity: speed, target: free}
+      - {t: 0.05, send: MK100}
+      - {t: 0.1, send: MC0}
+      - {t: 0.15, send: M0.15}
+      - {t: 3.0, send: M0, quantity: speed, target: free}
+      - {t: 4.95, send: MT3, expect: "est\\. curr\\s*$"}
+      - {t: 5.0, send: M0.15, quantity: speed, target: free}
+      - {t: 8.0, send: M0, quantity: speed, target: free}
+      - {t: 10.0, send: MC1}
+      - {t: 10.0, send: M5, quantity: speed, target: 5}
+      - {t: 12.0, send: M-5, quantity: speed, target: -5}
+      - {t: 14.0, send: M0, quantity: speed, target: 0}
+    compare:
+      - {measure: mean, phase: 3, at_most: 1.1, of_phase: 1}
+      - {measure: mean, phase: 1, at_most: 1.1, of_phase: 3}
+
+  commander_cs_encoder/tune_current:
+    summary: "Current loop auto-tuning (MFC100) with the motor values given (MR, MI): PI gains from R and L, then velocity steps"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: quick
+    about: >-
+      MR5 and MI0.002 give the simulated motor's resistance and inductance; MFC100 then sets the current PI for a
+      100 Hz bandwidth: P = L 2 pi 100 = 1.257, I = R 2 pi 100 = 3142 (read back with MQP, MQI, MDP, MDI). Velocity
+      steps at 5, -10 and 0 rad/s with the new gains.
+    steps:
+      - {t: 0.0, send: MR5, quantity: speed, target: 0}
+      - {t: 0.05, send: MI0.002}
+      - {t: 0.1, send: MFC100, expect: "done\\s*$"}
+      - {t: 0.15, send: MQP, expect_range: [1.25, 1.26]}
+      - {t: 0.2, send: MQI, expect_range: [3140, 3143]}
+      - {t: 0.25, send: MDP, expect_range: [1.25, 1.26]}
+      - {t: 0.3, send: MDI, expect_range: [3140, 3143]}
+      - {t: 1.0, send: M5, quantity: speed, target: 5}
+      - {t: 3.0, send: M-10, quantity: speed, target: -10}
+      - {t: 5.0, send: M0, quantity: speed, target: 0}
+
+  commander_cs_encoder/tune_current_characterise:
+    summary: "Current loop auto-tuning (MFC100) without motor values: the library measures R and L first"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: full
+    known_bug: >-
+      not reported yet: tuneCurrentController() measures the motor with characteriseMotor(voltage_sensor_align),
+      whose default correction factor is 1, and characteriseMotor() stores twice the measured resistance: R reads
+      10.15 Ohm for 5 Ohm, so the current I gain is twice the right one (6380 instead of 3142)
+    about: >-
+      Without MR / MI, MFC100 calls characteriseMotor() first (about 13 s of measurements on this motor, blocking),
+      then sets the gains. The gains read back must be the ones of the true motor (P 1.257, I 3142) within 10 %
+      (the inductance measurement converges within a few percent); then velocity steps. The library also warns
+      "Ld>Lq. Likely error." on this round motor (Ld = Lq): not counted as a failure here.
+    override: {serial_fail: ["(?i)failed", "(?i)PP check: fail"]}
+    steps:
+      - {t: 0.0, send: M0, quantity: speed, target: 0}
+      - {t: 0.1, send: MFC100, expect: "done\\s*$"}
+      - {t: 20.0, send: MQP, expect_range: [1.13, 1.39]}
+      - {t: 20.05, send: MQI, expect_range: [2830, 3460]}
+      - {t: 21.0, send: M5, quantity: speed, target: 5}
+      - {t: 23.0, send: M-10, quantity: speed, target: -10}
+      - {t: 25.0, send: M0, quantity: speed, target: 0}
+
+  commander_cs_encoder/tune_current_only_lq:
+    summary: "Current loop auto-tuning (MFC100) with R and only the q inductance given (MIQ)"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: full
+    known_bug: >-
+      not reported yet: with only axis_inductance.q set, tuneCurrentController() computes the d axis P gain from
+      phase_inductance, which is not set (NOT_SET = -12345): PID_current_d.P = -7.8e6
+    about: >-
+      MR5 and MIQ0.002 (q axis only, as motor.axis_inductance.q in a sketch), then MFC100. Both current PIs must get
+      finite, positive gains (the d axis has no inductance of its own: the q value or the phase inductance would do),
+      and the motor must run.
+    steps:
+      - {t: 0.0, send: MR5, quantity: speed, target: 0}
+      - {t: 0.05, send: MIQ0.002}
+      - {t: 0.1, send: MFC100, expect: "done\\s*$"}
+      - {t: 0.15, send: MQP, expect_range: [1.25, 1.26]}
+      - {t: 0.2, send: MDP, expect_range: [0, 10]}
+      - {t: 1.0, send: M5, quantity: speed, target: 5}
+      - {t: 3.0, send: M0, quantity: speed, target: 0}
+
+  commander_cs_encoder/tune_current_bad_bandwidth:
+    summary: "Current loop auto-tuning with a wrong bandwidth (MFC0, MFC100000): refused, the motor must still run"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: quick
+    known_bug: >-
+      not reported yet: tuneCurrentController() sets the motor status to motor_calibrating and returns on a refused
+      bandwidth (error 1 or 2) without restoring it: loopFOC() and move() then do nothing, the motor no longer
+      follows any target
+    about: >-
+      tuneCurrentController() refuses a bandwidth of 0 or above half the loop frequency (error codes 1 and 2). The
+      motor must then keep running with its old gains: velocity steps after each refused command.
+    override: {serial_fail: ["(?i)PP check: fail"]}   # the refusals print "failed, err code"
+    steps:
+      - {t: 0.0, send: MFC0, quantity: speed, target: 0, expect: "1\\s*$"}
+      - {t: 0.5, send: M5, quantity: speed, target: 5}
+      - {t: 2.5, send: M0, quantity: speed, target: 0}
+      - {t: 4.0, send: MFC100000, expect: "2\\s*$"}
+      - {t: 4.05, send: M-5, quantity: speed, target: -5}
+      - {t: 6.0, send: M0, quantity: speed, target: 0}
+
+  commander_cs_encoder/feed_forward:
+    summary: "Feed-forward: velocity (angle mode), d current (foc_current) and q voltage (voltage mode)"
+    example: commander_cs_encoder
+    motor: gimbal_load
+    series: quick
+    about: >-
+      The sketch's F, D and U commands set motor.feed_forward_velocity, feed_forward_current.d and
+      feed_forward_voltage.q. Angle mode (MC2) holding: F2 adds 2 rad/s to the velocity setpoint, so the rotor holds
+      2 / P angle (20) = 0.1 rad further. Velocity mode (MC1) at 3 rad/s: D-0.3 makes the d current -0.3 A without
+      changing the speed. Voltage torque mode (MT0, MC0) at 0 V: U1 must turn the motor like M1 (1 V), within 10 %.
+    override: *id_override
+    steps:
+      - {t: 0.0, send: MC2}
+      - {t: 0.0, quantity: angle, target: free}
+      - {t: 1.0, send: F2, quantity: angle, target: free, delta: 0.1}
+      - {t: 2.5, send: F0, quantity: angle, target: free, delta: -0.1}
+      - {t: 4.0, send: MC1}
+      - {t: 4.0, send: M3, quantity: speed, target: 3}
+      - {t: 5.5, send: D-0.3, quantity: id, target: -0.3}
+      - {t: 7.0, send: D0, quantity: id, target: 0}
+      - {t: 8.5, send: MT0}
+      - {t: 8.5, send: MC0}
+      - {t: 8.55, send: M1, quantity: speed, target: free}
+      - {t: 11.0, send: M0, quantity: speed, target: free}
+      - {t: 13.0, send: U1, quantity: speed, target: free}
+      - {t: 15.5, send: U0, quantity: speed, target: free}
+    compare:
+      - {measure: mean, phase: 9, at_most: 1.1, of_phase: 7}
+      - {measure: mean, phase: 7, at_most: 1.1, of_phase: 9}
+
+  edge_hub_hall/estimated_current_no_r:
+    summary: "Hub motor at 10 rad/s: estimated_current (MT3) chosen without the phase resistance"
+    example: edge_hub_hall
+    motor: hub
+    series: full
+    known_bug: &frozen_pwm >-
+      not reported yet: a torque mode that cannot run (estimated_current without phase_resistance, dc_current or
+      foc_current without a current sense) makes loopFOC() return before setPhaseVoltage(); the last PWM duty cycles
+      stay on, the rotor is locked by a frozen field and the current is not controlled (hub motor: 25 A held until
+      the motor is disabled). The Commander accepts the change without a warning
+    about: >-
+      Velocity mode at 10 rad/s with foc_current, then MT3 (estimated_current) although the phase resistance is not
+      set, then target 0. The phase current must stay within the sketch's 2 A limit (monitor: 4 A for 20 ms).
+    override: {monitors: {i_max: 4.0, i_t: 0.02, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: M10, quantity: speed, target: 10}
+      - {t: 3.0, send: MT3}
+      - {t: 3.05, send: M0, quantity: speed, target: 0}
+
+  full_control_hall/current_mode_without_sense:
+    summary: "Library example full_control_serial (hall, no current sense): foc_current chosen with AT2 at 20 rad/s"
+    example: full_control_hall
+    motor: gimbal_load
+    series: full
+    known_bug: *frozen_pwm
+    about: >-
+      The sketch has no current sense. AT2 (foc_current) while turning at 20 rad/s in velocity mode (about 0.26 A),
+      then target 0. Monitor: phase current above 0.45 A for 0.2 s (the frozen field holds about 0.6 A).
+    override: {monitors: {i_max: 0.45, i_t: 0.2}}
+    steps:
+      - {t: 0.0, send: AVI2, quantity: speed, target: 0}
+      - {t: 0.05, send: AC1}
+      - {t: 0.1, send: A20}
+      - {t: 3.0, send: AT2}
+      - {t: 3.05, send: A0, quantity: speed, target: 0}
+
+  angle_openloop/velocity_command:
+    summary: "Library example open_loop_position: the V command (\"movement velocity\") sets the velocity limit"
+    example: angle_openloop
+    motor: gimbal
+    series: full
+    known_bug: >-
+      not reported yet (example): open_loop_position_example registers the command V ("movement velocity") with
+      doLimit instead of doVelocity, so V2 sets the voltage limit to 2 V and the rotor keeps moving at 5 rad/s
+    about: >-
+      V2 asks for a movement velocity of 2 rad/s, then T20 moves 20 rad: the rotor must turn at 2 rad/s (10 s).
+    steps:
+      - {t: 0.0, send: V2, quantity: angle, target: free}
+      - {t: 1.0, send: T20, quantity: speed, target: 2}
+      - {t: 6.0, quantity: speed, target: 2}
+
+  full_control_hall/commander_new_modes:
+    example: full_control_hall
+    motor: gimbal_load
+    series: quick
+    measure: false
+    summary: "Library example full_control_serial (hall): Commander names of the newer motion and torque modes"
+    about: >-
+      The newer modes are accepted and named by the Commander: angle_nocascade (AC5), custom (AC6), estimated_current
+      (AT3); then back to torque and voltage. The motion is not measured.
+    steps:
+      - {t: 0.0, send: AC5, expect: "angle nocascade\\s*$"}
+      - {t: 0.05, send: AC6, expect: "custom\\s*$"}
+      - {t: 0.1, send: AC0, expect: "torque\\s*$"}
+      - {t: 0.15, send: AT3, expect: "est\\. curr\\s*$"}
+      - {t: 0.2, send: AT0, expect: "volt\\s*$"}

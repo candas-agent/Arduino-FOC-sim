@@ -6,7 +6,7 @@
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
-whether a branch, a commit or a pull request still behaves like `dev`: about 690 scenarios in about 13 minutes.
+whether a branch, a commit or a pull request still behaves like `dev`: about 870 scenarios in about 16 minutes.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
@@ -30,7 +30,11 @@ the encoder examples fail (index search, fixed in `dev`). On `dev` today it show
 sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue [#556](https://github.com/simplefoc/Arduino-FOC/issues/556));
 `characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (cause not
 investigated); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
-sense (open PR [#583](https://github.com/simplefoc/Arduino-FOC/pull/583)).
+sense (open PR [#583](https://github.com/simplefoc/Arduino-FOC/pull/583)). In the newer features of `dev`: a refused
+current loop auto-tuning bandwidth leaves the motor stuck in "calibrating" (it no longer moves), the auto-tuning
+doubles the current I gain when it measures the motor itself, and a torque mode that cannot run (`estimated_current`
+without the phase resistance, current modes without a current sense) freezes the last PWM duty cycles instead of
+stopping (25 A held in the hub motor).
 
 It is **not** made for:
 
@@ -63,6 +67,8 @@ It is **not** made for:
 - **Start-up routines** of `initFOC()` (sensor direction and zero angle, encoder index search, current sense
   alignment), each checked against the simulated motor's true values, on the gimbal, hub and drone motors with
   sweeps of sensor position, index position, start angle and motor values: [tests/calibration.yaml](tests/calibration.yaml)
+- **Newer modes of the library**: custom motion control, `angle_nocascade`, `estimated_current`, feed-forward
+  (velocity, d current, q voltage), current loop auto-tuning (`FC`): [tests/features.yaml](tests/features.yaml)
 - **Commander round-trip**: every motor parameter read, set and read back:
   [commander_params](tests/scenarios.yaml#L148)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
