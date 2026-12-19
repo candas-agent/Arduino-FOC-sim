@@ -6,7 +6,7 @@
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
-whether a branch, a commit or a pull request still behaves like `dev`: about 770 scenarios in about 16 minutes.
+whether a branch, a commit or a pull request still behaves like `dev`: about 870 scenarios in about 16 minutes.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
