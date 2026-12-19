@@ -528,8 +528,12 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["limits"] = dict(s["limits"], delta_error=tol)
     s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], angle=max(s["settle"]["band_abs"]["angle"], tol))
     # current sense errors (offset drift, gain, coarse ADC): the true current is off by up to ~30 mA
+    # (10-bit ADC: at least one step, 64 mA on the drone's 50 mV/A sense: the current loop holds a 58 mA offset at 0)
     if c["variant"] in ("sense_errors", "adc_10bit"):
-        s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + 0.03)
+        extra_i = 0.03
+        if c["variant"] == "adc_10bit":
+            extra_i = max(extra_i, 3.3 / 1024 / (mp["cs_mv_per_a"] / 1000.0))
+        s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + extra_i)
     tag = "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"],
                     c["fault"]])
     sid = "phased/%s%s%s" % (tag, "" if drive == "code" else "@commander",
@@ -797,7 +801,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lib", default="dev")
     ap.add_argument("--drivers", default=rs.DEFAULT_DRIVERS)
-    ap.add_argument("--filter", default="*")
+    ap.add_argument("--filter", default="*", help="glob(s) of scenario ids, comma separated")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--reference", default=DEFAULT_REFERENCE)
     g.add_argument("--no-reference", action="store_true")
@@ -833,7 +837,7 @@ def main():
         if c["sensor"] not in seen:
             seen.add(c["sensor"])
             scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
-    scen = [s for s in scen if fnmatch.fnmatch(s["id"], args.filter)]
+    scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     if args.list:
         for s in scen:
             print(s["id"])

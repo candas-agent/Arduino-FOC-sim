@@ -4697,7 +4697,7 @@
   },
   "phased/drone-encoder-3pwm_cs-voltage-cascade_ff-svpwm-adc_10bit-none": {
    "_phases": {
-    "1 tune": "fail",
+    "1 tune": "pass",
     "2 torque": "pass",
     "3 velocity": "pass",
     "4 angle": "pass",
@@ -4705,14 +4705,21 @@
     "6 limits": "pass",
     "prologue": "pass"
    },
-   "_status": "fail",
+   "_status": "pass",
    "align setup zero": {
     "zero_error": 0.0
    },
    "p0 P1 iq step iq": {
-    "abs_mean_error": 0.04106005005005009,
-    "ripple_pp": 0.029444000000000026,
-    "ripple_rms": 0.005959627204441014,
+    "abs_mean_error": 0.041131872000000014,
+    "ripple_pp": 0.08578000000000008,
+    "ripple_rms": 0.006374548875145284,
+    "settling_time": 0.0007979999999996323
+   },
+   "p1 P1 iq 0 iq": {
+    "abs_mean_error": 0.050822205979974784,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0584487,
+    "ripple_rms": 0.01968120786691949,
     "settling_time": 0.0017980000000008545
    },
    "p10 P4 move 6.2832 angle": {
@@ -4823,126 +4830,6 @@
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
     "settling_time": 0.0007970000000021571
-   }
-  },
-  "phased/drone-encoder-3pwm_cs-voltage-cascade_ff-svpwm-adc_10bit-none~from3": {
-   "_phases": {
-    "2 torque": "pass",
-    "3 velocity": "pass",
-    "4 angle": "pass",
-    "5 ff": "pass",
-    "6 limits": "pass",
-    "prologue": "pass"
-   },
-   "_status": "pass",
-   "p0 P2 voltage 0.1 iq": {
-    "mean": 1.537534164164164,
-    "ripple_pp": 0.002449999999999841,
-    "ripple_rms": 7.751700434768426e-05,
-    "settling_time": 0.0017999999999997185
-   },
-   "p1 P2 voltage -0.1 iq": {
-    "mean": -1.5373193693693694,
-    "ripple_pp": 0.004910000000000192,
-    "ripple_rms": 0.00015517919733646818,
-    "settling_time": 0.0017999999999998018
-   },
-   "p10 P5 before angle": {
-    "mean": -27.9087,
-    "ripple_pp": 0.0,
-    "ripple_rms": 0.0,
-    "settling_time": 0.0007969999999986044
-   },
-   "p11 P5 ff ramp speed speed": {
-    "iq_rms": 0.02071590612722352,
-    "mean": 10.114468307770961,
-    "ripple_pp": 2.8990100000000005,
-    "ripple_rms": 0.32997695098435254,
-    "settling_time": 0.044798000000000116
-   },
-   "p12 P5 ff end angle": {
-    "mean": -7.8972199119912,
-    "ripple_pp": 0.15036000000000005,
-    "ripple_rms": 0.033527308019740534,
-    "settling_time": 0.1417970000000004
-   },
-   "p13 P6 limited step speed": {
-    "iq_rms": 0.009475998487850766,
-    "mean": 0.004566110081429479,
-    "ripple_pp": 1.03665,
-    "ripple_rms": 0.06786188583723012,
-    "settling_time": 2.0977999999999994
-   },
-   "p14 P6 velocity limit speed": {
-    "abs_mean_error": 0.019357956767883877,
-    "iq_rms": 0.009682605778549559,
-    "ripple_pp": 1.5003700000000002,
-    "ripple_rms": 0.12317472047782663,
-    "settling_time": 0.05779699999999721
-   },
-   "p15 P6 move end speed": {
-    "iq_rms": 0.0023676661090406555,
-    "mean": 0.0350012284074844,
-    "ripple_pp": 0.99127,
-    "ripple_rms": 0.12653902490513963,
-    "settling_time": 2.1647969999999965
-   },
-   "p2 P2 voltage 0 iq": {
-    "mean": -2.260748097201731e-06,
-    "ripple_pp": 0.00245208,
-    "ripple_rms": 7.393839021141531e-05,
-    "settling_time": 0.0017999999999998018
-   },
-   "p3 P3 v 30 speed": {
-    "abs_mean_error": 0.01734834710743982,
-    "iq_rms": 0.018634598572464568,
-    "ripple_pp": 2.5173000000000023,
-    "ripple_rms": 0.17441757649102768,
-    "settling_time": 0.06479499999999927
-   },
-   "p4 P3 v -60 speed": {
-    "abs_mean_error": 0.019013475546309166,
-    "iq_rms": 0.03153618928776153,
-    "overshoot_pct": 0.3266666666666633,
-    "ripple_pp": 4.1021,
-    "ripple_rms": 0.266523602280984,
-    "settling_time": 0.07879500000000039
-   },
-   "p5 P3 v 10 speed": {
-    "abs_mean_error": 0.005913966288270345,
-    "iq_rms": 0.009685496519834707,
-    "overshoot_pct": 0.1202857142857131,
-    "ripple_pp": 1.557929999999999,
-    "ripple_rms": 0.0846724788473506,
-    "settling_time": 0.09379500000000096
-   },
-   "p6 P3 v 0 speed": {
-    "abs_mean_error": 0.008017244183410613,
-    "iq_rms": 0.004780986880356728,
-    "overshoot_pct": 0.0,
-    "ripple_pp": 0.955241,
-    "ripple_rms": 0.06671353536159058,
-    "settling_time": 0.05979500000000115
-   },
-   "p7 P4 hold angle": {
-    "mean": -27.9111,
-    "ripple_pp": 0.0,
-    "ripple_rms": 0.0,
-    "settling_time": 0.0007969999999986044
-   },
-   "p8 P4 move 6.2832 angle": {
-    "delta_error": -0.01008804279420783,
-    "mean": -21.63798804279421,
-    "ripple_pp": 0.14920000000000044,
-    "ripple_rms": 0.025016856907366675,
-    "settling_time": 0.41179699999999997
-   },
-   "p9 P4 move -6.2832 angle": {
-    "delta_error": 0.0223614055146113,
-    "mean": -27.898826637279598,
-    "ripple_pp": 0.14979999999999905,
-    "ripple_rms": 0.025131764140084993,
-    "settling_time": 0.41279699999999764
    }
   },
   "phased/drone-encoder-3pwm_cs-voltage-cascade_ff-svpwm-perfect-none": {
@@ -7237,11 +7124,11 @@
     "settling_time": 0.0019999999999993356
    },
    "p4 P2 estimated_current 0 iq": {
-    "abs_mean_error": 8.816031430226088e-07,
+    "abs_mean_error": 6.672029140221913e-05,
     "overshoot_pct": 0.0,
-    "ripple_pp": 0.000955345,
-    "ripple_rms": 2.881994064548846e-05,
-    "settling_time": 0.0019999999999988916
+    "ripple_pp": 0.0723576,
+    "ripple_rms": 0.0021818264198437743,
+    "settling_time": 0.0009999999999994458
    },
    "p5 P3 v 30 (mean) speed": {
     "iq_rms": 0.07065214925720728,
@@ -11672,11 +11559,11 @@
     "settling_time": 0.001994999999999525
    },
    "p4 P2 estimated_current 0 iq": {
-    "abs_mean_error": 8.769570713950808e-07,
+    "abs_mean_error": 6.63700689286029e-05,
     "overshoot_pct": 0.0,
-    "ripple_pp": 0.000951176,
-    "ripple_rms": 2.86811287061223e-05,
-    "settling_time": 0.001994999999999081
+    "ripple_pp": 0.0720433,
+    "ripple_rms": 0.0021713624714527167,
+    "settling_time": 0.000994999999999635
    },
    "p5 P3 v 30 (mean) speed": {
     "iq_rms": 0.012641620939755887,
