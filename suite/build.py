@@ -6,6 +6,7 @@ functions it simulates. Sketches are compiled as they are, with Arduino.h includ
 Same compiler + same flags + same sources = the same binary: results are reproducible bit for bit.
 """
 import hashlib
+import re
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -81,7 +82,7 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     for s in library_sources(lib):
         rel = os.path.relpath(s, lib).replace(os.sep, "_").replace(".", "_")
         work.append((s, os.path.join(obj_dir, rel + ".o"), inc, reuse, arch))
-    for s in ("model/plant.cpp", "hal.cpp"):
+    for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), inc, False, arch))
     with ThreadPoolExecutor(jobs) as ex:
         errors = [e for e in ex.map(_compile, work) if e]
@@ -121,3 +122,35 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
     r = subprocess.run([CXX] + ARCH_FLAGS[arch] + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None
+
+
+# "derive: stepper" (tests/examples.yaml): the library examples carry the stepper motor lines commented out under the
+# BLDC ones (//StepperMotor motor = ...; //StepperDriver4PWM driver = ...). The stepper version of such an example is
+# made at build time from the tested library version: the BLDC motor and driver lines are commented out and the
+# stepper lines used, nothing else changes (same line numbers, compiler messages point to the example itself).
+STEPPER_SWAP = [
+    (re.compile(r"^(\s*)(BLDCMotor\s+motor\s*=.*)$"), r"\1//\2"),
+    (re.compile(r"^(\s*)(BLDCDriver3PWM\s+driver\s*=.*)$"), r"\1//\2"),
+    (re.compile(r"^(\s*)//\s*(StepperMotor\s+motor\s*=.*)$"), r"\1\2"),
+    (re.compile(r"^(\s*)//\s*(StepperDriver4PWM\s+driver\s*=.*)$"), r"\1\2"),
+]
+
+
+def derive_stepper(src, dst):
+    """Writes the stepper version of example src to dst. Returns None or an error (lines not found exactly once)."""
+    with open(src) as f:
+        lines = f.read().split("\n")
+    count = [0] * len(STEPPER_SWAP)
+    for i, ln in enumerate(lines):
+        for k, (pat, rep) in enumerate(STEPPER_SWAP):
+            if pat.match(ln):
+                lines[i] = pat.sub(rep, ln)
+                count[k] += 1
+                break
+    if count != [1] * len(STEPPER_SWAP):
+        return "%s: stepper version not made, expected each of the BLDC motor / driver lines and the commented " \
+               "stepper motor / driver lines once, found %s" % (src, count)
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with open(dst, "w") as f:
+        f.write('#line 1 "%s"\n' % src + "\n".join(lines))
+    return None

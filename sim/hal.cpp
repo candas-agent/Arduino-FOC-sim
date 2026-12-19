@@ -1,8 +1,9 @@
 // Simulated hardware for an unmodified SimpleFOC example sketch.
 //
 // The sketch and the library are compiled as they are. This file replaces the lowest layer only: Arduino pins and
-// interrupts, the 3PWM driver hardware API, the inline current sense ADC, Serial and time. All of it is bound to the
-// motor and power stage model of model/plant.cpp. Which pin is which signal, which motor to simulate and which serial
+// interrupts, the 3PWM and stepper (2PWM, 4PWM) driver hardware API, the inline current sense ADC, Serial and time.
+// All of it is bound to the motor and power stage model of model/plant.cpp (three phase motor) or model/stepper.cpp
+// (stepper motor). Which pin is which signal, which motor to simulate and which serial
 // commands to send over time come from a scenario file written by the test runner (suite/run_suite.py).
 //
 //   <binary> <scenario.cfg> <output dir>
@@ -19,6 +20,7 @@
 #include <Wire.h>
 #include <PciManager.h>
 #include "plant.h"
+#include "stepper.h"
 #include "drivers/hardware_api.h"
 #include "current_sense/hardware_api.h"
 #include <map>
@@ -37,7 +39,69 @@ PciManagerClass PciManager;
 void setup();  // the sketch
 void loop();
 
-static Plant* g_plant = nullptr;
+// The simulated motor and power stage: a three phase motor on a 3PWM inverter (model/plant), or a two phase stepper
+// motor on two H-bridges (model/stepper) when the motor has stepper=1 (tests/motors.yaml). The rest of this file sees
+// both through this interface. Stepper: "phase" currents and duties are those of coil A, coil B and 0.
+struct Model {
+  virtual ~Model() {}
+  virtual double time() const = 0;
+  virtual double speed() const = 0;  // mechanical [rad/s]
+  virtual double angle() const = 0;  // mechanical [rad]
+  virtual double id() const = 0;
+  virtual double iq() const = 0;
+  virtual void currents(double& a, double& b, double& c) const = 0;
+  virtual double duty(int x) const = 0;
+  virtual bool enabled() const = 0;
+  virtual int hallCode() const = 0;
+  virtual int encA() const = 0;
+  virtual int encB() const = 0;
+  virtual long encCount() const = 0;
+  virtual void advance(double dt) = 0;
+  virtual void setVbus(double v) = 0;
+  virtual void setLoad(double tl) = 0;  // braking load torque [Nm] from now on
+};
+struct BldcModel : Model {
+  Plant p;
+  explicit BldcModel(const PlantParams& pp) : p(pp) {}
+  double time() const override { return p.time(); }
+  double speed() const override { return p.w; }
+  double angle() const override { return p.mechAngle(); }
+  double id() const override { return p.id; }
+  double iq() const override { return p.iq; }
+  void currents(double& a, double& b, double& c) const override { p.phaseCurrents(a, b, c); }
+  double duty(int x) const override { return p.duty(x); }
+  bool enabled() const override { return p.enabled(); }
+  int hallCode() const override { return p.hallCode(); }
+  int encA() const override { return p.encA(); }
+  int encB() const override { return p.encB(); }
+  long encCount() const override { return p.enc_count; }
+  void advance(double dt) override { p.advance(dt); }
+  void setVbus(double v) override { p.P.vbus = v; }
+  void setLoad(double tl) override { p.P.tl = tl; p.P.tload = 0; }
+};
+struct StepperModel : Model {
+  StepperPlant p;
+  explicit StepperModel(const StepperParams& sp) : p(sp) {}
+  double time() const override { return p.time(); }
+  double speed() const override { return p.w; }
+  double angle() const override { return p.mechAngle(); }
+  double id() const override { return p.id(); }
+  double iq() const override { return p.iq(); }
+  bool hybrid = false;  // coils on a 3PWM driver (A-C, B-C): leg C carries both coil currents back
+  void currents(double& a, double& b, double& c) const override { p.coilCurrents(a, b); c = hybrid ? -(a + b) : 0; }
+  double duty(int x) const override { return p.duty(x); }
+  bool enabled() const override { return p.enabled(); }
+  int hallCode() const override { return 0; }  // no hall sensors
+  int encA() const override { return p.encA(); }
+  int encB() const override { return p.encB(); }
+  long encCount() const override { return p.enc_count; }
+  void advance(double dt) override { p.advance(dt); }
+  void setVbus(double v) override { p.P.vbus = v; }
+  void setLoad(double tl) override { p.P.tl = tl; p.P.tload = 0; }
+};
+static Model* g_m = nullptr;
+static Plant* g_plant = nullptr;            // three phase motor (nullptr for a stepper)
+static StepperPlant* g_stepper = nullptr;   // stepper motor (nullptr for a three phase motor)
 static std::map<std::string, double> cfg;
 static double C(const char* k, double d) { auto it = cfg.find(k); return it == cfg.end() ? d : it->second; }
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
@@ -54,7 +118,7 @@ struct Event { double first = 0, last = 0, peak = 0; long count = 0; std::string
 static std::map<std::string, Event> g_events;
 static void event(const std::string& kind, double value, const std::string& detail = "") {
   Event& e = g_events[kind];
-  const double t = g_plant ? g_plant->time() : 0;
+  const double t = g_m ? g_m->time() : 0;
   if (!e.count) { e.first = t; e.detail = detail; }
   e.last = t;
   e.count++;
@@ -63,19 +127,19 @@ static void event(const std::string& kind, double value, const std::string& deta
 static double g_oc_since = -1;  // over-current start time (-1: below the limit)
 static void monitor() {
   double a, b, c;
-  g_plant->phaseCurrents(a, b, c);
+  g_m->currents(a, b, c);
   const double imax = std::max(std::fabs(a), std::max(std::fabs(b), std::fabs(c)));
-  if (!std::isfinite(imax) || !std::isfinite(g_plant->w)) { event("model_nan", NAN, "model state is not finite"); return; }
+  if (!std::isfinite(imax) || !std::isfinite(g_m->speed())) { event("model_nan", NAN, "model state is not finite"); return; }
   // during setup() the alignment current is set by the sketch (voltage_sensor_align): its own limit, if given
   const double ilim = g_t_setup < 0 ? C("mon_i_max_setup", C("mon_i_max", 0)) : C("mon_i_max", 0);
   if (ilim > 0) {
     if (imax > ilim) {
-      if (g_oc_since < 0) g_oc_since = g_plant->time();
-      if (g_plant->time() - g_oc_since >= C("mon_i_t", 1e-3)) event("overcurrent", imax, "phase current above mon_i_max for mon_i_t");
+      if (g_oc_since < 0) g_oc_since = g_m->time();
+      if (g_m->time() - g_oc_since >= C("mon_i_t", 1e-3)) event("overcurrent", imax, "phase current above mon_i_max for mon_i_t");
     } else g_oc_since = -1;
   }
   const double wlim = C("mon_w_max", 0);
-  if (wlim > 0 && std::fabs(g_plant->w) > wlim) event("overspeed", g_plant->w, "mechanical speed above mon_w_max");
+  if (wlim > 0 && std::fabs(g_m->speed()) > wlim) event("overspeed", g_m->speed(), "mechanical speed above mon_w_max");
 }
 
 // ---------------------------------------------------------------- time
@@ -85,14 +149,14 @@ static void monitor() {
 static void advance(double s);
 static bool g_in_advance = false;
 unsigned long micros() {
-  if (!g_plant) return 0;
+  if (!g_m) return 0;
   if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
   // micros_start: clock value at power-up [us] (e.g. close to 2^32 to see the wrap of a 32-bit micros())
-  return (unsigned long)(uint64_t)(g_plant->time() * 1e6 + C("micros_start", 0));
+  return (unsigned long)(uint64_t)(g_m->time() * 1e6 + C("micros_start", 0));
 }
 unsigned long millis() {
   micros();
-  return (unsigned long)(uint64_t)((g_plant->time() * 1e6 + C("micros_start", 0)) / 1000);
+  return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0)) / 1000);
 }
 void delay(unsigned long ms) { advance(ms * 1e-3); }
 void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
@@ -102,10 +166,13 @@ void yield() {}
 static std::map<int, void (*)()> g_isr;
 static std::map<int, int> g_out;
 static int g_index = 0;  // encoder index level
+static void stepperEnable();
+static int g_coil_open = 0;  // bit 0: coil A unplugged, bit 1: coil B (fault "coil_open")
 void pinMode(int, int) {}
 void digitalWrite(int pin, int v) {
   g_out[pin] = v;
   if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
+  if (g_stepper) stepperEnable();
 }
 // sensor faults injected by the scenario ("!" lines, applyFault): g_hall_map[j] = which model hall drives hall pin j
 // (a wire swap), g_hall_open bit j = hall pin j unplugged (reads 1 through its pull-up, no edges), g_hall_drop = the
@@ -118,27 +185,33 @@ static int hallPinIndex(int pin) {
   return pin == P("pin_hall_a") ? 0 : pin == P("pin_hall_b") ? 1 : pin == P("pin_hall_c") ? 2 : -1;
 }
 int digitalRead(int pin) {
-  if (!g_plant) return 0;
+  if (!g_m) return 0;
   const int hj = hallPinIndex(pin);
-  if (hj >= 0) return (g_hall_open >> hj & 1) ? 1 : g_plant->hallCode() >> (2 - g_hall_map[hj]) & 1;
+  if (hj >= 0) return (g_hall_open >> hj & 1) ? 1 : g_m->hallCode() >> (2 - g_hall_map[hj]) & 1;
   // sensor_rev: encoder mounted the other way round (counts down when the motor turns forward)
   const bool rev = C("sensor_rev", 0) != 0;
-  if (pin == P("pin_enc_a")) return rev ? g_plant->encB() : g_plant->encA();
-  if (pin == P("pin_enc_b")) return rev ? g_plant->encA() : g_plant->encB();
+  if (pin == P("pin_enc_a")) return rev ? g_m->encB() : g_m->encA();
+  if (pin == P("pin_enc_b")) return rev ? g_m->encA() : g_m->encB();
   if (pin == P("pin_enc_i")) return g_index;
   auto it = g_out.find(pin);
   return it == g_out.end() ? 0 : it->second;
 }
 // inline current sense amplifier: cs_gain [V/A] around cs_mid [V], cs_bits ADC (default 12) on a cs_vref reference
-int analogRead(int pin) {
-  if (!g_plant) return 0;
+static bool g_hybrid = false;  // stepper motor on a 3PWM driver (HybridStepperMotor): coils between legs A-C, B-C
+// lowside: read by the low-side current sense. On the H-bridge of a stepper coil the shunt is in the common low-side
+// return of the bridge: it carries the coil current whichever way it flows, so it reads its magnitude (sampled while
+// the bridge drives the coil). On a three phase inverter (and the hybrid wiring) it reads the phase current, as the
+// inline sense (perfect sampling in the middle of the low-side window).
+static int adcCounts(int pin, bool lowside) {
+  if (!g_m) return 0;
   double a, b, c;
-  g_plant->phaseCurrents(a, b, c);
+  g_m->currents(a, b, c);
   double i;
   if (pin == P("pin_cs_a")) i = a;
   else if (pin == P("pin_cs_b")) i = b;
   else if (pin == P("pin_cs_c")) i = c;
   else return 0;
+  if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
   // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
   // of phase A (an offset after the start-up calibration)
   static uint32_t rng = 987654321u;
@@ -154,6 +227,7 @@ int analogRead(int pin) {
   const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
+int analogRead(int pin) { return adcCounts(pin, false); }
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -163,6 +237,15 @@ float _readADCVoltageInline(const int pinA, const void*) {
 #endif
   return analogRead(pinA) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
+#ifndef SIM_HWAPI_V22
+// low-side current sense: same ADC; the simulated board needs no PWM / ADC synchronisation
+static int g_lowside_params = 0;
+void* _configureADCLowSide(const void*, const int, const int, const int) { return &g_lowside_params; }
+void* _driverSyncLowSide(void*, void* cs_params) { return cs_params; }
+float _readADCVoltageLowSide(const int pinA, const void*) {
+  return adcCounts(pinA, true) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
+}
+#endif
 void analogWrite(int, int) {}
 void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
@@ -193,6 +276,8 @@ static void hallEdge(int k) {
 //   hall_open=a|b|c    unplug a hall wire (reads 1); hall_open=none plugs them back
 //   loop_pause=s       the next loop() starts s seconds late (blocking code in the sketch)
 //   vbus=V             supply voltage (the sketch keeps its own voltage_power_supply)
+//   load=Nm            braking load torque from now on
+//   coil_open=a|b|none stepper motor: unplug coil A or B (its current decays to zero and stays there); none plugs back
 static void finish(int code);
 static void applyFault(const std::string& line) {
   int before[3];
@@ -207,8 +292,12 @@ static void applyFault(const std::string& line) {
   else if (k == "hall_open" && v == "none") g_hall_open = 0;
   else if (k == "hall_open" && v.size() == 1 && idx(v[0]) >= 0) g_hall_open |= 1 << idx(v[0]);
   else if (k == "loop_pause") g_loop_pause = atof(v.c_str());
-  else if (k == "vbus") g_plant->P.vbus = atof(v.c_str());
-  else if (k == "load") { g_plant->P.tl = atof(v.c_str()); g_plant->P.tload = 0; }  // braking load torque [Nm]
+  else if (k == "vbus") g_m->setVbus(atof(v.c_str()));
+  else if (k == "load") g_m->setLoad(atof(v.c_str()));  // braking load torque [Nm]
+  else if (k == "coil_open" && g_stepper && (v == "a" || v == "b" || v == "none")) {
+    g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
+    stepperEnable();
+  }
   else { fprintf(stderr, "unknown simulator command %s\n", line.c_str()); finish(2); }
   if (k == "hall_open" || k == "hall_swap") {  // a level that changes raises an edge on the pin
     for (int j = 0; j < 3; j++) {
@@ -225,7 +314,7 @@ static void encEdge(int k) {
   const long cpr = (long)(4 * C("ppr", 0));
   if (cpr > 0 && P("pin_enc_i") > -1000) {
     const long at = (long)(C("enc_index", 0.3) * cpr);
-    const long pos = (((g_plant->enc_count - at) % cpr) + cpr) % cpr;
+    const long pos = (((g_m->encCount() - at) % cpr) + cpr) % cpr;
     const int idx = pos < 4;
     if (idx != g_index) { g_index = idx; pinEdge(P("pin_enc_i")); }
   }
@@ -241,9 +330,9 @@ static uint16_t evenParity(uint16_t v) { int n = 0; for (int i = 0; i < 15; i++)
 uint16_t sim_spi_transfer16(uint16_t cmd) {
   const uint16_t out = g_spi_out;
   g_spi_out = 0;
-  if (g_plant && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
+  if (g_m && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
     // mag_ecc: once-per-turn angle error of an off-centre magnet [rad], phase mag_ecc_ph [rad]
-    const double th = g_plant->mechAngle();
+    const double th = g_m->angle();
     const double sign = C("sensor_rev", 0) != 0 ? -1 : 1;
     const double turns = sign * (th + C("mag_ecc", 0) * std::sin(th + C("mag_ecc_ph", 0))) / (2 * M_PI) + C("mag_offset", 0.1);
     const long cpr = 1L << 14;
@@ -257,18 +346,65 @@ uint16_t sim_spi_transfer16(uint16_t cmd) {
 // ---------------------------------------------------------------- SimpleFOC hardware_api (overrides the weak generic ones)
 struct SimPwm { long freq; };
 static SimPwm g_pwm;
+static void configureStepper(long f);
+static void writeCoils(float ua, float ub);
 static void configure3(long f) {
+  if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = true; configureStepper(f); return; }
   if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
   g_pwm = {f};
   g_plant->configure((double)f, 0);  // perfect board: no dead time (3PWM: the driver chip makes it)
 }
 static void writeDuty3(float a, float b, float c) {
+  if (g_stepper) {  // hybrid wiring: coil A between legs A and C, coil B between legs B and C
+    if (!std::isfinite(c)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); c = 0; }
+    writeCoils(a - c, b - c);
+    return;
+  }
   float d[3] = {a, b, c};
   for (float& x : d)
     if (!std::isfinite(x)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); x = 0; }
   g_plant->setDuty(d[0], d[1], d[2]);
   if (P("pin_en") < -999) g_plant->setEnabled(true);  // no enable pin: always switching
 }
+// ---------------------------------------------------------------- stepper drivers (2PWM, 4PWM): two H-bridges
+// The positive coil voltage is the one the library sets for a positive phase voltage, so that a correctly wired
+// current sense reads it positive: 4PWM, each coil between two PWM legs, coil voltage (duty 1B - duty 1A) x bus
+// (StepperDriver4PWM drives 1B for a positive voltage); 2PWM, one PWM per coil and direction pins (pin_dir_a,
+// pin_dir_b: the first direction pin of each coil, low = positive voltage, as StepperDriver2PWM writes them before the
+// duty). Enable: pin_en switches the bridge of coil A (and of coil B when pin_en2 is not
+// wired), pin_en2 the bridge of coil B; no enable pin: both switch from the first duty written.
+static void stepperEnable() {
+  int mask;
+  if (P("pin_en") < -999) mask = 3;
+  else {
+    const int a = digitalRead(P("pin_en")) != 0;
+    mask = P("pin_en2") < -999 ? (a ? 3 : 0) : (a ? 1 : 0) | (digitalRead(P("pin_en2")) != 0 ? 2 : 0);
+  }
+  g_stepper->setCoilEnable(mask & ~g_coil_open);  // an unplugged coil carries no current, as a disabled bridge
+}
+static void configureStepper(long f) {
+  if (!g_stepper) { event("wrong_driver", 0, "stepper driver on a three phase motor (motor without stepper=1)"); return; }
+  if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
+  g_pwm = {f};
+  g_stepper->configure((double)f);
+}
+static void writeCoils(float ua, float ub) {
+  if (!g_stepper) return;
+  float d[2] = {ua, ub};
+  for (float& x : d)
+    if (!std::isfinite(x)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); x = 0; }
+  g_stepper->setCoils(d[0], d[1]);
+  stepperEnable();
+}
+static double dirSign(const char* pin) { return P(pin) < -999 || digitalRead(P(pin)) == 0 ? 1 : -1; }
+
+#ifndef SIM_HWAPI_V22
+void* _configure2PWM(long f, const int, const int) { configureStepper(f); return &g_pwm; }
+void _writeDutyCycle2PWM(float a, float b, void*) { writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
+void* _configure4PWM(long f, const int, const int, const int, const int) { configureStepper(f); return &g_pwm; }
+void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { writeCoils(b1 - a1, b2 - a2); }
+#endif
+
 #ifndef SIM_HWAPI_V22
 void* _configure3PWM(long f, const int, const int, const int) { configure3(f); return &g_pwm; }
 void _writeDutyCycle3PWM(float a, float b, float c, void*) { writeDuty3(a, b, c); }
@@ -282,23 +418,23 @@ static FILE* g_trace = nullptr;
 static double g_next_rec = 0;
 static void record() {
   double a, b, c;
-  g_plant->phaseCurrents(a, b, c);
-  fprintf(g_trace, "%.6f,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.5f,%.5f,%.5f,%d\n", g_plant->time(), g_plant->w,
-          g_plant->mechAngle(), g_plant->id, g_plant->iq, a, b, c, g_plant->duty(0), g_plant->duty(1), g_plant->duty(2),
-          g_plant->enabled() ? 1 : 0);
+  g_m->currents(a, b, c);
+  fprintf(g_trace, "%.6f,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.5f,%.5f,%.5f,%d\n", g_m->time(), g_m->speed(),
+          g_m->angle(), g_m->id(), g_m->iq(), a, b, c, g_m->duty(0), g_m->duty(1), g_m->duty(2),
+          g_m->enabled() ? 1 : 0);
 }
 static void finish(int code);
 static void advance(double s) {
-  if (!g_plant) return;
+  if (!g_m) return;
   const double h = 10e-6, rec_dt = C("rec_dt", 1e-3);
-  const double end = g_plant->time() + s;
+  const double end = g_m->time() + s;
   g_in_advance = true;
-  while (g_plant->time() < end - 1e-12) {
-    g_plant->advance(std::min(h, end - g_plant->time()));
+  while (g_m->time() < end - 1e-12) {
+    g_m->advance(std::min(h, end - g_m->time()));
     monitor();
-    while (g_plant->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
-    if (g_t_setup < 0 && g_plant->time() > C("setup_max", 30)) {
-      event("setup_timeout", g_plant->time(), "setup() did not return within setup_max seconds");
+    while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
+    if (g_t_setup < 0 && g_m->time() > C("setup_max", 30)) {
+      event("setup_timeout", g_m->time(), "setup() did not return within setup_max seconds");
       finish(3);
     }
   }
@@ -315,7 +451,7 @@ static void finish(int code) {
   fclose(f);
   f = fopen((g_out_dir + "/info.txt").c_str(), "w");
   const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_wall0).count();
-  fprintf(f, "t_setup=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_plant->time(), wall, code);
+  fprintf(f, "t_setup=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_m->time(), wall, code);
   fclose(f);
   fclose(g_trace);
   fclose(g_serial);
@@ -362,34 +498,47 @@ int main(int argc, char** argv) {
   pp.th0 = C("th0", 20) * M_PI / 180; pp.ppr = C("ppr", 0); pp.fpwm = C("pwm", 25000);
   pp.seed = (uint32_t)C("seed", 12345);
   pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
-  g_plant = new Plant(pp);
-  g_plant->onHall = hallEdge;
-  g_plant->onEnc = encEdge;
+  if (C("stepper", 0) != 0) {  // two phase stepper motor on two H-bridges (perfect board)
+    StepperParams sp;
+    sp.vbus = pp.vbus; sp.vf = pp.vf; sp.fpwm = pp.fpwm; sp.pp = pp.pp; sp.R = pp.R; sp.L = C("L", 2.8e-3);
+    sp.kt = C("kt", 0.17); sp.det = C("det", 0.01); sp.J = pp.J; sp.B = pp.B; sp.tc = pp.tc; sp.tl = pp.tl;
+    sp.tload = pp.tload; sp.th0 = C("th0", 0) * M_PI / 180; sp.ppr = pp.ppr; sp.hdiv = C("model_div", 16);
+    StepperModel* m = new StepperModel(sp);
+    g_stepper = &m->p;
+    g_stepper->onEnc = encEdge;
+    g_m = m;
+  } else {
+    BldcModel* m = new BldcModel(pp);
+    g_plant = &m->p;
+    g_plant->onHall = hallEdge;
+    g_plant->onEnc = encEdge;
+    g_m = m;
+  }
   record();
   g_next_rec = C("rec_dt", 1e-3);
 
   const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
   setup();
-  g_t_setup = g_plant->time();
+  g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);
   size_t ci = 0;
-  while (g_plant->time() < g_t_setup + tsim) {
-    while (ci < cmds.size() && g_t_setup + cmds[ci].t <= g_plant->time()) {
+  while (g_m->time() < g_t_setup + tsim) {
+    while (ci < cmds.size() && g_t_setup + cmds[ci].t <= g_m->time()) {
       if (!cmds[ci].line.empty() && cmds[ci].line[0] == '!') {
-        fprintf(g_serial, "\n[sim %.3f s] simulator: %s\n", g_plant->time() - g_t_setup, cmds[ci].line.c_str() + 1);
+        fprintf(g_serial, "\n[sim %.3f s] simulator: %s\n", g_m->time() - g_t_setup, cmds[ci].line.c_str() + 1);
         applyFault(cmds[ci].line);
         ci++;
         continue;
       }
       for (char c : cmds[ci].line) Serial.in.push_back(c);
       Serial.in.push_back('\n');
-      fprintf(g_serial, "\n[sim %.3f s] > %s\n", g_plant->time() - g_t_setup, cmds[ci].line.c_str());
+      fprintf(g_serial, "\n[sim %.3f s] > %s\n", g_m->time() - g_t_setup, cmds[ci].line.c_str());
       ci++;
     }
     if (g_loop_pause > 0) { const double d = g_loop_pause; g_loop_pause = 0; advance(d); }
-    const double t_loop = g_plant->time();
+    const double t_loop = g_m->time();
     loop();
-    advance(std::max(0.0, loop_s - (g_plant->time() - t_loop)));
+    advance(std::max(0.0, loop_s - (g_m->time() - t_loop)));
   }
   finish(0);
 }

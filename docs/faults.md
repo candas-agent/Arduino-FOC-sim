@@ -20,7 +20,8 @@ values go in a `sim:` step.
 |---|---|---|
 | Inverter (PWM driver) | `td` dead time [s], `tsw` extra switching delay [s], per leg (half-bridge) `dta` / `dtb` / `dtc` extra dead time [s] and `dsa` / `dsb` / `dsc` edge shift [s per period, + = less high side time], `vf` diode drop [V], `rds` MOSFET resistance [Ohm], `pwm` frequency [Hz] | |
 | Supply | `vbus` [V] | `vbus=<V>`: supply change |
-| Motor | `R`, `L` (or `Ld` / `Lq`), `kv`, `pp`, `J`, `B`, `tc`, `ts` / `vs` (breakaway friction); `scale:` multiplies R, L, kv against the values in the sketch; `cog` / `ncog` cogging torque; `h5` / `h7` back-EMF harmonics; `th0` start angle | `load=<N m>`: braking load torque |
+| Stepper motor (`stepper: 1`) | `R`, `L` per coil, `kt` torque constant, `det` detent torque [N m], `pp`, `J`, `B`, `tc`, `th0`; `scale:` multiplies R, L, kt, det | `coil_open=a/b/none`: coil unplugged; `load=<N m>` |
+| Motor | `R`, `L` (or `Ld` / `Lq`), `kv`, `pp`, `J`, `B`, `tc`, `ts` / `vs` (breakaway friction); `scale:` multiplies R, L, kv against the values in the sketch (variants with `models:` apply to one motor model only); `cog` / `ncog` cogging torque; `h5` / `h7` back-EMF harmonics; `th0` start angle | `load=<N m>`: braking load torque |
 | Current sense (inline) | `cs_noise` [A sd], `cs_gain_err`, `cs_off` [A] (phase A), `cs_gain` [V/A], `cs_bits` ADC resolution (12 by default; variants 10 and 16), `cs_vref`; wiring: `pin_cs_a` / `pin_cs_b` swapped, `cs_inv_a` / `cs_inv_b` amplifier inputs reversed | |
 | Hall sensors | `hea` / `heb` / `hec` placement errors, `hjit` edge jitter [electrical deg] | `hall_drop=<n>`: next n edges lost; `hall_swap=ab/bc/ca/none`: wires swapped; `hall_open=a/b/c/none`: wire unplugged |
 | Encoder | `ppr` lines per turn (must match the sketch: the encoder_resolution sketch is built with 500, 2048 and 16384), `enc_index` index position [turn]; `sensor_rev` mounted the other way round (counts down going forward) | |

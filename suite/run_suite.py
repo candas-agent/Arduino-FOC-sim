@@ -129,6 +129,7 @@ def expand(examples, motors, spec):
         s["cfg"] = cfg
         s["ino"] = [ex["path"]] + ex.get("old_paths", [])
         s["ino_root"] = "suite" if ex.get("source") == "suite" else "library"
+        s["derive"] = ex.get("derive")  # "stepper": stepper version of a library example, made at build time
         s["serial_ok"] = ex.get("serial_ok", [])
         s["arch"] = str(ex.get("arch", 64))
         s["defines"] = ex.get("defines", {})  # -D settings of a suite sketch (e.g. encoder resolution)
@@ -168,7 +169,8 @@ def expand(examples, motors, spec):
                         quick = prof.get("series") == "quick" and motors[motor_name].get("series") == "quick"
                         series = "quick" if quick else "full"
                     sid = "%s/%s/%s" % (ex_name, motor_name, prof_name)
-                    make(sid, ex_name, motor_name, series, prof["steps"], prof.get("about", ""), prof.get("override"))
+                    make(sid, ex_name, motor_name, series, prof["steps"], prof.get("about", ""),
+                         merge(prof.get("override") or {}, m.get("override")))
                     ex = examples[ex_name]
                     out[-1]["summary"] = "%s: %s" % (
                         ex.get("title", ex_name), steps_text(prof["steps"], qty, ex["target"]["command"],
@@ -221,11 +223,15 @@ def apply_variants(scen, variants):
         for vname, v in variants.items():
             if vname == "perfect" or (v.get("needs") and v["needs"] not in s["cfg"]):
                 continue
+            # "models": the motor models the variant applies to (three_phase, stepper; default both)
+            if v.get("models") and ("stepper" if s["cfg"].get("stepper") else "three_phase") not in v["models"]:
+                continue
             c = copy.deepcopy(s)
             c.update(id="%s@%s" % (s["id"], vname), variant=vname, series="full")
             c["cfg"].update(v.get("model", {}))
             for k, f in v.get("scale", {}).items():
-                c["cfg"][k] = c["cfg"].get(k, {"L": 2e-3}.get(k, 0)) * f
+                if k in c["cfg"] or k == "L":  # a value of another motor model (kv, kt) is left out
+                    c["cfg"][k] = c["cfg"].get(k, {"L": 2e-3}.get(k, 0)) * f
             for k, val in v.get("settings", {}).items():
                 c[k] = val
                 c["cfg"][k] = val
@@ -543,6 +549,13 @@ def run_library(spec, scen, args, out_dir):
         if ino is None:
             build_err[ex] = "example not found in this library version: %s" % paths[0]
             continue
+        if first.get("derive") == "stepper":
+            derived = os.path.join(out_dir, "bin", ex + ".ino")
+            err = build.derive_stepper(ino, derived)
+            if err:
+                build_err[ex] = err
+                continue
+            ino = derived
         arch = first.get("arch", "64")
         err = build.build_example(lib["path"], ino, objs[arch], exe, arch,
                                   drivers["path"] if drivers and first["drivers"] else None, first["drivers"],
