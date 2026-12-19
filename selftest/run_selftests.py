@@ -57,7 +57,8 @@ def main():
     step("2. motor model")
     exe = os.path.join(tempfile.mkdtemp(), "model_check")
     subprocess.run([build.CXX] + build.FLAGS + ["-I", os.path.join(ROOT, "sim", "model"),
-                    os.path.join(HERE, "model_check.cpp"), os.path.join(ROOT, "sim", "model", "plant.cpp"), "-o", exe],
+                    os.path.join(HERE, "model_check.cpp"), os.path.join(ROOT, "sim", "model", "plant.cpp"),
+                    os.path.join(ROOT, "sim", "model", "stepper.cpp"), "-o", exe],
                    check=True)
     if subprocess.run([exe]).returncode:
         failures.append("model")

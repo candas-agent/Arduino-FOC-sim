@@ -7,7 +7,7 @@ and no motor.** The library and its own example sketches are compiled unmodified
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
 whether a branch, a commit or a pull request still behaves like `dev`: about 650 scenarios in about 13 minutes.
-It tests the **control code** (`BLDCMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
+It tests the **control code** (`BLDCMotor`, `StepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
 
@@ -51,6 +51,9 @@ It is **not** made for:
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
+- **Stepper motors** (`StepperMotor` on `StepperDriver4PWM` and `StepperDriver2PWM`, open loop, encoder, magnetic
+  sensor, current control on both coils), on a simulated NEMA 17: copies of the library examples with the stepper
+  lines they carry commented out (no example runs a stepper as it is): [sketches/](sketches), [matrix](tests/scenarios.yaml)
 - **Edge cases with injected faults** (lost or swapped hall edges, unplugged wire, late loop, current sense wiring,
   sensor start angle): [tests/edge_cases.yaml](tests/edge_cases.yaml)
 - **Start-up routines** of `initFOC()` (sensor direction and zero angle, encoder index search, current sense
@@ -94,7 +97,7 @@ changes can affect the suite (changes to `hardware_specific/` only are skipped).
 
 `python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
-hall speed, current sense gain) that the suite must fail.
+hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
 
 ## Layout
 
@@ -110,7 +113,7 @@ docs/             documentation
 
 ## Possible next steps
 
-Stepper motors, low-side current sense, sensorless edge cases, runs of hours. Contributions welcome: an issue or a
+Hybrid stepper motors (`HybridStepperMotor`), low-side current sense, sensorless edge cases, runs of hours. Contributions welcome: an issue or a
 pull request with a scenario.
 
 ## License

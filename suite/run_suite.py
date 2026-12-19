@@ -168,7 +168,8 @@ def expand(examples, motors, spec):
                         quick = prof.get("series") == "quick" and motors[motor_name].get("series") == "quick"
                         series = "quick" if quick else "full"
                     sid = "%s/%s/%s" % (ex_name, motor_name, prof_name)
-                    make(sid, ex_name, motor_name, series, prof["steps"], prof.get("about", ""), prof.get("override"))
+                    make(sid, ex_name, motor_name, series, prof["steps"], prof.get("about", ""),
+                         merge(prof.get("override") or {}, m.get("override")))
                     ex = examples[ex_name]
                     out[-1]["summary"] = "%s: %s" % (
                         ex.get("title", ex_name), steps_text(prof["steps"], qty, ex["target"]["command"],

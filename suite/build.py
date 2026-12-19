@@ -81,7 +81,7 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     for s in library_sources(lib):
         rel = os.path.relpath(s, lib).replace(os.sep, "_").replace(".", "_")
         work.append((s, os.path.join(obj_dir, rel + ".o"), inc, reuse, arch))
-    for s in ("model/plant.cpp", "hal.cpp"):
+    for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), inc, False, arch))
     with ThreadPoolExecutor(jobs) as ex:
         errors = [e for e in ex.map(_compile, work) if e]
