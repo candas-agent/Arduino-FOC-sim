@@ -299,8 +299,9 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     want = lambda n: start_phase <= PHASES.index(n)  # noqa: E731
     v1, v2, vslow, vhi = mp["speeds"]
     # hall: the speed hunts between edges (creeps at 0, sticks and slips at low speed): mean speeds judged within
-    # half the motor's settling band at least
-    floor = 0.5 * mp["band"] if sensor == "hall" else 0.0
+    # half the motor's settling band at least. SmoothingSensor (hall_smooth) only extrapolates between edges: near 0
+    # the same +-1 rad/s hunt as the plain hall sensor (checked 19/12 on hub: same with phase_correction 0)
+    floor = 0.5 * mp["band"] if sensor in HALLS else 0.0
     if torque == "voltage" and mp.get("voltage_speed_scale"):
         # voltage mode on a stepper: the q voltage is capped at current_limit x R (+ back-emf estimate) and the
         # coil inductance (w L comparable to R at a few rad/s) eats it: slower targets
@@ -498,7 +499,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     # bare stepper (speed_mean): the detent torque shakes the light rotor, so every speed target is judged on the
     # mean speed over the second half of its window (angle travelled / time) instead of settling.
     # hall sensors: the 60 degree steps of the field angle give a torque ripple at each edge, the speed too
-    if mp.get("speed_mean") or sensor == "hall":
+    if mp.get("speed_mean") or sensor in HALLS:
         ph_sorted = sorted(phases, key=lambda p: p["t"])
         for k, p in enumerate(ph_sorted):
             if p["quantity"] == "speed" and p["target"] is not None and \

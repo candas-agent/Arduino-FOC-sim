@@ -145,6 +145,10 @@ static void script(char* line) {
     ramp_us = micros();
   } else if (!strcmp(name, "ffv")) {
     motor.feed_forward_velocity = atof(a);
+  } else if (!strcmp(name, "print")) {  // investigation: library state
+    Serial.print(F("state: ")); Serial.print(motor.shaft_velocity, 5); Serial.print(' ');
+    Serial.print(motor.shaft_velocity_sp, 5); Serial.print(' '); Serial.print(motor.voltage.q, 5); Serial.print(' ');
+    Serial.println(motor.current_sp, 5);
   } else {
     Serial.print(F("unknown script line: ")); Serial.println(name);
   }
@@ -163,6 +167,9 @@ void setup() {
   sensor.enableInterrupts(doA, doB, doC);
 #endif
 #if defined(SENSOR_SMOOTHING)
+  // phase correction: the constructor sets -30 electrical deg for a hall sensor; cfg smooth_phase [rad] overrides it
+  // (investigation only)
+  smooth.phase_correction = sim_cfg("smooth_phase", smooth.phase_correction);
   motor.linkSensor(&smooth);
 #elif !defined(SENSOR_NONE)
   motor.linkSensor(&sensor);

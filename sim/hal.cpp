@@ -456,7 +456,8 @@ static void record() {
 static void finish(int code);
 static void advance(double s) {
   if (!g_m) return;
-  const double h = 10e-6, rec_dt = C("rec_dt", 1e-3);
+  // sim_h: physics step (investigation: event timing resolution); default 10 us
+  const double h = C("sim_h", 10e-6), rec_dt = C("rec_dt", 1e-3);
   const double end = g_m->time() + s;
   g_in_advance = true;
   while (g_m->time() < end - 1e-12) {

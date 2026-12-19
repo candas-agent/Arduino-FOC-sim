@@ -38,7 +38,7 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 | 0 (`--phase0`) | `characteriseMotor()` then `tuneCurrentController()` with the measured R and L | R, L within 20 % of the model; gains within 10 % of phase 1 |
 | 1 tune | `tuneCurrentController()` with the true R and L; then an iq step, rotor held | gains = P L 2 pi bw, I R 2 pi bw; the true iq reaches the target |
 | 2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
-| 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop, bare stepper and hall: mean speed (angle travelled / time) within 2 % (hall: or half the band) |
+| 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop, bare stepper and hall: mean speed (angle travelled / time) within 2 % (hall, hall_smooth: or half the band) |
 | 4 angle | cascade, no cascade or angle_openloop: hold, then relative moves +a, -a | each move within the angle tolerance |
 | 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the mean speed over the second half of the ramp = the ramp rate; the move matches the ramp |
 | 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current; hall: the true torque current iq, 50 ms mean, see below); the speed settles at the limit |
@@ -60,10 +60,12 @@ and the coil inductance eats it).
 exactly 0 at rest, and with an exact 0 the observer flux stays at (0, 0), where `_atan2(0, 0)` is NaN on dev
 (simplefoc/Arduino-FOC#583; the main suite keeps a perfect-sense scenario for it).
 
-**Hall sensors** (no angle interpolation in `HallSensor`; `hall_smooth` interpolates and keeps the strict checks): the field turns by 60 electrical degrees at each edge. At
+**Hall sensors** (no angle interpolation in `HallSensor`; `hall_smooth` interpolates and keeps the strict current checks): the field turns by 60 electrical degrees at each edge. At
 speed the back-emf then drives phase current spikes of about 2.5 x the current limit through the inductance before the
 current loop catches up, and the speed ripples between edges. Both are physics of an uninterpolated hall angle, so the
 limit phase judges the torque current iq instead of the amplitude, and speeds are judged on their mean.
+`hall_smooth` speeds are judged on their mean too: near 0 it hunts by the same +-1 rad/s as the plain hall sensor (dry
+friction between edges; same with `phase_correction` 0).
 
 **Drive**: the phases are driven by the sketch's own code (`%` script lines of the scenario). One run per sensor is
 played again through the Commander (`@commander`, same commands as `M...` lines) and must give exactly the same
