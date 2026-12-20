@@ -28,8 +28,8 @@ that changed. Replayed on old versions, it catches past bugs of the library ([#1
 not initialised, [#83](https://github.com/simplefoc/Arduino-FOC/issues/83) motor stopping after many turns), and on `master`
 the encoder examples fail (index search, fixed in `dev`). On `dev` today it shows, among its known bugs: current
 sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue [#556](https://github.com/simplefoc/Arduino-FOC/issues/556));
-`characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (cause not
-investigated); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
+`characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (library
+formula: R stored as 4/3 of the phase resistance, L about 0.77 x); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
 sense (open PR [#583](https://github.com/simplefoc/Arduino-FOC/pull/583)). In the newer features of `dev`: a refused
 current loop auto-tuning bandwidth leaves the motor stuck in "calibrating" (it no longer moves), the auto-tuning
 doubles the current I gain when it measures the motor itself, and a torque mode that cannot run (`estimated_current`
