@@ -31,7 +31,9 @@ ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
 DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
 SKETCH = "sketches/phased/phased.ino"
-PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault"]
+PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
+          "8 endurance"]
+ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
 FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
@@ -366,6 +368,12 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             say("torque %d" % TORQUE["voltage"])
             say("ctrl %d" % CTRL["velocity"])
             wait(0.1)
+    elif sensor != "observer":
+        # continuation from a later phase: the motor values and current gains of phase 1 are still set (not judged),
+        # otherwise estimated_current has no R and the PWM stays frozen (and foc_current runs on default gains)
+        say("rl %s %s %s" % (num(R), num(L), num(KV)))
+        say("tune %s" % num(mp["bw_current"]))
+        wait(0.1)
     if want("2 torque") and sensor not in ("openloop", "observer"):
         begin("2 torque")
         sim("load=%s" % num(mp["hold"]))
@@ -515,6 +523,30 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         extra.append(("fault", "7 fault", t[0], t[0] + step, {"limit": cur_lim}))
         wait(step)
         marks["_fault"] = fault_t
+    if ENDURANCE and want("8 endurance") and c["fault"] == "none":
+        # endurance (optional, --endurance s): a long run at the step speed, half forward, half backward; the speed
+        # must hold and the current stay within its limit all along
+        begin("8 endurance")
+        say("ctrl %d" % CTRL["velocity_openloop" if sensor == "openloop" else "velocity"])
+        if sensor != "openloop":
+            say("pid vp %s" % num(gt["VEL_P"]))
+            say("pid vi %s" % num(gt["VEL_I"]))
+        wait(0.05)
+        half = round(ENDURANCE / 2, 3)
+        base = vslow if sensor == "openloop" else v1
+        for k, tgt in enumerate((base, -base if sensor != "observer" else base)):
+            say("target %s" % num(tgt))
+            # judged on its mean only where the other phases are too (hall steps, open loop, bare stepper)
+            on_mean = sensor in HALLS or sensor == "openloop" or mp.get("speed_mean")
+            measure("speed", None if on_mean else tgt, "P8 endurance %s%s" % (num(tgt), " (mean)" if on_mean else ""))
+            extra.append(("mean_speed", "8 endurance", t[0] + half / 4, t[0] + half, {"target": tgt, "floor": floor}))
+            if torque != "voltage":
+                extra.append(("current_limit", "8 endurance", t[0] + 1.0, t[0] + half,
+                              {"limit": mp["current_limit"]}))
+            wait(half)
+        say("target 0")
+        measure("speed", None, "P8 stop (mean)")  # ends the last speed window (not judged itself)
+        wait(step / 2)
     # bare stepper (speed_mean): the detent torque shakes the light rotor, so every speed target is judged on the
     # mean speed over the second half of its window (angle travelled / time) instead of settling.
     # hall sensors: the 60 degree steps of the field angle give a torque ripple at each edge, the speed too
@@ -522,7 +554,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         ph_sorted = sorted(phases, key=lambda p: p["t"])
         for k, p in enumerate(ph_sorted):
             if p["quantity"] == "speed" and p["target"] is not None and \
-                    not any(x in p["label"] for x in FREE_PHASES):
+                    not any(x in p["label"] for x in FREE_PHASES + ("P8 endurance",)):
                 t1 = ph_sorted[k + 1]["t"] if k + 1 < len(ph_sorted) else t[0]
                 t0 = p.get("settle_from", p["t"])
                 extra.append(("mean_speed", phase_name(p["label"]), (t0 + t1) / 2, t1,
@@ -845,6 +877,8 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
+    ap.add_argument("--endurance", type=float, default=0.0,
+                    help="also phase 8: a long run of this many seconds (half forward, half backward)")
     ap.add_argument("--faults", action="store_true",
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
@@ -864,6 +898,8 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
+    global ENDURANCE
+    ENDURANCE = args.endurance
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
