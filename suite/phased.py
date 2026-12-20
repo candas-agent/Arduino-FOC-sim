@@ -661,8 +661,9 @@ def extra_checks(s, a):
     for kind, ph, t0, t1, p in s["extra"]:
         if kind == "gains":
             # code drive: "gains q P: a I: b ..."; commander drive: replies "PID curr q| P: a" ...
-            m = re.search(r"gains q P: (\S+) I: (\S+) d P: (\S+) I: (\S+)", serial)
-            vals = [float(x) for x in m.groups()] if m else None
+            # the last print: with --phase0 the sketch first prints the gains from the measured R and L
+            m = re.findall(r"gains q P: (\S+) I: (\S+) d P: (\S+) I: (\S+)", serial)
+            vals = [float(x) for x in m[-1]] if m else None
             if not vals:
                 got = [re.findall(r"PID curr %s\| %s: (-?[0-9.]+)" % (ax, g), serial) for ax, g in
                        (("q", "P"), ("q", "I"), ("d", "P"), ("d", "I"))]
@@ -684,6 +685,15 @@ def extra_checks(s, a):
                 ok = abs(v - want) <= lim["charac_rel"] * want
                 out.append({"name": "%s measured %s" % (ph, name), "kind": "limit", "value": v, "limit": want,
                             "ok": ok, "phase": ph, "detail": "%.4g, model %.4g" % (v, want)})
+            # gains auto-tuned from the measured values (first gains print) vs the ones of the true motor
+            g = re.search(r"gains q P: (\S+) I: (\S+) d P: (\S+) I: (\S+)", serial)
+            if g:
+                w = 2 * math.pi * p["bw"]
+                for name, v, want in (("q P", float(g.group(1)), p["L"] * w), ("q I", float(g.group(2)), p["R"] * w),
+                                      ("d P", float(g.group(3)), p["L"] * w), ("d I", float(g.group(4)), p["R"] * w)):
+                    ok = abs(v - want) <= lim["gain_rel_measured"] * abs(want)
+                    out.append({"name": "%s gain %s" % (ph, name), "kind": "limit", "value": v, "limit": want,
+                                "ok": ok, "phase": ph, "detail": "%.6g, true motor %.6g" % (v, want)})
         elif kind in ("current_limit", "fault") and tr:
             t = tr["t"]
             peak, over = 0.0, 0.0
