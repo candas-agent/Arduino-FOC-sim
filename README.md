@@ -51,7 +51,7 @@ It is **not** made for:
 ## What is tested
 
 - **Library examples**, compiled unmodified, on several motors and setpoint profiles (steps, ramps, reversals):
-  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L61)
+  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L63)
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
@@ -74,10 +74,10 @@ It is **not** made for:
   on generated combinations of motor, sensor, driver, torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
-  [commander_params](tests/scenarios.yaml#L148)
+  [commander_params](tests/scenarios.yaml#L180)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
 - **Long runs**: 16 simulated minutes of turning, `micros()` wrap-around in a 32-bit build:
-  [long_run](tests/scenarios.yaml#L181), [micros_wrap](tests/scenarios.yaml#L206)
+  [long_run](tests/scenarios.yaml#L270), [micros_wrap](tests/scenarios.yaml#L295)
 - **Board and motor variants**: each generated test again with cogging, back-EMF harmonics, wrong motor values, hall
   errors, dead time, a slow MCU, current sense errors, 10 or 16-bit ADC: [tests/variants.yaml](tests/variants.yaml)
 
