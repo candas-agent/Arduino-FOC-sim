@@ -43,6 +43,7 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 | 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the mean speed over the last quarter of the ramp (hall sensors: second half, stick-slip on the hub) = the ramp rate; the move matches the ramp |
 | 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current; hall: the true torque current iq, 50 ms mean, see below); the speed settles at the limit |
 | 7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | no runaway: true current above 2 x the limit for at most 20 ms |
+| 8 endurance (`--endurance <s>`) | velocity mode for `s` seconds, half forward, half backward (sensorless: forward twice) | mean speed held; true current within the limit all along |
 
 A run that fails in a phase is played again **from the next phase** (`~fromN` in the report): the sensor alignment is
 skipped with the model's true direction and zero angle, as a stored calibration would be, so that an early failure
@@ -83,9 +84,10 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
   fails now is a `fail`).
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
-set; `--trapezoid` / `--faults` runs have no reference: release / exploration runs).
+set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run
+(dev, 60 s, 20/12): 836 runs + 86 continuations, no new failure; the only phase-8 failures are known bugs).
 
-Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--trapezoid`, `--strength 2|3`,
+Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
 `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
