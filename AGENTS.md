@@ -26,6 +26,11 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   `./run_tests.sh --series full --no-reference --save-reference tests/reference/dev.json`.
   Phased suite: `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (about 40 min
   on 4 cores).
+- The suite looks for library bugs only, not usage mistakes, physical limits of a motor or sensor, or poor tuning
+  of the scenarios. Before calling a failure a bug, show it is none of those (true motor values, gains from them,
+  same failure on other sensors or tunings); relax a check only for a limit shown that way, and document it in
+  `docs/phased.md` or the scenario. A limit (current, voltage, speed) that does not hold is a bug even with a poor
+  setting.
 - A reported library bug stays in the suite with `known_bug: "<issue>: <what happens>"`; it does not fail the suite.
 - Public repository: English only; no private links or names.
 

@@ -379,7 +379,9 @@ scenarios:
     measure: false
     known_bug: >-
       not reported yet: on the perfect simulated hub motor characteriseMotor(0.4) reads R 0.215 Ohm (+39 %) and
-      L 0.31 mH (-22 %); cause not investigated (method or convention of the library, or the simulation)
+      L 0.31 mH (-22 %). Cause (library formula): FOCMotor::characteriseMotor divides by the BLDC correction factor
+      1.5 and stores twice the result, R = 4/3 of the phase resistance; the same /1.5 in the inductance formula gives
+      L about 0.77 x; the voltage ramp ends at 99 % but is divided as 100 %
     about: >-
       setup() runs motor.characteriseMotor(0.4) after initFOC(). The Commander then reads the phase resistance and
       the d / q inductances (6 decimals, #6): they must be within 20 % of the simulated motor (R 0.155 Ohm, L 0.4 mH).

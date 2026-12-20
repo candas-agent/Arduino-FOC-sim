@@ -10,6 +10,10 @@ whether a branch, a commit or a pull request still behaves like `dev`: about 870
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
+Its goal is to find **bugs of the library**: not usage mistakes, not the physical limits of a motor or a sensor
+(e.g. a hall sensor gives no angle between its edges), and not poor tuning. Checks are relaxed only where such a
+limit is shown (and documented in [docs/phased.md](docs/phased.md)); a limit that does not hold, even with a poor
+setting, is still reported.
 
 ```
 $ ./run_tests.sh --lib pull/123 --series full
@@ -28,8 +32,8 @@ that changed. Replayed on old versions, it catches past bugs of the library ([#1
 not initialised, [#83](https://github.com/simplefoc/Arduino-FOC/issues/83) motor stopping after many turns), and on `master`
 the encoder examples fail (index search, fixed in `dev`). On `dev` today it shows, among its known bugs: current
 sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue [#556](https://github.com/simplefoc/Arduino-FOC/issues/556));
-`characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (cause not
-investigated); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
+`characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (library
+formula: R stored as 4/3 of the phase resistance, L about 0.77 x); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
 sense (open PR [#583](https://github.com/simplefoc/Arduino-FOC/pull/583)). In the newer features of `dev`: a refused
 current loop auto-tuning bandwidth leaves the motor stuck in "calibrating" (it no longer moves), the auto-tuning
 doubles the current I gain when it measures the motor itself, and a torque mode that cannot run (`estimated_current`
@@ -51,7 +55,7 @@ It is **not** made for:
 ## What is tested
 
 - **Library examples**, compiled unmodified, on several motors and setpoint profiles (steps, ramps, reversals):
-  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L61)
+  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L63)
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
@@ -74,10 +78,10 @@ It is **not** made for:
   on generated combinations of motor, sensor, driver, torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
-  [commander_params](tests/scenarios.yaml#L148)
+  [commander_params](tests/scenarios.yaml#L180)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
 - **Long runs**: 16 simulated minutes of turning, `micros()` wrap-around in a 32-bit build:
-  [long_run](tests/scenarios.yaml#L181), [micros_wrap](tests/scenarios.yaml#L206)
+  [long_run](tests/scenarios.yaml#L270), [micros_wrap](tests/scenarios.yaml#L295)
 - **Board and motor variants**: each generated test again with cogging, back-EMF harmonics, wrong motor values, hall
   errors, dead time, a slow MCU, current sense errors, 10 or 16-bit ADC: [tests/variants.yaml](tests/variants.yaml)
 
