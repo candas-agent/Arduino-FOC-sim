@@ -10,6 +10,10 @@ whether a branch, a commit or a pull request still behaves like `dev`: about 870
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
 test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
 a proof that a version works on a board.
+Its goal is to find **bugs of the library**: not usage mistakes, not the physical limits of a motor or a sensor
+(e.g. a hall sensor gives no angle between its edges), and not poor tuning. Checks are relaxed only where such a
+limit is shown (and documented in [docs/phased.md](docs/phased.md)); a limit that does not hold, even with a poor
+setting, is still reported.
 
 ```
 $ ./run_tests.sh --lib pull/123 --series full

@@ -64,6 +64,11 @@ exactly 0 at rest, and with an exact 0 the observer flux stays at (0, 0), where 
 speed the back-emf then drives phase current spikes of about 2.5 x the current limit through the inductance before the
 current loop catches up, and the speed ripples between edges. Both are physics of an uninterpolated hall angle, so the
 limit phase judges the torque current iq instead of the amplitude, and speeds are judged on their mean.
+Torque current at rest with halls: the library's angle is the last edge's, so the field is up to one sector off the
+rotor and the true iq is target x cos(error); it is judged on its mean, between 0.5 and 1.05 x the target (the
+library's own loop is exact: 0.865 A for 1 A with the rotor parked 30 degrees into a sector).
+Known limits (not library bugs) are listed with the known bugs in `tests/phased.yaml` ("known limit"): shown in the
+report, they do not fail the suite.
 `hall_smooth` speeds are judged on their mean too: near 0 it hunts by the same +-1 rad/s as the plain hall sensor (dry
 friction between edges; same with `phase_correction` 0).
 

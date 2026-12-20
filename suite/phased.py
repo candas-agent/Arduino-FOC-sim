@@ -290,6 +290,14 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             p["settle_from"] = settle_from
         phases.append(p)
 
+    def hall_iq(target, ph, dur):
+        # hall sensors at rest (rotor held by the load): the library's angle is that of the last edge, so the field is
+        # up to one sector (60 electrical deg) off the rotor and the true torque current is target x cos(error), from
+        # 0.5 x target, depending on where the rotor stops (seen 19-20/12: 0.865 A for 1 A on the hub after
+        # characteriseMotor moved the rotor). Judged on the mean over the second half, between cos 60 deg and 1.05 x
+        if sensor in HALLS and target:
+            extra.append(("iq_range", ph, t[0] + dur / 2, t[0] + dur, {"target": target}))
+
     def begin(name):
         marks[name] = t[0]
 
@@ -348,7 +356,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             say("torque %d" % TORQUE["foc_current"])
             wait(0.05)
             say("target %s" % num(mp["iq"]))
-            measure("iq", mp["iq"], "P1 iq step")
+            hall_iq(mp["iq"], "1 tune", step / 2)
+            measure("iq", None if sensor in HALLS else mp["iq"], "P1 iq step")
             wait(step / 2)
             say("target 0")
             measure("iq", 0.0, "P1 iq 0")
@@ -369,7 +378,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         est = R / (R + model.get("rds", 0.005)) if torque == "estimated_current" else 1.0
         for k, val in enumerate((x, -x, 0.0)):
             say("target %s" % num(val))
-            measure("iq", None if torque == "voltage" else val * est, "P2 %s %s" % (torque, num(val)))
+            if torque != "voltage":
+                hall_iq(val * est, "2 torque", step / 2)
+            measure("iq", None if torque == "voltage" or (sensor in HALLS and val) else val * est,
+                    "P2 %s %s" % (torque, num(val)))
             wait(step / 2)
         sim("load=0")
         wait(0.1)
@@ -443,8 +455,12 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         measure("angle", None, "P5 ff end")
         wait(step / 2)
         # the move between the two holds (the angle phases' delta check needs the phase just before)
-        extra.append(("move", "5 ff", tb, t[0], {"t_end0": t[0] - step / 4, "t_end1": t[0],
-                                                 "t_before1": tb + step / 2, "delta": rate * dur}))
+        # hall sensors: 3 sectors (the light gimbal rotor sticks and slips along the ramp and stops up to one sector
+        # further: 2.6 sectors seen with hall_smooth, 20/12)
+        mv = {"t_end0": t[0] - step / 4, "t_end1": t[0], "t_before1": tb + step / 2, "delta": rate * dur}
+        if sensor in HALLS:
+            mv["tol"] = 3 * 2 * math.pi / (6 * model["pp"])
+        extra.append(("move", "5 ff", tb, t[0], mv))
     if want("6 limits"):
         begin("6 limits")
         cur = torque != "voltage"
@@ -524,6 +540,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     # angle moves: the motor's tolerance; hall sensors: at least 2.5 hall sectors (6 per electrical turn)
     tol = mp.get("angle_tol", spec["limits"]["delta_error"])
     if sensor in HALLS:  # the smoothing interpolates while turning, not at rest: same resolution at a hold
+        # 2.5 hall sectors (a move is read from two held positions, each up to one sector off, plus the stop)
         tol = max(tol, 2.5 * 2 * math.pi / (6 * model["pp"]))
     s["limits"] = dict(s["limits"], delta_error=tol)
     s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], angle=max(s["settle"]["band_abs"]["angle"], tol))
@@ -741,13 +758,20 @@ def extra_checks(s, a):
             out.append({"name": "%s mean speed %s" % (ph, num(p["target"])), "kind": "limit", "value": err,
                         "limit": tol, "ok": abs(err) <= tol, "phase": ph,
                         "detail": "mean %.4g rad/s (angle travelled / time), target %s" % (mean, num(p["target"]))})
+        if kind == "iq_range" and tr:
+            v = measures.mean(measures.window(tr["t"], tr["iq"], t0, t1))
+            lo, hi = sorted((0.5 * p["target"], 1.05 * p["target"]))
+            out.append({"name": "%s iq at rest %s" % (ph, num(p["target"])), "kind": "limit", "value": v,
+                        "limit": p["target"], "ok": lo - 0.02 <= v <= hi + 0.02, "phase": ph,
+                        "detail": "mean %.4g A, allowed %.3g..%.3g (hall: field up to one sector off)" % (v, lo, hi)})
         if kind == "move" and tr:
             ts = tr["t"]
             a0 = measures.mean(measures.window(ts, tr["angle"], p["t_before1"] - step_q(s), p["t_before1"]))
             a1 = measures.mean(measures.window(ts, tr["angle"], p["t_end0"], p["t_end1"]))
             err = a1 - a0 - p["delta"]
-            out.append({"name": "%s move" % ph, "kind": "limit", "value": err, "limit": lim["delta_error"],
-                        "ok": abs(err) <= lim["delta_error"], "phase": ph,
+            mtol = max(lim["delta_error"], p.get("tol", 0.0))
+            out.append({"name": "%s move" % ph, "kind": "limit", "value": err, "limit": mtol,
+                        "ok": abs(err) <= mtol, "phase": ph,
                         "detail": "move %.4g rad, commanded %.4g rad" % (a1 - a0, p["delta"])})
     fault_t = s["marks"].get("_fault", 1e9)
     for e in a.get("events", []):
