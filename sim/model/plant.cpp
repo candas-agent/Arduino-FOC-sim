@@ -214,11 +214,11 @@ void Plant::sub(double h, const int* st) {
   if (P.ed > 0 || P.eq > 0) {
     // series: R, the direct part (1 - e) L, and the part e L in parallel with R_e = 2 pi fe e L (current idl / iql in
     // e L); flux psi_d = (1 - ed) Ld id + ed Ld idl, same on q
-    const double we_ = 2 * M_PI * P.fe, eLd = P.ed * Ld, eLq = P.eq * Lq, Ldh = Ld - eLd, Lqh = Lq - eLq;
+    const double we_ = 2 * M_PI * P.fe, wq_ = 2 * M_PI * (P.feq > 0 ? P.feq : P.fe), eLd = P.ed * Ld, eLq = P.eq * Lq, Ldh = Ld - eLd, Lqh = Lq - eLq;
     const double fd = Ldh * id + eLd * idl, fq = Lqh * iq + eLq * iql;
     did = (vd - P.R * id - we_ * eLd * (id - idl) + we * fq - we * psi * gd) / Ldh;
-    diq = (vq - P.R * iq - we_ * eLq * (iq - iql) - we * fd - we * psi * gq) / Lqh;
-    didl = we_ * (id - idl); diql = we_ * (iq - iql);
+    diq = (vq - P.R * iq - wq_ * eLq * (iq - iql) - we * fd - we * psi * gq) / Lqh;
+    didl = we_ * (id - idl); diql = wq_ * (iq - iql);
     te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + fd * iq - fq * id);
   } else {
     did = (vd - P.R * id + we * Lq * iq - we * psi * gd) / Ld; diq = (vq - P.R * iq - we * Ld * id - we * psi * gq) / Lq;

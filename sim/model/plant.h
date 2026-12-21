@@ -31,7 +31,7 @@ struct PlantParams {
   // with a resistance R_e = 2 pi fe x that part, so the apparent inductance falls from Ld (low frequency, as an LCR
   // meter at 100 Hz) to (1 - ed) Ld well above fe [Hz], and the apparent resistance rises:
   // L(f) = L (1 - ed + ed / (1 + (f / fe)^2)). ed = eq = 0: no eddy currents (constant L)
-  double ed = 0, eq = 0, fe = 3000;
+  double ed = 0, eq = 0, fe = 3000, feq = 0;  // feq: corner of the q axis [Hz] (0: = fe)
   // back-EMF harmonics 5 and 7 (fractions of the fundamental, phase back-EMF sin + h5 sin 5x + h7 sin 7x): a 6th
   // harmonic ripple of the d/q back-EMF and of the torque at constant current
   double h5 = 0, h7 = 0;
