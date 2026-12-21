@@ -210,8 +210,20 @@ void Plant::sub(double h, const int* st) {
     const double ga = (2 * g[0] - g[1] - g[2]) / 3, gb = (g[1] - g[2]) / S3;
     gd = ga * cs + gb * sn; gq = -ga * sn + gb * cs;
   }
-  double did = (vd - P.R * id + we * Lq * iq - we * psi * gd) / Ld, diq = (vq - P.R * iq - we * Ld * id - we * psi * gq) / Lq;
-  te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + (Ld - Lq) * id * iq);
+  double did, diq, didl = 0, diql = 0;
+  if (P.ed > 0 || P.eq > 0) {
+    // series: R, the direct part (1 - e) L, and the part e L in parallel with R_e = 2 pi fe e L (current idl / iql in
+    // e L); flux psi_d = (1 - ed) Ld id + ed Ld idl, same on q
+    const double we_ = 2 * M_PI * P.fe, wq_ = 2 * M_PI * (P.feq > 0 ? P.feq : P.fe), eLd = P.ed * Ld, eLq = P.eq * Lq, Ldh = Ld - eLd, Lqh = Lq - eLq;
+    const double fd = Ldh * id + eLd * idl, fq = Lqh * iq + eLq * iql;
+    did = (vd - P.R * id - we_ * eLd * (id - idl) + we * fq - we * psi * gd) / Ldh;
+    diq = (vq - P.R * iq - wq_ * eLq * (iq - iql) - we * fd - we * psi * gq) / Lqh;
+    didl = we_ * (id - idl); diql = wq_ * (iq - iql);
+    te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + fd * iq - fq * id);
+  } else {
+    did = (vd - P.R * id + we * Lq * iq - we * psi * gd) / Ld; diq = (vq - P.R * iq - we * Ld * id - we * psi * gq) / Lq;
+    te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + (Ld - Lq) * id * iq);
+  }
   double dw = 0;
   if (!P.locked) {
     double tl = t >= P.tload ? P.tl : 0, fr = P.tc + (P.brake ? tl : 0), net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0);
@@ -221,7 +233,7 @@ void Plant::sub(double h, const int* st) {
   }
   iq_acc += iq * h; i2_acc += (id * id + iq * iq) * h;
   busStep(h, ibus);
-  id += did * h; iq += diq * h; th += we * h; w += dw * h; t += h;
+  id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += we * h; w += dw * h; t += h;
   if (scope_on) scopePush(ii, st);
   if (en != 7 || (Cn <= 0 && (st[0] == 2 || st[1] == 2 || st[2] == 2))) blockOff(ii, st);
   updateHall();
