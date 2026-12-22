@@ -9,7 +9,7 @@ judge them.
 
 Axes ([tests/phased.yaml](../tests/phased.yaml)): motor, sensor (hall, hall behind the SmoothingSensor of
 Arduino-FOC-drivers (`hall_smooth`), encoder, magnetic, MXLEMMING observer, open
-loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with current sense), torque mode
+loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with or without current sense), torque mode
 (voltage, dc_current, foc_current, estimated_current), angle mode (cascade, no cascade, cascade with velocity
 feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `--trapezoid`), board / motor variant
 ([tests/variants.yaml](../tests/variants.yaml)) and injected fault (`--faults`). The combinations are:
@@ -19,6 +19,9 @@ feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `-
 - plus all **triples** of values of every axis, variants included (`strength: 3`; a greedy covering generator with a
   fixed seed): every board / motor variant meets every pair of values of two other axes at least once. `--strength 2`
   plays all pairs instead.
+- `added_values` in the yaml: a value added to an axis after the reference was made gets the same two sets on its own
+  (stepper on a 4PWM driver without current sense: 44 combinations). The other combinations, and their reference, do
+  not change; only the runs of the new value are added to `phased.json`.
 
 Impossible combinations are excluded (`valid()` in
 [suite/phased.py](../suite/phased.py)): a stepper has no hall sensor, a current mode needs current sense, voltage open

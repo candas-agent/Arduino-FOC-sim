@@ -32,6 +32,10 @@ axes:
   fault: [loop_pause, sensor_loss, load_step]
 # combinations: every valid combination of the axes that change the library code path, with the ideal variant
 # (perfect), plus all triples of values of every axis (variants included); generator deterministic (seed)
+# values added to an axis after the reference was made: they get a covering set of their own, and the combinations of the
+# other values (and their reference) stay the same
+added_values:
+  driver: [4pwm]     # stepper on a 4PWM driver without current sense
 full_product: [motor, sensor, driver, torque, angle, modulation]
 strength: 3
 seed: 1
