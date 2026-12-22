@@ -828,6 +828,8 @@ def tag_phases(s, checks):
         if c.get("phase"):
             continue
         ph = phase_of(s, c["name"])
+        if c["name"] == "serial" and "Ld>Lq" in c.get("detail", "") and "0 charac" in s["phase_list"]:
+            ph = "0 charac"  # a warning of characteriseMotor(), not of the start-up
         if ph is None:
             m = re.search(r"first at (-?[0-9.]+) s", c.get("detail", ""))
             ph = phase_of(s, float(m.group(1))) if m else "prologue"
@@ -835,7 +837,24 @@ def tag_phases(s, checks):
     return checks
 
 
-def verdict(s, a, ref):
+def blocking(s):
+    """Phases the next ones depend on: the start-up, the current loop, the torque and the velocity; in open loop, the
+    position too. (The characterisation is not one: the next phases use the true motor values.)"""
+    return ("prologue", "1 tune", "2 torque", "3 velocity") + \
+        (("4 angle",) if s["combo"]["sensor"] == "openloop" else ())
+
+
+def stopping_phase(s, per, status, was):
+    """The first failed phase after which the run no longer counts, None if there is none. A phase that fails on dev too
+    (`was`: the phases of the reference run) or, without a reference, a known bug does not stop: it would hide what
+    the tested version breaks in the next phases."""
+    for p in s["phase_list"]:
+        if per[p] == "fail" and p in blocking(s) and (was.get(p) != "fail" if was else status == "fail"):
+            return p
+    return None
+
+
+def verdict(s, a, ref, was=None, keep_going=False):
     v = rs.judge(s, a, ref)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
         return dict(v, checks=tag_phases(s, v["checks"]), phases={p: "no build" for p in s["phase_list"]},
@@ -870,7 +889,13 @@ def verdict(s, a, ref):
         status = "fail" if regress else "informative"
     if failed and not kb and ref is not None and ref.get("_status") in ("fail", "dev fails too"):
         status = "dev fails too"
-    return {"status": status, "checks": checks, "phases": per, "first_fail": first,
+    stopped_by = None if keep_going else stopping_phase(s, per, status, was)
+    if stopped_by:
+        # one simulation plays the whole time line: what follows the error ran, but is not judged
+        at = PHASES.index(stopped_by)
+        per = {p: x if PHASES.index(p) <= at else "skipped" for p, x in per.items()}
+        checks = [c for c in checks if PHASES.index(c["phase"]) <= at]
+    return {"status": status, "checks": checks, "phases": per, "first_fail": first, "stopped_by": stopped_by,
             "known_bug": kb["about"] if kb else None}
 
 
@@ -898,6 +923,8 @@ def main():
     ap.add_argument("--strength", type=int,
                     help="covering strength: 2 = all pairs of values, 3 = all triples (default: phased.yaml)")
     ap.add_argument("--no-continue", action="store_true", help="do not play failed runs again from the next phase")
+    ap.add_argument("--keep-going", action="store_true",
+                    help="judge every phase, also after a new failure in a phase the next ones depend on")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--reuse-runs", action="store_true",
                     help="keep the result of a run already in --out with the same scenario and an older binary "
@@ -938,16 +965,22 @@ def main():
     def play(batch, sub):
         def post(s, a):
             r = (ref.get(s["id"]) or {}) if ref is not None else None
-            v = verdict(s, a, r)
+            # a continuation that is not in the reference: the phases of the run it continues
+            was = (r or (ref or {}).get(s["id"].split("~from")[0]) or {}).get("_phases")
+            v = verdict(s, a, r, was, args.keep_going or bool(args.save_reference))
             if s["id"] not in keep:
                 a.pop("trace", None)
             return a, v
         return rs.run_library(args.lib, batch, args, os.path.join(args.out, sub), post)
 
     lib, results = play(scen, "lib")
-    # runs that failed in a phase: again from the next phase (up to 3 times)
+    # runs that failed in a phase that does not stop them: again from the next phase (up to 3 times)
     allscen = list(scen)
-    pending = [s for s in scen if results[s["id"]][1]["first_fail"] and s["drive"] == "code"]
+
+    def again(batch):
+        return [s for s in batch if results[s["id"]][1]["first_fail"] and not results[s["id"]][1].get("stopped_by")
+                and s["drive"] == "code"]
+    pending = again(scen)
     for rnd in range(3):
         if args.no_continue or not pending:
             break
@@ -960,6 +993,8 @@ def main():
             c = make(s["combo"], cfgs, motors, variants, spec, start_phase=PHASES.index(later[0]))
             if len(c["phase_list"]) <= 1:
                 continue
+            if c["id"] in results:  # fails in the start-up again: the same run
+                continue
             c["parent"] = s["id"]
             nxt.append(c)
         if not nxt:
@@ -967,7 +1002,7 @@ def main():
         _, more = play(nxt, "cont%d" % rnd)
         results.update(more)
         allscen += nxt
-        pending = [s for s in nxt if more[s["id"]][1]["first_fail"]]
+        pending = again(nxt)
 
     # commander drive vs code drive: the same trace
     for s in allscen:
@@ -1006,13 +1041,15 @@ def main():
 
 
 def write_report(out, lib, scen, results, spec, cs):
-    sym = {"pass": "●", "fail": "✗", "no build": "no build", None: "—"}
+    sym = {"pass": "●", "fail": "✗", "no build": "no build", "skipped": "not run", None: "—"}
     cols = [p for p in PHASES]
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
              "● phase passed, ✗ failed, no build = does not compile, so nothing ran, — not played (skipped for this sensor, or not reached: see the continuation "
-             "line `~fromN`, played again from phase N with the true alignment).", ""]
+             "line `~fromN`, played again from phase N with the true alignment).", "",
+             "not run = a phase it depends on has a new failure, named in the status (its result would only show the "
+             "consequences). Failures already known on dev do not stop a run.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     lines += report.build_section(lib, broken, len(scen))
     lines += ["| run | status | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
@@ -1020,7 +1057,9 @@ def write_report(out, lib, scen, results, spec, cs):
         a, v = results[s["id"]]
         row = [sym[v["phases"].get(p)] if p in v["phases"] else "—" for p in cols]
         lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
-                                             "**does not compile**" if v.get("no_build") else v["status"], " | ".join(row)))
+                                             "**does not compile**" if v.get("no_build") else v["status"] + (
+                                                 ", stopped by %s" % v["stopped_by"] if v.get("stopped_by") else ""),
+                                             " | ".join(row)))
     lines += ["", "## Failed checks", ""]
     for s in scen:
         a, v = results[s["id"]]
@@ -1038,7 +1077,8 @@ def write_report(out, lib, scen, results, spec, cs):
     with open(os.path.join(out, "report.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
-                      "first_fail": results[s["id"]][1]["first_fail"]} for s in scen}
+                      "first_fail": results[s["id"]][1]["first_fail"],
+                      "stopped_by": results[s["id"]][1].get("stopped_by")} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
 
