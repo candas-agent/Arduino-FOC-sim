@@ -337,7 +337,7 @@ def main():
     for c in cases:
         judge_known(c, spec.get("known_bugs") or [])
     ref = None if a.against in ("", "none") else library.resolve(a.against, os.path.join(ROOT, ".cache"))
-    if ref and ref["sha"] == lib["sha"]:
+    if ref and ref["path"] == lib["path"]:  # one folder per commit; the sha of a local copy may be that of another repository
         ref = None
     if ref:
         before = [dict(c) for c in cases]
