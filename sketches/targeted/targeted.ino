@@ -206,7 +206,8 @@ static void currentCase() {
   cs->linkDriver(kind == 1 ? (FOCDriver*)driver4 : (FOCDriver*)driver3);
   const int ok_init = cs->init();
   check(ok_init, "current sense init", "returned %d", ok_init);
-  motor->linkCurrentSense(cs);
+  if (kind == 2) static_cast<HybridStepperMotor*>(motor)->linkCurrentSense(cs);  // not virtual: sets the driver type
+  else motor->linkCurrentSense(cs);
   motor->controller = MotionControlType::torque;
   motor->torque_controller = TorqueControlType::foc_current;
   motor->PID_current_q.P = motor->PID_current_d.P = sim_cfg("cur_p", 3);

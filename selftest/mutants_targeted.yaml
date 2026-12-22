@@ -127,3 +127,15 @@ mutants:
     old: "float Ts = (angle_prev_ts - vel_angle_prev_ts)*1e-6f;"
     new: "float Ts = angle_prev_ts*1e-6f - vel_angle_prev_ts*1e-6f;"
     filter: "sensors/magnetic"
+  - name: hybrid_c_sign
+    about: hybrid stepper, the sign of the current of phase C is not corrected
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "if( _sign(c.c) > 0 ){"
+    new: "if( false ){"
+    filter: "current_sense_hybrid_3/hybrid/ABC_*"
+  - name: hybrid_b_from_c
+    about: hybrid stepper with sensors on A and C, wrong sign in the current of phase B
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "return_ABcurrent.beta = -current.c - current.a;"
+    new: "return_ABcurrent.beta = current.c - current.a;"
+    filter: "math/clarke"

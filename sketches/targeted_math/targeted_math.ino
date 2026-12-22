@@ -123,6 +123,33 @@ static void clarke() {
   w.report("Clarke, three sensors: same 0.2 A error on each", 1e-5, "alpha, beta [A]");
 }
 
+// hybrid stepper (two coils on a 3PWM driver, leg C is the common return): alpha and beta are the currents of legs A, B
+static void hybrid_currents() {
+  const char* sets[4] = {"three sensors", "sensors A B", "sensors A C", "sensors B C"};
+  for (int set = 0; set < 4; set++) {
+    FakeInline cs(set != 3, set != 2, set != 1);
+    cs.driver_type = DriverType::Hybrid;
+    auto error = [&](double a, double b) {
+      cs.now = {(float)(set == 3 ? 0 : a), (float)(set == 2 ? 0 : b), (float)(set == 1 ? 0 : -a - b)};
+      const ABCurrent_s r = cs.getABCurrents(cs.now);
+      return hypot(r.alpha - a, r.beta - b);
+    };
+    Worst w, zero;
+    for (double amp : {0.01, 1.0, 40.0}) angles([&](double th) {
+      const double t = th + 0.0123;  // no phase at exactly 0
+      w.add(amp > 1 ? LARGE : amp < 1 ? SMALL : USUAL, error(amp * cos(t), amp * sin(t)) / amp, "%g A, %.4f rad", amp, th);
+    });
+    char name[80];
+    snprintf(name, sizeof name, "Hybrid stepper currents, %s", sets[set]);
+    w.report(name, 1e-5, "alpha, beta relative to the current");
+    for (int k = 0; k < 3; k++) {
+      if ((set == 1 && k == 2) || (set == 2 && k == 1) || (set == 3 && k == 0)) continue;  // not measured
+      zero.add(ZERO, error(k == 0 ? 0 : 1, k == 1 ? 0 : k == 0 ? 1 : -1), "phase %c = 0, 1 A in the others", 'A' + k);
+    }
+    snprintf(name, sizeof name, "Hybrid stepper currents, %s: a measured phase", sets[set]);
+    zero.report(name, 1e-5, "alpha, beta [A]");
+  }
+}
 static void park() {
   FakeSense cs;
   Worst w, dc, sign;
@@ -286,7 +313,7 @@ static void filter() {
 void setup() {
   Serial.begin(115200);
   switch ((int)sim_cfg("group", 0)) {
-    case 0: clarke(); break;
+    case 0: clarke(); hybrid_currents(); break;
     case 1: park(); break;
     case 2: modulation(); break;
     case 3: pid(); break;
