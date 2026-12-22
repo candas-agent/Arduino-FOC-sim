@@ -252,16 +252,15 @@ def main():
         return 0
     t0 = time.time()
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
-    try:
-        objs = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs, reuse=lib["repo"] != "local")
-    except RuntimeError as e:
-        return no_build(a.out, lib, str(e))
+    objs, failed = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
+                                       reuse=lib["repo"] != "local")
     exes = {}
     for sk in sorted({c["sketch"] for c in cases}):
         exes[sk] = os.path.join(a.out, "bin", sk)
         err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs, exes[sk])
         if err:
-            return no_build(a.out, lib, "sketches/%s: %s" % (sk, err))
+            # a library file that does not compile is left out: its error is the cause, the link error only follows
+            return no_build(a.out, lib, "\n".join(e["text"] for e in failed.values()) or "sketches/%s: %s" % (sk, err))
     t1 = time.time()
     with ThreadPoolExecutor(a.jobs) as ex:
         list(ex.map(lambda c: run_case(c, exes[c["sketch"]], a.out, a.timeout), cases))

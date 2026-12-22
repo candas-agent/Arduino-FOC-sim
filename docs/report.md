@@ -7,8 +7,18 @@ column per motor / board variant, and the reason of a failure in one sentence:
 |---|---|
 | pass | same behaviour as the reference (within 10 %) |
 | **FAIL** | worse than the reference, or a health check failed: the version under test changed something |
+| **DOES NOT COMPILE** | this sketch, or a library file it needs, does not compile: nothing ran. Counted as failed, even for a known bug |
 | *known bug* | a reported library bug, still there ([tests/edge_cases.yaml](../tests/edge_cases.yaml)); does not fail the suite. "fixed?" when it passes |
 | *ref fails* | the reference version fails it too (e.g. under a variant it cannot handle): not a regression |
+
+**When something does not compile**, the report starts with the compiler errors, each one once (`file:line: error`), and
+the full messages folded below. A library file that does not compile is left out: the tests that do not need it still
+run (e.g. the encoder tests when `HallSensor.cpp` is broken). The run fails even if no test needs the file.
+
+**When a run is stopped before its end**, the reason says where: the phase that was running and the time. The phases
+finished before keep their measures; the later ones are not judged. Three cases: *frozen* (an endless loop: 10 s of
+processor time without any simulated time passing), *stuck* (one `loop()` call lasts more than 30 simulated seconds) and
+*too slow* (the real time limit, `--timeout`: 300 s, phased suite 600 s).
 
 At the end, a summary counts the scenarios passed, failed, known bugs and failing on the reference too; each
 number links to the list of its scenarios (also on the GitHub run page and at the end of the command's output).

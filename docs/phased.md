@@ -82,6 +82,9 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
 - `pass` / `fail`; `known bug`: a failed run matching `known_bugs:` in phased.yaml (reported upstream, does not fail the
   suite); `informative`: a trapezoid run that fails where dev fails too (a phase that passed in the reference and
   fails now is a `fail`).
+- `does not compile`: nothing ran, every phase shows `no build`; the compiler error is at the top of the report. A run
+  that freezes or is stopped fails in the phase it was in; the phases before keep their result, the next ones are
+  played again (`~fromN`) ([report.md](report.md)).
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
 set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run

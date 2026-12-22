@@ -78,6 +78,8 @@ def plot(path, s, a):
 
 def short_reason(v):
     """One short line on why a scenario failed (its first failed check)."""
+    if v.get("no_build"):
+        return code(v["checks"][0]["detail"])
     bad = [c for c in v["checks"] if not c["ok"]]
     if not bad:
         return ""
@@ -91,6 +93,55 @@ def short_reason(v):
     else:
         txt = "%s %s (limit %s)" % (c["name"], fmt(c["value"]), fmt(c.get("limit")))
     return txt + (" +%d more" % (len(bad) - 1) if len(bad) > 1 else "")
+
+
+def build_count(lib, verdicts):
+    """" (9 of them not compiled)" for the totals; a broken library file that no test uses is counted too."""
+    n = sum(bool(v.get("no_build")) and v["status"] == "fail" for v in verdicts)
+    if n:
+        return " (%d of them not compiled)" % n
+    return " (but %d library file(s) do not compile)" % len(lib["build_errors"]) if lib.get("build_errors") else ""
+
+
+def code(s):
+    """Inline code that keeps a table cell in one piece."""
+    return "`%s`" % s.replace("`", "'").replace("|", "/")
+
+
+def build_section(lib, failed, total):
+    """Top of the report when something does not compile: each compiler error once, on one line, then the full
+    messages (folded). failed: {scenario id: build error}."""
+    errors = {}  # first error line -> {"text", "files", "ids"}
+    for f, e in sorted((lib.get("build_errors") or {}).items()):
+        errors.setdefault(e["line"], {"text": e["text"], "files": [], "ids": []})["files"].append(f)
+    nlib = len(errors)
+    for sid, e in failed.items():
+        errors.setdefault(e["line"], {"text": e["text"], "files": [], "ids": []})["ids"].append(sid)
+    if not errors:
+        return []
+    L = ["## Does not compile", ""]
+    if failed:
+        L.append("**%d of %d tests could not be built**: they did not run, so they say nothing about the behaviour. %s"
+                 % (len(failed), total, "The other tests ran normally." if len(failed) < total else "No test ran."))
+    else:
+        L.append("The tests below do not need the broken file: they ran normally.")
+    L.append("")
+    for k, (line, e) in enumerate(errors.items()):
+        if k == 20:
+            L.append("- ... %d more errors" % (len(errors) - k))
+            break
+        what = ""
+        if k < nlib:
+            what = "library file" if len(e["files"]) == 1 else "%d library files" % len(e["files"])
+        if e["ids"]:
+            what += (", " if what else "") + "%d test%s" % (len(e["ids"]), "s" if len(e["ids"]) > 1 else "")
+        L.append("- %s (%s)" % (code(line), what))
+    L += ["", "<details><summary>Full compiler messages</summary>", ""]
+    for e in list(errors.values())[:20]:
+        txt = e["text"].splitlines()
+        L += ["```"] + [ln.replace("```", "~~~") for ln in txt[:40]] + (["... %d more lines" % (len(txt) - 40)] if len(txt) > 40 else []) + ["```", ""]
+    L += ["</details>", ""]
+    return L
 
 
 def file_link(out, path, line=None):
@@ -107,7 +158,7 @@ def anchor(sid):
     return sid.replace("/", "").replace("_", "-").lower()
 
 
-def write_short(out, meta, scen, verdicts, variants_order):
+def write_short(out, meta, scen, results, verdicts, variants_order):
     """report.md: one line per test (example x motor x profile, or a hand-written scenario), the motor / board
     variants in columns (perfect first)."""
     lib = meta["library"]
@@ -119,16 +170,22 @@ def write_short(out, meta, scen, verdicts, variants_order):
     if os.environ.get("GITHUB_RUN_ID"):
         run = "%s/%s/actions/runs/%s" % (os.environ["GITHUB_SERVER_URL"], os.environ["GITHUB_REPOSITORY"],
                                         os.environ["GITHUB_RUN_ID"])
-    L = ["# SimpleFOC simulation suite: %s" % ("FAILED" if nfail else "passed"), ""]
-    L.append("`%s` at `%s`: **%d passed, %d failed%s%s** of %d. Reference: %s. Series %s.%s" % (
-        lib["label"], lib["sha"][:10], npass, nfail, ", %d known bugs" % nknown if nknown else "",
+    broken = {s["id"]: results[s["id"]]["build_error"] for s in scen if results[s["id"]].get("build_error")}
+    bad = nfail or lib.get("build_errors")
+    L = ["# SimpleFOC simulation suite: %s" % ("FAILED, the library does not compile" if lib.get("build_errors") else
+                                              "FAILED" if nfail else "passed"), ""]
+    L.append("`%s` at `%s`: **%d passed, %d failed%s%s%s** of %d. Reference: %s. Series %s.%s" % (
+        lib["label"], lib["sha"][:10], npass, nfail, build_count(lib, verdicts.values()), ", %d known bugs" % nknown if nknown else "",
         ", %d fail on the reference too (*ref fails*)" % ndev if ndev else "", len(scen),
         ("`%s` at `%s`" % (meta["reference"]["library"]["label"], meta["reference"]["library"]["sha"][:10]))
         if meta["reference"] else "none", meta["series"], (" [Workflow run](%s)." % run) if run else ""))
     L.append("")
+    L += build_section(lib, broken, len(scen))
+    if broken or lib.get("build_errors"):
+        L += ["## Tests", ""]
     L.append("Each line is a test (sketch / motor / setpoints, defined at the linked YAML line); each column a motor "
-             "or board variant ([tests/variants.yaml](%s)): perfect, then imperfect ones. Pass, **FAIL** or "
-             "*known bug*; each cell links to its measures and plot in [details.md](details.md). "
+             "or board variant ([tests/variants.yaml](%s)): perfect, then imperfect ones. Pass, **FAIL**, "
+             "**DOES NOT COMPILE** or *known bug*; each cell links to its measures and plot in [details.md](details.md). "
              "*perfect* = ideal board, motor and sensors (exact current readings, no noise, no delay): a failure "
              "seen only there may not show on a real board. \"Injected\" lists the faults a scenario adds on purpose "
              "(lost or swapped hall edges, late loops, supply drop, load)."
@@ -154,7 +211,7 @@ def write_short(out, meta, scen, verdicts, variants_order):
                 cells.append("")
                 continue
             v = verdicts[s["id"]]
-            cells.append("[%s](details.md#%s)" % (mark[v["status"]], anchor(s["id"])))
+            cells.append("[%s](details.md#%s)" % ("**DOES NOT COMPILE**" if v.get("no_build") else mark[v["status"]], anchor(s["id"])))
             if v["status"] != "pass" and not why:  # the first one is enough here; all are in details.md
                 why.append(("%s: " % m if m != "perfect" else "") + short_reason(v))
             elif v.get("note") and not why:
@@ -165,13 +222,13 @@ def write_short(out, meta, scen, verdicts, variants_order):
         if faults:
             desc += " (injected: %s)" % ", ".join(faults)
         st = {m: verdicts[by[(row, m)]["id"]]["status"] for m in used if (row, m) in by}
-        if len(st) > 1 and st.get("perfect") in ("fail", "known bug") and \
+        if len(st) > 1 and not verdicts[s0["id"]].get("no_build") and st.get("perfect") in ("fail", "known bug") and \
                 any(v == "pass" for m, v in st.items() if m != "perfect"):
             why.append("not on: " + ", ".join(m for m, v in st.items() if v == "pass"))
         if s0.get("known_bug"):
             desc += " (known bug %s)" % s0["known_bug"].split(":")[0]
         L.append("| [%s](%s) | %s | %s | %s |" % (row, file_link(out, f, ln), desc.replace("|", "/"), " | ".join(cells),
-                                                  "; ".join(why).replace("|", "/")))
+                                                  " ".join("; ".join(why).replace("|", "/").split())))
     # summary at the end: each number links to the list of its scenarios (folded when long)
     cats = [("pass", "Passed", "passed"), ("fail", "Failed", "failed"), ("known bug", "Known bugs", "known-bugs"),
             ("dev fails too", "Fail on the reference too", "fail-on-the-reference-too")]
@@ -179,7 +236,7 @@ def write_short(out, meta, scen, verdicts, variants_order):
     L.append("")
     L.append("## Summary")
     L.append("")
-    L.append("**%s** of %d scenarios: %s." % ("FAILED" if nfail else "passed", len(scen), ", ".join(
+    L.append("**%s** of %d scenarios: %s." % ("FAILED" if bad else "passed", len(scen), ", ".join(
         "[%d %s](#%s)" % (len(ids[k]), t.lower(), a) for k, t, a in cats)))
     for k, t, a in cats:
         L.append("")
@@ -225,6 +282,8 @@ def write(out, meta, scen, results, verdicts, plots, motors_order=()):
     lines.append("- Series: %s, filter `%s`; compiler: %s; started %s" % (meta["series"], meta["filter"],
                                                                         meta["compiler"], meta["started"]))
     lines.append("")
+    lines += build_section(lib, {s["id"]: results[s["id"]]["build_error"] for s in scen
+                                 if results[s["id"]].get("build_error")}, len(scen))
     lines.append("| Scenario | Result | Failed checks | Warnings |")
     lines.append("|---|---|---|---|")
     for s in scen:
@@ -232,6 +291,8 @@ def write(out, meta, scen, results, verdicts, plots, motors_order=()):
         failed = [c["name"] for c in v["checks"] if not c["ok"]]
         warns = [c["name"] for c in v["checks"] if c.get("warn")]
         label = {"pass": "PASS", "fail": "**FAIL**", "known bug": "known bug", "dev fails too": "ref fails too"}[v["status"]]
+        if v.get("no_build"):
+            label = "**DOES NOT COMPILE**"
         if v.get("note"):
             warns = warns + [v["note"]]
         lines.append("| %s | %s | %s | %s |" % (s["id"], label,
@@ -286,7 +347,7 @@ def write(out, meta, scen, results, verdicts, plots, motors_order=()):
         lines.append("")
     with open(os.path.join(out, "details.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
-    write_short(out, meta, scen, verdicts, list(motors_order))
+    write_short(out, meta, scen, results, verdicts, list(motors_order))
     slim = {sid: {k: v for k, v in a.items() if k != "trace"} for sid, a in results.items()}
     with open(os.path.join(out, "results.json"), "w") as f:
         json.dump({"meta": meta, "verdicts": verdicts, "results": slim}, f, indent=1, default=str)

@@ -13,8 +13,11 @@
 //   trace.csv   true model state every rec_dt seconds (time counted from power-up)
 //   events.csv  simulator monitors (over-current, over-speed, NaN...): first time, last time, count, peak
 //   serial.log  everything the sketch printed, with the commands it received
-//   info.txt    end of setup(), simulated time, wall-clock time
-// Exit code: 0 run complete, 2 usage error, 3 setup() never returned within setup_max seconds.
+//   info.txt    end of setup(), start of the last loop() call, simulated time, wall-clock time, exit code
+// Exit code: 0 run complete, 2 usage error, 3 setup() never returned within setup_max seconds, 4 frozen: the code
+// computed for frozen_s seconds of processor time without any simulated time passing (endless loop), 5 one loop()
+// call lasted more than loop_max simulated seconds, 6 stopped by the test runner (SIGTERM, wall-clock limit). The
+// files are written in every case but 2.
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -24,6 +27,8 @@
 #include "sim_truth.h"
 #include "drivers/hardware_api.h"
 #include "current_sense/hardware_api.h"
+#include <csignal>
+#include <sys/time.h>
 #include <map>
 #include <vector>
 #include <string>
@@ -121,6 +126,9 @@ static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: 
 static std::string g_out_dir;
 static FILE* g_serial = nullptr;
 static double g_t_setup = -1;  // end of setup() [s], -1 while setup() runs
+static double g_t_loop = -1;   // start of the running loop() call [s], -1 outside
+static double g_loop_max = 30; // longest loop() call allowed [simulated s]
+static volatile sig_atomic_t g_stop = 0;  // SIGTERM received
 
 void sim_out(const char* x) {
   if (g_serial) fputs(x, g_serial);
@@ -503,12 +511,17 @@ static void advance(double s) {
       event("setup_timeout", g_m->time(), "setup() did not return within setup_max seconds");
       finish(3);
     }
+    if (g_t_loop >= 0 && g_m->time() - g_t_loop > g_loop_max) finish(5);
+    if (g_stop) finish(6);
   }
   g_in_advance = false;
 }
 
 static std::chrono::steady_clock::time_point g_wall0;
+static double g_t_last_loop = -1;
 static void finish(int code) {
+  const itimerval off = {};
+  setitimer(ITIMER_PROF, &off, nullptr);
   FILE* f = fopen((g_out_dir + "/events.csv").c_str(), "w");
   fprintf(f, "kind,first,last,count,peak,detail\n");
   for (auto& kv : g_events)
@@ -517,11 +530,35 @@ static void finish(int code) {
   fclose(f);
   f = fopen((g_out_dir + "/info.txt").c_str(), "w");
   const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_wall0).count();
-  fprintf(f, "t_setup=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_m->time(), wall, code);
+  fprintf(f, "t_setup=%.6f\nt_loop=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_t_last_loop, g_m->time(),
+          wall, code);
   fclose(f);
   fclose(g_trace);
   fclose(g_serial);
   exit(code);
+}
+
+// Endless loop in the tested code: a tick every second of processor time (so a busy computer does not matter) looks
+// whether the simulated time still moves. The run is over then, so the files are written from the signal handler.
+static int g_frozen_s = 10;
+static void onTick(int) {
+  static double last = -1;
+  static int same = 0;
+  if (g_m->time() != last) { last = g_m->time(); same = 0; return; }
+  if (++same >= g_frozen_s) finish(4);
+}
+static void onTerm(int) { g_stop = 1; }
+static void watch() {
+  g_frozen_s = (int)C("frozen_s", 10);
+  g_loop_max = C("loop_max", 30);
+  struct sigaction sa = {};
+  sa.sa_flags = SA_RESTART;
+  sa.sa_handler = onTick;
+  sigaction(SIGPROF, &sa, nullptr);
+  sa.sa_handler = onTerm;
+  sigaction(SIGTERM, &sa, nullptr);
+  const itimerval every = {{1, 0}, {1, 0}};
+  setitimer(ITIMER_PROF, &every, nullptr);
 }
 
 int main(int argc, char** argv) {
@@ -588,6 +625,7 @@ int main(int argc, char** argv) {
   g_next_rec = C("rec_dt", 1e-3);
 
   const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
+  watch();
   setup();
   g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);
@@ -613,7 +651,9 @@ int main(int argc, char** argv) {
     }
     if (g_loop_pause > 0) { const double d = g_loop_pause; g_loop_pause = 0; advance(d); }
     const double t_loop = g_m->time();
+    g_t_loop = g_t_last_loop = t_loop;
     loop();
+    g_t_loop = -1;
     advance(std::max(0.0, loop_s - (g_m->time() - t_loop)));
   }
   finish(0);
