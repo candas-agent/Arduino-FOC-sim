@@ -95,6 +95,11 @@ class StoppingPhase(unittest.TestCase):
         s = {"phase_list": self.LIST, "marks": {"prologue": 0, "6 limits": 20}}
         self.assertEqual(phased.tag_phases(s, [c])[0]["phase"], "prologue")
 
+    def test_new_failures(self):
+        per, was = {"3 velocity": "fail", "4 angle": "fail"}, {"3 velocity": "fail", "4 angle": "pass"}
+        self.assertEqual(phased.new_failures(per, was), ["4 angle"])
+        self.assertEqual(phased.new_failures(per, None), [])
+
     def test_position_stops_in_open_loop_only(self):
         self.assertIsNone(self.stop(["4 angle"], was=[]))
         self.assertEqual(self.stop(["4 angle"], was=[], sensor="openloop"), "4 angle")

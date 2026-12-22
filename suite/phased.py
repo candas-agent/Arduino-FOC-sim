@@ -856,11 +856,16 @@ def stopping_phase(s, per, status, was):
     return None
 
 
+def new_failures(per, was):
+    """The phases that fail here and not in the reference run (`was`: its phases)."""
+    return [p for p, x in per.items() if x == "fail" and was.get(p) != "fail"] if was else []
+
+
 def verdict(s, a, ref, was=None, keep_going=False):
     v = rs.judge(s, a, ref)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
         return dict(v, checks=tag_phases(s, v["checks"]), phases={p: "no build" for p in s["phase_list"]},
-                    first_fail=None, known_bug=None)
+                    first_fail=None, known_bug=None, dev=(ref or {}).get("_phases"))
     # phases measured only to cut the time line (the limited step is checked on its true current, the end of the
     # velocity-limited move only lets it finish): their speed is not judged
     v["checks"] = [c for c in v["checks"] if not any(x in c["name"] for x in FREE_PHASES)]
@@ -891,6 +896,10 @@ def verdict(s, a, ref, was=None, keep_going=False):
         status = "fail" if regress else "informative"
     if failed and not kb and ref is not None and ref.get("_status") in ("fail", "dev fails too"):
         status = "dev fails too"
+    if status in ("known bug", "dev fails too") and not s["start_phase"] and new_failures(per, was):
+        status = "fail"  # fails in a phase that dev passes: not (only) what dev already has
+    elif status == "pass" and not s["start_phase"] and "fail" in ((ref or {}).get("_phases") or {}).values():
+        status = "fixed"  # nothing fails any more
     stopped_by = None if keep_going else stopping_phase(s, per, status, was)
     if stopped_by:
         # one simulation plays the whole time line: what follows the error ran, but is not judged
@@ -898,7 +907,7 @@ def verdict(s, a, ref, was=None, keep_going=False):
         per = {p: x if PHASES.index(p) <= at else "skipped" for p, x in per.items()}
         checks = [c for c in checks if PHASES.index(c["phase"]) <= at]
     return {"status": status, "checks": checks, "phases": per, "first_fail": first, "stopped_by": stopped_by,
-            "known_bug": kb["about"] if kb else None}
+            "known_bug": kb["about"] if kb else None, "dev": (ref or {}).get("_phases")}
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -955,10 +964,11 @@ def main():
         print("%d runs (%d combinations)" % (len(scen), len(cs)))
         return 0
     os.makedirs(args.out, exist_ok=True)
-    ref = None
+    ref, ref_label = None, None
     if not args.no_reference and os.path.exists(args.reference):
         with open(args.reference) as f:
-            ref = json.load(f)["scenarios"]
+            stored = json.load(f)
+        ref, ref_label = stored["scenarios"], stored["library"]["label"]
 
     # traces kept in memory only for the Commander comparison (about 3 MB of trace per run)
     keep = {s["id"] for s in scen if s["drive"] == "commander"}
@@ -1023,7 +1033,7 @@ def main():
         v["checks"].append({"name": "same trace as the code drive", "ok": same, "phase": "prologue", "detail": diff})
         if not same:
             v["status"] = "fail"
-    write_report(args.out, lib, allscen, results, spec, cs)
+    write_report(args.out, lib, allscen, results, spec, cs, ref_label)
     if args.save_reference and lib.get("build_errors"):
         print("reference not written: the library does not compile")
     elif args.save_reference:
@@ -1042,24 +1052,36 @@ def main():
     return 1 if nfail or lib.get("build_errors") else 0
 
 
-def write_report(out, lib, scen, results, spec, cs):
-    sym = {"pass": "✅", "fail": "❌"}  # anything else: not run
-    cols = [p for p in PHASES]
+def write_report(out, lib, scen, results, spec, cs, ref_label=None):
+    sym = {"pass": "✅", "fail": "❌"}  # anything else: in this run's phases, but not played (failure before, no build)
+
+    def cell(now, dev):
+        """One symbol, or dev → this version when both ran and differ."""
+        return "➖" if now not in sym else sym[dev] + "→" + sym[now] if dev in sym and dev != now else sym[now]
+    cols = [p for p in PHASES if any(p in s["phase_list"] for s in scen)]
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
-             "A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure "
-             "already known on dev does not. `~fromN`: played again from a later phase, with the true alignment.", ""]
+             "init = start-up: sensor, alignment, index search, current sense. A new failure in a phase the next ones "
+             "depend on stops the run there (see the failed checks); a failure already known on dev does not. `~fromN`: played again from a later phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
-    lines += report.build_section(lib, broken, len(scen))
+    top = lines + report.build_section(lib, broken, len(scen))
+    lines = []
     lines += ["| run | status | build | " + " | ".join(cols) + " |", "|---|---|---|" + "---|" * len(cols)]
     for s in scen:
         a, v = results[s["id"]]
-        row = [sym["fail" if v.get("no_build") else "pass"]] + [sym.get(v["phases"].get(p), "➖") for p in cols]
+        dev = {} if s["start_phase"] else v.get("dev") or {}  # continuations: only complete runs are compared with dev
+        row = [cell("fail" if v.get("no_build") else "pass", "pass" if dev else None)] + \
+              [cell(v["phases"][p], dev.get(p)) if p in v["phases"] else "" for p in cols]
         lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
                                              "**does not compile**" if v.get("no_build") else v["status"],
                                              " | ".join(row)))
-    lines += ["", "✅ passed, ❌ failed, ➖ not run", "", "## Failed checks", ""]
+    lines += ["", "✅ passed, ❌ failed, ➖ skipped after a failure, empty: not part of this test", ""]
+    if ref_label:
+        lines += ["An arrow compares with %s (%s → this version); one symbol: same result." % (ref_label, ref_label), "",
+                  "- ✅→❌ passed on %s, fails with this version" % ref_label,
+                  "- ❌→✅ failed on %s, fixed by this version" % ref_label, ""]
+    lines += ["## Failed checks", ""]
     for s in scen:
         a, v = results[s["id"]]
         bad = [c for c in v["checks"] if not c["ok"]]
@@ -1069,14 +1091,15 @@ def write_report(out, lib, scen, results, spec, cs):
         if v.get("stopped_by"):
             lines += ["Stopped by a new failure in phase **%s**: the next phases are not judged." % v["stopped_by"], ""]
         if v.get("known_bug"):
-            lines.append("Known bug: %s" % v["known_bug"])
+            lines.append("Known bug%s: %s" % (" on dev" if v["status"] == "fail" else "", v["known_bug"]))
         for c in bad[:12]:
             lines.append("- [%s] %s: %s" % (c.get("phase"), c["name"], rs_describe(c)))
         if len(bad) > 12:
             lines.append("- ... %d more" % (len(bad) - 12))
         lines.append("")
     with open(os.path.join(out, "report.md"), "w") as f:
-        f.write("\n".join(lines) + "\n")
+        # the start-up phase is shown as "init" ("prologue" in the code, the stored reference and summary.json)
+        f.write("\n".join(top + [x.replace("prologue", "init") for x in lines]) + "\n")
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by")} for s in scen}
