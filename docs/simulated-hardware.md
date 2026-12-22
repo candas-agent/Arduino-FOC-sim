@@ -7,6 +7,7 @@ the examples is changed:
 | Virtual module | What the library calls | What the simulation does |
 |---|---|---|
 | PWM driver | `_configure3PWM`, `_writeDutyCycle3PWM`, enable pin | a 3-phase inverter switching every PWM period, optional dead time |
+| 6PWM driver | `_configure6PWM`, `_writeDutyCycle6PWM`, enable pin | the same inverter with its six transistors driven one by one: a phase can float or have a single side on (`PhaseState`), dead time made by the timer (default) or by the code (`six_pwm_software: 1`), diodes conducting while both are off |
 | Stepper driver | `_configure2PWM` / `_configure4PWM`, their `_writeDutyCycle`, direction and enable pins | two H-bridges: coil voltage = signed duty x bus, averaged over the PWM period (slow decay); a disabled bridge lets the coil current decay through the diodes |
 | Current sense | `analogRead` of the inline sense pins; `_configureADCLowSide`, `_driverSyncLowSide`, `_readADCVoltageLowSide` for low-side sense | true phase current (stepper: coil A and B current; low-side sense on a stepper H-bridge: its size only, the shunt sits in the common return) x gain, 12-bit ADC by default (10 and 16 as variants), optional noise / gain / offset error |
 | Hall sensors | `digitalRead`, pin interrupts (`attachInterrupt`, PciManager) | edges from the true rotor angle, optional placement error and jitter |

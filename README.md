@@ -44,9 +44,10 @@ It is **not** made for:
 
 - performance and timing (loop time, CPU load): the simulated MCU is infinitely fast, time is simulated;
 - MCU-specific code: `hardware_specific/` (timers, PWM and ADC registers, injected ADC, DMA, interrupt priorities and
-  latency) is never compiled; the simulated board replaces it;
-- real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal quality on
-  a bus, noise of a real encoder);
+  latency) is not compiled, the simulated board replaces it; one exception, the STM32 timer code of a 6PWM driver, on
+  simulated registers (targeted tests `stm32_*`);
+- real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
+  quality on a bus, noise of a real encoder);
 - compiling for each board and architecture: the workflows of the main library already build its examples for
   every supported platform, so this repository does not do it again;
 - absolute numbers: the motors are estimated, so an overshoot of 20 % says little about a real motor. The suite
@@ -108,7 +109,7 @@ Any branch, pull request, commit, fork or local checkout can be tested: see [doc
 series, comparison). It runs the quick series on every push to `main` and `dev`; the full series (about 11 min on GitHub, long
 scenarios included) is run by hand from time to time and before a release. The
 *Upstream pull requests* workflow runs the quick series on each open pull request of simplefoc/Arduino-FOC whose
-changes can affect the suite (changes to `hardware_specific/` only are skipped).
+changes can affect the suite (changes to `hardware_specific/` only are skipped, except the STM32 drivers: targeted tests `stm32_*`).
 
 ## Documentation
 

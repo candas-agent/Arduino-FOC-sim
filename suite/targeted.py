@@ -32,7 +32,10 @@ SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS56
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
-          "i2c": 40, "i2c_faults": 41, "i2c_bus": 42, "analog": 43, "pwm": 44, "pwm_faults": 45, "pwm_clock": 46}
+          "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
+          "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66}
+MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
+SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 # axes whose values are names for several simulator values (sim/magnetic.h)
 CHOICES = {
     "chip": {"AS5600": {"i2c_chip": 1}, "AS5048B": {"i2c_chip": 2}, "MT6701": {"i2c_chip": 3}},
@@ -99,6 +102,11 @@ def wiring(v):
     for axis, choices in CHOICES.items():
         if axis in v:
             v.update(choices[v.pop(axis)])
+    if "dead_time" in v:  # 6PWM driver: dead time made by the timer (hardware) or by the code (software)
+        cfg.update(SIX_PWM_PINS, six_pwm=1, six_pwm_software=int(v.pop("dead_time") == "software"))
+    for k in ("modulation", "modulation_align"):
+        if k in v:
+            v[k] = MODULATIONS[v[k]]
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)

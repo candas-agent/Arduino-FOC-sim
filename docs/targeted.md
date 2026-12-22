@@ -33,6 +33,11 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `motor_wires_hall` | 12 | 6 orders of the hall wires, motor wires straight or swapped |
 | `encoder_index` | 10 | index position, encoder mounted either way round |
 | `start_angle` | 24 | rotor angle at power-up, with a magnetic sensor, an encoder and halls |
+| `six_pwm_driver` | 6 cases | `BLDCDriver6PWM` without a motor: duty of the six outputs, dead time, `PhaseState`, trapezoidal modulation, enable and disable; dead time made by the timer (hardware) or by the code (software) |
+| `six_pwm_motor` | 8 | sensor alignment and a turning motor on a 6PWM driver: hardware and software dead time x 4 modulations |
+| `six_pwm_current` | 2 | current sense alignment and current loop on a 6PWM driver, hardware and software dead time |
+| `trapezoidal_alignment` | 2 | sensor alignment made with a trapezoidal modulation |
+| `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `math` | 5 groups | Clarke, Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 4 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; no motor |
 | `integer_macros` | 1 | `_sign`, `_constrain`, `_round` with integers, in a sketch of their own: if they refuse integers, only this case fails |
@@ -41,7 +46,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: current sense of a hybrid stepper, low-side current sense.
+Not covered yet: current sense of a hybrid stepper, low-side current sense, the PWM code of processors other than STM32.
 
 ## How a case is judged
 
@@ -54,6 +59,17 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   held, the true torque current must follow a target of each sign.
 - *Sensor alignment*: direction, then the electrical angle the library computes with the zero it found against the
   true one, at rest and turning both ways (0.15 rad; hall sensors: half a sector more), and the true speed.
+- *6PWM driver*: against the state of the six simulated transistors over a PWM period: never both of a leg on, mean voltage
+  equal to the duty, dead time between half of `dead_zone` and `dead_zone` at each edge (the library's code for STM32 gives
+  the full `dead_zone` with the timer and half of it in software). A floating phase carries no current except through the
+  diodes.
+- *STM32 timers*: the files of `src/drivers/hardware_specific/stm32` are compiled as they are, on simulated registers
+  ([sim/stm32/stm32_def.h](../sim/stm32/stm32_def.h)): STM32F103 timers, with the pins of the STM32F103RC and of the
+  B-G431B-ESC1. The state of each pin over a period is worked out from the registers as the reference manual describes them.
+  Twelve sets of pins must give hardware 6PWM, software 6PWM or a refusal; then, for the accepted ones, duty, dead time and
+  phase states. A memory error in the driver init is a failed check of that set of pins. A library version that calls
+  another HAL function does not compile until that function is added to the file. Not simulated: synchronisation
+  between timers (only the registers that ask for it are checked), and the other STM32 families.
 - *Math*: against the textbook formula in double precision, on a grid that holds every sector limit, 0 and 2 pi, and
   a point on each side of them. All the checks of a group run.
 
@@ -88,9 +104,10 @@ One ADC step of noise is put on the current readings, as on any real board: with
 
 [tests/targeted.yaml](../tests/targeted.yaml): motors, families and their axes; a new value in an axis is a new case.
 A new check goes in [sketches/targeted](../sketches/targeted/targeted.ino) or
-[sketches/targeted_math](../sketches/targeted_math/targeted_math.ino). A bug of the library that is already known is
+[sketches/targeted_math](../sketches/targeted_math/targeted_math.ino) (6PWM: `sketches/targeted_six_pwm`, STM32 timers:
+`sketches/targeted_stm32`). A bug of the library that is already known is
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 22 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 27 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

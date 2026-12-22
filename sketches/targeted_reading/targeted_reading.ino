@@ -302,14 +302,14 @@ static void pwmClock() {
 }
 
 void setup() {
-  switch ((int)sim_cfg("group", 40)) {
-    case 40: i2c(); break;
-    case 41: i2cFaults(); break;
-    case 42: i2cBus(); break;
-    case 43: analog(); break;
-    case 44: pwmReading(); break;
-    case 45: pwmFaults(); break;
-    case 46: pwmClock(); break;
+  switch ((int)sim_cfg("group", 60)) {
+    case 60: i2c(); break;
+    case 61: i2cFaults(); break;
+    case 62: i2cBus(); break;
+    case 63: analog(); break;
+    case 64: pwmReading(); break;
+    case 65: pwmFaults(); break;
+    case 66: pwmClock(); break;
   }
   Serial.println("DONE");
   sim_end();
