@@ -9,7 +9,7 @@ import json
 import os
 
 # what a report needs to know of a run
-RUN_KEYS = ("id", "combo", "drive", "phase_list", "start_phase", "parent", "round")
+RUN_KEYS = ("id", "combo", "drive", "phase_list", "phases", "start_phase", "parent", "round")
 
 
 # ------------------------------------------------------------------------------------------------ share of each machine

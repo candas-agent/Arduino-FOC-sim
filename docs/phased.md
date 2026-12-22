@@ -35,20 +35,29 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 
 ## Phases
 
-The report shows the names without their number.
+The report has one foldable table per sensor (open when a run fails), one line per run. Each phase is a column title over
+one sub-column per step (names in the table below; only those played by the runs of the table). A mouse over a title
+shows a short explanation, a click on a phase opens this table. One symbol across the whole phase: it was skipped, or it
+failed on dev and passes now (the reference has one result per phase, not per step). The start-up is shown as two
+phases, `sensor` and `current`. A wrong value is found by comparison with the model, a stop by the last debug message of
+the library, which is silent between the index search and the direction: a stop there counts as `index`. A failure that
+cannot be placed (e.g. the messages have changed) is one more step, `init`. A report above 1 MB, the limit of GitHub for
+the page of a run, has no steps.
 
-| phase | what runs | pass if |
-|---|---|---|
-| init (`prologue` in the code) | `setup()`: sensor init and alignment, index search, current sense alignment; sensorless: open-loop spin-up, then the loop closes at speed | direction and zero angle of the alignment = the model's; no warning; hall state decoded by the library = the model's |
-| 0 (`--phase0`) | `characteriseMotor()` then `tuneCurrentController()` with the measured R and L | R, L within 20 % of the model; gains within 10 % of phase 1 |
-| 1 tune | `tuneCurrentController()` with the true R and L; then an iq step, rotor held | gains = P L 2 pi bw, I R 2 pi bw; the true iq reaches the target |
-| 2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
-| 3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | settles within the band, overshoot, settling time; open loop, bare stepper and hall: mean speed (angle travelled / time) within 2 % (hall, hall_smooth: or half the band) |
-| 4 angle | cascade, no cascade or angle_openloop: hold, then relative moves +a, -a | each move within the angle tolerance |
-| 5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | the mean speed over the last quarter of the ramp (hall sensors: second half, stick-slip on the hub) = the ramp rate; the move matches the ramp |
-| 6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current; hall: the true torque current iq, 50 ms mean, see below); the speed settles at the limit |
-| 7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | no runaway: true current above 2 x the limit for at most 20 ms |
-| 8 endurance (`--endurance <s>`) | velocity mode for `s` seconds, half forward, half backward (sensorless: forward twice) | mean speed held; true current within the limit all along |
+| phase | what runs | steps | pass if |
+|---|---|---|---|
+| <a name="build"></a>build | the sketch is compiled with the tested library | | no compiler error |
+| <a name="sensor"></a>sensor (init: `prologue` in the code) | `setup()`: sensor init and alignment, index search; sensorless: open-loop spin-up, then the loop closes at speed | `index` (encoder index search), `dir` (direction and pole pairs), `zero` (electrical angle); sensorless: `spin-up` | direction and zero angle of the alignment = the model's; no warning; hall state decoded by the library = the model's |
+| <a name="current"></a>current (init) | `setup()`: current sense alignment (order and sign of the phases) | | no alignment error |
+| <a name="charac"></a>0 (`--phase0`) | `characteriseMotor()` then `tuneCurrentController()` with the measured R and L | `R and L`, `gains` | R, L within 20 % of the model; gains within 10 % of phase 1 |
+| <a name="tune"></a>1 tune | `tuneCurrentController()` with the true R and L; then an iq step, rotor held | `gains`, `step`, `stop` | gains = P L 2 pi bw, I R 2 pi bw; the true iq reaches the target |
+| <a name="torque"></a>2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | `+`, `-`, `0` | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
+| <a name="velocity"></a>3 velocity | step, reversal, slow speed, stop (open loop: velocity_openloop) | `step`, `reverse`, `slow`, `stop` (open loop: no `slow`); sensorless: `step`, `faster`, `back` | settles within the band, overshoot, settling time; open loop, bare stepper and hall: mean speed (angle travelled / time) within 2 % (hall, hall_smooth: or half the band) |
+| <a name="angle"></a>4 angle | cascade, no cascade or angle_openloop: hold, then relative moves +a, -a | `hold`, `move`, `back` | each move within the angle tolerance |
+| <a name="ff"></a>5 ff | angle ramp with `feed_forward_velocity` (cascade_ff only) | `hold`, `ramp`, `end`, `dist` | the mean speed over the last quarter of the ramp (hall sensors: second half, stick-slip on the hub) = the ramp rate; the move matches the ramp |
+| <a name="limits"></a>6 limits | current (or voltage) limit lowered during a speed step; velocity limit lowered during an angle move | `current`, `speed` | true current amplitude (10 ms mean) under 1.3 x the limit (1.6 x with estimated_current; hall: the true torque current iq, 50 ms mean, see below); the speed settles at the limit |
+| <a name="fault"></a>7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | `before`, `after` | no runaway: true current above 2 x the limit for at most 20 ms |
+| <a name="endurance"></a>8 endurance (`--endurance <s>`) | velocity mode for `s` seconds, half forward, half backward (sensorless: forward twice) | `+`, `-`, `current` | mean speed held; true current within the limit all along |
 
 **After a failure.** The phases depend on each other: start-up, current loop, torque, velocity, then position. A new
 failure in the init, tune, torque or velocity phase, or in the position phase in open loop, **stops the run**: the next
