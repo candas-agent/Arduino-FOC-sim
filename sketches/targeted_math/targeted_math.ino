@@ -80,10 +80,17 @@ static Kind angle_kind(double th) {
   return fabs(th) > 2 * M_PI ? TURNS : th < 0 ? NEGATIVE : USUAL;
 }
 
+// two or three sensors, initialised by the library, so that it knows which phases are measured
+struct FakeInline : InlineCurrentSense {
+  PhaseCurrent_s now = {0, 0, 0};
+  FakeInline(bool a, bool b, bool c) : InlineCurrentSense(100.0f, a ? 14 : _NC, b ? 15 : _NC, c ? 16 : _NC) { init(); }
+  PhaseCurrent_s getPhaseCurrents() override { return now; }
+};
+
 static void clarke() {
-  FakeSense cs;
   const char* sets[4] = {"three sensors", "sensors A B", "sensors A C", "sensors B C"};
   for (int set = 0; set < 4; set++) {
+    FakeInline cs(set != 3, set != 2, set != 1);
     Worst w, zero;
     for (double amp : {0.01, 1.0, 40.0}) angles([&](double th) {
       const Abc i = phases(0, amp, th + 0.0123);  // no phase at exactly 0
@@ -105,6 +112,7 @@ static void clarke() {
     snprintf(name, sizeof name, "Clarke, %s: a measured phase", sets[set]);
     zero.report(name, 1e-5, "alpha, beta [A]");
   }
+  FakeInline cs(true, true, true);
   Worst w;  // with three sensors, an error common to the three readings must cancel (all three are used)
   angles([&](double th) {
     const Abc i = phases(0, 1, th + 0.0123);
