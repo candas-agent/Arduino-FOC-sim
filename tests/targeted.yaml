@@ -158,6 +158,50 @@ families:
     motors: [gimbal]
     axes:
       group: [integers]
+  six_pwm_driver:
+    title: 6PWM driver outputs
+    about: >-
+      6PWM driver, dead time made by the timer or by the code: what the six MOSFETs do (duty, dead time, enable, one
+      phase off, trapezoidal modulation)
+    sketch: targeted_six_pwm
+    motors: [gimbal]
+    axes:
+      dead_time: [hardware, software]
+      group: [outputs, phase_states, trapezoidal]
+  six_pwm_motor:
+    title: 6PWM driver, motor running
+    columns: position
+    about: 6PWM driver, sensor alignment then speed control both ways, every modulation (chosen after the alignment)
+    set: {sensor: 0}
+    motors: [gimbal, hub]
+    axes:
+      dead_time: [hardware, software]
+      modulation: [SinePWM, SpaceVectorPWM, Trapezoid_120, Trapezoid_150]
+  trapezoidal_alignment:
+    title: Sensor alignment, trapezoidal modulation
+    columns: position
+    about: sensor alignment with a trapezoidal modulation already chosen, 6PWM driver
+    set: {sensor: 0, dead_time: hardware}
+    motors: [gimbal, hub]
+    axes:
+      modulation_align: [Trapezoid_120, Trapezoid_150]
+  six_pwm_current:
+    title: 6PWM driver, current sense
+    columns: current
+    about: 6PWM driver, current sense alignment then torque control
+    set: {cs: 1, cs_order: ABC, cs_sign: "+++"}
+    motors: [gimbal, hub]
+    axes:
+      dead_time: [hardware, software]
+  stm32_six_pwm:
+    title: 6PWM on STM32 timers
+    about: >-
+      6PWM code of the library for STM32 on simulated timer registers: choice of the timers (hardware or software
+      6PWM, refused pins), then what the six outputs do
+    sketch: targeted_stm32
+    motors: [gimbal]
+    axes:
+      group: [timer_choice, timer_outputs]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -216,6 +260,31 @@ known_bugs:
   - about: one infinite input stays in the low-pass filter
     cases: [extremes/bad_input]
     check: "low-pass: one bad input [[]infinite]"
+  - about: >-
+      SinePWM and SpaceVectorPWM never switch the phases on again (setPhaseState): when the modulation is changed at run
+      time after a trapezoidal one, the phase that was floating stays floating
+    cases: [six_pwm_driver/*_trapezoidal]
+    check: "SinePWM after Trapezoid_120: three phases on"
+  - about: >-
+      sensor alignment with a trapezoidal modulation: the alignment angle (3/2 pi) is on the limit of two sectors, the
+      field is about 30 electrical degrees away from it and the zero angle is wrong by as much
+    cases: [trapezoidal_alignment/*]
+    check: electrical angle at rest
+  - about: >-
+      STM32, 6PWM: the three low sides are fully on from init() until the first enable() or disable() (compare registers
+      at 0, which is 100 % for a low side)
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "*: all off after init"
+  - about: >-
+      STM32, software 6PWM: a phase switched off, or with only its high side on, has its low side fully on (compare
+      register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "software, *: one phase off"
+  - about: >-
+      STM32, software 6PWM: a phase switched off, or with only its high side on, has its low side fully on (compare
+      register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "software, *: high side only"
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min

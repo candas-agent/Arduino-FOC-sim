@@ -4,6 +4,8 @@
 // the motor turns for a moment and the measured values are compared with the true ones.
 // One build for every case: motor, sensor and wiring come from the scenario file (sim_cfg).
 //   kind: 0 BLDC motor, 1 stepper on a 4PWM driver, 2 hybrid stepper on the 3PWM driver
+//   six_pwm: 1 = BLDCDriver6PWM instead of BLDCDriver3PWM; modulation_align, modulation: FOCModulationType
+//   during the alignment, then for the rest
 //   sensor: 0 magnetic (SPI), 1 encoder, 2 encoder with index, 3 hall
 //   cs: 0 = sensor alignment case, no current sense, voltage torque control;
 //       1 = current sense case: sensor alignment skipped (true values), only the current sense alignment runs
@@ -16,7 +18,7 @@
 #include "sim_truth.h"
 
 static FOCMotor* motor;
-static BLDCDriver3PWM* driver3 = nullptr;
+static BLDCDriver* driver3 = nullptr;
 static StepperDriver4PWM* driver4 = nullptr;
 static Sensor* sensor;
 static Encoder* encoder;
@@ -70,7 +72,13 @@ static void build() {
     driver4->init();
     static_cast<StepperMotor*>(motor)->linkDriver(driver4);
   } else {
-    driver3 = new BLDCDriver3PWM(9, 5, 6, 8);
+    if (sim_cfg("six_pwm", 0) != 0) {
+      BLDCDriver6PWM* d = new BLDCDriver6PWM(5, 7, 6, 11, 9, 12, 8);
+      d->dead_zone = sim_cfg("dead_zone", 0.02);
+      driver3 = d;
+    } else {
+      driver3 = new BLDCDriver3PWM(9, 5, 6, 8);
+    }
     driver3->voltage_power_supply = supply;
     driver3->init();
     if (kind == 2) {
@@ -109,6 +117,7 @@ static void build() {
   motor->PID_velocity.I = sim_cfg("vel_i", 2);
   motor->PID_velocity.D = 0;
   motor->LPF_velocity.Tf = 0.01f;
+  motor->foc_modulation = (FOCModulationType)(int)sim_cfg("modulation_align", 0);
   motor->useMonitoring(Serial);
 }
 
@@ -126,6 +135,7 @@ static void sensorCase() {
   sensor->update();
   const double tol = sim_cfg("angle_tol", 0.15), e0 = angleError();
   check(within(e0, 0, tol), "electrical angle at rest", "error %.3f rad (tolerance %.3f)", e0, tol);
+  motor->foc_modulation = (FOCModulationType)(int)sim_cfg("modulation", 0);
   const double speed = sim_cfg("speed", 10);
   for (int k = 0; k < 2; k++) {
     const double target = k ? -speed : speed;

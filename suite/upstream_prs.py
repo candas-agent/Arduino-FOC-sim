@@ -2,7 +2,7 @@
 """Run the quick series on every open pull request of the library whose changes can affect the suite.
 
 For each open PR of --repo (default simplefoc/Arduino-FOC): read its changed files (GitHub REST API), keep it only if
-tests/paths.yaml says the change can change a result, skip it if its head commit was already tested (state file),
+tests/paths.yaml says the change can change a result (a change of the STM32 driver code: the targeted tests stm32_*), skip it if its head commit was already tested (state file),
 otherwise run the quick series on it against the stored dev reference. Writes a markdown table (--summary) and keeps
 each report under --out/pr-<N>/.
 
@@ -41,6 +41,18 @@ def paged(path):
         page += 1
 
 
+def play(cmd, totals, what=""):
+    """Run a suite: PASS, FAIL or ERROR, and its totals line (the last one, which contains `totals`)."""
+    r = subprocess.run([sys.executable] + cmd, capture_output=True, text=True)
+    last = (r.stdout.strip().splitlines() or ["no output"])[-1]
+    print("  " + last, flush=True)
+    ended = totals in last  # without it the run stopped before its report
+    verdict = {0: "PASS", 1: "FAIL"}.get(r.returncode) if ended else None
+    if verdict is None:
+        return "%sERROR (%s)" % (what, (r.stderr.strip().splitlines() or ["?"])[-1])
+    return "%s%s: %s" % (what, verdict, last.split("->")[0].strip())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", default="simplefoc/Arduino-FOC")
@@ -58,9 +70,9 @@ def main():
     for pr in sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"]):
         n, sha = pr["number"], pr["head"]["sha"]
         files = [f["filename"] for f in paged("repos/%s/pulls/%d/files" % (args.repo, n))]
-        rel = path_filter.relevant(files, spec)
+        rel, stm32 = path_filter.relevant(files, spec), path_filter.stm32(files, spec)
         title = pr["title"].replace("|", "/")[:70]
-        if not rel:
+        if not rel and not stm32:
             rows.append((n, title, sha[:8], "skipped: no change to the code the suite compiles"))
             continue
         old = state.get(str(n))
@@ -72,16 +84,16 @@ def main():
             continue
         tested += 1
         out = os.path.join(args.out, "pr-%d" % n)
-        print("PR #%d %s (%s): %d relevant files" % (n, title, sha[:8], len(rel)), flush=True)
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "run_suite.py"),
-                            "--lib", "%s@pull/%d" % (args.repo, n), "--series", "quick", "--plots", "fail",
-                            "--out", out], capture_output=True, text=True)
-        last = (r.stdout.strip().splitlines() or ["no output"])[-1]
-        print("  " + last, flush=True)
-        ended = " scenarios, " in last  # the totals line: without it the run stopped before its report
-        result = {0: "PASS", 1: "FAIL"}.get(r.returncode if ended else None, "ERROR (%s)" % (r.stderr.strip().splitlines() or ["?"])[-1])
-        if not result.startswith("ERROR"):
-            result += ": " + last.split("->")[0].strip()
+        print("PR #%d %s (%s): %d relevant files" % (n, title, sha[:8], len(rel) + len(stm32)), flush=True)
+        lib = "%s@pull/%d" % (args.repo, n)
+        results = []
+        if rel:
+            results.append(play([os.path.join(ROOT, "suite", "run_suite.py"), "--lib", lib, "--series", "quick",
+                                 "--plots", "fail", "--out", out], " scenarios, "))
+        if stm32:
+            results.append(play([os.path.join(ROOT, "suite", "targeted.py"), "--lib", lib, "--filter", "stm32_*",
+                                 "--out", os.path.join(out, "stm32")], " cases: ", "STM32 "))
+        result = "; ".join(sorted(results, key=lambda x: ("ERROR" not in x, "FAIL" not in x)))
         state[str(n)] = {"sha": sha, "result": result,
                          "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}
         rows.append((n, title, sha[:8], result))
@@ -95,7 +107,7 @@ def main():
     with open(args.summary or os.path.join(args.out, "summary.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     print("\n".join(lines))
-    return 1 if any(res.startswith(("FAIL", "ERROR")) for _, _, _, res in rows) else 0
+    return 1 if any(res.startswith(("FAIL", "ERROR", "STM32 FAIL", "STM32 ERROR")) for _, _, _, res in rows) else 0
 
 
 if __name__ == "__main__":

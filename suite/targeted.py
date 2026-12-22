@@ -31,7 +31,10 @@ ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
-          "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33}
+          "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
+          "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51}
+MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
+SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -82,6 +85,11 @@ def wiring(v):
             cfg["cs_pin_%d" % (k + 1)] = CS_PINS[k]
             cfg["pin_cs_" + leg.lower()] = CS_PINS[k]
             cfg["cs_inv_" + leg.lower()] = int(sign == "-")
+    if "dead_time" in v:  # 6PWM driver: dead time made by the timer (hardware) or by the code (software)
+        cfg.update(SIX_PWM_PINS, six_pwm=1, six_pwm_software=int(v.pop("dead_time") == "software"))
+    for k in ("modulation", "modulation_align"):
+        if k in v:
+            v[k] = MODULATIONS[v[k]]
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)
@@ -258,7 +266,7 @@ def block(fam, f, cases, spec):
         table += ["| %s | %s |" % (name, " | ".join(cells)) for name, cells in rows]
     icon = "❌" if n["fail"] else "✅"
     out = ["<details%s><summary>%s <b>%s</b>: %s, %s</summary>" % (
-        " open" if n["fail"] else "", icon, f["title"], what, ", ".join(about) or "all passed"), "", f["about"] + " (`%s`)" % fam, ""]
+        " open" if n["fail"] else "", icon, f.get("title", fam), what, ", ".join(about) or "all passed"), "", f["about"] + " (`%s`)" % fam, ""]
     out += table
     for c in cases:
         for known in [c["known"]] if c["status"] in ("known bug", "fixed") else []:

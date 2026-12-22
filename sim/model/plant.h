@@ -86,8 +86,17 @@ class Plant {
  public:
   explicit Plant(const PlantParams& p);
   void setDuty(double a, double b, double c);  // applied at the next PWM update event
-  void setEnabled(bool e) { pend_en = e ? 7 : 0; }
-  void setPhaseEnable(int mask) { pend_en = mask & 7; }  // bit x: phase x switching (0: both MOSFETs off)
+  void setEnabled(bool e) { pend_en = pend_hi = pend_lo = e ? 7 : 0; }
+  void setPhaseEnable(int mask) { pend_en = pend_hi = pend_lo = mask & 7; }  // bit x: phase x switching (0: both MOSFETs off)
+  // 6PWM driver: the two MOSFETs of a phase are commanded apart. Bit x of hi / lo: the high / low side of phase x
+  // switches with its duty; 0: it stays off (with only one of them, its body diode does the rest).
+  void setGates(int hi, int lo) { pend_hi = hi & 7; pend_lo = lo & 7; pend_en = pend_hi | pend_lo; }
+  // dead time made by two compare values (duty - td and duty + td) instead of the timer's dead time generator: it is
+  // still there at duty 0 and 1, where the generator has no edge to delay
+  void setSplitCompare(bool on) { split_compare = on; }
+  // what each MOSFET of phase x does in the current period: share of the period it conducts, and the shortest time
+  // between one switching off and the other switching on [s] (0: only one of them switches)
+  void gates(int x, double& high, double& low, double& dead) const;
   bool enabled() const { return en != 0; }
   bool phaseEnabled(int x) const { return en >> x & 1; }
   double duty(int x) const { return D[x]; }    // duty applied in the current period (0..1)
@@ -138,6 +147,9 @@ class Plant {
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
   double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0};
   int en = 0, pend_en = 0;
+  int en_hi = 0, en_lo = 0, pend_hi = 0, pend_lo = 0;
+  bool split_compare = false;
+  double g_hh[3] = {0, 0, 0}, g_ll[3] = {1, 1, 1};  // compare values of the current period (newPeriod)
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;
   size_t si = 0;
