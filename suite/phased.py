@@ -74,7 +74,7 @@ def valid(c, motors, variants, cfgv):
     """Constraints between the values of a (partial) combination."""
     g = c.get
     if g("motor") and g("driver"):
-        if is_stepper(motors, g("motor")) != (g("driver") in ("2pwm", "4pwm_cs")):
+        if is_stepper(motors, g("motor")) != (g("driver") in ("2pwm", "4pwm", "4pwm_cs")):
             return False
     if g("motor") and g("sensor") and is_stepper(motors, g("motor")) and g("sensor") in HALLS + ("observer",):
         return False
@@ -663,17 +663,22 @@ def combos(spec, motors, variants, faults=False, trapezoid=False, strength=None)
     base = dict(full, modulation=[m for m in full["modulation"] if not m.startswith("trap")], fault=["none"],
                 variant=[v for v in full["variant"] if v not in fault_vars])
     seed, t = spec.get("seed", 1), strength or spec.get("strength", 2)
-    out = []
-    if spec.get("full_product"):
-        # every valid combination of the axes that change the library code path, on the first (ideal) value of
-        # the other axes (board / motor variants)
-        names = list(base)
-        fixed = {n: base[n][:1] for n in names if n not in spec["full_product"]}
-        for vals in itertools.product(*(fixed.get(n, base[n]) for n in names)):
-            c = dict(zip(names, vals))
-            if ok(c):
-                out.append(c)
-    out += pairwise(base, ok, seed, t, done=out)
+    def cover(axes):
+        found = []
+        if spec.get("full_product"):
+            # every valid combination of the axes that change the library code path, on the first (ideal) value of
+            # the other axes (board / motor variants)
+            names = list(axes)
+            fixed = {n: axes[n][:1] for n in names if n not in spec["full_product"]}
+            for vals in itertools.product(*(fixed.get(n, axes[n]) for n in names)):
+                c = dict(zip(names, vals))
+                if ok(c):
+                    found.append(c)
+        return found + pairwise(axes, ok, seed, t, done=found)
+
+    out = cover(base)
+    for axis, values in (spec.get("added_values") or {}).items():
+        out += cover(dict(base, **{axis: values}))  # a set of their own: the combinations above stay the same
     if trapezoid:
         out += pairwise(dict(base, modulation=[m for m in full["modulation"] if m.startswith("trap")]), ok, seed, t)
     if faults:

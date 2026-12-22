@@ -4,6 +4,8 @@
 // the motor turns for a moment and the measured values are compared with the true ones.
 // One build for every case: motor, sensor and wiring come from the scenario file (sim_cfg).
 //   kind: 0 BLDC motor, 1 stepper on a 4PWM driver, 2 hybrid stepper on the 3PWM driver
+//   six_pwm: 1 = BLDCDriver6PWM instead of BLDCDriver3PWM; modulation_align, modulation: FOCModulationType
+//   during the alignment, then for the rest
 //   sensor: 0 magnetic (SPI), 1 encoder, 2 encoder with index, 3 hall
 //   cs: 0 = sensor alignment case, no current sense, voltage torque control;
 //       1 = current sense case: sensor alignment skipped (true values), only the current sense alignment runs
@@ -16,7 +18,7 @@
 #include "sim_truth.h"
 
 static FOCMotor* motor;
-static BLDCDriver3PWM* driver3 = nullptr;
+static BLDCDriver* driver3 = nullptr;
 static StepperDriver4PWM* driver4 = nullptr;
 static Sensor* sensor;
 static Encoder* encoder;
@@ -31,6 +33,7 @@ void hallA() { hall->handleA(); }
 void hallB() { hall->handleB(); }
 void hallC() { hall->handleC(); }
 
+static bool failed = false, keep_on = false;  // keep_on: a wrong check does not stop the run yet
 static void check(bool ok, const char* name, const char* fmt, ...) {
   char detail[300], line[400];
   va_list ap;
@@ -39,7 +42,8 @@ static void check(bool ok, const char* name, const char* fmt, ...) {
   va_end(ap);
   snprintf(line, sizeof line, "CHECK %s %s | %s", ok ? "ok" : "FAIL", name, detail);
   Serial.println(line);
-  if (!ok) sim_end();  // the rest of the case would only measure the consequences
+  failed |= !ok;
+  if (failed && !keep_on) sim_end();  // the rest of the case would only measure the consequences
 }
 static bool within(double x, double target, double tol) { return fabs(x - target) <= tol; }  // false for NaN
 
@@ -68,7 +72,13 @@ static void build() {
     driver4->init();
     static_cast<StepperMotor*>(motor)->linkDriver(driver4);
   } else {
-    driver3 = new BLDCDriver3PWM(9, 5, 6, 8);
+    if (sim_cfg("six_pwm", 0) != 0) {
+      BLDCDriver6PWM* d = new BLDCDriver6PWM(5, 7, 6, 11, 9, 12, 8);
+      d->dead_zone = sim_cfg("dead_zone", 0.02);
+      driver3 = d;
+    } else {
+      driver3 = new BLDCDriver3PWM(9, 5, 6, 8);
+    }
     driver3->voltage_power_supply = supply;
     driver3->init();
     if (kind == 2) {
@@ -107,6 +117,7 @@ static void build() {
   motor->PID_velocity.I = sim_cfg("vel_i", 2);
   motor->PID_velocity.D = 0;
   motor->LPF_velocity.Tf = 0.01f;
+  motor->foc_modulation = (FOCModulationType)(int)sim_cfg("modulation_align", 0);
   motor->useMonitoring(Serial);
 }
 
@@ -124,6 +135,7 @@ static void sensorCase() {
   sensor->update();
   const double tol = sim_cfg("angle_tol", 0.15), e0 = angleError();
   check(within(e0, 0, tol), "electrical angle at rest", "error %.3f rad (tolerance %.3f)", e0, tol);
+  motor->foc_modulation = (FOCModulationType)(int)sim_cfg("modulation", 0);
   const double speed = sim_cfg("speed", 10);
   for (int k = 0; k < 2; k++) {
     const double target = k ? -speed : speed;
@@ -170,6 +182,21 @@ static void csCheck(const char* name, double tol) {
         e.ta, e.tb, e.tc, tol, cs->pinA == _NC ? "; A not measured" : "", cs->pinB == _NC ? "; B not measured" : "",
         kind != 1 && cs->pinC == _NC ? "; C not measured" : "");
 }
+// same with a voltage on one leg, one check per measured phase; stops after the three if one is wrong
+static void csCheckPhases(char leg, double tol) {
+  const CsError e = csError(200);
+  const double err[3] = {e.a, e.b, e.c}, truth[3] = {e.ta, e.tb, e.tc};
+  const int pin[3] = {cs->pinA, cs->pinB, kind == 1 ? _NC : cs->pinC};
+  keep_on = true;
+  for (int k = 0; k < 3; k++) {
+    if (pin[k] == _NC) continue;
+    char name[60];
+    snprintf(name, sizeof name, "current of phase %c, voltage on %c", 'A' + k, leg);
+    check(within(err[k], 0, tol), name, "read %.3f A, true %.3f A (tolerance %.3f)", truth[k] + err[k], truth[k], tol);
+  }
+  keep_on = false;
+  if (failed) sim_end();
+}
 static void currentCase() {
   // the pins given to the library, in its order A, B, C (-1: _NC); which leg each one really measures is in the wiring
   int pin[3];
@@ -200,11 +227,10 @@ static void currentCase() {
   csCheck("zero current after alignment", tol0);
   // one leg after the other: every measured phase must read its own current with its own sign
   const double v = sim_cfg("align_v", 3), tol = tol0 + 0.02 * sim_cfg("cs_check_a", 0.4);
-  const char* leg[3] = {"currents, voltage on A", "currents, voltage on B", "currents, voltage on C"};
   for (int k = 0; k < (kind == 1 ? 2 : 3); k++) {
     setLegs(k == 0 ? v : 0, k == 1 ? v : 0, k == 2 ? v : 0);
     delay(300);
-    csCheck(leg[k], tol);
+    csCheckPhases('A' + k, tol);
   }
   setLegs(0, 0, 0);
   delay(100);

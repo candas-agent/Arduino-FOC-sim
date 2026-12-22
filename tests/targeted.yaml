@@ -13,6 +13,9 @@
 #   halls      hall sensor connected to each of the pins given to HallSensor
 #   reversed   sensor mounted the other way round
 #   any other name: a simulator value (th0 start angle [electrical deg], enc_index [turn], mag_offset [turn]...)
+# columns: the report has one row per case and one column per step; each step holds the checks whose names match its
+#   patterns, in the order they are made. The math cases have one row per function and one column per kind of value
+#   instead, both taken from the names of the checks. title: short name in the report
 # known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
 #   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
 #   failed check in the same case is a failure. Patterns as in the shell.
@@ -38,8 +41,32 @@ motors:
     set: {kind: 1, align_v: 2, voltage_limit: 6, current_limit: 2, cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 1.4,
           torque_a: 0.5, mon_i_max: 4}
 
+labels:   # names of the axes in the report
+  cs_order: legs measured
+  cs_sign: signs
+  cs_slots: given as
+  cs_noise: noise [A]
+  enc_index: index at [turn]
+  th0: rotor at [deg]
+columns:
+  current:
+    start-up: [current sense init, initFOC]
+    zero: [offsets after init, zero current after alignment]
+    phase A: [current of phase A*]
+    phase B: [current of phase B*]
+    phase C: [current of phase C*]
+    torque current: [torque current *]
+  position:
+    start-up: [initFOC]
+    direction: [sensor direction]
+    angle at rest: [electrical angle at rest]
+    angle turning: [electrical angle turning *]
+    speed: [speed *]
+
 families:
   current_sense_3:
+    title: Current sense, 3 sensors
+    columns: current
     about: current sense alignment, three sensors, every order and sign of the amplifiers
     set: {cs: 1}
     motors: [gimbal, hub]
@@ -47,6 +74,8 @@ families:
       cs_order: [ABC, ACB, BAC, BCA, CAB, CBA]
       cs_sign: ["+++", "++-", "+-+", "+--", "-++", "-+-", "--+", "---"]
   current_sense_2:
+    title: Current sense, 2 sensors
+    columns: current
     about: current sense alignment, two sensors on any two legs, given to the library as any two phases, every order and sign
     set: {cs: 1}
     motors: [gimbal, hub]
@@ -55,6 +84,8 @@ families:
       cs_order: [AB, BA, AC, CA, BC, CB]
       cs_sign: ["++", "+-", "-+", "--"]
   current_sense_stepper:
+    title: Current sense, stepper
+    columns: current
     about: current sense alignment, stepper motor, both coils, every order and sign
     set: {cs: 1}
     motors: [stepper]
@@ -62,6 +93,8 @@ families:
       cs_order: [AB, BA]
       cs_sign: ["++", "+-", "-+", "--"]
   current_sense_noise:
+    title: Current sense, noisy readings
+    columns: current
     about: current sense offsets with noisy readings (sd in A), three sensors
     set: {cs: 1, cs_order: ABC, cs_sign: "+++"}
     motors: [gimbal, hub]
@@ -69,6 +102,8 @@ families:
       cs_noise: [0.01, 0.03]
       seed: [1, 2, 3]
   motor_wires_magnetic:
+    title: Motor wires, magnetic sensor
+    columns: position
     about: sensor alignment, magnetic sensor, every order of the three motor wires, sensor mounted either way round
     set: {sensor: 0}
     motors: [gimbal, hub, drone]
@@ -76,6 +111,8 @@ families:
       wires: [ABC, ACB, BAC, BCA, CAB, CBA]
       reversed: [0, 1]
   motor_wires_hall:
+    title: Hall and motor wires
+    columns: position
     about: sensor alignment, hall sensors, every order of the hall wires, motor wires straight or two of them swapped
     set: {sensor: 3}
     motors: [gimbal, hub, drone]
@@ -83,6 +120,8 @@ families:
       halls: [ABC, ACB, BAC, BCA, CAB, CBA]
       wires: [ABC, BAC]
   encoder_index:
+    title: Encoder index search
+    columns: position
     about: index search and sensor alignment, encoder index anywhere on the turn, encoder mounted either way round
     set: {sensor: 2, ppr: 2048}
     motors: [gimbal, hub]
@@ -90,18 +129,22 @@ families:
       enc_index: [0.01, 0.2, 0.5, 0.8, 0.99]
       reversed: [0, 1]
   start_angle:
+    title: Rotor angle at power-up
+    columns: position
     about: sensor alignment from any rotor position at power-up (electrical deg)
     motors: [gimbal, hub, drone]
     axes:
       sensor: [magnetic, encoder, hall]
       th0: [0, 60, 90, 120, 180, 240, 270, 300]
   math:
+    title: Calculations
     about: control calculations without a motor
     sketch: targeted_math
     motors: [gimbal]
     axes:
       group: [clarke, park, modulation, pid, filter]
   extremes:
+    title: Extreme values
     about: basic functions, modulation and controllers with extreme values (0, tiny, huge, infinite, NaN)
     sketch: targeted_limits
     arch: checked   # reads outside a table and conversions that do not fit are reported (suite/build.py)
@@ -109,12 +152,58 @@ families:
     axes:
       group: [angles, basic, extreme_modulation, bad_input]
   integer_macros:
+    title: Macros with integers
     about: _sign, _constrain and _round with integers
     sketch: targeted_integers
     motors: [gimbal]
     axes:
       group: [integers]
+  six_pwm_driver:
+    title: 6PWM driver outputs
+    about: >-
+      6PWM driver, dead time made by the timer or by the code: what the six MOSFETs do (duty, dead time, enable, one
+      phase off, trapezoidal modulation)
+    sketch: targeted_six_pwm
+    motors: [gimbal]
+    axes:
+      dead_time: [hardware, software]
+      group: [outputs, phase_states, trapezoidal]
+  six_pwm_motor:
+    title: 6PWM driver, motor running
+    columns: position
+    about: 6PWM driver, sensor alignment then speed control both ways, every modulation (chosen after the alignment)
+    set: {sensor: 0}
+    motors: [gimbal, hub]
+    axes:
+      dead_time: [hardware, software]
+      modulation: [SinePWM, SpaceVectorPWM, Trapezoid_120, Trapezoid_150]
+  trapezoidal_alignment:
+    title: Sensor alignment, trapezoidal modulation
+    columns: position
+    about: sensor alignment with a trapezoidal modulation already chosen, 6PWM driver
+    set: {sensor: 0, dead_time: hardware}
+    motors: [gimbal, hub]
+    axes:
+      modulation_align: [Trapezoid_120, Trapezoid_150]
+  six_pwm_current:
+    title: 6PWM driver, current sense
+    columns: current
+    about: 6PWM driver, current sense alignment then torque control
+    set: {cs: 1, cs_order: ABC, cs_sign: "+++"}
+    motors: [gimbal, hub]
+    axes:
+      dead_time: [hardware, software]
+  stm32_six_pwm:
+    title: 6PWM on STM32 timers
+    about: >-
+      6PWM code of the library for STM32 on simulated timer registers: choice of the timers (hardware or software
+      6PWM, refused pins), then what the six outputs do
+    sketch: targeted_stm32
+    motors: [gimbal]
+    axes:
+      group: [timer_choice, timer_outputs]
   sensors:
+    title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
     sketch: targeted_sensors
     arch: "32"      # as on the boards: long has 32 bits, the clock overflows after 71.6 min
@@ -129,22 +218,22 @@ known_bugs:
       is then judged on: phase A inverted by mistake, or not inverted when it should be (simplefoc/Arduino-FOC#556)
     cases: [current_sense_3/*/BAC_*, current_sense_3/*/CAB_*, current_sense_2/*/AB_BA_*, current_sense_2/*/AB_CA_*,
             current_sense_2/*/BC_AB_*, current_sense_2/*/BC_AC_*]
-    check: currents, voltage on A
+    check: current of phase A, voltage on A
     passing: some
   - about: >-
       stepper, coils A and B exchanged by the alignment ("Switch A-B"): the sign of coil A is judged on the reading
       from before the exchange, which is the noise of the other coil (alignStepperDriver)
     cases: [current_sense_stepper/stepper/BA_*]
-    check: currents, voltage on A
+    check: current of phase A, voltage on A
     passing: some
   - about: >-
       getABCurrents takes a measured phase that reads exactly 0 for a phase that is not measured: wrong currents for
       that reading, with two sensors one of which is on phase C
     cases: [math/clarke]
-    check: Clarke, sensors ? C, a measured phase at exactly 0
+    check: "Clarke, sensors ? C: a measured phase [[]0]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
-    check: getDCCurrent, sign of iq
+    check: "getDCCurrent: sign of iq [[]0]"
   - about: >-
       _sin and _cos convert the angle to an unsigned integer: a negative angle (or one beyond 411 000 rad) does not fit.
       The PC still gives the right sine, an STM32 gives 0: no voltage for a negative target in angle_openloop
@@ -171,6 +260,31 @@ known_bugs:
   - about: one infinite input stays in the low-pass filter
     cases: [extremes/bad_input]
     check: "low-pass: one bad input [[]infinite]"
+  - about: >-
+      SinePWM and SpaceVectorPWM never switch the phases on again (setPhaseState): when the modulation is changed at run
+      time after a trapezoidal one, the phase that was floating stays floating
+    cases: [six_pwm_driver/*_trapezoidal]
+    check: "SinePWM after Trapezoid_120: three phases on"
+  - about: >-
+      sensor alignment with a trapezoidal modulation: the alignment angle (3/2 pi) is on the limit of two sectors, the
+      field is about 30 electrical degrees away from it and the zero angle is wrong by as much
+    cases: [trapezoidal_alignment/*]
+    check: electrical angle at rest
+  - about: >-
+      STM32, 6PWM: the three low sides are fully on from init() until the first enable() or disable() (compare registers
+      at 0, which is 100 % for a low side)
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "*: all off after init"
+  - about: >-
+      STM32, software 6PWM: a phase switched off, or with only its high side on, has its low side fully on (compare
+      register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "software, *: one phase off"
+  - about: >-
+      STM32, software 6PWM: a phase switched off, or with only its high side on, has its low side fully on (compare
+      register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "software, *: high side only"
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min
