@@ -49,3 +49,21 @@ mutants:
     old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
     new: ""
     filter: "math/pid"
+  - name: sign_from_sign_bit
+    about: _sign gives the sign bit instead of -1, 0, 1
+    file: src/common/foc_utils.h
+    old: "#define _sign(a) ( ( (a) < 0 )  ?  -1   : ( (a) > 0 ) )"
+    new: "#define _sign(a) ( __builtin_signbit((float)(a)) )"
+    filter: "extremes/basic"
+  - name: sine_table_index_not_limited
+    about: _sin beyond one turn reads outside its table
+    file: src/common/foc_utils.cpp
+    old: "i = (i >> 8) & 0xff;"
+    new: "i = i >> 8;"
+    filter: "extremes/angles"
+  - name: pid_keeps_infinity
+    about: the integral of the PID is not limited, an infinite input stays in it
+    file: src/common/pid.cpp
+    old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
+    new: ""
+    filter: "extremes/bad_input"

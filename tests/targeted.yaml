@@ -101,6 +101,19 @@ families:
     motors: [gimbal]
     axes:
       group: [clarke, park, modulation, pid, filter]
+  extremes:
+    about: basic functions, modulation and controllers with extreme values (0, tiny, huge, infinite, NaN)
+    sketch: targeted_limits
+    arch: checked   # reads outside a table and conversions that do not fit are reported (suite/build.py)
+    motors: [gimbal]
+    axes:
+      group: [angles, basic, extreme_modulation, bad_input]
+  integer_macros:
+    about: _sign, _constrain and _round with integers
+    sketch: targeted_integers
+    motors: [gimbal]
+    axes:
+      group: [integers]
 
 known_bugs:
   - about: >-
@@ -124,3 +137,29 @@ known_bugs:
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: getDCCurrent, sign of iq
+  - about: >-
+      _sin and _cos convert the angle to an unsigned integer: a negative angle (or one beyond 411 000 rad) does not fit.
+      The PC still gives the right sine, an STM32 gives 0: no voltage for a negative target in angle_openloop
+      (simplefoc/Arduino-FOC#505, fixed for negative angles by simplefoc/Arduino-FOC PR 524)
+    cases: [extremes/angles, extremes/extreme_modulation]
+    check: "[_S]*[[]negative]"   # not the trapezoidal modulation
+  - about: >-
+      _sin and _cos beyond 411 000 rad: the angle does not fit in the unsigned integer it is converted to
+    cases: [extremes/angles]
+    check: "_*[[]very large]"
+  - about: _atan2(0, 0) is NaN (fixed by simplefoc/Arduino-FOC PR 583)
+    cases: [extremes/angles]
+    check: "_atan2 [[]0]"
+  - about: >-
+      trapezoidal modulation reads outside its table: for a few negative angles just below a multiple of the turn less
+      30 degrees (_normalizeAngle then gives exactly 2 pi), and for an angle that is not a number
+    cases: [extremes/extreme_modulation]
+    check: "Trapezoid_1?0, extreme angle [[]*]"
+  - about: >-
+      one NaN input stays in the PID or in the low-pass filter: its output is never a number again until reset(), and
+      the filter has no reset() (see simplefoc/Arduino-FOC#446)
+    cases: [extremes/bad_input]
+    check: "*: one bad input [[]NaN]"
+  - about: one infinite input stays in the low-pass filter
+    cases: [extremes/bad_input]
+    check: "low-pass: one bad input [[]infinite]"
