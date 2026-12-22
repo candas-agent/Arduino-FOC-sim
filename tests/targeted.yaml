@@ -114,6 +114,14 @@ families:
     motors: [gimbal]
     axes:
       group: [integers]
+  sensors:
+    about: position and speed computed by the sensor classes from known pulses and angles
+    sketch: targeted_sensors
+    arch: "32"      # as on the boards: long has 32 bits, the clock overflows after 71.6 min
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      group: [hall, encoder, encoder_index, magnetic]
 
 known_bugs:
   - about: >-
@@ -163,3 +171,14 @@ known_bugs:
   - about: one infinite input stays in the low-pass filter
     cases: [extremes/bad_input]
     check: "low-pass: one bad input [[]infinite]"
+  - about: >-
+      HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
+      standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min
+    cases: [sensors/hall]
+    check: "Hall*: speed [[]long standstill]"
+  - about: >-
+      HallSensor: a pulse of noise that puts the three signals at the same level (000 or 111, no such position) counts as
+      a movement: when it lasts until the next position, the angle stays wrong by one electrical turn, and the
+      mechanical angle by one pole pair
+    cases: [sensors/hall]
+    check: "Hall: position [[]invalid state]"

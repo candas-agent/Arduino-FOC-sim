@@ -29,7 +29,8 @@ import library  # noqa: E402
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
-          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20}
+          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
+          "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 

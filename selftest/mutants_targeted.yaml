@@ -67,3 +67,33 @@ mutants:
     old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
     new: ""
     filter: "extremes/bad_input"
+  - name: hall_speed_never_expires
+    about: the hall speed does not go to 0 when the pulses stop
+    file: src/sensors/HallSensor.cpp
+    old: "|| ((long)(_micros() - last_pulse_timestamp) > last_pulse_diff*2) )"
+    new: ")"
+    filter: "sensors/hall"
+  - name: encoder_speed_never_expires
+    about: the encoder speed does not go to 0 when the pulses stop
+    file: src/sensors/Encoder.cpp
+    old: "if ( Th > 0.1f) pulse_per_second = 0;"
+    new: ""
+    filter: "sensors/encoder"
+  - name: index_seen_as_speed
+    about: the correction of the position at the index is taken for a movement
+    file: src/sensors/Encoder.cpp
+    old: "prev_pulse_counter += pulse_counter - tmp;"
+    new: ""
+    filter: "sensors/encoder_index"
+  - name: turn_missing_in_speed
+    about: the speed forgets the turn when the angle goes from 2 pi to 0
+    file: src/common/base_classes/Sensor.cpp
+    old: "delta_angle += delta_full_rotations * _2PI;"
+    new: ""
+    filter: "sensors/magnetic"
+  - name: clock_as_float
+    about: the times are converted to float before their difference (wrong when the clock is large, and at its overflow)
+    file: src/common/base_classes/Sensor.cpp
+    old: "float Ts = (angle_prev_ts - vel_angle_prev_ts)*1e-6f;"
+    new: "float Ts = angle_prev_ts*1e-6f - vel_angle_prev_ts*1e-6f;"
+    filter: "sensors/magnetic"
