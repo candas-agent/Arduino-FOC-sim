@@ -7,6 +7,7 @@
 //   index on a pin-change listener) | SENSOR_HALL (HallSensor(2, 3, 4, POLE_PAIRS), interrupts)
 //   CUR_P, CUR_I: current loop gains (library defaults if not set)
 //   CS_MV_PER_A: InlineCurrentSense(CS_MV_PER_A, A0, A2) and foc_current torque control (else voltage torque control)
+//   CS_THREE_PHASES: phase C measured too, on A3
 // Commander 'M' (all motor commands, e.g. MFR = initFOC again), velocity mode, target 0.
 #include <SimpleFOC.h>
 #ifdef SENSOR_ENCODER
@@ -59,7 +60,9 @@ void doC() { sensor.handleC(); }
 #error "define SENSOR_MAGNETIC, SENSOR_ENCODER=<lines> or SENSOR_HALL"
 #endif
 
-#ifdef CS_MV_PER_A
+#ifdef CS_THREE_PHASES
+InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, A2, A3);
+#elif defined(CS_MV_PER_A)
 InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, A2);
 #endif
 

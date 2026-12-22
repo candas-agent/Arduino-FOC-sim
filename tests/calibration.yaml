@@ -56,6 +56,16 @@ examples:
     target: {quantity: speed, command: M}
     initial: {target: 0}
     serial_ok: ["MOT: ?Ready"]
+  startup_gimbal_magnetic_cs3:
+    title: Start-up routines sketch, gimbal motor, magnetic, inline current sense on the three phases
+    path: sketches/startup_routines/startup_routines.ino
+    source: suite
+    defines: {SENSOR_MAGNETIC: 1, POLE_PAIRS: 11, SUPPLY_V: 12, ALIGN_V: 3, VOLTAGE_LIMIT: 6, CURRENT_LIMIT: 2, VEL_P: 0.05, VEL_I: 0.5, CS_MV_PER_A: 500, CS_THREE_PHASES: 1}
+    sketch: startup_routines built for the gimbal motor (11 pp, 12 V, align 3 V), MagneticSensorSPI(AS5147_SPI, 10), InlineCurrentSense(500 mV/A, A0, A2, A3), foc_current
+    wiring: {pin_en: 8, pin_cs_a: 14, pin_cs_b: 16, pin_cs_c: 17, cs_gain: 0.5}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
   startup_hub_magnetic:
     title: Start-up routines sketch, hub motor, magnetic, inline current sense
     path: sketches/startup_routines/startup_routines.ino
@@ -358,6 +368,11 @@ cases:
     about: The amplifier inputs of phase B are the other way round; the current sense alignment must invert its gain, so that the true current is the commanded one.
     override: {model: {cs_inv_b: 1}}
     steps: *cs_steps
+  cs_c_inverted:
+    summary: "Current sense alignment, phase C amplifier wired the other way round (three phases measured): true current 0.3 A with the rotor held, then 5 rad/s"
+    about: The amplifier inputs of phase C are the other way round; the current sense alignment must invert its gain, so that the true current is the commanded one.
+    override: {model: {cs_inv_c: 1}}
+    steps: *cs_steps
   cs_both_inverted:
     summary: "Current sense alignment, phases A and B amplifiers wired the other way round: true current 0.3 A, then 5 rad/s"
     about: Both measured phases have their amplifier inputs the other way round; the current sense alignment must invert both gains.
@@ -381,6 +396,7 @@ runs:
   - {examples: [startup_gimbal_encoder], motor: gimbal, series: {alignment: quick}, cases: [alignment, index_encoder, reversed_encoder, start_angle]}
   - {examples: [startup_gimbal_hall], motor: gimbal, series: {alignment: quick}, cases: [alignment, start_angle]}
   - {examples: [startup_gimbal_magnetic_cs], motor: gimbal, cases: [cs_normal, cs_a_inverted, cs_b_inverted, cs_both_inverted, cs_realign_fr]}
+  - {examples: [startup_gimbal_magnetic_cs3], motor: gimbal, cases: [cs_normal, cs_a_inverted, cs_b_inverted, cs_c_inverted]}
   - {examples: [startup_hub_magnetic], motor: hub, override: &hub {monitors: {i_max: 9.0, i_t: 0.002, i_max_setup: 18.0}},
      cases: [alignment, position_magnetic, reversed_magnetic, start_angle, motor_r, motor_l, motor_kv, motor_j]}
   - {examples: [startup_hub_encoder], motor: hub, override: *hub, cases: [alignment, index_encoder, reversed_encoder, start_angle]}

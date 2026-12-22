@@ -14,6 +14,11 @@ on:
         type: choice
         options: [quick, full]
         default: quick
+      suite:
+        description: "examples (run_tests.sh) or phased (suite/phased.py: series and against are ignored)"
+        type: choice
+        options: [examples, phased]
+        default: examples
       against:
         description: "Optional: compare with a live run of this library (e.g. dev) instead of tests/reference/dev.json"
         default: ""
@@ -49,13 +54,21 @@ jobs:
           SERIES: ${{ inputs.series || 'quick' }}
           AGAINST: ${{ inputs.against }}
           FILTER: ${{ inputs.filter || '*' }}
+          SUITE: ${{ inputs.suite || 'examples' }}
         shell: bash
         run: |
           args=(--lib "$LIB" --series "$SERIES" --filter "$FILTER")
           if [ -n "$AGAINST" ]; then args+=(--against "$AGAINST"); fi
           set +e
-          ./run_tests.sh "${args[@]}"
-          rc=$?
+          if [ "$SUITE" = phased ]; then
+            python3 suite/phased.py --lib "$LIB" --filter "$FILTER"
+            rc=$?
+            cp out/phased/report.md out/phased/summary.json out/ 2>/dev/null
+            echo "::group::phased report"; cat out/phased/report.md; echo "::endgroup::"
+          else
+            ./run_tests.sh "${args[@]}"
+            rc=$?
+          fi
           set -e
           if [ -f out/summary.md ]; then cat out/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
           exit $rc
@@ -67,6 +80,7 @@ jobs:
             out/report.md
             out/summary.md
             out/results.json
+            out/summary.json
             out/plots/
             out/lib/runs/
             out/against/runs/

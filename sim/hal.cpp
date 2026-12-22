@@ -230,8 +230,9 @@ static int adcCounts(int pin, bool lowside) {
     const double a = u(), b = u();
     return std::sqrt(-2 * std::log(a)) * std::cos(2 * M_PI * b);
   };
-  // cs_inv_a / cs_inv_b: amplifier inputs of that phase wired the other way round (sign of the reading inverted)
-  if ((pin == P("pin_cs_a") && C("cs_inv_a", 0) != 0) || (pin == P("pin_cs_b") && C("cs_inv_b", 0) != 0)) i = -i;
+  // cs_inv_a / cs_inv_b / cs_inv_c: amplifier inputs of that phase wired the other way round (sign of the reading inverted)
+  if ((pin == P("pin_cs_a") && C("cs_inv_a", 0) != 0) || (pin == P("pin_cs_b") && C("cs_inv_b", 0) != 0) ||
+      (pin == P("pin_cs_c") && C("cs_inv_c", 0) != 0)) i = -i;
   if (pin == P("pin_cs_a")) i = i * (1 + C("cs_gain_err", 0)) + C("cs_off", 0);
   if (C("cs_noise", 0) > 0) i += C("cs_noise", 0) * gauss();
   const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
