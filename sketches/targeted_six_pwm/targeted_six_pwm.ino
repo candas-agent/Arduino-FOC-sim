@@ -119,6 +119,16 @@ static void phaseStates() {
   settle();
   Legs c;
   check(driven(c.x[0], u[0]) && driven(c.x[1], u[1]) && driven(c.x[2], u[2]), "phases on again", "%s", c.str());
+  // a board without enable pin (the pin stays on): the phase states alone must switch the six MOSFETs off
+  driver.enable_pin = NOT_SET;
+  driver.disable();
+  settle();
+  Legs e;
+  check(e.off(0) && e.off(1) && e.off(2), "disable without enable pin: all off", "%s", e.str());
+  driver.enable();
+  settle();
+  Legs f;
+  check(f.x[0].low > 0.9 && f.x[1].low > 0.9 && f.x[2].low > 0.9, "enable without enable pin: the three low sides on", "%s", f.str());
 }
 
 // Trapezoidal modulation: over one electrical turn, the phase whose sine is near zero floats, and the two others push the
