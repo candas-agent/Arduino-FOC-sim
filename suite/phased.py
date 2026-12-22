@@ -1128,23 +1128,36 @@ def shown(line):
 
 SUMMARY_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
-# the columns of the report: what they test and their steps (text shown over the column title; docs/phased.md has more)
+# the columns of the report: what they test, and their steps in the order they are played (text shown over the title of a
+# column; docs/phased.md has more)
 COLUMN_HELP = {
-    "build": "The sketch compiles with this version of the library",
-    "sensor": "Sensor start-up. index: index search (encoder); dir: direction and pole pairs; zero: electrical angle; "
-              "spin-up: open loop, then the loop closes (sensorless)",
-    "current": "Alignment of the current sense with the driver phases",
-    "charac": "characteriseMotor() finds R and L, then the gains computed from them",
-    "tune": "tuneCurrentController(). gains: P and I computed from R and L; current step: iq reaches the target, rotor "
-            "held; back to 0",
-    "torque": "Torque mode, rotor held. forward, reverse, zero: the true current reaches each target",
-    "velocity": "Velocity mode, the speed reaches each target. step (open loop: forward), reversal, slow speed, stop; "
-                "sensorless: step, faster, back",
-    "angle": "Position mode. hold: stays still; move, move back: the rotor moves by the distance asked",
-    "ff": "Moving position target with velocity feed-forward. hold, ramp speed, end (settles), distance",
-    "limits": "current limit: lowered during a speed step; velocity limit: lowered during a move",
-    "fault": "before: speed before the fault; after: no runaway current once the fault is injected",
-    "endurance": "Long run. forward, reverse: mean speed held; current limit: respected all along",
+    "build": ("The sketch compiles with this version of the library", {}),
+    "sensor": ("Start-up of the sensor", {
+        "init": "Start-up failure that could not be placed on a step", "index": "Index search of the encoder",
+        "dir": "Sensor direction and number of pole pairs", "zero": "Zero electrical angle",
+        "spin-up": "Sensorless: open loop, then the loop closes"}),
+    "current": ("Alignment of the current sense with the driver phases", {}),
+    "charac": ("characteriseMotor()", {
+        "R and L": "Measured resistance and inductance", "gains": "Current loop gains computed from them"}),
+    "tune": ("tuneCurrentController()", {
+        "gains": "P and I computed from R and L", "step": "The current reaches the target, rotor held",
+        "stop": "The current goes back to 0"}),
+    "torque": ("Torque mode, rotor held: the true current reaches each target", {
+        "+": "Positive target", "-": "Negative target", "0": "Back to 0"}),
+    "velocity": ("Velocity mode: the speed reaches each target", {
+        "step": "From 0 to the target", "reverse": "To a negative target", "slow": "Low speed target", "stop": "Back to 0", "faster": "Sensorless: 1.5 x the speed",
+        "back": "Sensorless: back to the first speed"}),
+    "angle": ("Position mode: the rotor moves by the distance asked", {
+        "hold": "Stays still", "move": "Forward move", "back": "Backward move"}),
+    "ff": ("Moving position target with velocity feed-forward", {
+        "hold": "Stays still before the ramp", "ramp": "Mean speed = speed of the target",
+        "end": "Settles after the ramp", "dist": "Total move = move of the target"}),
+    "limits": ("Limits lowered while the motor runs", {
+        "current": "Current (or voltage) limit during a speed step", "speed": "Speed limit during a move"}),
+    "fault": ("Fault injected while turning", {
+        "before": "Speed before the fault", "after": "No runaway current after it"}),
+    "endurance": ("Long run", {
+        "+": "Mean speed held", "-": "Mean speed held", "current": "Current within its limit all along"}),
 }
 
 
@@ -1157,32 +1170,32 @@ def step_name(s, name, phase):
     words = (label or rest).replace(" (mean)", "")
     value = re.search(r"(-?[0-9.]+)( open loop)?$", words)
     value = float(value.group(1)) if value else None
-    sign = "zero" if value == 0 else "reverse" if value is not None and value < 0 else "forward"
+    sign = "0" if value == 0 else "-" if value is not None and value < 0 else "+"
     if not m and not name.startswith(phase + " "):
         return {"run": "stopped", "serial": "warning"}.get(name, name.replace("monitor ", "").replace("_", " "))
     if phase in ("0 charac", "1 tune"):
         return "gains" if "gain" in rest else "R and L" if "measured" in rest else \
-            "back to 0" if words.endswith("iq 0") else "current step"
+            "stop" if words.endswith("iq 0") else "step"
     if phase == "2 torque":
         return sign
     if phase == "3 velocity":
         seq = [p["label"].replace(" (mean)", "").replace(" open loop", "") for p in s["phases"] if "P3 v " in p["label"]]
         seq = [float(x.split()[-1]) for x in seq]
-        names = {"openloop": ["forward", "reversal", "stop"],
-                 "observer": ["step", "faster", "back"]}.get(s["combo"]["sensor"], ["step", "reversal", "slow speed", "stop"])
+        names = {"openloop": ["step", "reverse", "stop"],
+                 "observer": ["step", "faster", "back"]}.get(s["combo"]["sensor"], ["step", "reverse", "slow", "stop"])
         k = int(m.group(1)) - next((n for n, p in enumerate(s["phases"]) if "P3 v " in p["label"]), 0) if m else \
             next((n for n, v in enumerate(seq) if v == value), -1)
         return names[k] if 0 <= k < len(names) else "speed"
     if phase == "4 angle":
-        return "hold" if "hold" in words else "move back" if value is not None and value < 0 else "move"
+        return "hold" if "hold" in words else "back" if value is not None and value < 0 else "move"
     if phase == "5 ff":
-        return "hold" if "before" in words else "end" if "end" in words else "ramp speed" if "speed" in words else "distance"
+        return "hold" if "before" in words else "end" if "end" in words else "ramp" if "speed" in words else "dist"
     if phase == "6 limits":
-        return "velocity limit" if "speed" in words or "velocity" in words else "current limit"
+        return "speed" if "speed" in words or "velocity" in words else "current"
     if phase == "7 fault":
         return "before" if "before" in words or "speed" in words else "after"
     if phase == "8 endurance":
-        return "current limit" if "current" in words else sign
+        return "current" if "current" in words else sign
     return rest
 
 
@@ -1193,26 +1206,40 @@ def phase_steps(s, checks, phase):
         if c.get("phase") == phase:
             n = step_name(s, c["name"], phase)
             out[n] = "fail" if not c["ok"] or out.get(n) == "fail" else "pass"
-    order = re.findall(r"[\w -]+", COLUMN_HELP[phase.split()[-1]])
-    order = {x.strip(): k for k, x in reversed(list(enumerate(order)))}
-    return dict(sorted(out.items(), key=lambda x: order.get(x[0], 99)))
+    order = list(COLUMN_HELP[phase.split()[-1]][1])
+    return dict(sorted(out.items(), key=lambda x: order.index(x[0]) if x[0] in order else 99))
 
 
-def unfold(symbol, steps, details):
-    """A table cell with one symbol; a click on its triangle shows one symbol per step (GitHub renders <details> in a
-    table). details: "all" | "failed" (only cells with a failure unfold) | None."""
-    if len(steps) < 2 or symbol == "➖" or not details or details == "failed" and "❌" not in symbol:
-        return symbol
-    return "<details><summary>%s</summary>%s</details>" % (symbol, "<br>".join("%s\u00a0%s" % (x, n.replace(" ", "\u00a0"))
-                                                                               for x, n in steps))
-
-
-def title(column):
-    """A column title: its help is shown over it (mouse), a click opens the documentation."""
+def table(columns, rows):
+    """An HTML table with a title over the steps of each column (Markdown has no such title). columns: names; rows:
+    [([first cells], [(symbol, {step: symbol}) or None if not part of the run, one per column])]. A column shows the
+    steps that were played in these rows; a run without steps there (skipped, ...) has one symbol across. End tags that
+    HTML makes optional are left out: GitHub limits the size of a report."""
     url = "%s/%s/blob/%s/docs/phased.md" % tuple(os.environ.get(k) or d for k, d in (
         ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
         ("GITHUB_SHA", "dev")))
-    return '[%s](%s#%s "%s")' % (column, url, column, COLUMN_HELP[column])
+    top, sub, steps = "", "", []
+    for k, column in enumerate(columns):
+        text, help_ = COLUMN_HELP[column]
+        seen = {n for _, cells in rows if cells[k] for n in cells[k][1]}
+        steps.append([n for n in help_ if n in seen] + sorted(seen - set(help_)))
+        n = len(steps[k])
+        # the documentation is one click away, the help is shown under the mouse
+        name = '<a href="%s#%s" title="%s">%s</a>' % (url, column, text, column)
+        top += "<th %s>%s" % ('colspan="%d"' % n if n > 1 else 'rowspan="2"', name)
+        if n > 1:
+            sub += "".join('<th title="%s">%s' % (help_.get(x, ""), x) for x in steps[k])
+    out = ["<table>", '<tr><th rowspan="2">run<th rowspan="2">status' + top, "<tr>" + sub]
+    for first, cells in rows:
+        line = "<tr>" + "".join("<td>" + x for x in first)
+        for cell, names in zip(cells, steps):
+            wide = '<td colspan="%d" align="center">' % len(names) if len(names) > 1 else "<td>"
+            if cell and len(names) > 1 and cell[1]:
+                line += "".join("<td>" + cell[1].get(n, "") for n in names)
+            else:
+                line += wide + (cell[0] if cell else "")
+        out.append(line)
+    return out + ["</table>", ""]
 
 
 def worst(results):
@@ -1229,33 +1256,33 @@ def tally(status):
     return "%s / %d" % (", ".join(other), n) if other else "all %d passed" % n if n > 1 else "passed"
 
 
-def write_report(out, lib, scen, results, spec, cs, ref_label=None, most_details="all"):
+def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=True):
     cell = report.cell
 
     def group(init, was, steps):
-        """The worst result of the steps; unfolds to one symbol per step when there are several."""
+        """(symbol, {step: symbol}) of start-up steps: the worst result, and each of them. No steps when one symbol
+        says it all: skipped, or fixed (the reference does not tell which step failed)."""
         steps = [n for n in steps if n in init]
         if not steps:
-            return ""
+            return None
         one = cell(worst(init[n] for n in steps), worst(was[n] for n in steps))
-        if len(steps) == 1:
-            return one
-        return unfold(one, [(cell(init[n], was[n]), n) for n in steps], most_details)
+        return one, {} if one in ("➖", "❌→✅") or not with_steps else {n: cell(init[n], was[n]) for n in steps}
 
     def played(s, v, p, before):
-        """A phase; unfolds to one symbol per step. The reference has one result per phase: a step is known to have
-        passed there only if the whole phase did."""
-        steps = phase_steps(s, v["checks"], p)
-        if v["phases"][p] not in report.SYMBOLS or worst(steps.values()) != v["phases"][p]:
-            return cell(v["phases"][p], before)  # not played, or the steps do not explain the result
+        """The same for a phase. The reference has one result per phase: a step is known to have passed there only if
+        the whole phase did."""
+        if p not in v["phases"]:
+            return None
+        one, steps = cell(v["phases"][p], before), phase_steps(s, v["checks"], p)
+        if one in ("➖", "❌→✅") or worst(steps.values()) != v["phases"][p] or not with_steps:
+            return one, {}  # as above, or the steps do not explain the result
         was = "pass" if before == "pass" else None
-        return unfold(cell(v["phases"][p], before), [(cell(x, was), n) for n, x in steps.items()], most_details)
+        return one, {n: cell(x, was) for n, x in steps.items()}
     inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
-             "A click on ▸ shows the steps of a phase; the column titles explain them (mouse over, or click). A new "
-             "failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
+             "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
              "known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     top = lines + report.build_section(lib, broken, len(scen))
@@ -1268,9 +1295,8 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, most_details
         cols = [p for p in PHASES[1:] if any(p in s["phase_list"] for s in runs)]
         status = [results[s["id"]][1]["status"] for s in runs]
         lines += ["<details%s><summary><b>%s</b>: %s</summary>" % (
-            " open" if "fail" in status else "", sensor, tally(status)), "",
-            "| run | status | " + " | ".join(title(x.split()[-1]) for x in ["build"] + icols + cols) + " |",
-            "|---|---|---|" + "---|" * len(icols + cols)]
+            " open" if "fail" in status else "", sensor, tally(status)), ""]
+        rows = []
         for s in runs:
             a, v = results[s["id"]]
             dev = {} if s["start_phase"] else v.get("dev") or {}  # continuations: only complete runs are compared with dev
@@ -1279,13 +1305,12 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, most_details
             # for the last one
             dev_init, bad = dev.get("prologue"), [n for n, x in init.items() if x == "fail"] or list(init)[-1:]
             was = {n: "pass" if dev_init == "pass" or dev_init and n not in bad else dev_init for n in init}
-            row = [cell("fail" if v.get("no_build") else "pass", "pass" if dev else None)] + \
-                  [group(init, was, INIT_GROUPS[g]) for g in icols] + \
-                  [played(s, v, p, dev.get(p)) if p in v["phases"] else "" for p in cols]
-            lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
-                                                 "**does not compile**" if v.get("no_build") else v["status"],
-                                                 " | ".join(row)))
-        lines += ["", "</details>", ""]
+            rows.append(([s["id"].replace("phased/", ""),
+                          "<b>does not compile</b>" if v.get("no_build") else v["status"]],
+                         [(cell("fail" if v.get("no_build") else "pass", "pass" if dev else None), {})] +
+                         [group(init, was, INIT_GROUPS[g]) for g in icols] +
+                         [played(s, v, p, dev.get(p)) for p in cols]))
+        lines += table(["build"] + icols + [p.split()[-1] for p in cols], rows) + ["</details>", ""]
     lines += report.legend(ref_label)
     lines += ["## Failed checks", ""]
     for s in scen:
@@ -1308,8 +1333,8 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, most_details
         lines.append("")
     # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
     text = "\n".join(top + [shown(x) for x in lines]) + "\n"
-    if len(text.encode()) > SUMMARY_MAX and most_details:  # too long: only the failures unfold, then nothing
-        return write_report(out, lib, scen, results, spec, cs, ref_label, "failed" if most_details == "all" else None)
+    if len(text.encode()) > SUMMARY_MAX and with_steps:  # too long: one column per phase
+        return write_report(out, lib, scen, results, spec, cs, ref_label, with_steps=False)
     with open(os.path.join(out, "report.md"), "w") as f:
         f.write(text)
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],

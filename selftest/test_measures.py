@@ -139,36 +139,41 @@ class StoppingPhase(unittest.TestCase):
             checks = [{"name": n.strip("!"), "ok": n[0] != "!", "phase": phase} for n in names]
             return " ".join("%s:%s" % (n, x) for n, x in phased.phase_steps(s, checks, phase).items())
         self.assertEqual(steps("1 tune", "p0 P1 iq step iq mean", "p1 P1 iq 0 iq ripple_pp", "1 tune gain q P",
-                               "1 tune iq at rest 0.2"), "gains:pass current step:pass back to 0:pass")
+                               "1 tune iq at rest 0.2"), "gains:pass step:pass stop:pass")
         self.assertEqual(steps("2 torque", "p2 P2 foc_current 1 iq mean", "!2 torque iq at rest 1", "p3 P2 foc_current -1 iq",
-                               "p4 P2 foc_current 0 iq ripple_pp"), "forward:fail reverse:pass zero:pass")
+                               "p4 P2 foc_current 0 iq ripple_pp"), "+:fail -:pass 0:pass")
         self.assertEqual(steps("3 velocity", "3 velocity mean speed 5", "3 velocity mean speed -10",
                                "!3 velocity mean speed 2", "3 velocity mean speed 0"),
-                         "step:pass reversal:pass slow speed:fail stop:pass")
+                         "step:pass reverse:pass slow:fail stop:pass")
         s["combo"]["sensor"] = "openloop"
         s["phases"] = [{"label": "P3 v %s open loop" % v} for v in (1, -1, 0)]
         self.assertEqual(steps("3 velocity", "3 velocity mean speed 0", "!3 velocity mean speed -1", "3 velocity mean speed 1"),
-                         "forward:pass reversal:fail stop:pass")
+                         "step:pass reverse:fail stop:pass")
         s["phases"] = [{"label": x} for x in labels]
         self.assertEqual(steps("4 angle", "p11 P4 move -3 angle delta_error", "p10 P4 move 3 angle ripple_pp",
                                "!p9 P4 hold angle ripple_pp", "!monitor overcurrent"),
-                         "hold:fail move:pass move back:pass overcurrent:fail")
+                         "hold:fail move:pass back:pass overcurrent:fail")
         self.assertEqual(steps("6 limits", "6 limits true current", "6 limits mean speed 3"),
-                         "current limit:pass velocity limit:pass")
+                         "current:pass speed:pass")
 
-    def test_unfold(self):
-        steps = [("✅", "slow speed"), ("❌", "stop")]
-        self.assertEqual(phased.unfold("❌", steps, "all"), "<details><summary>❌</summary>✅\u00a0slow\u00a0speed<br>❌\u00a0stop</details>")
-        self.assertEqual(phased.unfold("✅", steps, "failed"), "✅")
-        self.assertEqual(phased.unfold("❌", steps, None), "❌")
-        self.assertEqual(phased.unfold("❌", steps[1:], "all"), "❌")
+    def test_table(self):
+        rows = [(["a", "pass"], [("✅", {}), ("✅", {"stop": "✅", "step": "✅"}), ("✅", {"current": "✅"})]),
+                (["b", "fail"], [("✅", {}), ("❌", {"stop": "✅→❌", "step": "✅", "overcurrent": "❌"}), None]),
+                (["c", "fail"], [("✅→❌", {}), ("➖", {}), ("➖", {})])]
+        L = phased.table(["build", "velocity", "limits"], rows)
+        self.assertEqual(L[1].count("<th"), 5)
+        self.assertIn('<th colspan="3">', L[1])
+        self.assertEqual([x.split(">")[1] for x in L[2].split("<th")[1:]], ["step", "stop", "overcurrent"])
+        self.assertEqual(L[3], "<tr><td>a<td>pass<td>✅<td>✅<td>✅<td><td>✅")
+        self.assertEqual(L[4], "<tr><td>b<td>fail<td>✅<td>✅<td>✅→❌<td>❌<td>")
+        self.assertEqual(L[5], '<tr><td>c<td>fail<td>✅→❌<td colspan="3" align="center">➖<td>➖')
 
     def test_column_help_in_doc(self):
         with open(os.path.join(os.path.dirname(phased.__file__), "..", "docs", "phased.md")) as f:
             doc = f.read()
         for c in list(phased.INIT_GROUPS) + [p.split()[-1] for p in phased.PHASES[1:]]:
             self.assertIn('<a name="%s"></a>' % c, doc)
-            self.assertNotIn('"', phased.COLUMN_HELP[c])
+            self.assertNotIn('"', phased.COLUMN_HELP[c][0])
 
     def test_tally(self):
         self.assertEqual(phased.tally(["pass"] * 3), "all 3 passed")
