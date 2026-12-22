@@ -1,7 +1,7 @@
 // Simulated hardware for an unmodified SimpleFOC example sketch.
 //
 // The sketch and the library are compiled as they are. This file replaces the lowest layer only: Arduino pins and
-// interrupts, the 3PWM and stepper (2PWM, 4PWM) driver hardware API, the inline current sense ADC, Serial and time.
+// interrupts, the 3PWM, 6PWM and stepper (2PWM, 4PWM) driver hardware API, the inline current sense ADC, Serial and time.
 // All of it is bound to the motor and power stage model of model/plant.cpp (three phase motor) or model/stepper.cpp
 // (stepper motor). Which pin is which signal, which motor to simulate and which serial
 // commands to send over time come from a scenario file written by the test runner (suite/run_suite.py).
@@ -200,8 +200,11 @@ static void legEnable() {
   for (int x = 0; x < 3; x++) if (g_out[P(k[x])] != 0) m |= 1 << g_bldc->wire[x];
   g_plant->setPhaseEnable(m);
 }
+static bool g_six = false;  // the driver is a 6PWM one (_configure6PWM)
+static void sixGates();
 void digitalWrite(int pin, int v) {
   g_out[pin] = v;
+  if (g_six) { if (pin == P("pin_en")) sixGates(); return; }
   if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
   if (g_plant && P("pin_en_a") > -999 && (pin == P("pin_en_a") || pin == P("pin_en_b") || pin == P("pin_en_c")))
     legEnable();
@@ -449,6 +452,65 @@ void _configure3PWM(long f, const int, const int, const int) { configure3(f); }
 void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(a, b, c); }
 #endif
 
+// ---------------------------------------------------------------- 6PWM driver: the six MOSFETs commanded one by one
+// Wiring: pin_ah, pin_al, pin_bh... the pin on the gate driver input of the high and low side of each leg, optional
+// pin_en. Two ways to make the dead time, as the MCU ports have (six_pwm_software):
+//   0: complementary outputs of one timer, its dead time generator delays each switching on by dead_zone / frequency
+//   1: six independent outputs, the code subtracts dead_zone / 2 from the high side duty and adds it to the low side
+//      one: half of that time with a centre-aligned timer, and no full conduction of the low side at duty 0
+// This is a perfect low level: the code of the MCU ports is not run here (sketches/targeted_stm32 does, for STM32).
+#ifndef SIM_HWAPI_V22
+static int g_six_leg[3] = {0, 1, 2};  // leg of the inverter on the pins given as phase A, B, C
+static int g_six_hi = 0, g_six_lo = 0;  // bit k: high / low side of leg k switches
+static void sixGates() {
+  int hi = 0, lo = 0;
+  if (P("pin_en") < -999 || digitalRead(P("pin_en")) != 0)
+    for (int k = 0; k < 3; k++) {
+      hi |= (g_six_hi >> k & 1) << g_bldc->wire[k];
+      lo |= (g_six_lo >> k & 1) << g_bldc->wire[k];
+    }
+  g_plant->setGates(hi, lo);
+}
+void* _configure6PWM(long f, float dead_zone, const int ah, const int al, const int bh, const int bl, const int ch, const int cl) {
+  static const char* key[3][2] = {{"pin_ah", "pin_al"}, {"pin_bh", "pin_bl"}, {"pin_ch", "pin_cl"}};
+  const int pin[3][2] = {{ah, al}, {bh, bl}, {ch, cl}};
+  if (!g_plant) { event("wrong_driver", 0, "6PWM driver on a stepper motor"); return SIMPLEFOC_DRIVER_INIT_FAILED; }
+  int legs = 0;
+  for (int k = 0; k < 3; k++)
+    for (int leg = 0; leg < 3; leg++)
+      if (pin[k][0] == P(key[leg][0]) && pin[k][1] == P(key[leg][1])) { g_six_leg[k] = leg; legs |= 1 << leg; }
+  if (legs != 7) {  // on a board: the wrong MOSFET conducts
+    event("wrong_gate", 0, "the pins given to the 6PWM hardware function are not the high and low sides of the three legs");
+    return SIMPLEFOC_DRIVER_INIT_FAILED;
+  }
+  if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
+  if (!std::isfinite(dead_zone) || dead_zone < 0 || dead_zone >= 1) { event("bad_dead_zone", dead_zone, "dead zone outside 0..1"); dead_zone = 0; }
+  const bool software = C("six_pwm_software", 0) != 0;
+  g_pwm = {f};
+  g_plant->configure((double)f, dead_zone / (double)f * (software ? 0.5 : 1));
+  g_plant->setSplitCompare(software);
+  g_six = true; g_six_hi = g_six_lo = 0;
+  sixGates();
+  return &g_pwm;
+}
+void _writeDutyCycle6PWM(float a, float b, float c, PhaseState* ps, void*) {
+  const float in[3] = {a, b, c};
+  float d[3];
+  g_six_hi = g_six_lo = 0;
+  for (int k = 0; k < 3; k++) {
+    const int leg = g_six_leg[k];
+    d[leg] = in[k];
+    if (!std::isfinite(d[leg])) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); d[leg] = 0; }
+    if (ps[k] == PhaseState::PHASE_ON || ps[k] == PhaseState::PHASE_HI) g_six_hi |= 1 << leg;
+    if (ps[k] == PhaseState::PHASE_ON || ps[k] == PhaseState::PHASE_LO) g_six_lo |= 1 << leg;
+  }
+  g_bldc->setDuty(d);
+  sixGates();
+}
+#else
+static void sixGates() {}
+#endif
+
 // ---------------------------------------------------------------- hooks for the suite sketches of this repository
 // sim_cfg: a value of the scenario file (e.g. the true sensor zero to skip the alignment when a run starts at a later
 // phase). sim_script_next: the next "%<line>" of the scenario (script lines given to the sketch's own code instead of
@@ -470,6 +532,11 @@ void sim_check_hall(int state) {
   if (state != g_m->hallCode()) event("hall_state_wrong", state, "the library's hall state differs from the model's");
 }
 
+SimLeg sim_leg(int k) {
+  SimLeg x;
+  if (g_bldc) g_plant->gates(g_bldc->wire[k], x.high, x.low, x.dead);
+  return x;
+}
 static void finish(int code);
 void sim_end() { finish(0); }
 void sim_load(double nm) { g_m->setLoad(nm); }

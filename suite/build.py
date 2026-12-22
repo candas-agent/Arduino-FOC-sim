@@ -42,7 +42,8 @@ def api_flags(lib):
 
 
 def includes(lib):
-    return ["-I", os.path.join(SIM, "arduino"), "-I", os.path.join(SIM, "model"), "-I", os.path.join(lib, "src")] + \
+    return ["-I", os.path.join(SIM, "arduino"), "-I", os.path.join(SIM, "model"), "-I", os.path.join(SIM, "stm32"),
+            "-I", os.path.join(lib, "src")] + \
         api_flags(lib)
 
 

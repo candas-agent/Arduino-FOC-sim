@@ -52,6 +52,7 @@ jobs:
             out/prs/summary.md
             out/prs/state.json
             out/prs/pr-*/report.md
+            out/prs/pr-*/stm32/report.md
             out/prs/pr-*/summary.md
             out/prs/pr-*/plots/
           if-no-files-found: ignore

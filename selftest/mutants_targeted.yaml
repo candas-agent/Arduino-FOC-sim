@@ -67,6 +67,36 @@ mutants:
     old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
     new: ""
     filter: "extremes/bad_input"
+  - name: six_pwm_dead_zone_ignored
+    about: BLDCDriver6PWM asks for no dead time
+    file: src/drivers/BLDCDriver6PWM.cpp
+    old: "_configure6PWM(pwm_frequency, dead_zone, "
+    new: "_configure6PWM(pwm_frequency, 0, "
+    filter: "six_pwm_driver/*_outputs"
+  - name: six_pwm_sides_swapped
+    about: BLDCDriver6PWM gives the pins of phase B in the wrong order
+    file: src/drivers/BLDCDriver6PWM.cpp
+    old: "pwmA_h,pwmA_l, pwmB_h,pwmB_l, pwmC_h,pwmC_l);"
+    new: "pwmA_h,pwmA_l, pwmB_l,pwmB_h, pwmC_h,pwmC_l);"
+    filter: "six_pwm_driver/*_outputs"
+  - name: six_pwm_disable_keeps_phases_on
+    about: disable() leaves the three low sides on
+    file: src/drivers/BLDCDriver6PWM.cpp
+    old: "  // set phase state to disabled\n  setPhaseState(PhaseState::PHASE_OFF, PhaseState::PHASE_OFF, PhaseState::PHASE_OFF);"
+    new: ""
+    filter: "six_pwm_driver/*_phase_states"
+  - name: stm32_six_pwm_scoring
+    about: STM32, the checks of the timer outputs of a 6PWM driver are skipped
+    file: src/drivers/hardware_specific/stm32/stm32_searchtimers.cpp
+    old: "if (numPins==6) {"
+    new: "if (numPins>6) {"
+    filter: "stm32_six_pwm/timer_choice"
+  - name: stm32_software_dead_time
+    about: STM32, software 6PWM without dead time on the low side
+    file: src/drivers/hardware_specific/stm32/stm32_mcu.cpp
+    old: "uint32_t duty2N = _constrain(dc_b + dead_zone, 0.0f, 1.0f)"
+    new: "uint32_t duty2N = _constrain(dc_b - dead_zone, 0.0f, 1.0f)"
+    filter: "stm32_six_pwm/timer_outputs"
   - name: hall_speed_never_expires
     about: the hall speed does not go to 0 when the pulses stop
     file: src/sensors/HallSensor.cpp
