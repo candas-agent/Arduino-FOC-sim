@@ -111,6 +111,8 @@ families:
       wires: [ABC, ACB, BAC, BCA, CAB, CBA]
       reversed: [0, 1]
   sensor_reversed:
+    title: Sensor alignment, I2C, analog and PWM
+    columns: position
     about: sensor alignment, magnetic sensors on I2C, analog and PWM, mounted either way round
     # slow: the angle of a PWM sensor is up to 2 ms old
     set: {speed: 4}
@@ -220,6 +222,7 @@ families:
     axes:
       group: [hall, encoder, encoder_index, magnetic]
   read_i2c:
+    title: I2C sensor
     about: angle read by MagneticSensorI2C from three chips
     sketch: targeted_reading
     arch: "32"
@@ -228,6 +231,7 @@ families:
     axes:
       chip: [AS5600, AS5048B, MT6701]
   read_i2c_faults:
+    title: I2C sensor, faults
     about: MagneticSensorI2C, reading not answered, bus held low
     sketch: targeted_reading
     arch: "32"
@@ -236,6 +240,7 @@ families:
     axes:
       group: [i2c_faults]
   read_i2c_bus:
+    title: I2C bus check
     about: MagneticSensorI2C::checkBus with a free bus, a blocked chip, a chip blocked for good, a clock line held low
     sketch: targeted_reading
     arch: "32"
@@ -244,6 +249,7 @@ families:
     axes:
       bus: [free, blocked, for_good, clock_held]
   read_analog:
+    title: Analog sensor
     about: angle read by MagneticSensorAnalog, whole range, part of the range, noise
     sketch: targeted_reading
     arch: "32"
@@ -252,6 +258,7 @@ families:
     axes:
       output: [usual, part, noise]
   read_pwm:
+    title: PWM sensor
     about: angle read by MagneticSensorPWM, with interrupts and with pulseIn
     sketch: targeted_reading
     arch: "32"
@@ -261,6 +268,7 @@ families:
       interrupts: [1, 0]
       mp_freq: [920, 115]
   read_pwm_faults:
+    title: PWM sensor, faults
     about: MagneticSensorPWM, one pulse missing, interrupt served late
     sketch: targeted_reading
     arch: "32"
@@ -269,6 +277,7 @@ families:
     axes:
       interrupts: [1, 0]
   read_pwm_clock:
+    title: PWM sensor, clock overflow
     about: MagneticSensorPWM, overflow of the clock while the magnet turns
     sketch: targeted_reading
     arch: "32"
