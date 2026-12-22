@@ -322,9 +322,9 @@ def play(cases, lib, out, a):
             errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
             with open(exes[sk] + ".error", "w") as f:
                 f.write(build.build_error(errors[sk], lib["path"])["line"])
-    if len(errors) == len(exes) or any(failed for _, failed in objs.values()) and errors:
+    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32") and errors:
         return next(iter(errors.values()))
-    # one sketch alone that does not compile: its cases fail, the others run
+    # one sketch alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     with ThreadPoolExecutor(a.jobs) as ex:
         list(ex.map(lambda c: run_case(c, exes[c["sketch"]], out, a.timeout), cases))
     return None
