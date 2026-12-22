@@ -100,6 +100,12 @@ void Plant::updateEnc() {
   }
 }
 
+void Plant::gates(int x, double& high, double& low, double& dead) const {
+  high = en_hi >> x & 1 ? std::min(1.0, std::max(0.0, g_hh[x])) : 0;
+  low = en_lo >> x & 1 ? 1 - std::min(1.0, std::max(0.0, g_ll[x])) : 0;
+  dead = high > 0 && low > 0 ? (g_ll[x] - g_hh[x]) * Ts / 2 : 0;
+}
+
 // start of a PWM period: update event (new duties), ADC sample (old model: at the top, here), switching segments
 void Plant::newPeriod() {
   if (scope_on) { scope_on = false; scope_ready = true; }
@@ -116,7 +122,7 @@ void Plant::newPeriod() {
     }
   }
   for (int x = 0; x < 3; x++) { d_prev[x] = D[x]; D[x] = std::min(1.0, std::max(0.0, Dp[x])); }
-  en = pend_en;
+  en = pend_en; en_hi = pend_hi; en_lo = pend_lo;
   if (!win) {
     ev_n = 0;
     nconv++;
@@ -138,7 +144,9 @@ void Plant::newPeriod() {
     // high side time per period over Ts); per leg: dead time + dt[x] at each edge, edges shifted by ds[x]
     hh[x] = D[x] - tdf - (dt[x] + ds[x]) / Ts; ll[x] = D[x] + tdf + (dt[x] - ds[x]) / Ts;
     // duty exactly 0 or 1: the compare never matches, no edge, so no dead time either: one side on all period
-    if (D[x] <= 0) { hh[x] = -1; ll[x] = -1; } else if (D[x] >= 1) { hh[x] = 2; ll[x] = 2; }
+    // (dead time made by two compare values: the edges remain)
+    if (split_compare) {} else if (D[x] <= 0) { hh[x] = -1; ll[x] = -1; } else if (D[x] >= 1) { hh[x] = 2; ll[x] = 2; }
+    g_hh[x] = hh[x]; g_ll[x] = ll[x];
     for (double v : {hh[x], ll[x]}) if (v > 0 && v < 1) { pts.push_back((1 - v) * Ts / 2); pts.push_back((1 + v) * Ts / 2); }
   }
   std::sort(pts.begin(), pts.end());
@@ -148,7 +156,7 @@ void Plant::newPeriod() {
     if (s1 - s0 < 1e-12) continue;
     double tm = (s0 + s1) / 2, cm = tm < Ts / 2 ? 1 - 2 * tm / Ts : 2 * tm / Ts - 1;
     Seg g{t0 + s0, t0 + s1, {0, 0, 0}};
-    for (int x = 0; x < 3; x++) g.st[x] = !(en >> x & 1) ? 2 : cm < hh[x] ? 1 : cm > ll[x] ? 0 : 2;
+    for (int x = 0; x < 3; x++) g.st[x] = cm < hh[x] && (en_hi >> x & 1) ? 1 : cm > ll[x] && (en_lo >> x & 1) ? 0 : 2;
     segs.push_back(g);
   }
   if (scope_req) {
