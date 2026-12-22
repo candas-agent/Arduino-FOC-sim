@@ -1041,32 +1041,31 @@ def main():
 
 
 def write_report(out, lib, scen, results, spec, cs):
-    sym = {"pass": "●", "fail": "✗", "no build": "no build", "skipped": "not run", None: "—"}
+    sym = {"pass": "✅", "fail": "❌"}  # anything else: not run
     cols = [p for p in PHASES]
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
-             "● phase passed, ✗ failed, no build = does not compile, so nothing ran, — not played (skipped for this sensor, or not reached: see the continuation "
-             "line `~fromN`, played again from phase N with the true alignment).", "",
-             "not run = a phase it depends on has a new failure, named in the status (its result would only show the "
-             "consequences). Failures already known on dev do not stop a run.", ""]
+             "A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure "
+             "already known on dev does not. `~fromN`: played again from a later phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     lines += report.build_section(lib, broken, len(scen))
     lines += ["| run | status | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
     for s in scen:
         a, v = results[s["id"]]
-        row = [sym[v["phases"].get(p)] if p in v["phases"] else "—" for p in cols]
+        row = [sym.get(v["phases"].get(p), "➖") for p in cols]
         lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
-                                             "**does not compile**" if v.get("no_build") else v["status"] + (
-                                                 ", stopped by %s" % v["stopped_by"] if v.get("stopped_by") else ""),
+                                             "**does not compile**" if v.get("no_build") else v["status"],
                                              " | ".join(row)))
-    lines += ["", "## Failed checks", ""]
+    lines += ["", "✅ passed, ❌ failed, ➖ not run", "", "## Failed checks", ""]
     for s in scen:
         a, v = results[s["id"]]
         bad = [c for c in v["checks"] if not c["ok"]]
         if not bad or v.get("no_build"):  # build errors: once, at the top
             continue
         lines.append("### %s (%s)" % (s["id"], v["status"]))
+        if v.get("stopped_by"):
+            lines += ["Stopped by a new failure in phase **%s**: the next phases are not judged." % v["stopped_by"], ""]
         if v.get("known_bug"):
             lines.append("Known bug: %s" % v["known_bug"])
         for c in bad[:12]:
