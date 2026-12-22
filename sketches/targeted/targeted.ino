@@ -4,7 +4,8 @@
 // the motor turns for a moment and the measured values are compared with the true ones.
 // One build for every case: motor, sensor and wiring come from the scenario file (sim_cfg).
 //   kind: 0 BLDC motor, 1 stepper on a 4PWM driver, 2 hybrid stepper on the 3PWM driver
-//   sensor: 0 magnetic (SPI), 1 encoder, 2 encoder with index, 3 hall
+//   sensor: 0 magnetic (SPI), 1 encoder, 2 encoder with index, 3 hall, 4 magnetic I2C (i2c_chip), 5 magnetic analog,
+//           6 magnetic PWM with interrupts, 7 magnetic PWM read by pulseIn()
 //   cs: 0 = sensor alignment case, no current sense, voltage torque control;
 //       1 = current sense case: sensor alignment skipped (true values), only the current sense alignment runs
 // Each check prints one line, read by suite/targeted.py:
@@ -24,6 +25,8 @@ static HallSensor* hall;
 static InlineCurrentSense* cs = nullptr;
 static int kind, sensor_kind;
 
+static MagneticSensorPWM* pwm;
+void magPWM() { pwm->handlePWM(); }
 void encA() { encoder->handleA(); }
 void encB() { encoder->handleB(); }
 void encI() { encoder->handleIndex(); }
@@ -85,6 +88,21 @@ static void build() {
     MagneticSensorSPI* s = new MagneticSensorSPI(AS5147_SPI, 10);
     s->init();
     sensor = s;
+  } else if (sensor_kind == 4) {
+    MagneticSensorI2C* s = new MagneticSensorI2C(sim_cfg("i2c_chip", 1) == 2 ? AS5048_I2C : AS5600_I2C);
+    Wire.setClock(400000);
+    s->init();
+    sensor = s;
+  } else if (sensor_kind == 5) {
+    MagneticSensorAnalog* s = new MagneticSensorAnalog(A1, 14, 1020);
+    s->init();
+    sensor = s;
+  } else if (sensor_kind >= 6) {
+    pwm = new MagneticSensorPWM(2, 920, 4351, 128, 4223);
+    pwm->init();
+    if (sensor_kind == 6) pwm->enableInterrupt(magPWM);
+    else pwm->timeout_us = 2400;  // two periods (sketches/targeted_reading)
+    sensor = pwm;
   } else if (sensor_kind == 3) {
     hall = new HallSensor(2, 3, 4, pp);
     hall->init();

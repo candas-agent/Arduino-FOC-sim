@@ -34,6 +34,7 @@
 #include <string>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 #include <cmath>
 #include <chrono>
 
@@ -189,6 +190,7 @@ void yield() {}
 static std::map<int, void (*)()> g_isr;
 static std::map<int, int> g_out;
 static int g_index = 0;  // encoder index level
+#include "magnetic.h"  // the magnetic angle sensors: SPI, I2C, analog, PWM
 static void stepperEnable();
 static int g_coil_open = 0;  // bit 0: coil A unplugged, bit 1: coil B (fault "coil_open")
 void pinMode(int, int) {}
@@ -201,6 +203,7 @@ static void legEnable() {
   g_plant->setPhaseEnable(m);
 }
 void digitalWrite(int pin, int v) {
+  i2cPinWrite(pin, g_out[pin], v);
   g_out[pin] = v;
   if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
   if (g_plant && P("pin_en_a") > -999 && (pin == P("pin_en_a") || pin == P("pin_en_b") || pin == P("pin_en_c")))
@@ -226,6 +229,9 @@ int digitalRead(int pin) {
   if (pin == P("pin_enc_a")) return rev ? g_m->encB() : g_m->encA();
   if (pin == P("pin_enc_b")) return rev ? g_m->encA() : g_m->encB();
   if (pin == P("pin_enc_i")) return g_index;
+  if (pin == P("pin_mag_pwm")) return g_mp.level;
+  int line;
+  if (i2cPin(pin, line)) return line;
   auto it = g_out.find(pin);
   return it == g_out.end() ? 0 : it->second;
 }
@@ -263,7 +269,7 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
-int analogRead(int pin) { return adcCounts(pin, false); }
+int analogRead(int pin) { return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -287,7 +293,9 @@ void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
 void attachInterrupt(int irq, void (*isr)(), int) { g_isr[irq] = isr; }
 void detachInterrupt(int irq) { g_isr.erase(irq); }
-unsigned long pulseIn(int, int, unsigned long) { return 0; }
+unsigned long pulseIn(int pin, int state, unsigned long timeout) {
+  return g_m && pin == P("pin_mag_pwm") ? magPulseIn(state, timeout) : 0;
+}
 long random(long a, long b) { return b ? a + rand() % (b - a) : rand() % a; }
 void randomSeed(unsigned long s) { srand((unsigned)s); }
 
@@ -313,6 +321,7 @@ static void hallEdge(int k) {
 //   loop_pause=s       the next loop() starts s seconds late (blocking code in the sketch)
 //   vbus=V             supply voltage (the sketch keeps its own voltage_power_supply)
 //   load=Nm            braking load torque from now on
+//   i2c_lost, i2c_stuck, pwm_lost, pwm_late  magnetic sensors (magnetic.h)
 //   coil_open=a|b|none stepper motor: unplug coil A or B (its current decays to zero and stays there); none plugs back
 static void finish(int code);
 static void applyFault(const std::string& line) {
@@ -334,6 +343,7 @@ static void applyFault(const std::string& line) {
     g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
     stepperEnable();
   }
+  else if (sim_magnetic_fault(k.c_str(), atof(v.c_str()))) {}
   else { fprintf(stderr, "unknown simulator command %s\n", line.c_str()); finish(2); }
   if (k == "hall_open" || k == "hall_swap") {  // a level that changes raises an edge on the pin
     for (int j = 0; j < 3; j++) {
@@ -354,29 +364,6 @@ static void encEdge(int k) {
     const int idx = pos < 4;
     if (idx != g_index) { g_index = idx; pinEdge(P("pin_enc_i")); }
   }
-}
-
-// ---------------------------------------------------------------- magnetic angle sensor on SPI
-// AS5047 / AS5147 (14 bits): a read command for ANGLECOM (address 0x3FFF, read bit 14) latches the angle; the value
-// comes out in the NEXT 16 bit frame, bits 13..0, bit 15 = even parity, bit 14 = error flag (0). The angle is the
-// true mechanical angle of the model plus mag_offset [turns] (where the sensor zero is); sensor_rev: mounted the other
-// way round (the angle falls when the motor turns forward). Other registers read 0.
-static uint16_t g_spi_out = 0;
-static uint16_t evenParity(uint16_t v) { int n = 0; for (int i = 0; i < 15; i++) n += v >> i & 1; return (uint16_t)(n & 1); }
-uint16_t sim_spi_transfer16(uint16_t cmd) {
-  const uint16_t out = g_spi_out;
-  g_spi_out = 0;
-  if (g_m && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
-    // mag_ecc: once-per-turn angle error of an off-centre magnet [rad], phase mag_ecc_ph [rad]
-    const double th = g_m->angle();
-    const double sign = C("sensor_rev", 0) != 0 ? -1 : 1;
-    const double turns = sign * (th + C("mag_ecc", 0) * std::sin(th + C("mag_ecc_ph", 0))) / (2 * M_PI) + C("mag_offset", 0.1);
-    const long cpr = 1L << 14;
-    const long c = ((long)std::floor(turns * cpr) % cpr + cpr) % cpr;
-    const uint16_t v = (uint16_t)c;
-    g_spi_out = (uint16_t)(v | evenParity(v) << 15);
-  }
-  return out;
 }
 
 // ---------------------------------------------------------------- SimpleFOC hardware_api (overrides the weak generic ones)
@@ -506,7 +493,8 @@ static void advance(double s) {
   const double end = g_m->time() + s;
   g_in_advance = true;
   while (g_m->time() < end - 1e-12) {
-    g_m->advance(std::min(h, end - g_m->time()));
+    g_m->advance(std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time())));
+    while (g_m->time() >= magNext() - 1e-12) magEvent();
     monitor();
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
     if (g_t_setup < 0 && g_m->time() > C("setup_max", 30)) {

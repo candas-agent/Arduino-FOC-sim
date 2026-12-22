@@ -97,3 +97,39 @@ mutants:
     old: "float Ts = (angle_prev_ts - vel_angle_prev_ts)*1e-6f;"
     new: "float Ts = angle_prev_ts*1e-6f - vel_angle_prev_ts*1e-6f;"
     filter: "sensors/magnetic"
+  - name: i2c_low_byte_shift
+    about: the low byte of the AS5048B angle is shifted by one bit
+    file: src/sensors/MagneticSensorI2C.cpp
+    old: "  .msb_shift = 6,\n  .lsb_mask = 0x3F,\n  .lsb_shift = 0"
+    new: "  .msb_shift = 6,\n  .lsb_mask = 0x3F,\n  .lsb_shift = 1"
+    filter: "read_i2c/AS5048B"
+  - name: i2c_error_not_kept
+    about: currWireError stays at 0
+    file: src/sensors/MagneticSensorI2C.cpp
+    old: "currWireError = wire->endTransmission(false);"
+    new: "wire->endTransmission(false);"
+    filter: "read_i2c_faults/*"
+  - name: i2c_bus_clocks
+    about: checkBus gives 8 clock pulses instead of 16
+    file: src/sensors/MagneticSensorI2C.cpp
+    old: "for (byte i = 0; i < 16; i++)"
+    new: "for (byte i = 0; i < 8; i++)"
+    filter: "read_i2c_bus/*"
+  - name: analog_minimum_not_removed
+    about: the smallest count is not taken away from the reading (a bug of older versions)
+    file: src/sensors/MagneticSensorAnalog.cpp
+    old: "(float) (raw_count - min_raw_count)"
+    new: "(float) (raw_count)"
+    filter: "read_analog/*"
+  - name: pwm_low_part_measured
+    about: handlePWM measures the time between two pulses instead of the pulse
+    file: src/sensors/MagneticSensorPWM.cpp
+    old: "if (!digitalRead(pinPWM))"
+    new: "if (digitalRead(pinPWM))"
+    filter: "read_pwm/interrupts1_*"
+  - name: pwm_clock_signed
+    about: the length of a pulse is wrong when the clock overflows
+    file: src/sensors/MagneticSensorPWM.cpp
+    old: "pulse_length_us = now_us - last_call_us;"
+    new: "pulse_length_us = (float)now_us - (float)last_call_us;"
+    filter: "read_pwm_clock/*"

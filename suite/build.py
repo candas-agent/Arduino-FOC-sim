@@ -145,32 +145,38 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     return r.stderr if r.returncode else None
 
 
-# "derive: stepper" (tests/examples.yaml): the library examples carry the stepper motor lines commented out under the
-# BLDC ones (//StepperMotor motor = ...; //StepperDriver4PWM driver = ...). The stepper version of such an example is
-# made at build time from the tested library version: the BLDC motor and driver lines are commented out and the
-# stepper lines used, nothing else changes (same line numbers, compiler messages point to the example itself).
-STEPPER_SWAP = [
-    (re.compile(r"^(\s*)(BLDCMotor\s+motor\s*=.*)$"), r"\1//\2"),
-    (re.compile(r"^(\s*)(BLDCDriver3PWM\s+driver\s*=.*)$"), r"\1//\2"),
-    (re.compile(r"^(\s*)//\s*(StepperMotor\s+motor\s*=.*)$"), r"\1\2"),
-    (re.compile(r"^(\s*)//\s*(StepperDriver4PWM\s+driver\s*=.*)$"), r"\1\2"),
-]
+# "derive:" (tests/examples.yaml): the library examples carry other hardware commented out under the lines they use
+# (//StepperMotor motor = ...; //StepperDriver4PWM driver = ...; //MagneticSensorI2C sensor = ...). The version of an
+# example with this hardware is made at build time from the tested library version: the lines used are commented out
+# and the others used instead, nothing else changes (same line numbers, compiler messages point to the example itself).
+def _swap(used, other):
+    return [(re.compile(r"^(\s*)(%s\s*=.*)$" % used), r"\1//\2"),
+            (re.compile(r"^(\s*)//\s*(%s\s*=.*)$" % other), r"\1\2")]
 
 
-def derive_stepper(src, dst):
-    """Writes the stepper version of example src to dst. Returns None or an error (lines not found exactly once)."""
+DERIVE = {
+    "stepper": _swap(r"BLDCMotor\s+motor", r"StepperMotor\s+motor") +
+    _swap(r"BLDCDriver3PWM\s+driver", r"StepperDriver4PWM\s+driver"),
+    "i2c": _swap(r"MagneticSensorSPI\s+sensor", r"MagneticSensorI2C\s+sensor"),
+    "analog": _swap(r"MagneticSensorSPI\s+sensor", r"MagneticSensorAnalog\s+sensor"),
+}
+
+
+def derive(kind, src, dst):
+    """Writes the version of example src for this hardware to dst. Returns None or an error (lines not found exactly
+    once)."""
     with open(src) as f:
         lines = f.read().split("\n")
-    count = [0] * len(STEPPER_SWAP)
+    swaps = DERIVE[kind]
+    count = [0] * len(swaps)
     for i, ln in enumerate(lines):
-        for k, (pat, rep) in enumerate(STEPPER_SWAP):
+        for k, (pat, rep) in enumerate(swaps):
             if pat.match(ln):
                 lines[i] = pat.sub(rep, ln)
                 count[k] += 1
                 break
-    if count != [1] * len(STEPPER_SWAP):
-        return "%s: stepper version not made, expected each of the BLDC motor / driver lines and the commented " \
-               "stepper motor / driver lines once, found %s" % (src, count)
+    if count != [1] * len(swaps):
+        return "%s: %s version not made, expected each of the lines to swap once, found %s" % (src, kind, count)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w") as f:
         f.write('#line 1 "%s"\n' % src + "\n".join(lines))

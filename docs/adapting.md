@@ -21,6 +21,10 @@ simulated signals (`pin_en`, or one enable per phase `pin_en_a` / `pin_en_b` / `
 target command controls, then a matrix entry. Any sketch that uses the generic SimpleFOC classes and the Arduino API
 runs unchanged; code that needs MCU registers or another library needs a stub in [sim/arduino](../sim/arduino).
 
+**The other magnetic sensors**: an example that carries the I2C or analog sensor line commented out under the SPI one is
+declared with `derive: i2c` or `derive: analog`, wired with `i2c_chip` or `pin_mag_analog`; a `MagneticSensorPWM` needs
+`pin_mag_pwm` (values: [faults.md](faults.md)).
+
 **A stepper motor** (`StepperMotor` with `StepperDriver4PWM` or `StepperDriver2PWM`): an example that carries the
 stepper lines commented out under the BLDC ones is declared with `derive: stepper` (built with those lines used,
 nothing else changed); other sketches go in `sketches/`. The motor is one with `stepper: 1` in

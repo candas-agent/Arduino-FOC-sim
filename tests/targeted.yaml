@@ -75,6 +75,14 @@ families:
     axes:
       wires: [ABC, ACB, BAC, BCA, CAB, CBA]
       reversed: [0, 1]
+  sensor_reversed:
+    about: sensor alignment, magnetic sensors on I2C, analog and PWM, mounted either way round
+    # slow: the angle of a PWM sensor is up to 2 ms old
+    set: {speed: 4}
+    motors: [gimbal]
+    axes:
+      sensor: [I2C_AS5600, I2C_AS5048B, analog, PWM, PWM_pulseIn]
+      reversed: [0, 1]
   motor_wires_hall:
     about: sensor alignment, hall sensors, every order of the hall wires, motor wires straight or two of them swapped
     set: {sensor: 3}
@@ -122,6 +130,63 @@ families:
     set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
     axes:
       group: [hall, encoder, encoder_index, magnetic]
+  read_i2c:
+    about: angle read by MagneticSensorI2C from three chips
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: &reading {micros_us: 0, setup_max: 1000, rec_dt: 1, group: i2c}
+    axes:
+      chip: [AS5600, AS5048B, MT6701]
+  read_i2c_faults:
+    about: MagneticSensorI2C, reading not answered, bus held low
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, i2c_chip: 1}
+    axes:
+      group: [i2c_faults]
+  read_i2c_bus:
+    about: MagneticSensorI2C::checkBus with a free bus, a blocked chip, a chip blocked for good, a clock line held low
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: i2c_bus, i2c_chip: 1, pin_sda: 18, pin_scl: 19}
+    axes:
+      bus: [free, blocked, for_good, clock_held]
+  read_analog:
+    about: angle read by MagneticSensorAnalog, whole range, part of the range, noise
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: analog, pin_mag_analog: 15}
+    axes:
+      output: [usual, part, noise]
+  read_pwm:
+    about: angle read by MagneticSensorPWM, with interrupts and with pulseIn
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: pwm, pin_mag_pwm: 2}
+    axes:
+      interrupts: [1, 0]
+      mp_freq: [920, 115]
+  read_pwm_faults:
+    about: MagneticSensorPWM, one pulse missing, interrupt served late
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: pwm_faults, pin_mag_pwm: 2}
+    axes:
+      interrupts: [1, 0]
+  read_pwm_clock:
+    about: MagneticSensorPWM, overflow of the clock while the magnet turns
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, pin_mag_pwm: 2}
+    axes:
+      group: [pwm_clock]
 
 known_bugs:
   - about: >-
@@ -182,3 +247,40 @@ known_bugs:
       mechanical angle by one pole pair
     cases: [sensors/hall]
     check: "Hall: position [[]invalid state]"
+  - about: >-
+      MagneticSensorI2C constructor with lsb_right_aligned = false (MT6701 written with its own values): the mask of the
+      low byte is not moved to the bits it should keep, 2 of the 6 low bits are lost (simplefoc/Arduino-FOC#402). The
+      preset MT6701_I2C is right
+    cases: [read_i2c/MT6701]
+    check: "I2C MT6701, own values: angle*"
+  - about: >-
+      MagneticSensorI2C: a reading that the chip does not answer is taken for the largest angle (the two bytes read as
+      -1), currWireError is set but not used: the angle jumps for one reading, and one turn is lost for good when it
+      happens around 0.2 turn
+    cases: [read_i2c_faults/*]
+    check: "I2C: angle* [[]one reading not answered]"
+  - about: >-
+      MagneticSensorPWM without interrupt, constructor with the frequency: the timeout of pulseIn() stays at 1200 us
+      (simplefoc/Arduino-FOC#582 changes it). It covers the end of a pulse already there, the wait and the next pulse, so
+      up to two periods: at 115 Hz nearly no reading succeeds, at 920 Hz a reading that starts during a long pulse fails,
+      and a failed reading is taken for the angle 0
+    cases: [read_pwm/interrupts0_*]
+    check: "PWM, no interrupt, constructor with the frequency: *"
+  - about: >-
+      MagneticSensorPWM without interrupt: the time of the angle is taken when pulseIn() is called, not at the rising
+      edge. When the angle passes from the end to the start of the turn, two calls are much closer than the two angles: a
+      speed 2 (920 Hz) to 15 (115 Hz) times too high for one reading, at each turn
+    cases: [read_pwm/interrupts0_*]
+    check: "PWM, no interrupt: speed turning forward *"
+  - about: >-
+      MagneticSensorPWM without interrupt: a missing pulse (pulseIn() returns 0) is taken for the angle 0: the angle
+      jumps for one reading, and one turn is lost for good when it happens around 0.8 turn
+    cases: [read_pwm_faults/interrupts0]
+    check: "PWM, no interrupt: angle* [[]one pulse missing]"
+  - about: >-
+      MagneticSensorPWM, constructor with the frequency: when the chip is within 0.1 % of this frequency, the time between
+      two pulses, in whole us, is at times just under min_elapsed_time (1 / frequency). This pulse is left out of the
+      speed, always the same one in the rounding of the pulse: the mean speed is 0.1 rad/s off, a motor asked to stand
+      still turns slowly. Most chips are further from their nominal frequency
+    cases: [read_pwm/interrupts1_mp_freq920]
+    check: "PWM, constructor with the frequency: mean speed at rest *"
