@@ -1,4 +1,4 @@
-"""Unit tests of suite/measures.py on signals whose answer is known."""
+"""Unit tests of suite/measures.py on signals whose answer is known, and of the stop rule of suite/phased.py."""
 import math
 import os
 import sys
@@ -6,6 +6,7 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "suite"))
 import measures  # noqa: E402
+import phased  # noqa: E402
 
 DT = 1e-3
 
@@ -72,6 +73,47 @@ class Measures(unittest.TestCase):
         t, x = sampled(lambda u: min(10.0, 10 * u), 0, 2)
         m = measures.phase_measures(t, x, 0, 2, 10.0, 0.0, 0.01, 0.0, 0.3, settle_from=1.0)
         self.assertAlmostEqual(m["settling_time"], 0.0, delta=2 * DT)
+
+
+class StoppingPhase(unittest.TestCase):
+    """Phased suite: which failure stops a run."""
+    LIST = ["prologue", "1 tune", "2 torque", "3 velocity", "4 angle", "6 limits"]
+
+    def stop(self, failed, was=None, sensor="hall", status="fail"):
+        def phases(names):
+            return {p: "fail" if p in names else "pass" for p in self.LIST}
+        s = {"phase_list": self.LIST, "combo": {"sensor": sensor}}
+        return phased.stopping_phase(s, phases(failed), status, None if was is None else phases(was))
+
+    def test_new_failure_stops(self):
+        for p in self.LIST[:4]:
+            self.assertEqual(self.stop([p, "6 limits"], was=[]), p)
+            self.assertEqual(self.stop([p, "6 limits"]), p)
+
+    def test_setup_timeout_is_a_startup_failure(self):
+        c = {"name": "monitor setup_timeout", "ok": False, "detail": "first at 30.000 s, 1 times"}
+        s = {"phase_list": self.LIST, "marks": {"prologue": 0, "6 limits": 20}}
+        self.assertEqual(phased.tag_phases(s, [c])[0]["phase"], "prologue")
+
+    def test_names_shown(self):
+        self.assertEqual(phased.shown("| a-b~from5 | pass | 3 velocity | prologue |"), "| a-b from angle | pass | velocity | init |")
+        self.assertEqual(phased.shown("- [3 velocity] p7 P3 v 2 speed: value 3"), "- [velocity] v 2 speed: value 3")
+        self.assertEqual(phased.shown("- [4 angle] p2 P4 move -1.8 angle ripple"), "- [angle] move -1.8 angle ripple")
+        self.assertEqual(phased.shown("- [4 angle] p1 P4 move 3 angle ripple"), "- [angle] move 3 angle ripple")
+
+    def test_new_failures(self):
+        per, was = {"3 velocity": "fail", "4 angle": "fail"}, {"3 velocity": "fail", "4 angle": "pass"}
+        self.assertEqual(phased.new_failures(per, was), ["4 angle"])
+        self.assertEqual(phased.new_failures(per, None), [])
+
+    def test_position_stops_in_open_loop_only(self):
+        self.assertIsNone(self.stop(["4 angle"], was=[]))
+        self.assertEqual(self.stop(["4 angle"], was=[], sensor="openloop"), "4 angle")
+
+    def test_failure_known_on_dev_does_not_stop(self):
+        self.assertIsNone(self.stop(["3 velocity", "6 limits"], was=["3 velocity"]))
+        self.assertEqual(self.stop(["3 velocity", "4 angle"], was=["3 velocity"], sensor="openloop"), "4 angle")
+        self.assertIsNone(self.stop(["3 velocity"], status="known bug"))
 
 
 if __name__ == "__main__":

@@ -32,9 +32,11 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 
 ## Phases
 
+The report shows the names without their number.
+
 | phase | what runs | pass if |
 |---|---|---|
-| prologue | `setup()`: sensor init and alignment, index search, current sense alignment; sensorless: open-loop spin-up, then the loop closes at speed | direction and zero angle of the alignment = the model's; no warning; hall state decoded by the library = the model's |
+| init (`prologue` in the code) | `setup()`: sensor init and alignment, index search, current sense alignment; sensorless: open-loop spin-up, then the loop closes at speed | direction and zero angle of the alignment = the model's; no warning; hall state decoded by the library = the model's |
 | 0 (`--phase0`) | `characteriseMotor()` then `tuneCurrentController()` with the measured R and L | R, L within 20 % of the model; gains within 10 % of phase 1 |
 | 1 tune | `tuneCurrentController()` with the true R and L; then an iq step, rotor held | gains = P L 2 pi bw, I R 2 pi bw; the true iq reaches the target |
 | 2 torque | the combination's torque mode, rotor held: targets +x, -x, 0 | the true iq reaches each target (estimated_current: x R / (R + MOSFET resistance)) |
@@ -45,9 +47,21 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 | 7 fault (`--faults`) | loop pause, load step or unplugged hall wire while turning | no runaway: true current above 2 x the limit for at most 20 ms |
 | 8 endurance (`--endurance <s>`) | velocity mode for `s` seconds, half forward, half backward (sensorless: forward twice) | mean speed held; true current within the limit all along |
 
-A run that fails in a phase is played again **from the next phase** (`~fromN` in the report): the sensor alignment is
-skipped with the model's true direction and zero angle, as a stored calibration would be, so that an early failure
-does not hide the later phases.
+**After a failure.** The phases depend on each other: start-up, current loop, torque, velocity, then position. A new
+failure in the init, tune, torque or velocity phase, or in the position phase in open loop, **stops the run**: the next
+phases show ➖ (skipped; an empty cell is a phase that is not part of the test) and the phase to look at is named in the
+details under the table. They would mostly show the consequences of the first error. (One simulation plays the whole
+time line, so they did run, but they are not judged.)
+
+Not stopped:
+- a phase that already fails in the reference (dev), or a known bug when the run has no reference: it would hide what
+  the tested version breaks in the next phases;
+- a failure in the characterisation (phase 0: the next phases use the true motor values), in the closed-loop position,
+  or in a later phase.
+
+Such a run is played again **from the next phase** (`from angle` in the report, `~from<index>` in the ids): the sensor alignment is skipped with the
+model's true direction and zero angle, as a stored calibration would be. `--keep-going` does this after every failure;
+`--save-reference` implies it, so that the reference has every phase.
 
 **Gains** are not tuned by hand: they are computed from the true motor values (`gains()`): current loop from R, L and
 a bandwidth (at most a tenth of the loop rate); velocity PI from J, the friction B (plus the back-emf damping kt ke / R
@@ -79,18 +93,20 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
 
 ## Status
 
-- `pass` / `fail`; `known bug`: a failed run matching `known_bugs:` in phased.yaml (reported upstream, does not fail the
-  suite); `informative`: a trapezoid run that fails where dev fails too (a phase that passed in the reference and
-  fails now is a `fail`).
-- `does not compile`: nothing ran, every phase shows `no build`; the compiler error is at the top of the report. A run
-  that freezes or is stopped fails in the phase it was in; the phases before keep their result, the next ones are
-  played again (`~fromN`) ([report.md](report.md)).
+- `pass` / `fail`. A phase whose result differs from the same run on dev (the reference) shows both, dev first: `✅→❌`
+  broken, `❌→✅` fixed. `fixed`: failed on dev, every phase passes now. `known bug`: a failed run matching `known_bugs:`
+  in phased.yaml (reported upstream, does not fail the suite) that fails only in the phases that fail on dev too: a new
+  failing phase makes it a `fail`; `informative`: a trapezoid run that fails where dev fails too (a phase that passed in
+  the reference and fails now is a `fail`).
+- `does not compile`: nothing ran: ❌ in the `build` column, ➖ in every phase; the compiler error is at the top of the
+  report. A run that freezes or is stopped fails in the phase it was in; the phases before keep their result, the next
+  ones follow the rule above ([report.md](report.md)).
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
 set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run
 (dev, 60 s, 20/12): 836 runs + 86 continuations, no new failure; the only phase-8 failures are known bugs).
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
-`--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+`--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
