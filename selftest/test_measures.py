@@ -90,6 +90,11 @@ class StoppingPhase(unittest.TestCase):
             self.assertEqual(self.stop([p, "6 limits"], was=[]), p)
             self.assertEqual(self.stop([p, "6 limits"]), p)
 
+    def test_setup_timeout_is_a_startup_failure(self):
+        c = {"name": "monitor setup_timeout", "ok": False, "detail": "first at 30.000 s, 1 times"}
+        s = {"phase_list": self.LIST, "marks": {"prologue": 0, "6 limits": 20}}
+        self.assertEqual(phased.tag_phases(s, [c])[0]["phase"], "prologue")
+
     def test_position_stops_in_open_loop_only(self):
         self.assertIsNone(self.stop(["4 angle"], was=[]))
         self.assertEqual(self.stop(["4 angle"], was=[], sensor="openloop"), "4 angle")

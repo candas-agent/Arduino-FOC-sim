@@ -830,6 +830,8 @@ def tag_phases(s, checks):
         ph = phase_of(s, c["name"])
         if c["name"] == "serial" and "Ld>Lq" in c.get("detail", "") and "0 charac" in s["phase_list"]:
             ph = "0 charac"  # a warning of characteriseMotor(), not of the start-up
+        if "setup_timeout" in c["name"]:
+            ph = "prologue"  # its time (setup_max) counts from power-up, not from the end of setup()
         if ph is None:
             m = re.search(r"first at (-?[0-9.]+) s", c.get("detail", ""))
             ph = phase_of(s, float(m.group(1))) if m else "prologue"
