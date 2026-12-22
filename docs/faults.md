@@ -26,6 +26,9 @@ values go in a `sim:` step.
 | Hall sensors | `hea` / `heb` / `hec` placement errors, `hjit` edge jitter [electrical deg]; `hall_swap0: 1` wires A and B swapped from power-up | `hall_drop=<n>`: next n edges lost; `hall_swap=ab/bc/ca/none`: wires swapped; `hall_open=a/b/c/none`: wire unplugged |
 | Encoder | `ppr` lines per turn (must match the sketch: the encoder_resolution sketch is built with 500, 2048 and 16384), `enc_index` index position [turn]; `sensor_rev` mounted the other way round (counts down going forward) | |
 | Magnetic sensor | `mag_offset` sensor reading at power-up, rotor at its start angle [turn] (default 0.1; 0.8-1 turn found [#121](https://github.com/simplefoc/Arduino-FOC/issues/121)); `mag_ecc` off-centre magnet, once-per-turn angle error [rad], phase `mag_ecc_ph`; `sensor_rev` mounted the other way round (angle falls going forward) | |
+| Magnetic sensor on I2C | `i2c_chip` 1 AS5600, 2 AS5048B, 3 MT6701; `i2c_hz` bus clock until the sketch sets it; `i2c_timeout` [s] of a blocked bus; `i2c_sda_low` clock pulses that free a chip holding SDA low, `i2c_scl_low: 1` clock line held low | `i2c_lost=<n>`: next n readings not answered; `i2c_stuck=1/0`: bus held low / free |
+| Magnetic sensor, analog | `an_lo` / `an_hi` ADC counts at the start and end of the turn, `an_bits` ADC, `an_noise` [counts sd], `an_us` time of a reading [us] | |
+| Magnetic sensor, PWM | `mp_freq` [Hz], `mp_total` / `mp_min` / `mp_max` clocks per period, at the start and at the end of the turn | `pwm_lost=<n>`: next n pulses missing; `pwm_late=<us>`: next interrupt served late |
 | MCU timing | `loop_us` duration of one `loop()` [us], `micros_us` cost of a `micros()` call, `micros_start` clock at power-up [us] (32-bit builds: wrap-around) | `loop_pause=<s>`: one late `loop()` |
 | Simulation | `model_div` model steps per PWM period (48; 8 for long runs), `seed` noise seed | |
 

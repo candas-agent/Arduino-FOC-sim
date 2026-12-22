@@ -1,7 +1,7 @@
 # Targeted tests
 
 `python3 suite/targeted.py` plays many **short independent cases**, each on **one calibration or one calculation** of
-the library, in about 40 s on 4 cores. They complement the end-to-end scenarios (`run_tests.sh`, `suite/phased.py`):
+the library, in about 45 s on 4 cores. They complement the end-to-end scenarios (`run_tests.sh`, `suite/phased.py`):
 a failure names the function and the wiring, not only its effect on the motion. Nothing else has to be run.
 
 ```
@@ -32,6 +32,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `current_sense_hybrid_3`, `current_sense_hybrid_2` | 48, 72 | stepper on a 3PWM driver (hybrid): same orders and signs as the two first families |
 | `current_sense_noise` | 6 | zero offsets found with noisy readings |
 | `motor_wires_magnetic` | 12 | 6 orders of the motor wires, magnetic sensor mounted either way round |
+| `sensor_reversed` | 10 | magnetic sensors on I2C (AS5600, AS5048B), analog and PWM (interrupts, `pulseIn()`), mounted either way round |
 | `motor_wires_hall` | 12 | 6 orders of the hall wires, motor wires straight or swapped |
 | `encoder_index` | 10 | index position, encoder mounted either way round |
 | `start_angle` | 24 | rotor angle at power-up, with a magnetic sensor, an encoder and halls |
@@ -44,6 +45,9 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `extremes` | 4 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; no motor |
 | `integer_macros` | 1 | `_sign`, `_constrain`, `_round` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
+| `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
+| `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
+| `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
 Not covered yet: low-side current sense, the PWM code of processors other than STM32.
 
@@ -90,6 +94,12 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   on one edge only (`Quadrature::OFF` counts it as movement), 2^31 encoder counts. These cases are compiled for 32 bits
   (`arch: "32"`, package `g++-multilib`): `long` and the clock overflow as on the boards.
 
+- *Reading of a magnetic sensor* ([sketches/targeted_reading](../sketches/targeted_reading/targeted_reading.ino)): the
+  magnet is moved by the test, the chip answers on the simulated bus or pins ([simulated-hardware.md](simulated-hardware.md)).
+  **Fails** when the angle is not one the magnet had since the oldest instant the sensor can know (PWM: two periods), when
+  the number of turns or the speed is wrong, or when one lost reading moves the angle. The time of one reading is under
+  *Noted*. Limits, not judged: the delay itself, and with PWM a speed up to 1.4 times too high for one reading (pulse in whole us).
+
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
 
@@ -109,5 +119,5 @@ only excuses the checks that fail on dev too.
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 21 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 29 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

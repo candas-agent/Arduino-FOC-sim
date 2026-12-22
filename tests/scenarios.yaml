@@ -69,6 +69,10 @@ matrix:
   - {examples: [velocity_hall], motors: [gimbal], profiles: [step, fast, ramp]}
   - {examples: [velocity_openloop], motors: [gimbal, gimbal_load], profiles: [ol_step, slow, ol_ramp]}
   - {examples: [velocity_magnetic], motors: [gimbal, gimbal_light, gimbal_load], profiles: [step, slow, fast, ramp]}
+  # the same example with the other magnetic sensors: how they are read has its own cases (tests/targeted.yaml, read_*).
+  # Light rotor only, the one its gains are tuned for: the delay of these sensors makes the others ring for more than 1.5 s
+  - {examples: [velocity_i2c, velocity_analog, velocity_pwm], motors: [gimbal_light], profiles: [step, slow, ramp],
+     variants: none}
   # angle example: its gains (P 0.2, I 20, P angle 20) make a limit cycle at J >= 5e-5: light rotor only
   - {examples: [angle_magnetic], motors: [gimbal_light], profiles: [step, small]}
   - {examples: [voltage_magnetic], motors: [gimbal_load], profiles: [volt_step], series: {volt_step: quick}}

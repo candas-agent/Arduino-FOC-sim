@@ -63,6 +63,35 @@ examples:
     target: {quantity: speed, command: T}
     initial: {target: 0}
     serial_ok: ["MOT: ?Ready"]
+  # the same example with the sensor lines it carries commented out (suite/build.py, DERIVE)
+  velocity_i2c:
+    title: Library example velocity_control (I2C magnetic, AS5600)
+    path: examples/motion_control/velocity_motion_control/magnetic_sensor/velocity_control/velocity_control.ino
+    derive: i2c
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorI2C(AS5600_I2C) on a 100 kHz bus (0.48 ms per reading)
+    wiring: {pin_en: 8, i2c_chip: 1}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  velocity_analog:
+    title: Library example velocity_control (analog magnetic)
+    path: examples/motion_control/velocity_motion_control/magnetic_sensor/velocity_control/velocity_control.ino
+    derive: analog
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorAnalog(A1, 14, 1020)
+    wiring: {pin_en: 8, pin_mag_analog: 15}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+  velocity_pwm:
+    title: velocity_control example with a PWM magnetic sensor (AS5600, 920 Hz, interrupts)
+    path: sketches/velocity_magnetic_pwm/velocity_magnetic_pwm.ino
+    source: suite
+    sketch: BLDCDriver3PWM(9, 5, 6, 8), MagneticSensorPWM(2, 920, 4351, 128, 4223) with enableInterrupt()
+    # 0.05 % slower than the 920 Hz of the sketch: at exactly 920 Hz the speed has an offset (tests/targeted.yaml, known_bugs)
+    wiring: {pin_en: 8, pin_mag_pwm: 2, mp_freq: 919.5}
+    target: {quantity: speed, command: T}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
   angle_magnetic:
     title: Library example angle_control (SPI magnetic)
     path: examples/motion_control/position_motion_control/magnetic_sensor/angle_control/angle_control.ino
@@ -392,6 +421,5 @@ examples:
 # Not in the suite yet, with the reason. hardware_specific_examples and osc_control_examples are never used (code
 # for one MCU); the suite only compiles generic code.
 not_in_suite:
-  - {path: "examples/**/magnetic_sensor (I2C variants)", reason: "only the SPI angle sensor (AS5047 / AS5147) is simulated yet"}
   - {path: examples/motion_control/custom_motion_control, reason: "board pin names (D4, D6...) and an AS5048 sensor; a copy with the current_control example's hardware runs as the suite sketch custom_control (tests/features.yaml)"}
   - {path: examples/utils, reason: "not wired yet; ESP32 / STM32 variants are MCU-specific"}

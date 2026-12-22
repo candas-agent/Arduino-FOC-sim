@@ -14157,6 +14157,108 @@
     "settling_time": 0.43400000000000016
    }
   },
+  "velocity_analog/gimbal_light/ramp": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.6419405648899113e-06,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0007749999999999702
+   },
+   "p1 ramp to 30 speed": {
+    "abs_mean_error": 0.002768211488248795,
+    "iq_rms": 0.007497419449904636,
+    "overshoot_pct": 6.072333333333333,
+    "ripple_pp": 2.904600000000002,
+    "ripple_rms": 0.2404337455108,
+    "settling_time": 0.018774999999999764
+   },
+   "p2 ramp to -30 speed": {
+    "abs_mean_error": 0.008675949367088265,
+    "iq_rms": 0.009622467314334682,
+    "overshoot_pct": 3.773833333333331,
+    "ripple_pp": 3.109300000000001,
+    "ripple_rms": 0.28150536290392464,
+    "settling_time": 0.023775000000000546
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0027988160374832665,
+    "iq_rms": 0.0040377699848619915,
+    "overshoot_pct": 0.47215,
+    "ripple_pp": 0.263121,
+    "ripple_rms": 0.017912295509234434,
+    "settling_time": 0.006775000000001086
+   }
+  },
+  "velocity_analog/gimbal_light/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.6419405648899113e-06,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0007749999999999702
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0002759682977258038,
+    "iq_rms": 0.00499217698308492,
+    "overshoot_pct": 98.346,
+    "ripple_pp": 1.0982900000000002,
+    "ripple_rms": 0.06373002893524536,
+    "settling_time": 0.09877499999999984
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.001602525107604169,
+    "iq_rms": 0.004739419171072728,
+    "overshoot_pct": 85.0575,
+    "ripple_pp": 0.6506399999999999,
+    "ripple_rms": 0.029959723632049195,
+    "settling_time": 0.21277499999999971
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.00031498524813052345,
+    "iq_rms": 0.00010448872939403365,
+    "overshoot_pct": 49.39755,
+    "ripple_pp": 0.262928,
+    "ripple_rms": 0.008019156459160707,
+    "settling_time": 0.029774999999999885
+   }
+  },
+  "velocity_analog/gimbal_light/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.6419405648899113e-06,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0007749999999999702
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.001588368336025603,
+    "iq_rms": 0.0035621682755333866,
+    "overshoot_pct": 109.23200000000001,
+    "ripple_pp": 1.0473399999999993,
+    "ripple_rms": 0.08231909722007194,
+    "settling_time": 0.14377499999999976
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.0023840613026830937,
+    "iq_rms": 0.0048810341966319965,
+    "overshoot_pct": 118.14866666666668,
+    "ripple_pp": 1.3843300000000003,
+    "ripple_rms": 0.14506072966672387,
+    "settling_time": 0.173775
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0008830484441301273,
+    "iq_rms": 0.00014639303091277587,
+    "overshoot_pct": 107.91600000000001,
+    "ripple_pp": 0.293997,
+    "ripple_rms": 0.013403513228764218,
+    "settling_time": 0.08677500000000027
+   }
+  },
   "velocity_encoder/alignment": {
    "_status": "pass",
    "align setup zero": {
@@ -17545,6 +17647,150 @@
     "ripple_pp": 0.296513,
     "ripple_rms": 0.02557327752796873,
     "settling_time": 0.4710050000000008
+   }
+  },
+  "velocity_i2c/gimbal_light/ramp": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 8.748454130828186e-06,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00019100000000005224
+   },
+   "p1 ramp to 30 speed": {
+    "abs_mean_error": 0.006427708470127413,
+    "iq_rms": 0.00808713927161368,
+    "overshoot_pct": 8.076666666666672,
+    "ripple_pp": 3.4111999999999973,
+    "ripple_rms": 0.23467349773434648,
+    "settling_time": 0.027195999999999998
+   },
+   "p2 ramp to -30 speed": {
+    "abs_mean_error": 0.00017676969092761396,
+    "iq_rms": 0.007850962945574323,
+    "overshoot_pct": 4.223999999999997,
+    "ripple_pp": 3.065999999999999,
+    "ripple_rms": 0.24427604714157394,
+    "settling_time": 0.04719599999999957
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.00180625899864682,
+    "iq_rms": 0.0005830264274494065,
+    "overshoot_pct": 1.0076033333333334,
+    "ripple_pp": 0.297694,
+    "ripple_rms": 0.020490775857448632,
+    "settling_time": 0.022190999999999406
+   }
+  },
+  "velocity_i2c/gimbal_light/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 8.748454130828186e-06,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00019100000000005224
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.00013691654879788295,
+    "iq_rms": 0.0014803087816989552,
+    "overshoot_pct": 105.09100000000001,
+    "ripple_pp": 0.7014300000000002,
+    "ripple_rms": 0.03618575691002541,
+    "settling_time": 0.17219099999999976
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.0005733439603259338,
+    "iq_rms": 0.001657730455046541,
+    "overshoot_pct": 99.023,
+    "ripple_pp": 0.7698,
+    "ripple_rms": 0.0419347474571009,
+    "settling_time": 0.17719099999999965
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.00030074452380952384,
+    "iq_rms": 8.457719829487134e-05,
+    "overshoot_pct": 60.7375,
+    "ripple_pp": 0.287594,
+    "ripple_rms": 0.008408731811920372,
+    "settling_time": 0.030196000000001
+   }
+  },
+  "velocity_i2c/gimbal_light/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 8.748454130828186e-06,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00019100000000005224
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0008700506186727353,
+    "iq_rms": 0.0023029728688855095,
+    "overshoot_pct": 121.02,
+    "ripple_pp": 0.9992099999999997,
+    "ripple_rms": 0.06402874854390546,
+    "settling_time": 0.22219600000000028
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.0017329084588659782,
+    "iq_rms": 0.0035139632907868505,
+    "overshoot_pct": 131.30466666666663,
+    "ripple_pp": 1.4142200000000003,
+    "ripple_rms": 0.09809912171014072,
+    "settling_time": 0.27419100000000096
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.00267355824964132,
+    "iq_rms": 0.0014715902914053916,
+    "overshoot_pct": 122.53399999999999,
+    "ripple_pp": 0.546233,
+    "ripple_rms": 0.02541588255649017,
+    "settling_time": 0.10619099999999992
+   }
+  },
+  "velocity_i2c/lost_readings": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 0.0,
+    "iq_rms": 1.227138314925325e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00019100000000005224
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0008086895388075277,
+    "iq_rms": 0.0023593993571443548,
+    "overshoot_pct": 120.652,
+    "ripple_pp": 1.0038399999999994,
+    "ripple_rms": 0.06535145505202275,
+    "settling_time": 0.22219600000000028
+   },
+   "p2 i2c_lost=1 speed": {
+    "abs_mean_error": 0.0009625551371703622,
+    "iq_rms": 0.0024201003417781224,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.0373200000000002,
+    "ripple_rms": 0.06695914114177273,
+    "settling_time": 0.14119100000000007
+   },
+   "p3 i2c_lost=20 speed": {
+    "abs_mean_error": 0.6959752416494842,
+    "iq_rms": 0.01195097710883465,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 5.49671,
+    "ripple_rms": 1.7117413382885405,
+    "settling_time": 0.3601909999999995
+   },
+   "p4 i2c_stuck=0 speed": {
+    "abs_mean_error": 0.002334324074073635,
+    "iq_rms": 0.003247736946924199,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.0898599999999998,
+    "ripple_rms": 0.09409831292966836,
+    "settling_time": 0.4201960000000007
    }
   },
   "velocity_magnetic/gimbal/fast": {
@@ -21281,6 +21527,150 @@
     "ripple_pp": 0.295067,
     "ripple_rms": 0.027644821866109948,
     "settling_time": 0.21400099999999966
+   }
+  },
+  "velocity_pwm/gimbal_light/ramp": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 1.2458169e-05,
+    "iq_rms": 0.0061445431783751754,
+    "ripple_pp": 0.00341769,
+    "ripple_rms": 0.00015903613159897481,
+    "settling_time": 0.00032500000000013074
+   },
+   "p1 ramp to 30 speed": {
+    "abs_mean_error": 0.05162768361581627,
+    "iq_rms": 0.024761690017643338,
+    "overshoot_pct": 11.961666666666677,
+    "ripple_pp": 5.104900000000004,
+    "ripple_rms": 0.6671295074132022,
+    "settling_time": 0.3113250000000001
+   },
+   "p2 ramp to -30 speed": {
+    "abs_mean_error": 0.02191607843137433,
+    "iq_rms": 0.02248508799608537,
+    "overshoot_pct": 4.136166666666661,
+    "ripple_pp": 3.6320000000000014,
+    "ripple_rms": 0.6539736921886211,
+    "settling_time": 0.03032499999999949
+   },
+   "p3 ramp to 0 speed": {
+    "abs_mean_error": 0.0008095504092769441,
+    "iq_rms": 0.006698455394753442,
+    "overshoot_pct": 2.2958233333333333,
+    "ripple_pp": 0.280943,
+    "ripple_rms": 0.012531246558134333,
+    "settling_time": 0.0343250000000026
+   }
+  },
+  "velocity_pwm/gimbal_light/slow": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 1.2458169e-05,
+    "iq_rms": 0.0061445431783751754,
+    "ripple_pp": 0.00341769,
+    "ripple_rms": 0.00015903613159897481,
+    "settling_time": 0.00032500000000013074
+   },
+   "p1 T2 speed": {
+    "abs_mean_error": 0.0017220958429560174,
+    "iq_rms": 0.009558908122893109,
+    "overshoot_pct": 121.7705,
+    "ripple_pp": 1.2127600000000003,
+    "ripple_rms": 0.1978986546593698,
+    "settling_time": 1.2683250000000008
+   },
+   "p2 T-2 speed": {
+    "abs_mean_error": 0.007013115384615354,
+    "iq_rms": 0.00867387138205834,
+    "overshoot_pct": 107.82075,
+    "ripple_pp": 1.02678,
+    "ripple_rms": 0.17880261057144137,
+    "settling_time": 1.1803250000000007
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.002000082410068027,
+    "iq_rms": 0.005981912320118529,
+    "overshoot_pct": 66.8655,
+    "ripple_pp": 0.294091,
+    "ripple_rms": 0.011202875721340195,
+    "settling_time": 0.03032500000000038
+   }
+  },
+  "velocity_pwm/gimbal_light/step": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 1.2458169e-05,
+    "iq_rms": 0.0061445431783751754,
+    "ripple_pp": 0.00341769,
+    "ripple_rms": 0.00015903613159897481,
+    "settling_time": 0.00032500000000013074
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.001851500000000783,
+    "iq_rms": 0.009088892335997483,
+    "overshoot_pct": 126.35000000000001,
+    "ripple_pp": 1.1890299999999998,
+    "ripple_rms": 0.22152823384984027,
+    "settling_time": 0.34032400000000074
+   },
+   "p2 T-10 speed": {
+    "abs_mean_error": 0.00742263565891399,
+    "iq_rms": 0.010712056667528523,
+    "overshoot_pct": 146.64,
+    "ripple_pp": 1.3697099999999995,
+    "ripple_rms": 0.2567345043653596,
+    "settling_time": 0.8393249999999997
+   },
+   "p3 T0 speed": {
+    "abs_mean_error": 0.0006757049788838612,
+    "iq_rms": 0.007057138224234447,
+    "overshoot_pct": 138.282,
+    "ripple_pp": 0.28231,
+    "ripple_rms": 0.01111485913042452,
+    "settling_time": 0.1743250000000005
+   }
+  },
+  "velocity_pwm/lost_pulses": {
+   "_status": "pass",
+   "p0 start speed": {
+    "abs_mean_error": 1.7200772e-05,
+    "iq_rms": 0.005885618475044648,
+    "ripple_pp": 0.00224386,
+    "ripple_rms": 0.0001638626074817071,
+    "settling_time": 0.00032500000000013074
+   },
+   "p1 T5 speed": {
+    "abs_mean_error": 0.0037434213615030743,
+    "iq_rms": 0.010189907987068026,
+    "overshoot_pct": 132.916,
+    "ripple_pp": 1.6094899999999992,
+    "ripple_rms": 0.2783863729029275,
+    "settling_time": 0.2963250000000004
+   },
+   "p2 pwm_lost=1 speed": {
+    "abs_mean_error": 0.0014908650000000634,
+    "iq_rms": 0.007874040075300128,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.9244499999999993,
+    "ripple_rms": 0.17558962694875166,
+    "settling_time": 0.00032500000000013074
+   },
+   "p3 pwm_lost=20 speed": {
+    "abs_mean_error": 0.0009220209973754834,
+    "iq_rms": 0.009137441956571075,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.2075500000000003,
+    "ripple_rms": 0.22387592272118506,
+    "settling_time": 0.4763250000000001
+   },
+   "p4 pwm_late=200 speed": {
+    "abs_mean_error": 0.001540356275302912,
+    "iq_rms": 0.010790321041144227,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 1.6304400000000001,
+    "ripple_rms": 0.29875227199318105,
+    "settling_time": 0.2653249999999998
    }
   },
   "voltage_encoder/gimbal_load/volt_step": {

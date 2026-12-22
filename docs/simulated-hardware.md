@@ -12,7 +12,10 @@ the examples is changed:
 | Current sense | `analogRead` of the inline sense pins; `_configureADCLowSide`, `_driverSyncLowSide`, `_readADCVoltageLowSide` for low-side sense | true phase current (stepper: coil A and B current; low-side sense on a stepper H-bridge: its size only, the shunt sits in the common return) x gain, 12-bit ADC by default (10 and 16 as variants), optional noise / gain / offset error |
 | Hall sensors | `digitalRead`, pin interrupts (`attachInterrupt`, PciManager) | edges from the true rotor angle, optional placement error and jitter |
 | Encoder | A / B / index pins and interrupts | quadrature edges from the true angle, index once per turn |
-| Magnetic sensor | `SPI.transfer16` (AS5047 / AS5147 protocol) | 14-bit angle with parity |
+| Magnetic sensor, SPI | `SPI.transfer16` (AS5047 / AS5147 protocol) | 14-bit angle with parity |
+| Magnetic sensor, I2C | `Wire` (AS5600, AS5048B or MT6701: address, register pointer, two bytes); `checkBus()`: the two lines as pins | 12 or 14-bit angle; a reading takes the time of its bytes (0.12 ms at 400 kHz, 0.48 ms at 100 kHz, the default); no answer: error code and nothing to read |
+| Magnetic sensor, analog | `analogRead` | voltage proportional to the angle, 10-bit ADC, 20 us per reading, optional noise |
+| Magnetic sensor, PWM | pin interrupts, `digitalRead`, `pulseIn` | pulse length = angle at the rising edge (AS5600 at 920 Hz by default); `pulseIn` waits as in the Arduino cores, its timeout covers the whole wait |
 | Serial | `Serial` | commands written by the scenario at given times; replies recorded |
 | Clock | `micros`, `delay` | simulated time: each `loop()` lasts 100 us, each `micros()` call 1 us |
 | Motor | (none) | dq model: R, L, kv, pole pairs, inertia, friction, cogging, back-EMF harmonics ([sim/model](../sim/model)) |

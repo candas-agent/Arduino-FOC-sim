@@ -130,7 +130,7 @@ def expand(examples, motors, spec):
         s["cfg"] = cfg
         s["ino"] = [ex["path"]] + ex.get("old_paths", [])
         s["ino_root"] = "suite" if ex.get("source") == "suite" else "library"
-        s["derive"] = ex.get("derive")  # "stepper": stepper version of a library example, made at build time
+        s["derive"] = ex.get("derive")  # other hardware for a library example (build.DERIVE), made at build time
         s["serial_ok"] = ex.get("serial_ok", [])
         s["arch"] = str(ex.get("arch", 64))
         s["defines"] = ex.get("defines", {})  # -D settings of a suite sketch (e.g. encoder resolution)
@@ -612,9 +612,9 @@ def run_library(spec, scen, args, out_dir, post=None):
         if ino is None:
             build_err[ex] = build.build_error("example not found in this library version: %s" % paths[0], lib["path"])
             continue
-        if first.get("derive") == "stepper":
+        if first.get("derive"):
             derived = os.path.join(out_dir, "bin", ex + ".ino")
-            err = build.derive_stepper(ino, derived)
+            err = build.derive(first["derive"], ino, derived)
             if err:
                 build_err[ex] = build.build_error(err, lib["path"])
                 continue

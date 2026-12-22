@@ -46,8 +46,8 @@ It is **not** made for:
 - MCU-specific code: `hardware_specific/` (timers, PWM and ADC registers, injected ADC, DMA, interrupt priorities and
   latency) is not compiled, the simulated board replaces it; one exception, the STM32 timer code of a 6PWM driver, on
   simulated registers (targeted tests `stm32_*`);
-- real drivers (gate drivers, DRV83xx SPI configuration) and the low-level side of sensors (SPI / I2C timing, bit
-  masks of a given chip, noise of a real encoder);
+- real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
+  quality on a bus, noise of a real encoder);
 - compiling for each board and architecture: the workflows of the main library already build its examples for
   every supported platform, so this repository does not do it again;
 - absolute numbers: the motors are estimated, so an overshoot of 20 % says little about a real motor. The suite
@@ -60,6 +60,9 @@ It is **not** made for:
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
+- **Magnetic sensors** on SPI, I2C (AS5600, AS5048B, MT6701), analog and PWM: the library classes read a simulated
+  chip, with the time a reading takes and its own faults (reading not answered, missing pulse, noise):
+  [docs/simulated-hardware.md](docs/simulated-hardware.md), [docs/targeted.md](docs/targeted.md)
 - **Stepper motors** (`StepperMotor` on `StepperDriver4PWM` and `StepperDriver2PWM`) on a simulated NEMA 17: the
   library examples that carry stepper lines (open loop, velocity, angle, voltage, Commander) are built from the tested
   library version with those lines used instead of the BLDC ones (`derive: stepper`); a 2PWM driver and current

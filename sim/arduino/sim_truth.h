@@ -17,4 +17,7 @@ SimLeg sim_leg(int leg);  // leg 0, 1, 2 = A, B, C (three phase motor only)
 double sim_cfg(const char* key, double def);  // a value of the scenario file
 void sim_load(double nm);                      // braking load torque from now on [N m] (a large one holds the rotor)
 void sim_clock_skip(double s);                 // the clock of the board (micros, millis) jumps ahead, nothing else moves
+void sim_magnet(double turns, double turns_per_s);  // the magnet of the angle sensors turns so, whatever the motor does
+double sim_magnet_turns();                     // its true angle now [turns], not wrapped
+bool sim_magnetic_fault(const char* key, double v);  // a fault of sim/magnetic.h now (i2c_lost, pwm_lost...)
 void sim_end();                               // ends the run now (files written)

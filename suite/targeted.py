@@ -28,13 +28,22 @@ import library  # noqa: E402
 import report as rep  # noqa: E402
 
 ROOT = build.ROOT
-SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
+SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
+           "analog": 5, "PWM": 6, "PWM_pulseIn": 7}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
-          "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51}
+          "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
+          "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
+# axes whose values are names for several simulator values (sim/magnetic.h)
+CHOICES = {
+    "chip": {"AS5600": {"i2c_chip": 1}, "AS5048B": {"i2c_chip": 2}, "MT6701": {"i2c_chip": 3}},
+    "bus": {"free": {}, "blocked": {"i2c_sda_low": 9}, "for_good": {"i2c_sda_low": 1e6, "bus_result": 2},
+            "clock_held": {"i2c_scl_low": 1, "bus_result": 1}},
+    "output": {"usual": {}, "part": {"an_lo": 102, "an_hi": 921}, "noise": {"an_noise": 1.5}},
+}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -54,13 +63,15 @@ def wiring(v):
     v = dict(v)
     cfg = {"pin_en": 8}
     sensor = v.pop("sensor", 0)
+    if str(sensor).startswith("I2C"):
+        cfg["i2c_chip"] = 2 if sensor == "I2C_AS5048B" else 1
     sensor = SENSORS.get(sensor, sensor)
     wires, halls, rev = v.pop("wires", "ABC"), v.pop("halls", "ABC"), v.pop("reversed", 0)
     for leg, phase in zip("abc", wires):
         cfg["wire_" + leg] = "ABC".index(phase)
     cfg.update(sensor=sensor, sensor_rev=rev)
     # the direction a correct alignment finds (1 CW, -1 CCW) for the simulator's sensors, motor wired straight
-    direction = 1 if sensor == 0 else -1
+    direction = 1 if sensor == 0 or sensor >= 4 else -1
     if not even(wires):
         direction = -direction
     if sensor == 3:
@@ -76,6 +87,10 @@ def wiring(v):
         cfg.update(pin_enc_a=2, pin_enc_b=3, ppr=v.pop("ppr", 2048))
         if sensor == 2:
             cfg["pin_enc_i"] = 15
+    if sensor == 5:
+        cfg["pin_mag_analog"] = 15
+    if sensor >= 6:
+        cfg.update(pin_mag_pwm=2, mp_freq=919.5)  # not exactly the 920 Hz of the sketch, see known_bugs
     cfg["true_dir"] = direction
     order, signs = v.pop("cs_order", None), v.pop("cs_sign", None)
     slots = v.pop("cs_slots", "ABC"[:len(order)] if order else None)
@@ -85,6 +100,9 @@ def wiring(v):
             cfg["cs_pin_%d" % (k + 1)] = CS_PINS[k]
             cfg["pin_cs_" + leg.lower()] = CS_PINS[k]
             cfg["cs_inv_" + leg.lower()] = int(sign == "-")
+    for axis, choices in CHOICES.items():
+        if axis in v:
+            v.update(choices[v.pop(axis)])
     if "dead_time" in v:  # 6PWM driver: dead time made by the timer (hardware) or by the code (software)
         cfg.update(SIX_PWM_PINS, six_pwm=1, six_pwm_software=int(v.pop("dead_time") == "software"))
     for k in ("modulation", "modulation_align"):

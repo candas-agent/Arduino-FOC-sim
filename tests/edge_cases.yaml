@@ -313,3 +313,32 @@ scenarios:
       - {t: 0.5, send: A10, quantity: speed, target: 10}
       - {t: 3.0, sim: vbus=8, quantity: speed, target: 10}
       - {t: 5.0, sim: vbus=12, quantity: speed, target: 10}
+
+  # magnetic sensors read by I2C and PWM: what a fault of the reading does to a turning motor
+  velocity_i2c/lost_readings:
+    summary: "I2C magnetic sensor: 1, then 20 readings not answered, then the bus held low for 0.3 s, at 5 rad/s"
+    example: velocity_i2c
+    motor: gimbal_light
+    series: full
+    about: >-
+      The chip does not acknowledge 1 reading, then 20 in a row (10 ms), then the bus is held low for 0.3 s (each
+      reading waits for the timeout of the bus, 0.1 s). The motor must be at its speed again after each.
+    steps:
+      - {t: 0.5, send: T5, quantity: speed, target: 5}
+      - {t: 2.5, sim: i2c_lost=1, quantity: speed, target: 5}
+      - {t: 4.5, sim: i2c_lost=20, quantity: speed, target: 5}
+      - {t: 6.5, sim: i2c_stuck=1}
+      - {t: 6.8, sim: i2c_stuck=0, quantity: speed, target: 5}
+  velocity_pwm/lost_pulses:
+    summary: "PWM magnetic sensor (interrupts): 1, then 20 pulses missing, then an interrupt 0.2 ms late, at 5 rad/s"
+    example: velocity_pwm
+    motor: gimbal_light
+    series: full
+    about: >-
+      1 pulse, then 20 in a row (22 ms) are missing, then the interrupt of one edge is served 0.2 ms late. The motor
+      must be at its speed again after each.
+    steps:
+      - {t: 0.5, send: T5, quantity: speed, target: 5}
+      - {t: 2.5, sim: pwm_lost=1, quantity: speed, target: 5}
+      - {t: 4.5, sim: pwm_lost=20, quantity: speed, target: 5}
+      - {t: 6.5, sim: pwm_late=200, quantity: speed, target: 5}
