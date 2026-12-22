@@ -12,6 +12,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
   `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:
   the phased suite (`suite/phased.py`, sketch `sketches/phased`, [docs/phased.md](docs/phased.md))
+- `suite/targeted.py`, `tests/targeted.yaml`, `sketches/targeted*`: short cases on one calibration or calculation each,
+  judged against the true state of the model, no stored reference ([docs/targeted.md](docs/targeted.md))
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
 
 ## Rules
@@ -50,7 +52,9 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 ./run_tests.sh --series full                     # everything (~7 min on 4 cores)
 ./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
 ./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
+python3 suite/targeted.py                        # targeted tests (~40 s on 4 cores)
 python3 selftest/run_selftests.py                # tests of the tool
+python3 selftest/test_targeted.py                # tests of the targeted tests
 ```
 
 Report: `out/report.md` (one line per test, summary at the end), `out/details.md` (measures, plots). See

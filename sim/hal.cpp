@@ -24,6 +24,7 @@
 #include <PciManager.h>
 #include "plant.h"
 #include "stepper.h"
+#include "sim_truth.h"
 #include "drivers/hardware_api.h"
 #include "current_sense/hardware_api.h"
 #include <csignal>
@@ -67,14 +68,25 @@ struct Model {
 };
 struct BldcModel : Model {
   Plant p;
+  // motor wires: wire[k] = motor phase (0, 1, 2) connected to leg k of the driver (wire_a, wire_b, wire_c)
+  int wire[3] = {0, 1, 2};
   explicit BldcModel(const PlantParams& pp) : p(pp) {}
   double time() const override { return p.time(); }
   double speed() const override { return p.w; }
   double angle() const override { return p.mechAngle(); }
   double id() const override { return p.id; }
   double iq() const override { return p.iq; }
-  void currents(double& a, double& b, double& c) const override { p.phaseCurrents(a, b, c); }
-  double duty(int x) const override { return p.duty(x); }
+  void currents(double& a, double& b, double& c) const override {  // of the legs
+    double i[3];
+    p.phaseCurrents(i[0], i[1], i[2]);
+    a = i[wire[0]]; b = i[wire[1]]; c = i[wire[2]];
+  }
+  double duty(int x) const override { return p.duty(wire[x]); }
+  void setDuty(const float* d) {
+    double m[3];
+    for (int k = 0; k < 3; k++) m[wire[k]] = d[k];
+    p.setDuty(m[0], m[1], m[2]);
+  }
   bool enabled() const override { return p.enabled(); }
   int hallCode() const override { return p.hallCode(); }
   int encA() const override { return p.encA(); }
@@ -105,6 +117,7 @@ struct StepperModel : Model {
   void setLoad(double tl) override { p.P.tl = tl; p.P.tload = 0; }
 };
 static Model* g_m = nullptr;
+static BldcModel* g_bldc = nullptr;         // three phase motor and its wires (nullptr for a stepper)
 static Plant* g_plant = nullptr;            // three phase motor (nullptr for a stepper)
 static StepperPlant* g_stepper = nullptr;   // stepper motor (nullptr for a three phase motor)
 static std::map<std::string, double> cfg;
@@ -156,15 +169,17 @@ static void monitor() {
 // step itself read the clock for free. loop() is padded to loop_us in total (main()).
 static void advance(double s);
 static bool g_in_advance = false;
+static double g_clock_skip = 0;  // [us] sim_clock_skip()
+void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
 unsigned long micros() {
   if (!g_m) return 0;
   if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
   // micros_start: clock value at power-up [us] (e.g. close to 2^32 to see the wrap of a 32-bit micros())
-  return (unsigned long)(uint64_t)(g_m->time() * 1e6 + C("micros_start", 0));
+  return (unsigned long)(uint64_t)(g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip);
 }
 unsigned long millis() {
   micros();
-  return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0)) / 1000);
+  return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip) / 1000);
 }
 void delay(unsigned long ms) { advance(ms * 1e-3); }
 void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
@@ -182,7 +197,7 @@ void pinMode(int, int) {}
 static void legEnable() {
   static const char* k[3] = {"pin_en_a", "pin_en_b", "pin_en_c"};
   int m = 0;
-  for (int x = 0; x < 3; x++) if (g_out[P(k[x])] != 0) m |= 1 << x;
+  for (int x = 0; x < 3; x++) if (g_out[P(k[x])] != 0) m |= 1 << g_bldc->wire[x];
   g_plant->setPhaseEnable(m);
 }
 void digitalWrite(int pin, int v) {
@@ -238,11 +253,14 @@ static int adcCounts(int pin, bool lowside) {
     const double a = u(), b = u();
     return std::sqrt(-2 * std::log(a)) * std::cos(2 * M_PI * b);
   };
-  // cs_inv_a / cs_inv_b: amplifier inputs of that phase wired the other way round (sign of the reading inverted)
-  if ((pin == P("pin_cs_a") && C("cs_inv_a", 0) != 0) || (pin == P("pin_cs_b") && C("cs_inv_b", 0) != 0)) i = -i;
+  // cs_inv_a / cs_inv_b / cs_inv_c: amplifier inputs of that phase wired the other way round (sign of the reading inverted)
+  if ((pin == P("pin_cs_a") && C("cs_inv_a", 0) != 0) || (pin == P("pin_cs_b") && C("cs_inv_b", 0) != 0) ||
+      (pin == P("pin_cs_c") && C("cs_inv_c", 0) != 0)) i = -i;
   if (pin == P("pin_cs_a")) i = i * (1 + C("cs_gain_err", 0)) + C("cs_off", 0);
   if (C("cs_noise", 0) > 0) i += C("cs_noise", 0) * gauss();
-  const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5);
+  const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5) +
+      // cs_zero_a / cs_zero_b / cs_zero_c: zero of that amplifier away from cs_mid [V], from power-up
+      (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
 int analogRead(int pin) { return adcCounts(pin, false); }
@@ -381,7 +399,7 @@ static void writeDuty3(float a, float b, float c) {
   float d[3] = {a, b, c};
   for (float& x : d)
     if (!std::isfinite(x)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); x = 0; }
-  g_plant->setDuty(d[0], d[1], d[2]);
+  g_bldc->setDuty(d);
   if (P("pin_en") < -999 && P("pin_en_a") < -999) g_plant->setEnabled(true);  // no enable pin: always switching
 }
 // ---------------------------------------------------------------- stepper drivers (2PWM, 4PWM): two H-bridges
@@ -435,6 +453,7 @@ void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(
 // sim_cfg: a value of the scenario file (e.g. the true sensor zero to skip the alignment when a run starts at a later
 // phase). sim_script_next: the next "%<line>" of the scenario (script lines given to the sketch's own code instead of
 // the Commander; the sketch reads them where it would run the Commander, so both arrive in the same loop).
+// sim_truth: the true state of the model now, as the library should see it (sim_truth.h). sim_end: end of the run.
 // sim_check_hall: the hall state the library decoded (HallSensor::hall_state), compared after every loop with the
 // true hall state of the model: events hall_state_invalid (000 / 111) and hall_state_wrong (other than the model).
 static std::vector<std::string> g_script;
@@ -449,6 +468,24 @@ void sim_check_hall(int state) {
   if (!g_m || g_t_setup < 0) return;
   if (state == 0 || state == 7) event("hall_state_invalid", state, "the library's hall state is 000 or 111");
   if (state != g_m->hallCode()) event("hall_state_wrong", state, "the library's hall state differs from the model's");
+}
+
+static void finish(int code);
+void sim_end() { finish(0); }
+void sim_load(double nm) { g_m->setLoad(nm); }
+SimTruth sim_truth() {
+  SimTruth x;
+  g_m->currents(x.ia, x.ib, x.ic);
+  x.t = g_m->time();
+  x.id = g_m->id(); x.iq = g_m->iq(); x.speed = g_m->speed();
+  if (!g_bldc) { x.angle_el = g_stepper->elAngle(); return x; }
+  // electrical frame of the driver legs: leg A is the axis of motor phase wire[0]; two motor wires swapped (odd
+  // order) mirror it, the motor then turns the other way for the same field
+  const int* w = g_bldc->wire;
+  const double s = (w[1] - w[0] + 3) % 3 == 1 ? 1 : -1;
+  x.angle_el = s * (g_plant->th - w[0] * 2 * M_PI / 3);
+  x.iq *= s; x.speed *= s;
+  return x;
 }
 
 // ---------------------------------------------------------------- simulation and trace
@@ -577,7 +614,9 @@ int main(int argc, char** argv) {
     g_m = m;
   } else {
     BldcModel* m = new BldcModel(pp);
+    g_bldc = m;
     g_plant = &m->p;
+    m->wire[0] = (int)C("wire_a", 0); m->wire[1] = (int)C("wire_b", 1); m->wire[2] = (int)C("wire_c", 2);
     g_plant->onHall = hallEdge;
     g_plant->onEnc = encEdge;
     g_m = m;

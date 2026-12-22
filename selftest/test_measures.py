@@ -1,12 +1,15 @@
-"""Unit tests of suite/measures.py on signals whose answer is known, and of the stop rule of suite/phased.py."""
+"""Unit tests of suite/measures.py on signals whose answer is known, of the stop rule of suite/phased.py and of
+suite/split.py."""
 import math
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "suite"))
 import measures  # noqa: E402
 import phased  # noqa: E402
+import split  # noqa: E402
 
 DT = 1e-3
 
@@ -197,6 +200,43 @@ class StoppingPhase(unittest.TestCase):
         self.assertIsNone(self.stop(["3 velocity", "6 limits"], was=["3 velocity"]))
         self.assertEqual(self.stop(["3 velocity", "4 angle"], was=["3 velocity"], sensor="openloop"), "4 angle")
         self.assertIsNone(self.stop(["3 velocity"], status="known bug"))
+
+
+class Split(unittest.TestCase):
+    """The phased suite on several machines (suite/split.py)."""
+
+    @staticmethod
+    def run_of(motor, sensor, k, pwm=25000):
+        return {"id": "phased/%s-%s-%d" % (motor, sensor, k), "combo": {"motor": motor, "sensor": sensor}, "tsim": 10.0,
+                "cfg": {"pwm": pwm}, "phase_list": ["prologue", "3 velocity"], "start_phase": 0, "drive": "code"}
+
+    def test_plan_gives_each_pair_to_one_machine(self):
+        scen = [self.run_of(m, s, k, 50000 if m == "drone" else 25000)
+                for m in ("hub", "drone") for s in ("hall", "hall_smooth", "encoder") for k in range(4)]
+        p = split.plan(scen, 4)
+        self.assertEqual(len(p), 4)
+        self.assertEqual(sorted(u for m in p for u in m), sorted({split.unit(s) for s in scen}))
+        # a drone pair is twice as long as a hub one: never two of them on the same machine
+        self.assertEqual(max(sum(u.startswith("drone") for u in m) for m in p), 1)
+        self.assertEqual(len(split.plan(scen, 50)), 6)
+
+    def test_parts_give_the_order_of_one_machine_and_missing_runs_fail(self):
+        scen = [self.run_of(m, "hall", k) for k in range(2) for m in ("hub", "drone")]
+        ok = {"status": "pass", "checks": [], "phases": {}, "first_fail": None}
+        cont = [dict(s, id=s["id"] + "~from4", round=1) for s in scen[:2]]
+        with tempfile.TemporaryDirectory() as d:
+            def part(name, runs, sha="abc"):
+                split.save_part(os.path.join(d, name), {"repo": "r", "sha": sha, "path": "x"}, "dev", runs,
+                                {s["id"]: ({}, ok) for s in runs})
+            part("1.json", [scen[1], scen[3], cont[1]])
+            part("2.json", [scen[0], cont[0]])  # scen[2] never played
+            lib, label, order, results = split.load_parts(d, scen)
+            self.assertEqual([s["id"] for s in order], [s["id"] for s in scen + cont])
+            self.assertEqual([results[s["id"]][1]["status"] for s in scen], ["pass", "pass", "fail", "pass"])
+            self.assertIn("no result", results[scen[2]["id"]][1]["checks"][0]["detail"])
+            part("3.json", [scen[2]], sha="other")
+            with self.assertRaises(SystemExit):
+                split.load_parts(d, scen)
 
 
 if __name__ == "__main__":

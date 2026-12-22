@@ -12,6 +12,7 @@ import argparse
 import copy
 import datetime
 import fnmatch
+import functools
 import itertools
 import json
 import math
@@ -27,6 +28,7 @@ import build  # noqa: E402
 import measures  # noqa: E402
 import report  # noqa: E402
 import run_suite as rs  # noqa: E402
+import split  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -47,6 +49,16 @@ SENSOR_DEFINE = {"hall": ("SENSOR_HALL", 1), "hall_smooth": ("SENSOR_HALL", 1), 
 def load(name):
     with open(os.path.join(TESTS, name)) as f:
         return yaml.safe_load(f)
+
+
+@functools.lru_cache(maxsize=None)
+def _defaults():
+    return load("scenarios.yaml")["defaults"]
+
+
+def defaults():
+    """The default settings of a scenario (a copy). The file is read once: twice per run took 85 s for the suite."""
+    return copy.deepcopy(_defaults())
 
 
 # ------------------------------------------------------------------------------------------------ combinations
@@ -215,7 +227,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     mp = dict(spec["motors"][mname])
     # current loop bandwidth at most a tenth of the loop rate (slow MCU variant: 2.5 kHz loop -> 250 Hz)
     var = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
-    loop_us = var.get("settings", {}).get("loop_us", load("scenarios.yaml")["defaults"]["loop_us"])
+    loop_us = var.get("settings", {}).get("loop_us", defaults()["loop_us"])
     mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
     if c["sensor"] == "hall":
         # the no-cascade PD stiffness is set by the friction error allowed: a hall sensor cannot resolve better
@@ -563,7 +575,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
                 p["target"] = None
                 p["label"] += " (mean)"
     # ---- scenario dict
-    d = load("scenarios.yaml")["defaults"]
+    d = defaults()
     s = rs.merge(d, {"monitors": mp["monitors"], "limits": spec["limits"],
                      "settle": {"band_abs": {"speed": mp["band"]}}})
     # band relative to the target for speed and current only (an angle is an absolute position: 5 % of 28 rad is
@@ -1005,7 +1017,15 @@ def main():
     ap.add_argument("--reuse-runs", action="store_true",
                     help="keep the result of a run already in --out with the same scenario and an older binary "
                          "(analysis or report changes without playing everything again)")
+    g = ap.add_argument_group("several machines (suite/split.py)")
+    g.add_argument("--plan", type=int, metavar="N", help="share the runs between N machines at most, and stop")
+    g.add_argument("--plan-out", default="plan.json", help="file for --plan")
+    g.add_argument("--only", help="only these motor-sensor pairs, comma separated (from --plan)")
+    g.add_argument("--part", help="write the results to this file for --merge, no report")
+    g.add_argument("--merge", metavar="DIR", help="no run: one report from the --part files of this directory")
     args = ap.parse_args()
+    if args.save_reference and (args.part or args.merge):
+        ap.error("--save-reference needs the whole suite on one machine")
     args.plots = "none"
 
     spec = load("phased.yaml")
@@ -1023,12 +1043,26 @@ def main():
             seen.add(c["sensor"])
             scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
     scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
+    if args.only:
+        scen = [s for s in scen if split.unit(s) in args.only.split(",")]
+    if args.plan:
+        if not scen:
+            raise SystemExit("no run matches --filter %s" % args.filter)
+        lib = rs.library.resolve(args.lib, os.path.join(args.cache, "lib"))  # the same commit on every machine
+        with open(args.plan_out, "w") as f:
+            json.dump({"library": args.lib if lib["repo"] == "local" else "%s@%s" % (lib["repo"], lib["sha"]),
+                       "machines": [",".join(m) for m in split.plan(scen, args.plan)]}, f)
+        return 0
     if args.list:
         for s in scen:
             print(s["id"])
         print("%d runs (%d combinations)" % (len(scen), len(cs)))
         return 0
     os.makedirs(args.out, exist_ok=True)
+    if args.merge:
+        lib, ref_label, allscen, results = split.load_parts(args.merge, scen)
+        write_report(args.out, lib, allscen, results, spec, cs, ref_label)
+        return summary(args, lib, scen, allscen, results)
     ref, ref_label = None, None
     if not args.no_reference and os.path.exists(args.reference):
         with open(args.reference) as f:
@@ -1072,7 +1106,7 @@ def main():
                 continue
             if c["id"] in results:  # fails in the start-up again: the same run
                 continue
-            c["parent"] = s["id"]
+            c["parent"], c["round"] = s["id"], rnd + 1
             nxt.append(c)
         if not nxt:
             break
@@ -1098,6 +1132,10 @@ def main():
         v["checks"].append({"name": "same trace as the code drive", "ok": same, "phase": "prologue", "detail": diff})
         if not same:
             v["status"] = "fail"
+    if args.part:  # judged in the report of --merge
+        split.save_part(args.part, lib, ref_label, allscen, results)
+        summary(args, lib, scen, allscen, results)
+        return 0
     write_report(args.out, lib, allscen, results, spec, cs, ref_label)
     if args.save_reference and lib.get("build_errors"):
         print("reference not written: the library does not compile")
@@ -1111,9 +1149,15 @@ def main():
                        "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
                        "scenarios": refd}, f, indent=1, sort_keys=True)
         print("reference written: %s" % args.save_reference)
+    return summary(args, lib, scen, allscen, results)
+
+
+def summary(args, lib, scen, allscen, results):
+    """Prints the totals; the exit code: 1 if a run failed."""
     nfail = sum(v["status"] == "fail" for sid, (a, v) in results.items() if "~from" not in sid)
     print("%d runs (+%d continuations), %d failed%s -> %s" % (
-        len(scen), len(allscen) - len(scen), nfail, report.build_count(lib, [v for _, v in results.values()]), os.path.join(args.out, "report.md")))
+        len(scen), len(allscen) - len(scen), nfail, report.build_count(lib, [v for _, v in results.values()]),
+        args.part or os.path.join(args.out, "report.md")))
     return 1 if nfail or lib.get("build_errors") else 0
 
 

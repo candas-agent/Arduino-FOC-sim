@@ -15,9 +15,9 @@ on:
         options: [quick, full]
         default: quick
       suite:
-        description: "examples (run_tests.sh) or phased (suite/phased.py: series and against are ignored)"
+        description: "examples (run_tests.sh), phased (suite/phased.py) or targeted (suite/targeted.py); the last two ignore series and against"
         type: choice
-        options: [examples, phased]
+        options: [examples, phased, targeted]
         default: examples
       against:
         description: "Optional: compare with a live run of this library (e.g. dev) instead of tests/reference/dev.json"
@@ -35,7 +35,40 @@ permissions:
   contents: read
 
 jobs:
+  # short cases, one calibration or calculation each (docs/targeted.md), about 2 minutes
+  targeted:
+    if: github.event_name != 'workflow_dispatch' || inputs.suite == 'targeted'
+    runs-on: ubuntu-24.04
+    env:
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@v4
+      - name: 32-bit compiler support (cases built with arch 32)
+        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run the targeted tests
+        env:
+          LIB: ${{ inputs.library || 'dev' }}
+          FILTER: ${{ inputs.filter || '*' }}
+        run: python3 suite/targeted.py --lib "$LIB" --filter "$FILTER"
+      - name: Report on the run page
+        if: always()
+        run: if [ -f out/targeted/report.md ]; then cat out/targeted/report.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report-targeted
+          path: |
+            out/targeted/report.md
+            out/targeted/results.json
+          if-no-files-found: ignore
+
   suite:
+    if: inputs.suite != 'targeted' && inputs.suite != 'phased'
     runs-on: ubuntu-24.04
     env:
       CXX: g++-13            # pinned compiler: the stored reference was made with it
@@ -54,22 +87,13 @@ jobs:
           SERIES: ${{ inputs.series || 'quick' }}
           AGAINST: ${{ inputs.against }}
           FILTER: ${{ inputs.filter || '*' }}
-          SUITE: ${{ inputs.suite || 'examples' }}
         shell: bash
         run: |
           args=(--lib "$LIB" --series "$SERIES" --filter "$FILTER")
           if [ -n "$AGAINST" ]; then args+=(--against "$AGAINST"); fi
           set +e
-          if [ "$SUITE" = phased ]; then
-            python3 suite/phased.py --lib "$LIB" --filter "$FILTER"
-            rc=$?
-            cp out/phased/report.md out/phased/summary.json out/ 2>/dev/null
-            cp out/phased/report.md out/summary.md 2>/dev/null
-            echo "::group::phased report"; cat out/phased/report.md; echo "::endgroup::"
-          else
-            ./run_tests.sh "${args[@]}"
-            rc=$?
-          fi
+          ./run_tests.sh "${args[@]}"
+          rc=$?
           set -e
           if [ -f out/summary.md ]; then cat out/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
           exit $rc
@@ -81,8 +105,96 @@ jobs:
             out/report.md
             out/summary.md
             out/results.json
-            out/summary.json
             out/plots/
             out/lib/runs/
             out/against/runs/
+          if-no-files-found: ignore
+
+  # phased suite (docs/phased.md) on several machines: the shares (phased-plan), the runs (phased), one report (phased-report)
+  phased-plan:
+    if: inputs.suite == 'phased'
+    runs-on: ubuntu-24.04
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Share the runs between the machines
+        id: plan
+        env:
+          LIB: ${{ inputs.library }}
+          FILTER: ${{ inputs.filter }}
+        run: |
+          python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --plan 18
+          echo "plan=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+
+  phased:
+    needs: phased-plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        pairs: ${{ fromJson(needs.phased-plan.outputs.plan).machines }}
+    env:
+      CXX: g++-13            # pinned compiler: the stored reference was made with it
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run this share
+        env:
+          LIB: ${{ fromJson(needs.phased-plan.outputs.plan).library }}
+          FILTER: ${{ inputs.filter }}
+          PAIRS: ${{ matrix.pairs }}
+        run: python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$PAIRS.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phased-part-${{ strategy.job-index }}
+          path: parts/
+
+  phased-report:
+    needs: [phased-plan, phased]
+    if: ${{ !cancelled() && needs.phased-plan.result == 'success' }}   # also when a machine stopped: its runs are failures
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: phased-part-*
+          path: parts
+      - name: Report of the whole suite
+        env:
+          FILTER: ${{ inputs.filter }}
+        shell: bash
+        run: |
+          set +e
+          python3 suite/phased.py --filter "$FILTER" --merge parts
+          rc=$?
+          set -e
+          echo "::group::phased report"; cat out/phased/report.md; echo "::endgroup::"
+          # GitHub refuses a summary above 1 MiB (many failures): cut, the whole report is in the artifact
+          head -c 1000000 out/phased/report.md | { iconv -c -f utf-8 -t utf-8 || true; } >> "$GITHUB_STEP_SUMMARY"   # may cut a character
+          if [ "$(wc -c < out/phased/report.md)" -gt 1000000 ]; then
+            printf '\n\nCut here (too long for this page): the whole report is in the artifact `report`.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: |
+            out/phased/report.md
+            out/phased/summary.json
           if-no-files-found: ignore
