@@ -108035,6 +108035,1302 @@
     "settling_time": 2.004154999999999
    }
   },
+  "phased/nema17-encoder-4pwm-estimated_current-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009737744523328207,
+    "ripple_pp": 0.03298000000000001,
+    "ripple_rms": 0.0013390662128973205,
+    "settling_time": 0.005155000000000243
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009926398275472703,
+    "overshoot_pct": 0.17773511904761483,
+    "ripple_pp": 0.02592500000000003,
+    "ripple_rms": 0.001053671988827749,
+    "settling_time": 0.0071550000000000225
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.022282370051202916,
+    "mean": -0.00016875524829317251,
+    "ripple_pp": 2.889412,
+    "ripple_rms": 0.11067889029309624,
+    "settling_time": 2.0541560000000025
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.0116890891711774,
+    "mean": -0.009391836486417624,
+    "ripple_pp": 3.639297,
+    "ripple_rms": 0.202086945161057,
+    "settling_time": 4.528155999999999
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.178877578242857e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0129625,
+    "ripple_rms": 0.0005022605895713876,
+    "settling_time": 0.0071550000000000225
+   },
+   "p3 P3 v 8 (mean) speed": {
+    "iq_rms": 0.052377324821061916,
+    "mean": 8.043056491048594,
+    "ripple_pp": 9.1699,
+    "ripple_rms": 1.3916294931765192,
+    "settling_time": 0.04515600000000086
+   },
+   "p4 P3 v -10 (mean) speed": {
+    "iq_rms": 0.04273247657455132,
+    "mean": -10.068918590130915,
+    "ripple_pp": 8.87885,
+    "ripple_rms": 1.2328494364169704,
+    "settling_time": 0.014156000000000724
+   },
+   "p5 P3 v 5 (mean) speed": {
+    "iq_rms": 0.05705626570362293,
+    "mean": 5.023121892772311,
+    "ripple_pp": 9.761686,
+    "ripple_rms": 2.2829997154528527,
+    "settling_time": 0.053156000000000425
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.020526410202934046,
+    "mean": -0.0009481180517650215,
+    "ripple_pp": 3.4480120000000003,
+    "ripple_rms": 0.09598820724520638,
+    "settling_time": 0.1361560000000015
+   },
+   "p7 P4 hold angle": {
+    "mean": 12.8486,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00015599999999871272
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0009859803414364876,
+    "mean": 15.847614019658563,
+    "ripple_pp": 0.1966000000000001,
+    "ripple_rms": 0.026189190004310376,
+    "settling_time": 0.06715800000000094
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0023738024738264585,
+    "mean": 12.84998782213239,
+    "ripple_pp": 0.19130000000000003,
+    "ripple_rms": 0.007666455565417999,
+    "settling_time": 0.07115799999999872
+   }
+  },
+  "phased/nema17-encoder-4pwm-estimated_current-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009737744523328207,
+    "ripple_pp": 0.03298000000000001,
+    "ripple_rms": 0.0013390662128973205,
+    "settling_time": 0.005155000000000243
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009926398275472703,
+    "overshoot_pct": 0.17773511904761483,
+    "ripple_pp": 0.02592500000000003,
+    "ripple_rms": 0.001053671988827749,
+    "settling_time": 0.0071550000000000225
+   },
+   "p10 P5 before angle": {
+    "mean": 12.8502,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00015799999999899228
+   },
+   "p12 P5 ff end angle": {
+    "mean": 22.841285047619046,
+    "ripple_pp": 0.1372,
+    "ripple_rms": 0.02556978751513512,
+    "settling_time": 0.00014999999999787406
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.013310423043500667,
+    "mean": -0.004259200236304129,
+    "ripple_pp": 3.279675,
+    "ripple_rms": 0.13228377284289256,
+    "settling_time": 2.0571560000000026
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.015264471198398301,
+    "mean": 0.04749891353143627,
+    "ripple_pp": 3.4219229999999996,
+    "ripple_rms": 0.3391713908940605,
+    "settling_time": 4.493158000000001
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.178877578242857e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0129625,
+    "ripple_rms": 0.0005022605895713876,
+    "settling_time": 0.0071550000000000225
+   },
+   "p3 P3 v 8 (mean) speed": {
+    "iq_rms": 0.052377324821061916,
+    "mean": 8.043056491048594,
+    "ripple_pp": 9.1699,
+    "ripple_rms": 1.3916294931765192,
+    "settling_time": 0.04515600000000086
+   },
+   "p4 P3 v -10 (mean) speed": {
+    "iq_rms": 0.04273247657455132,
+    "mean": -10.068918590130915,
+    "ripple_pp": 8.87885,
+    "ripple_rms": 1.2328494364169704,
+    "settling_time": 0.014156000000000724
+   },
+   "p5 P3 v 5 (mean) speed": {
+    "iq_rms": 0.05705626570362293,
+    "mean": 5.023121892772311,
+    "ripple_pp": 9.761686,
+    "ripple_rms": 2.2829997154528527,
+    "settling_time": 0.053156000000000425
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.020526410202934046,
+    "mean": -0.0009481180517650215,
+    "ripple_pp": 3.4480120000000003,
+    "ripple_rms": 0.09598820724520638,
+    "settling_time": 0.1361560000000015
+   },
+   "p7 P4 hold angle": {
+    "mean": 12.8486,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00015599999999871272
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0009859803414364876,
+    "mean": 15.847614019658563,
+    "ripple_pp": 0.1966000000000001,
+    "ripple_rms": 0.026189190004310376,
+    "settling_time": 0.06715800000000094
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0023683027883016905,
+    "mean": 12.849982322446865,
+    "ripple_pp": 0.19130000000000003,
+    "ripple_rms": 0.0077651007481917755,
+    "settling_time": 0.07115799999999872
+   }
+  },
+  "phased/nema17-encoder-4pwm-estimated_current-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009737744523328207,
+    "ripple_pp": 0.03298000000000001,
+    "ripple_rms": 0.0013390662128973205,
+    "settling_time": 0.005155000000000243
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009926398275472703,
+    "overshoot_pct": 0.17773511904761483,
+    "ripple_pp": 0.02592500000000003,
+    "ripple_rms": 0.001053671988827749,
+    "settling_time": 0.0071550000000000225
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.02183709865714817,
+    "mean": -0.0015815289773638966,
+    "ripple_pp": 3.2498549999999997,
+    "ripple_rms": 0.10548624000455921,
+    "settling_time": 2.1041559999999997
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.178877578242857e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0129625,
+    "ripple_rms": 0.0005022605895713876,
+    "settling_time": 0.0071550000000000225
+   },
+   "p3 P3 v 8 (mean) speed": {
+    "iq_rms": 0.052377324821061916,
+    "mean": 8.043056491048594,
+    "ripple_pp": 9.1699,
+    "ripple_rms": 1.3916294931765192,
+    "settling_time": 0.04515600000000086
+   },
+   "p4 P3 v -10 (mean) speed": {
+    "iq_rms": 0.04273247657455132,
+    "mean": -10.068918590130915,
+    "ripple_pp": 8.87885,
+    "ripple_rms": 1.2328494364169704,
+    "settling_time": 0.014156000000000724
+   },
+   "p5 P3 v 5 (mean) speed": {
+    "iq_rms": 0.05705626570362293,
+    "mean": 5.023121892772311,
+    "ripple_pp": 9.761686,
+    "ripple_rms": 2.2829997154528527,
+    "settling_time": 0.053156000000000425
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.020526410202934046,
+    "mean": -0.0009481180517650215,
+    "ripple_pp": 3.4480120000000003,
+    "ripple_rms": 0.09598820724520638,
+    "settling_time": 0.1361560000000015
+   },
+   "p7 P4 hold angle": {
+    "mean": 12.8486,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00015599999999871272
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.018843038617886165,
+    "mean": 15.867443038617886,
+    "ripple_pp": 0.1852999999999998,
+    "ripple_rms": 0.016044276336599765,
+    "settling_time": 0.03215699999999977
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.04580687368991754,
+    "mean": 12.821636164927968,
+    "ripple_pp": 0.1308000000000007,
+    "ripple_rms": 0.004769234447448214,
+    "settling_time": 0.037156999999998774
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.27463266934673364,
+    "ripple_pp": 0.027923999999999977,
+    "ripple_rms": 0.0011854833699030344,
+    "settling_time": 0.005963999999999636
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.27464177039274923,
+    "ripple_pp": 0.024862999999999996,
+    "ripple_rms": 0.0010565714296493175,
+    "settling_time": 0.007964000000000304
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.019028762307878033,
+    "mean": -0.00038749395091434047,
+    "ripple_pp": 2.79982,
+    "ripple_rms": 0.17459877114672864,
+    "settling_time": 2.0119550000000004
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.025510845294526865,
+    "mean": 0.010876743343339252,
+    "ripple_pp": 5.4166,
+    "ripple_rms": 0.555628027030463,
+    "settling_time": 4.487956999999998
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -5.117670385160195e-05,
+    "ripple_pp": 0.0186317,
+    "ripple_rms": 0.0007545188371764077,
+    "settling_time": 0.00696399999999997
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.019095694248112676,
+    "mean": 0.0005459064623173812,
+    "ripple_pp": 5.2349,
+    "ripple_rms": 0.4348532015366547,
+    "settling_time": 0.01595499999999994
+   },
+   "p7 P4 hold angle": {
+    "mean": 5.90000409,
+    "ripple_pp": 0.013959999999999972,
+    "ripple_rms": 0.002018038446586211,
+    "settling_time": 0.0009569999999978762
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.003698398985812368,
+    "mean": 8.896305691014188,
+    "ripple_pp": 0.1546700000000012,
+    "ripple_rms": 0.008952266159973705,
+    "settling_time": 0.09795699999999918
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.00567414693667434,
+    "mean": 5.901979837950862,
+    "ripple_pp": 0.13790999999999976,
+    "ripple_rms": 0.006808950032769605,
+    "settling_time": 0.13795699999999833
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade-sine-motor_values-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "p0 P4 hold angle": {
+    "mean": 1.75472645,
+    "ripple_pp": 0.005939999999999834,
+    "ripple_rms": 0.001286534763424602,
+    "settling_time": 0.0009570000000000412
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.0026401097110753113,
+    "mean": 4.752086340288924,
+    "ripple_pp": 0.15280999999999967,
+    "ripple_rms": 0.007590164757944504,
+    "settling_time": 0.1319570000000001
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.005372197813719559,
+    "mean": 1.757458538102644,
+    "ripple_pp": 0.13842,
+    "ripple_rms": 0.007055308164108697,
+    "settling_time": 0.12195699999999965
+   },
+   "p3 P6 limited step speed": {
+    "iq_rms": 0.01833163226621827,
+    "mean": 0.014131231579122975,
+    "ripple_pp": 4.00303,
+    "ripple_rms": 0.2845331989853111,
+    "settling_time": 2.001954999999999
+   },
+   "p5 P6 move end speed": {
+    "iq_rms": 0.02636616807578939,
+    "mean": 0.011189648097826087,
+    "ripple_pp": 4.19583,
+    "ripple_rms": 0.31426824463500236,
+    "settling_time": 4.590954999999999
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570368783919598,
+    "ripple_pp": 0.037167000000000006,
+    "ripple_rms": 0.0015090731423726877,
+    "settling_time": 0.005154000000000103
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.35705813997985897,
+    "ripple_pp": 0.029215999999999964,
+    "ripple_rms": 0.0011874276544635845,
+    "settling_time": 0.007154000000000771
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.06463120350552605,
+    "mean": 0.00483644160430622,
+    "ripple_pp": 4.7278400000000005,
+    "ripple_rms": 0.8337540702771379,
+    "settling_time": 2.005155000000002
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.017174058799568685,
+    "mean": 0.011180544825413875,
+    "ripple_pp": 3.6347699999999996,
+    "ripple_rms": 0.199949972322231,
+    "settling_time": 2.1241570000000003
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.582429820029512e-05,
+    "ripple_pp": 0.014608,
+    "ripple_rms": 0.0005660199419303409,
+    "settling_time": 0.007154000000000771
+   },
+   "p3 P3 v 3.2 (mean) speed": {
+    "iq_rms": 0.1030781805636737,
+    "mean": 3.0468110571500002,
+    "ripple_pp": 6.14833,
+    "ripple_rms": 1.6740656721527845,
+    "settling_time": 0.00015400000000065361
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10398724884709774,
+    "mean": -3.944478734272773,
+    "ripple_pp": 5.256384,
+    "ripple_rms": 1.648223906271697,
+    "settling_time": 0.01315500000000025
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08162021850056723,
+    "mean": 1.9590352989656326,
+    "ripple_pp": 3.5224179999999996,
+    "ripple_rms": 0.9143263573621517,
+    "settling_time": 0.003155000000000463
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.010678443590400561,
+    "mean": -0.0001121995241300001,
+    "ripple_pp": 2.8537600000000003,
+    "ripple_rms": 0.0729745286501584,
+    "settling_time": 0.00015500000000123748
+   },
+   "p7 P4 hold angle": {
+    "mean": 5.96786691,
+    "ripple_pp": 0.000440000000000218,
+    "ripple_rms": 0.0001707148262454209,
+    "settling_time": 0.00015500000000123748
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0012403907793583357,
+    "mean": 8.966626519220641,
+    "ripple_pp": 0.1539799999999989,
+    "ripple_rms": 0.00842617215551274,
+    "settling_time": 0.10115699999999883
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0038655769633635373,
+    "mean": 5.970492096184005,
+    "ripple_pp": 0.15024999999999977,
+    "ripple_rms": 0.007573451459683424,
+    "settling_time": 0.1371570000000002
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade-sine-perfect-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 1.73492946,
+    "ripple_pp": 0.006739999999999968,
+    "ripple_rms": 0.0015345784138974434,
+    "settling_time": 0.00015500000000007175
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.001395685910064337,
+    "mean": 4.733533774089936,
+    "ripple_pp": 0.1511300000000002,
+    "ripple_rms": 0.007665103866699688,
+    "settling_time": 0.13215700000000008
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.0038949233672518346,
+    "mean": 1.7374286974571873,
+    "ripple_pp": 0.14493999999999985,
+    "ripple_rms": 0.007288277463955544,
+    "settling_time": 0.12315699999999996
+   },
+   "p3 P6 limited step speed": {
+    "iq_rms": 0.012629848543713039,
+    "mean": 0.0007430747528735635,
+    "ripple_pp": 3.6078600000000005,
+    "ripple_rms": 0.14636305784223821,
+    "settling_time": 2.0061549999999997
+   },
+   "p5 P6 move end speed": {
+    "iq_rms": 0.05929914016654585,
+    "mean": 0.006150008502503338,
+    "ripple_pp": 4.7674900000000004,
+    "ripple_rms": 0.7673021043448114,
+    "settling_time": 2.054157
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570404547283702,
+    "ripple_pp": 0.035802999999999974,
+    "ripple_rms": 0.0014544249925024207,
+    "settling_time": 0.006154000000000437
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.35706095967741935,
+    "ripple_pp": 0.028142999999999974,
+    "ripple_rms": 0.0011444004533237634,
+    "settling_time": 0.008154000000000217
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.012595299289803914,
+    "mean": 0.0011155839952107283,
+    "ripple_pp": 2.97523,
+    "ripple_rms": 0.11312439749679372,
+    "settling_time": 2.0061549999999997
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.07097342226779493,
+    "mean": -0.0024002559261172385,
+    "ripple_pp": 6.10457,
+    "ripple_rms": 1.1249587333771354,
+    "settling_time": 3.3271569999999997
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.454058269559413e-05,
+    "ripple_pp": 0.0140718,
+    "ripple_rms": 0.0005454901516583401,
+    "settling_time": 0.008154000000000217
+   },
+   "p3 P3 v 3.2 (mean) speed": {
+    "iq_rms": 0.09776435262930512,
+    "mean": 3.082180236,
+    "ripple_pp": 6.13295,
+    "ripple_rms": 1.6496635623920886,
+    "settling_time": 0.00015400000000065361
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10554141576844893,
+    "mean": -3.934055849473156,
+    "ripple_pp": 5.921101999999999,
+    "ripple_rms": 1.7922429787433323,
+    "settling_time": 0.0071550000000000225
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08136261999887535,
+    "mean": 1.9418637727727728,
+    "ripple_pp": 3.8932160000000002,
+    "ripple_rms": 1.0251104682891197,
+    "settling_time": 0.003155000000000463
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.07285300846630938,
+    "mean": 0.0078965456336,
+    "ripple_pp": 5.214639999999999,
+    "ripple_rms": 0.9844922818366361,
+    "settling_time": 0.00015500000000123748
+   },
+   "p7 P4 hold angle": {
+    "mean": 6.02302271,
+    "ripple_pp": 0.009920000000000151,
+    "ripple_rms": 0.002234838686773619,
+    "settling_time": 0.00015500000000123748
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.00013888763313740782,
+    "mean": 9.023161597633138,
+    "ripple_pp": 0.14193999999999996,
+    "ripple_rms": 0.007143268168452581,
+    "settling_time": 0.14115700000000153
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.002767601939967612,
+    "mean": 6.025929199573105,
+    "ripple_pp": 0.14328999999999947,
+    "ripple_rms": 0.006739796628304665,
+    "settling_time": 0.17615699999999812
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade-sine-slow_mcu-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 1.75020686,
+    "ripple_pp": 0.011580000000000146,
+    "ripple_rms": 0.002485924846088473,
+    "settling_time": 0.00015500000000007175
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": 0.0006101602296335606,
+    "mean": 4.750817020229634,
+    "ripple_pp": 0.14535000000000053,
+    "ripple_rms": 0.006898723745498437,
+    "settling_time": 0.17115700000000023
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.0020960412110442306,
+    "mean": 1.7529130614406778,
+    "ripple_pp": 0.1505700000000001,
+    "ripple_rms": 0.007000498034071476,
+    "settling_time": 0.16215699999999966
+   },
+   "p3 P6 limited step speed": {
+    "iq_rms": 0.08321248073616992,
+    "mean": 0.0035341773352631574,
+    "ripple_pp": 5.89602,
+    "ripple_rms": 0.9245918901829481,
+    "settling_time": 2.0051550000000002
+   },
+   "p5 P6 move end speed": {
+    "iq_rms": 0.03131135083303696,
+    "mean": 0.005849207745704699,
+    "ripple_pp": 4.8141,
+    "ripple_rms": 0.653288672317649,
+    "settling_time": 2.070157
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade_ff-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.27463266934673364,
+    "ripple_pp": 0.027923999999999977,
+    "ripple_rms": 0.0011854833699030344,
+    "settling_time": 0.005963999999999636
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.27464177039274923,
+    "ripple_pp": 0.024862999999999996,
+    "ripple_rms": 0.0010565714296493175,
+    "settling_time": 0.007964000000000304
+   },
+   "p10 P5 before angle": {
+    "mean": 5.90105152,
+    "ripple_pp": 0.000560000000000116,
+    "ripple_rms": 0.0002413903262353367,
+    "settling_time": 0.0009569999999960999
+   },
+   "p12 P5 ff end angle": {
+    "mean": 9.894291561904762,
+    "ripple_pp": 0.006819999999999382,
+    "ripple_rms": 0.00041866913687039695,
+    "settling_time": 0.0009569999999960999
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.022656087958246394,
+    "mean": -0.009196998236415633,
+    "ripple_pp": 3.10175,
+    "ripple_rms": 0.28904711050688203,
+    "settling_time": 2.001954999999999
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.042172553229957714,
+    "mean": 0.003780481499626903,
+    "ripple_pp": 7.005520000000001,
+    "ripple_rms": 0.691974223877589,
+    "settling_time": 2.225957000000001
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -5.117670385160195e-05,
+    "ripple_pp": 0.0186317,
+    "ripple_rms": 0.0007545188371764077,
+    "settling_time": 0.00696399999999997
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.019095694248112676,
+    "mean": 0.0005459064623173812,
+    "ripple_pp": 5.2349,
+    "ripple_rms": 0.4348532015366547,
+    "settling_time": 0.01595499999999994
+   },
+   "p7 P4 hold angle": {
+    "mean": 5.90000409,
+    "ripple_pp": 0.013959999999999972,
+    "ripple_rms": 0.002018038446586211,
+    "settling_time": 0.0009569999999978762
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.003698398985812368,
+    "mean": 8.896305691014188,
+    "ripple_pp": 0.1546700000000012,
+    "ripple_rms": 0.008952266159973705,
+    "settling_time": 0.09795699999999918
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0056916358779215415,
+    "mean": 5.9019973268921095,
+    "ripple_pp": 0.13790999999999976,
+    "ripple_rms": 0.0068988459632188135,
+    "settling_time": 0.13795699999999833
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade_ff-sine-motor_values-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "p0 P4 hold angle": {
+    "mean": 1.75472645,
+    "ripple_pp": 0.005939999999999834,
+    "ripple_rms": 0.001286534763424602,
+    "settling_time": 0.0009570000000000412
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.0026401097110753113,
+    "mean": 4.752086340288924,
+    "ripple_pp": 0.15280999999999967,
+    "ripple_rms": 0.007590164757944504,
+    "settling_time": 0.1319570000000001
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.005401328683933393,
+    "mean": 1.7574876689728578,
+    "ripple_pp": 0.13842,
+    "ripple_rms": 0.007146256957264796,
+    "settling_time": 0.12195699999999965
+   },
+   "p3 P5 before angle": {
+    "mean": 1.7565164400000002,
+    "ripple_pp": 0.0003700000000002035,
+    "ripple_rms": 0.00016302369889074916,
+    "settling_time": 0.0009570000000005408
+   },
+   "p5 P5 ff end angle": {
+    "mean": 5.75403179047619,
+    "ripple_pp": 0.0078699999999996,
+    "ripple_rms": 0.001516037012333938,
+    "settling_time": 0.0009569999999996526
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.022475108733781262,
+    "mean": 0.013703610855090564,
+    "ripple_pp": 4.12859,
+    "ripple_rms": 0.4968775267765168,
+    "settling_time": 2.001954999999999
+   },
+   "p8 P6 move end speed": {
+    "iq_rms": 0.051564477288684546,
+    "mean": -0.03452798256466302,
+    "ripple_pp": 5.5142500000000005,
+    "ripple_rms": 0.6999299494435514,
+    "settling_time": 4.501955000000002
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570368783919598,
+    "ripple_pp": 0.037167000000000006,
+    "ripple_rms": 0.0015090731423726877,
+    "settling_time": 0.005154000000000103
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.35705813997985897,
+    "ripple_pp": 0.029215999999999964,
+    "ripple_rms": 0.0011874276544635845,
+    "settling_time": 0.007154000000000771
+   },
+   "p10 P5 before angle": {
+    "mean": 5.9695690599999995,
+    "ripple_pp": 0.00039999999999995595,
+    "ripple_rms": 0.00017234824165043763,
+    "settling_time": 0.00015699999999796432
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.08436429466857517,
+    "mean": 1.99519328745,
+    "ripple_pp": 4.395543,
+    "ripple_rms": 1.0911437033660067,
+    "settling_time": 0.00015799999999899228
+   },
+   "p12 P5 ff end angle": {
+    "mean": 9.963366028571429,
+    "ripple_pp": 0.0047800000000002285,
+    "ripple_rms": 0.00052903536576614,
+    "settling_time": 0.0001489999999968461
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.07865620823133905,
+    "mean": -0.000867916558891013,
+    "ripple_pp": 4.5148600000000005,
+    "ripple_rms": 0.7108667268419157,
+    "settling_time": 2.004155000000001
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.015684573174953816,
+    "mean": 0.004373827544150943,
+    "ripple_pp": 1.425975,
+    "ripple_rms": 0.058916671956,
+    "settling_time": 2.1351569999999995
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.582429820029512e-05,
+    "ripple_pp": 0.014608,
+    "ripple_rms": 0.0005660199419303409,
+    "settling_time": 0.007154000000000771
+   },
+   "p3 P3 v 3.2 (mean) speed": {
+    "iq_rms": 0.1030781805636737,
+    "mean": 3.0468110571500002,
+    "ripple_pp": 6.14833,
+    "ripple_rms": 1.6740656721527845,
+    "settling_time": 0.00015400000000065361
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10398724884709774,
+    "mean": -3.944478734272773,
+    "ripple_pp": 5.256384,
+    "ripple_rms": 1.648223906271697,
+    "settling_time": 0.01315500000000025
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08162021850056723,
+    "mean": 1.9590352989656326,
+    "ripple_pp": 3.5224179999999996,
+    "ripple_rms": 0.9143263573621517,
+    "settling_time": 0.003155000000000463
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.010678443590400561,
+    "mean": -0.0001121995241300001,
+    "ripple_pp": 2.8537600000000003,
+    "ripple_rms": 0.0729745286501584,
+    "settling_time": 0.00015500000000123748
+   },
+   "p7 P4 hold angle": {
+    "mean": 5.96786691,
+    "ripple_pp": 0.000440000000000218,
+    "ripple_rms": 0.0001707148262454209,
+    "settling_time": 0.00015500000000123748
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0012403907793583357,
+    "mean": 8.966626519220641,
+    "ripple_pp": 0.1539799999999989,
+    "ripple_rms": 0.00842617215551274,
+    "settling_time": 0.10115699999999883
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0038969697756012778,
+    "mean": 5.970523488996243,
+    "ripple_pp": 0.15024999999999977,
+    "ripple_rms": 0.0076719082803509385,
+    "settling_time": 0.1371570000000002
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade_ff-sine-perfect-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 1.73492946,
+    "ripple_pp": 0.006739999999999968,
+    "ripple_rms": 0.0015345784138974434,
+    "settling_time": 0.00015500000000007175
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.001395685910064337,
+    "mean": 4.733533774089936,
+    "ripple_pp": 0.1511300000000002,
+    "ripple_rms": 0.007665103866699688,
+    "settling_time": 0.13215700000000008
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.0038788364588122626,
+    "mean": 1.737412610548748,
+    "ripple_pp": 0.14493999999999985,
+    "ripple_rms": 0.007378600688010699,
+    "settling_time": 0.12315699999999996
+   },
+   "p3 P5 before angle": {
+    "mean": 1.73661998,
+    "ripple_pp": 0.009369999999999878,
+    "ripple_rms": 0.0018180589648303489,
+    "settling_time": 0.00015699999999974068
+   },
+   "p4 P5 ff ramp speed speed": {
+    "iq_rms": 0.0836094303513774,
+    "mean": 1.9982963095,
+    "ripple_pp": 4.667497,
+    "ripple_rms": 1.0193036792396395,
+    "settling_time": 0.00015799999999988046
+   },
+   "p5 P5 ff end angle": {
+    "mean": 5.734886333333334,
+    "ripple_pp": 0.016479999999999606,
+    "ripple_rms": 0.0028693147320825643,
+    "settling_time": 0.0001490000000003988
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.013644157470944338,
+    "mean": 0.00017399135166825527,
+    "ripple_pp": 2.244118,
+    "ripple_rms": 0.09359977009638408,
+    "settling_time": 2.0011550000000007
+   },
+   "p8 P6 move end speed": {
+    "iq_rms": 0.06528751208957459,
+    "mean": 0.0051425733101535375,
+    "ripple_pp": 4.79293,
+    "ripple_rms": 0.7266532674403431,
+    "settling_time": 2.054157
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade_ff-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570404547283702,
+    "ripple_pp": 0.035802999999999974,
+    "ripple_rms": 0.0014544249925024207,
+    "settling_time": 0.006154000000000437
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.35706095967741935,
+    "ripple_pp": 0.028142999999999974,
+    "ripple_rms": 0.0011444004533237634,
+    "settling_time": 0.008154000000000217
+   },
+   "p10 P5 before angle": {
+    "mean": 6.02515318,
+    "ripple_pp": 0.007369999999999877,
+    "ripple_rms": 0.0016965818835529278,
+    "settling_time": 0.00015699999999796432
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.08427390554760351,
+    "mean": 1.9969442107971098,
+    "ripple_pp": 4.9765173,
+    "ripple_rms": 1.2901316808598737,
+    "settling_time": 0.00015699999999796432
+   },
+   "p12 P5 ff end angle": {
+    "mean": 10.024386761904763,
+    "ripple_pp": 0.004900000000001015,
+    "ripple_rms": 0.0006673658170650243,
+    "settling_time": 0.00015799999999899228
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.07193614772277923,
+    "mean": -0.016549928795973154,
+    "ripple_pp": 5.08897,
+    "ripple_rms": 0.8741635714233108,
+    "settling_time": 2.007155000000001
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.017070188290219702,
+    "mean": 0.0031296845581422253,
+    "ripple_pp": 3.71493,
+    "ripple_rms": 0.13473097920557467,
+    "settling_time": 2.1111569999999986
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.454058269559413e-05,
+    "ripple_pp": 0.0140718,
+    "ripple_rms": 0.0005454901516583401,
+    "settling_time": 0.008154000000000217
+   },
+   "p3 P3 v 3.2 (mean) speed": {
+    "iq_rms": 0.09776435262930512,
+    "mean": 3.082180236,
+    "ripple_pp": 6.13295,
+    "ripple_rms": 1.6496635623920886,
+    "settling_time": 0.00015400000000065361
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10554141576844893,
+    "mean": -3.934055849473156,
+    "ripple_pp": 5.921101999999999,
+    "ripple_rms": 1.7922429787433323,
+    "settling_time": 0.0071550000000000225
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08136261999887535,
+    "mean": 1.9418637727727728,
+    "ripple_pp": 3.8932160000000002,
+    "ripple_rms": 1.0251104682891197,
+    "settling_time": 0.003155000000000463
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.07285300846630938,
+    "mean": 0.0078965456336,
+    "ripple_pp": 5.214639999999999,
+    "ripple_rms": 0.9844922818366361,
+    "settling_time": 0.00015500000000123748
+   },
+   "p7 P4 hold angle": {
+    "mean": 6.02302271,
+    "ripple_pp": 0.009920000000000151,
+    "ripple_rms": 0.002234838686773619,
+    "settling_time": 0.00015500000000123748
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.00013888763313740782,
+    "mean": 9.023161597633138,
+    "ripple_pp": 0.14193999999999996,
+    "ripple_rms": 0.007143268168452581,
+    "settling_time": 0.14115700000000153
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0027969604808975035,
+    "mean": 6.025958558114035,
+    "ripple_pp": 0.14328999999999947,
+    "ripple_rms": 0.00682674818189065,
+    "settling_time": 0.17615699999999812
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-cascade_ff-sine-slow_mcu-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 1.75020686,
+    "ripple_pp": 0.011580000000000146,
+    "ripple_rms": 0.002485924846088473,
+    "settling_time": 0.00015500000000007175
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": 0.0006101602296335606,
+    "mean": 4.750817020229634,
+    "ripple_pp": 0.14535000000000053,
+    "ripple_rms": 0.006898723745498437,
+    "settling_time": 0.17115700000000023
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.0021623976158506863,
+    "mean": 1.7529794178454843,
+    "ripple_pp": 0.15042,
+    "ripple_rms": 0.00707640754029402,
+    "settling_time": 0.16215699999999966
+   },
+   "p3 P5 before angle": {
+    "mean": 1.75224402,
+    "ripple_pp": 0.00782000000000016,
+    "ripple_rms": 0.0018361524009733005,
+    "settling_time": 0.00015699999999974068
+   },
+   "p4 P5 ff ramp speed speed": {
+    "iq_rms": 0.08344420695185331,
+    "mean": 1.99696180985,
+    "ripple_pp": 4.70453,
+    "ripple_rms": 1.1850657418754336,
+    "settling_time": 0.00015699999999974068
+   },
+   "p5 P5 ff end angle": {
+    "mean": 5.7503708,
+    "ripple_pp": 0.0047399999999999665,
+    "ripple_rms": 0.000971325421414319,
+    "settling_time": 0.00015800000000076864
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.01592458229644955,
+    "mean": -0.004922430770773639,
+    "ripple_pp": 2.329078,
+    "ripple_rms": 0.10672033059576479,
+    "settling_time": 2.0031549999999996
+   },
+   "p8 P6 move end speed": {
+    "iq_rms": 0.07929989461848404,
+    "mean": -0.000628105645173747,
+    "ripple_pp": 6.25277,
+    "ripple_rms": 1.223833313582143,
+    "settling_time": 2.2011569999999985
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "align setup zero": {
+    "zero_error": 0.021146459906445814
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570368783919598,
+    "ripple_pp": 0.037167000000000006,
+    "ripple_rms": 0.0015090731423726877,
+    "settling_time": 0.005154000000000103
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.35705813997985897,
+    "ripple_pp": 0.029215999999999964,
+    "ripple_rms": 0.0011874276544635845,
+    "settling_time": 0.007154000000000771
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.07851816781744705,
+    "mean": 0.007099364351072715,
+    "ripple_pp": 4.38149,
+    "ripple_rms": 0.7269815183242729,
+    "settling_time": 2.0011550000000007
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.582429820029512e-05,
+    "ripple_pp": 0.014608,
+    "ripple_rms": 0.0005660199419303409,
+    "settling_time": 0.007154000000000771
+   },
+   "p3 P3 v 3.2 (mean) speed": {
+    "iq_rms": 0.1030781805636737,
+    "mean": 3.0468110571500002,
+    "ripple_pp": 6.14833,
+    "ripple_rms": 1.6740656721527845,
+    "settling_time": 0.00015400000000065361
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10398724884709774,
+    "mean": -3.944478734272773,
+    "ripple_pp": 5.256384,
+    "ripple_rms": 1.648223906271697,
+    "settling_time": 0.01315500000000025
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08162021850056723,
+    "mean": 1.9590352989656326,
+    "ripple_pp": 3.5224179999999996,
+    "ripple_rms": 0.9143263573621517,
+    "settling_time": 0.003155000000000463
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.010678443590400561,
+    "mean": -0.0001121995241300001,
+    "ripple_pp": 2.8537600000000003,
+    "ripple_rms": 0.0729745286501584,
+    "settling_time": 0.00015500000000123748
+   },
+   "p7 P4 hold angle": {
+    "mean": 5.96817726,
+    "ripple_pp": 0.00025999999999992696,
+    "ripple_rms": 2.0107023648501352e-05,
+    "settling_time": 0.00015500000000123748
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.04562689808463194,
+    "mean": 8.922550361915368,
+    "ripple_pp": 0.147590000000001,
+    "ripple_rms": 0.017896677110432562,
+    "settling_time": 0.20415599999999934
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0809993054903968,
+    "mean": 6.003549667405765,
+    "ripple_pp": 0.14968000000000004,
+    "ripple_rms": 0.019699192899384533,
+    "settling_time": 0.24615600000000093
+   }
+  },
+  "phased/nema17-encoder-4pwm-voltage-nocascade-sine-perfect-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 1.7293235500000002,
+    "ripple_pp": 0.005349999999999966,
+    "ripple_rms": 0.0004387250819134888,
+    "settling_time": 0.00015500000000007175
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.04616691167800546,
+    "mean": 4.683156638321995,
+    "ripple_pp": 0.14773000000000014,
+    "ripple_rms": 0.017808671264373476,
+    "settling_time": 0.23615600000000003
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.10548859143730516,
+    "mean": 1.7886452297592998,
+    "ripple_pp": 0.15018999999999982,
+    "ripple_rms": 0.017598219303373196,
+    "settling_time": 0.22215600000000002
+   },
+   "p3 P6 limited step speed": {
+    "iq_rms": 0.05167902674102877,
+    "mean": -0.009031879740106953,
+    "ripple_pp": 4.50719,
+    "ripple_rms": 0.6127290776483811,
+    "settling_time": 2.004155000000001
+   }
+  },
   "phased/nema17-encoder-4pwm_cs-dc_current-cascade-sine-perfect-none": {
    "_phases": {
     "1 tune": "pass",
@@ -111121,6 +112417,835 @@
     "settling_time": 0.23898700000000161
    }
   },
+  "phased/nema17-magnetic-4pwm-estimated_current-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009657632487243828,
+    "ripple_pp": 0.03599000000000002,
+    "ripple_rms": 0.0014605498563334156,
+    "settling_time": 0.004985999999999713
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009863309501134676,
+    "overshoot_pct": 0.17773511904761483,
+    "ripple_pp": 0.02829100000000001,
+    "ripple_rms": 0.0011492518073633535,
+    "settling_time": 0.006986000000000381
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.003951235440965986,
+    "mean": 0.001973581893719807,
+    "ripple_pp": 3.365311,
+    "ripple_rms": 0.11112769402448654,
+    "settling_time": 2.0159870000000026
+   },
+   "p11 P6 velocity limit (mean) speed": {
+    "iq_rms": 0.058942615887400525,
+    "mean": 5.003292166752445,
+    "ripple_pp": 4.94042,
+    "ripple_rms": 1.29771109184973,
+    "settling_time": 0.05798900000000273
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.009244852168631693,
+    "mean": 0.004934947152777778,
+    "ripple_pp": 3.1151739999999997,
+    "ripple_rms": 0.13427871480241357,
+    "settling_time": 4.474989000000004
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.465847052664542e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0141455,
+    "ripple_rms": 0.0005478505147746625,
+    "settling_time": 0.006986000000000381
+   },
+   "p3 P3 v 8 (mean) speed": {
+    "iq_rms": 0.05296409642343043,
+    "mean": 8.013784987277354,
+    "ripple_pp": 5.0184500000000005,
+    "ripple_rms": 1.3275542845978692,
+    "settling_time": 0.03598699999999999
+   },
+   "p4 P3 v -10 (mean) speed": {
+    "iq_rms": 0.04061260345192647,
+    "mean": -10.01952854961832,
+    "ripple_pp": 5.12233,
+    "ripple_rms": 1.1571964911642416,
+    "settling_time": 0.035987000000000435
+   },
+   "p5 P3 v 5 (mean) speed": {
+    "iq_rms": 0.05892683823799116,
+    "mean": 5.003904227642276,
+    "ripple_pp": 4.8584499999999995,
+    "ripple_rms": 1.29648236323853,
+    "settling_time": 0.048987000000000336
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.003759167792504977,
+    "mean": -0.0005455914744232697,
+    "ripple_pp": 3.86486,
+    "ripple_rms": 0.08903741319935625,
+    "settling_time": 0.006987000000000521
+   },
+   "p7 P4 hold angle": {
+    "mean": 10.9956,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.0010147515527947348,
+    "mean": 13.996614751552794,
+    "ripple_pp": 0.19930000000000092,
+    "ripple_rms": 0.038089274488311446,
+    "settling_time": 0.06898900000000197
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.001307936812764865,
+    "mean": 10.99530681474003,
+    "ripple_pp": 0.1509999999999998,
+    "ripple_rms": 0.006292355642047015,
+    "settling_time": 0.06998899999999963
+   }
+  },
+  "phased/nema17-magnetic-4pwm-estimated_current-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009657632487243828,
+    "ripple_pp": 0.03599000000000002,
+    "ripple_rms": 0.0014605498563334156,
+    "settling_time": 0.004985999999999713
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009863309501134676,
+    "overshoot_pct": 0.17773511904761483,
+    "ripple_pp": 0.02829100000000001,
+    "ripple_rms": 0.0011492518073633535,
+    "settling_time": 0.006986000000000381
+   },
+   "p10 P5 before angle": {
+    "mean": 10.9958,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00098899999999702
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.058839261099588404,
+    "mean": 4.998223013555787,
+    "ripple_pp": 5.27788,
+    "ripple_rms": 1.3049756415026752,
+    "settling_time": 0.08298999999999523
+   },
+   "p12 P5 ff end angle": {
+    "mean": 20.988227523809524,
+    "ripple_pp": 0.08190000000000097,
+    "ripple_rms": 0.02784849443757963,
+    "settling_time": 0.00098899999999702
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.0039025750478321915,
+    "mean": 0.0002680634782608695,
+    "ripple_pp": 2.888665,
+    "ripple_rms": 0.09151863944084221,
+    "settling_time": 2.0159870000000026
+   },
+   "p14 P6 velocity limit (mean) speed": {
+    "iq_rms": 0.05894164495250678,
+    "mean": 5.00013980917999,
+    "ripple_pp": 4.5124200000000005,
+    "ripple_rms": 1.2952101493042618,
+    "settling_time": 0.061989000000000516
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.010911321028938742,
+    "mean": 0.004490406006884682,
+    "ripple_pp": 3.809224,
+    "ripple_rms": 0.17048640949648902,
+    "settling_time": 4.469989000000002
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.465847052664542e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0141455,
+    "ripple_rms": 0.0005478505147746625,
+    "settling_time": 0.006986000000000381
+   },
+   "p3 P3 v 8 (mean) speed": {
+    "iq_rms": 0.05296409642343043,
+    "mean": 8.013784987277354,
+    "ripple_pp": 5.0184500000000005,
+    "ripple_rms": 1.3275542845978692,
+    "settling_time": 0.03598699999999999
+   },
+   "p4 P3 v -10 (mean) speed": {
+    "iq_rms": 0.04061260345192647,
+    "mean": -10.01952854961832,
+    "ripple_pp": 5.12233,
+    "ripple_rms": 1.1571964911642416,
+    "settling_time": 0.035987000000000435
+   },
+   "p5 P3 v 5 (mean) speed": {
+    "iq_rms": 0.05892683823799116,
+    "mean": 5.003904227642276,
+    "ripple_pp": 4.8584499999999995,
+    "ripple_rms": 1.29648236323853,
+    "settling_time": 0.048987000000000336
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.003759167792504977,
+    "mean": -0.0005455914744232697,
+    "ripple_pp": 3.86486,
+    "ripple_rms": 0.08903741319935625,
+    "settling_time": 0.006987000000000521
+   },
+   "p7 P4 hold angle": {
+    "mean": 10.9956,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.0010147515527947348,
+    "mean": 13.996614751552794,
+    "ripple_pp": 0.19930000000000092,
+    "ripple_rms": 0.038089274488311446,
+    "settling_time": 0.06898900000000197
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.001320707016285283,
+    "mean": 10.995294044536509,
+    "ripple_pp": 0.1509999999999998,
+    "ripple_rms": 0.006372793086272234,
+    "settling_time": 0.06998899999999963
+   }
+  },
+  "phased/nema17-magnetic-4pwm-estimated_current-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009657632487243828,
+    "ripple_pp": 0.03599000000000002,
+    "ripple_rms": 0.0014605498563334156,
+    "settling_time": 0.004985999999999713
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009863309501134676,
+    "overshoot_pct": 0.17773511904761483,
+    "ripple_pp": 0.02829100000000001,
+    "ripple_rms": 0.0011492518073633535,
+    "settling_time": 0.006986000000000381
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.003056967115210677,
+    "mean": 0.0009208948787061996,
+    "ripple_pp": 3.1242400000000004,
+    "ripple_rms": 0.0818358162955774,
+    "settling_time": 2.0169870000000003
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.465847052664542e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0141455,
+    "ripple_rms": 0.0005478505147746625,
+    "settling_time": 0.006986000000000381
+   },
+   "p3 P3 v 8 (mean) speed": {
+    "iq_rms": 0.05296409642343043,
+    "mean": 8.013784987277354,
+    "ripple_pp": 5.0184500000000005,
+    "ripple_rms": 1.3275542845978692,
+    "settling_time": 0.03598699999999999
+   },
+   "p4 P3 v -10 (mean) speed": {
+    "iq_rms": 0.04061260345192647,
+    "mean": -10.01952854961832,
+    "ripple_pp": 5.12233,
+    "ripple_rms": 1.1571964911642416,
+    "settling_time": 0.035987000000000435
+   },
+   "p5 P3 v 5 (mean) speed": {
+    "iq_rms": 0.05892683823799116,
+    "mean": 5.003904227642276,
+    "ripple_pp": 4.8584499999999995,
+    "ripple_rms": 1.29648236323853,
+    "settling_time": 0.048987000000000336
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.003759167792504977,
+    "mean": -0.0005455914744232697,
+    "ripple_pp": 3.86486,
+    "ripple_rms": 0.08903741319935625,
+    "settling_time": 0.006987000000000521
+   },
+   "p7 P4 hold angle": {
+    "mean": 10.9956,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.013647456765005117,
+    "mean": 14.009247456765005,
+    "ripple_pp": 0.1529999999999987,
+    "ripple_rms": 0.0051194472081566205,
+    "settling_time": 0.03498800000000202
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.04125653865085965,
+    "mean": 10.967990918114145,
+    "ripple_pp": 0.1333000000000002,
+    "ripple_rms": 0.004656565780085371,
+    "settling_time": 0.03598799999999969
+   }
+  },
+  "phased/nema17-magnetic-4pwm-voltage-cascade-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.27463249949748747,
+    "ripple_pp": 0.027980999999999978,
+    "ripple_rms": 0.0011878825199301165,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.2746416183282981,
+    "ripple_pp": 0.02491299999999999,
+    "ripple_rms": 0.001058702291553868,
+    "settling_time": 0.007984999999999687
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.004604302910033728,
+    "mean": -0.0016326568146823109,
+    "ripple_pp": 3.4585,
+    "ripple_rms": 0.11150453875808095,
+    "settling_time": 2.009986000000005
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.013151199609562748,
+    "mean": 0.0030818630572123137,
+    "ripple_pp": 3.312909,
+    "ripple_rms": 0.08709024619171844,
+    "settling_time": 2.0129880000000036
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -5.128043690842849e-05,
+    "ripple_pp": 0.0186695,
+    "ripple_rms": 0.0007560488053664965,
+    "settling_time": 0.006985000000000241
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.09961200164859046,
+    "mean": 1.999628692272727,
+    "ripple_pp": 5.778455999999999,
+    "ripple_rms": 1.622657279804187,
+    "settling_time": 0.030986000000000402
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.0020234469245230522,
+    "mean": 0.0019447474999999999,
+    "ripple_pp": 3.11385,
+    "ripple_rms": 0.07278168308299653,
+    "settling_time": 0.0009860000000010416
+   },
+   "p7 P4 hold angle": {
+    "mean": 4.40013,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0005816132478635438,
+    "mean": 7.399548386752136,
+    "ripple_pp": 0.14902999999999977,
+    "ripple_rms": 0.007376404839687823,
+    "settling_time": 0.12898799999999966
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.001589423960292713,
+    "mean": 4.401137810712429,
+    "ripple_pp": 0.14680999999999944,
+    "ripple_rms": 0.007304422060264347,
+    "settling_time": 0.127988000000002
+   }
+  },
+  "phased/nema17-magnetic-4pwm-voltage-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.35706806231155774,
+    "ripple_pp": 0.025592000000000004,
+    "ripple_rms": 0.001039097894477813,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570504718309859,
+    "ripple_pp": 0.03208899999999998,
+    "ripple_rms": 0.0013035403038085106,
+    "settling_time": 0.006985000000000241
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.002825831016338532,
+    "mean": 0.0026523703699808795,
+    "ripple_pp": 1.2771430000000001,
+    "ripple_rms": 0.04448573635137105,
+    "settling_time": 2.0049860000000024
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.009882726648876825,
+    "mean": 0.0036082700879014776,
+    "ripple_pp": 1.4817818999999999,
+    "ripple_rms": 0.04979751335051184,
+    "settling_time": 2.0059879999999986
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.931060566050543e-05,
+    "ripple_pp": 0.0160445,
+    "ripple_rms": 0.0006213935643018538,
+    "settling_time": 0.006985000000000241
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10369066665245506,
+    "mean": -4.000443802319718,
+    "ripple_pp": 5.05678,
+    "ripple_rms": 1.5791469796531354,
+    "settling_time": 0.0179860000000005
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08119290994380671,
+    "mean": 1.9995185123415609,
+    "ripple_pp": 3.630325,
+    "ripple_rms": 0.8228213318286646,
+    "settling_time": 0.002985999999999933
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.0025299082677754624,
+    "mean": 0.0015905775453106286,
+    "ripple_pp": 1.79429,
+    "ripple_rms": 0.0428806269904773,
+    "settling_time": 0.0009860000000010416
+   },
+   "p7 P4 hold angle": {
+    "mean": 4.40039,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0009402406417109432,
+    "mean": 7.399449759358289,
+    "ripple_pp": 0.1494100000000005,
+    "ripple_rms": 0.007498800331565023,
+    "settling_time": 0.1309880000000021
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0016575597463441838,
+    "mean": 4.401107319104633,
+    "ripple_pp": 0.1466700000000003,
+    "ripple_rms": 0.007293858115707451,
+    "settling_time": 0.12998800000000088
+   }
+  },
+  "phased/nema17-magnetic-4pwm-voltage-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.35706806231155774,
+    "ripple_pp": 0.025592000000000004,
+    "ripple_rms": 0.001039097894477813,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570504718309859,
+    "ripple_pp": 0.03208899999999998,
+    "ripple_rms": 0.0013035403038085106,
+    "settling_time": 0.006985000000000241
+   },
+   "p10 P5 before angle": {
+    "mean": 4.40041,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.08365877045302347,
+    "mean": 1.9984240435,
+    "ripple_pp": 4.19443,
+    "ripple_rms": 0.9462929558993011,
+    "settling_time": 0.00098899999999702
+   },
+   "p12 P5 ff end angle": {
+    "mean": 8.398693266666665,
+    "ripple_pp": 0.00499000000000116,
+    "ripple_rms": 0.0004278538862001819,
+    "settling_time": 0.0009879999999995448
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.006944148672775389,
+    "mean": 0.0007226696351480419,
+    "ripple_pp": 3.95018,
+    "ripple_rms": 0.09760404570752598,
+    "settling_time": 2.0039860000000047
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.009917716239152056,
+    "mean": 0.006418594498251886,
+    "ripple_pp": 1.9386653999999999,
+    "ripple_rms": 0.07625911753429028,
+    "settling_time": 2.0019880000000008
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.931060566050543e-05,
+    "ripple_pp": 0.0160445,
+    "ripple_rms": 0.0006213935643018538,
+    "settling_time": 0.006985000000000241
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10369066665245506,
+    "mean": -4.000443802319718,
+    "ripple_pp": 5.05678,
+    "ripple_rms": 1.5791469796531354,
+    "settling_time": 0.0179860000000005
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08119290994380671,
+    "mean": 1.9995185123415609,
+    "ripple_pp": 3.630325,
+    "ripple_rms": 0.8228213318286646,
+    "settling_time": 0.002985999999999933
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.0025299082677754624,
+    "mean": 0.0015905775453106286,
+    "ripple_pp": 1.79429,
+    "ripple_rms": 0.0428806269904773,
+    "settling_time": 0.0009860000000010416
+   },
+   "p7 P4 hold angle": {
+    "mean": 4.40039,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0009402406417109432,
+    "mean": 7.399449759358289,
+    "ripple_pp": 0.1494100000000005,
+    "ripple_rms": 0.007498800331565023,
+    "settling_time": 0.1309880000000021
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.00167619467698632,
+    "mean": 4.401125954035275,
+    "ripple_pp": 0.1466700000000003,
+    "ripple_rms": 0.007389772247551527,
+    "settling_time": 0.12998800000000088
+   }
+  },
+  "phased/nema17-magnetic-4pwm-voltage-nocascade-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.27463249949748747,
+    "ripple_pp": 0.027980999999999978,
+    "ripple_rms": 0.0011878825199301165,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.2746416183282981,
+    "ripple_pp": 0.02491299999999999,
+    "ripple_rms": 0.001058702291553868,
+    "settling_time": 0.007984999999999687
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.004882589149107662,
+    "mean": -0.0012481953177257527,
+    "ripple_pp": 4.3035499999999995,
+    "ripple_rms": 0.11144797172490532,
+    "settling_time": 2.005986
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -5.128043690842849e-05,
+    "ripple_pp": 0.0186695,
+    "ripple_rms": 0.0007560488053664965,
+    "settling_time": 0.006985000000000241
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.09961200164859046,
+    "mean": 1.999628692272727,
+    "ripple_pp": 5.778455999999999,
+    "ripple_rms": 1.622657279804187,
+    "settling_time": 0.030986000000000402
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.0020234469245230522,
+    "mean": 0.0019447474999999999,
+    "ripple_pp": 3.11385,
+    "ripple_rms": 0.07278168308299653,
+    "settling_time": 0.0009860000000010416
+   },
+   "p7 P4 hold angle": {
+    "mean": 4.399089099999999,
+    "ripple_pp": 0.0010500000000002174,
+    "ripple_rms": 7.531792615311417e-05,
+    "settling_time": 0.0009870000000020696
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.07424674837625922,
+    "mean": 7.32484235162374,
+    "ripple_pp": 0.14829999999999988,
+    "ripple_rms": 0.016238607468664807,
+    "settling_time": 0.2149870000000007
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.1357962205833445,
+    "mean": 4.460638572207085,
+    "ripple_pp": 0.1492199999999997,
+    "ripple_rms": 0.017197166550392887,
+    "settling_time": 0.21598700000000193
+   }
+  },
+  "phased/nema17-magnetic-4pwm-voltage-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.35706806231155774,
+    "ripple_pp": 0.025592000000000004,
+    "ripple_rms": 0.001039097894477813,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570504718309859,
+    "ripple_pp": 0.03208899999999998,
+    "ripple_rms": 0.0013035403038085106,
+    "settling_time": 0.006985000000000241
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.002940666905975367,
+    "mean": 0.0013766699197860963,
+    "ripple_pp": 2.58394,
+    "ripple_rms": 0.05593946774356056,
+    "settling_time": 2.0049860000000024
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.931060566050543e-05,
+    "ripple_pp": 0.0160445,
+    "ripple_rms": 0.0006213935643018538,
+    "settling_time": 0.006985000000000241
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10369066665245506,
+    "mean": -4.000443802319718,
+    "ripple_pp": 5.05678,
+    "ripple_rms": 1.5791469796531354,
+    "settling_time": 0.0179860000000005
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.08119290994380671,
+    "mean": 1.9995185123415609,
+    "ripple_pp": 3.630325,
+    "ripple_rms": 0.8228213318286646,
+    "settling_time": 0.002985999999999933
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.0025299082677754624,
+    "mean": 0.0015905775453106286,
+    "ripple_pp": 1.79429,
+    "ripple_rms": 0.0428806269904773,
+    "settling_time": 0.0009860000000010416
+   },
+   "p7 P4 hold angle": {
+    "mean": 4.39913408,
+    "ripple_pp": 0.0012699999999998823,
+    "ripple_rms": 0.0001008937738416141,
+    "settling_time": 0.0009870000000020696
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.04681606187995424,
+    "mean": 7.352318018120045,
+    "ripple_pp": 0.14958000000000027,
+    "ripple_rms": 0.018230158146895704,
+    "settling_time": 0.23498700000000028
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0809911926967315,
+    "mean": 4.433309210816777,
+    "ripple_pp": 0.1500900000000005,
+    "ripple_rms": 0.019914128319290035,
+    "settling_time": 0.23898700000000161
+   }
+  },
+  "phased/nema17-magnetic-4pwm-voltage-nocascade-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.003185307179589536
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.357071754527163,
+    "ripple_pp": 0.02419699999999997,
+    "ripple_rms": 0.0009829352462366943,
+    "settling_time": 0.006985000000000241
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570551087613293,
+    "ripple_pp": 0.030339000000000005,
+    "ripple_rms": 0.0012330601002095874,
+    "settling_time": 0.007984999999999687
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.004144646451338139,
+    "mean": 0.00040195022696929225,
+    "ripple_pp": 2.8522600000000002,
+    "ripple_rms": 0.06963499291245505,
+    "settling_time": 2.002986
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.720056297504413e-05,
+    "ripple_pp": 0.0151695,
+    "ripple_rms": 0.000587772676384305,
+    "settling_time": 0.007984999999999687
+   },
+   "p3 P3 v 3.2 (mean) speed": {
+    "iq_rms": 0.09716515135680592,
+    "mean": 3.1964513421710854,
+    "ripple_pp": 5.964256,
+    "ripple_rms": 1.6139480312556143,
+    "settling_time": 0.0019860000000000433
+   },
+   "p4 P3 v -4 (mean) speed": {
+    "iq_rms": 0.10701441677359252,
+    "mean": -3.999883487693188,
+    "ripple_pp": 5.7322120000000005,
+    "ripple_rms": 1.7919611341653143,
+    "settling_time": 0.25398600000000116
+   },
+   "p5 P3 v 2 (mean) speed": {
+    "iq_rms": 0.0812209853954812,
+    "mean": 2.0007228011344678,
+    "ripple_pp": 3.6388570000000002,
+    "ripple_rms": 0.9289823804474764,
+    "settling_time": 0.003986000000001155
+   },
+   "p6 P3 v 0 (mean) speed": {
+    "iq_rms": 0.0020249515269577865,
+    "mean": 0.002061790411475,
+    "ripple_pp": 1.93315,
+    "ripple_rms": 0.055876944995213965,
+    "settling_time": 0.0009860000000010416
+   },
+   "p7 P4 hold angle": {
+    "mean": 4.39913094,
+    "ripple_pp": 0.0009600000000000719,
+    "ripple_rms": 7.79763836042759e-05,
+    "settling_time": 0.0009870000000020696
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.04684913436457716,
+    "mean": 7.352281805635423,
+    "ripple_pp": 0.1490999999999998,
+    "ripple_rms": 0.018284294255074662,
+    "settling_time": 0.2619870000000013
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.08100269856625797,
+    "mean": 4.433284504201681,
+    "ripple_pp": 0.14842000000000066,
+    "ripple_rms": 0.01975951889017023,
+    "settling_time": 0.2659869999999991
+   }
+  },
   "phased/nema17-magnetic-4pwm_cs-dc_current-cascade-sine-perfect-none": {
    "_phases": {
     "1 tune": "pass",
@@ -113358,6 +115483,238 @@
     "settling_time": 9.999999992515995e-07
    }
   },
+  "phased/nema17-openloop-4pwm-estimated_current-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "p0 P3 v 5 open loop speed": {
+    "iq_rms": 0.10474512713688132,
+    "mean": 4.997812324108036,
+    "ripple_pp": 4.73955,
+    "ripple_rms": 0.961659618906457,
+    "settling_time": 0.0010009999999999741
+   },
+   "p1 P3 v -5 open loop speed": {
+    "iq_rms": 0.11159307500771784,
+    "mean": -4.999078370927318,
+    "ripple_pp": 5.358409999999999,
+    "ripple_rms": 1.3871021695556054,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.0073842131096904465,
+    "mean": -0.000494304112500767,
+    "ripple_pp": 4.42213,
+    "ripple_rms": 0.08655227018861043,
+    "settling_time": 0.0020009999999999195
+   },
+   "p3 P4 hold angle": {
+    "mean": 5.03085,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 3 angle": {
+    "delta_error": 0.00010913865546324786,
+    "mean": 8.030959138655463,
+    "ripple_pp": 0.1492300000000002,
+    "ripple_rms": 0.012756046422638842,
+    "settling_time": 0.5720010000000002
+   },
+   "p5 P4 move -3 angle": {
+    "delta_error": 0.0014360071072481162,
+    "mean": 5.032395145762711,
+    "ripple_pp": 0.15011000000000063,
+    "ripple_rms": 0.012388897956314504,
+    "settling_time": 0.5750010000000003
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.004622277861442163,
+    "mean": 0.00620936755112318,
+    "ripple_pp": 2.36225,
+    "ripple_rms": 0.08553811132058653,
+    "settling_time": 2.0030009999999994
+   }
+  },
+  "phased/nema17-openloop-4pwm-estimated_current-cascade-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "fail",
+    "prologue": "pass"
+   },
+   "_status": "known bug",
+   "p0 P3 v 5 open loop speed": {
+    "iq_rms": 0.10481399790880203,
+    "mean": 4.9983754969979985,
+    "ripple_pp": 4.47945,
+    "ripple_rms": 0.9616226741915369,
+    "settling_time": 0.002001000000000086
+   },
+   "p1 P3 v -5 open loop speed": {
+    "iq_rms": 0.11156395074159477,
+    "mean": -4.998838094282849,
+    "ripple_pp": 5.47363,
+    "ripple_rms": 1.3864037192445369,
+    "settling_time": 0.006000999999999479
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.004757542212176517,
+    "mean": 8.298544343962042e-05,
+    "ripple_pp": 2.49024,
+    "ripple_rms": 0.04414588986993998,
+    "settling_time": 0.006000999999999479
+   },
+   "p3 P4 hold angle": {
+    "mean": 5.03068,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 3 angle": {
+    "delta_error": 4.6362999297500096e-05,
+    "mean": 8.030726362999298,
+    "ripple_pp": 0.14923999999999982,
+    "ripple_rms": 0.012777540030809479,
+    "settling_time": 0.573004000000001
+   },
+   "p5 P4 move -3 angle": {
+    "delta_error": 0.0015042679369301482,
+    "mean": 5.032230630936228,
+    "ripple_pp": 0.1502099999999995,
+    "ripple_rms": 0.012411013987212836,
+    "settling_time": 0.5760000000000005
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.003345118623380273,
+    "mean": 0.007957624324279062,
+    "ripple_pp": 2.55674,
+    "ripple_rms": 0.10825379155572445,
+    "settling_time": 2.0020000000000007
+   }
+  },
+  "phased/nema17-openloop-4pwm-voltage-cascade-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P3 v 2 open loop speed": {
+    "iq_rms": 0.08123861867060334,
+    "mean": 1.9967826156666666,
+    "ripple_pp": 2.67993,
+    "ripple_rms": 0.3479785734464695,
+    "settling_time": 1.0000000000842668e-06
+   },
+   "p1 P3 v -2 open loop speed": {
+    "iq_rms": 0.08138387711984883,
+    "mean": -1.9944903613613614,
+    "ripple_pp": 3.211434,
+    "ripple_rms": 0.3515440552909335,
+    "settling_time": 0.0020009999999999195
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.0019161773310880437,
+    "mean": -0.003857400984800942,
+    "ripple_pp": 1.69998,
+    "ripple_rms": 0.06291668358935819,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 P4 hold angle": {
+    "mean": 2.03297,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 2.4 angle": {
+    "delta_error": -0.008327689655172499,
+    "mean": 4.424642310344828,
+    "ripple_pp": 0.14858000000000082,
+    "ripple_rms": 0.024233515332117348,
+    "settling_time": 1.130001
+   },
+   "p5 P4 move -2.4 angle": {
+    "delta_error": 0.01445530094724612,
+    "mean": 2.039097611292074,
+    "ripple_pp": 0.14856999999999987,
+    "ripple_rms": 0.02385074671208514,
+    "settling_time": 1.1290010000000006
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.004788762014586146,
+    "mean": 0.0016334449318318805,
+    "ripple_pp": 1.326955,
+    "ripple_rms": 0.03879456103972368,
+    "settling_time": 2.0030009999999994
+   }
+  },
+  "phased/nema17-openloop-4pwm-voltage-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P3 v 2 open loop speed": {
+    "iq_rms": 0.0708957328056923,
+    "mean": 1.9968336130666666,
+    "ripple_pp": 2.35732,
+    "ripple_rms": 0.2227448047730346,
+    "settling_time": 1.0000000000842668e-06
+   },
+   "p1 P3 v -2 open loop speed": {
+    "iq_rms": 0.07103564200086845,
+    "mean": -1.9947420465465464,
+    "ripple_pp": 2.516937,
+    "ripple_rms": 0.2281530115877498,
+    "settling_time": 0.0020009999999999195
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.0014411959267023897,
+    "mean": -0.003875803862294397,
+    "ripple_pp": 1.74469,
+    "ripple_rms": 0.06476674478925512,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 P4 hold angle": {
+    "mean": 2.0325,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 2.4 angle": {
+    "delta_error": -0.007860390355912905,
+    "mean": 4.424639609644087,
+    "ripple_pp": 0.14993999999999996,
+    "ripple_rms": 0.02463827857511512,
+    "settling_time": 1.1290010000000006
+   },
+   "p5 P4 move -2.4 angle": {
+    "delta_error": 0.013982225317910935,
+    "mean": 2.0386218349619982,
+    "ripple_pp": 0.14864999999999995,
+    "ripple_rms": 0.02387384902601488,
+    "settling_time": 1.1290010000000006
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.058659722981544385,
+    "mean": 1.1420036081417109,
+    "ripple_pp": 3.596542,
+    "ripple_rms": 1.0254118066368103,
+    "settling_time": 9.999999992515995e-07
+   }
+  },
   "phased/nema17-openloop-4pwm_cs-dc_current-cascade-sine-perfect-none": {
    "_phases": {
     "1 tune": "pass",
@@ -114714,6 +117071,850 @@
    }
   },
   "phased/nema17_load-encoder-2pwm-voltage-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3569848030150754,
+    "ripple_pp": 0.03719499999999998,
+    "ripple_rms": 0.001510219156578087,
+    "settling_time": 0.0051640000000006125
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570060835850956,
+    "ripple_pp": 0.029237999999999986,
+    "ripple_rms": 0.0011883278010726042,
+    "settling_time": 0.007164000000000392
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.0342593920142893,
+    "mean": -0.00023106934426894707,
+    "ripple_pp": 1.191172,
+    "ripple_rms": 0.04663674722859259,
+    "settling_time": 2.009165000000003
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.585201026823243e-05,
+    "ripple_pp": 0.0146193,
+    "ripple_rms": 0.000566458177236563,
+    "settling_time": 0.007164000000000392
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.005364222389558249,
+    "iq_rms": 0.06902860841739965,
+    "ripple_pp": 1.871871,
+    "ripple_rms": 0.5666766369273577,
+    "settling_time": 0.008165000000000422
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.003075631605435891,
+    "iq_rms": 0.02774533327719815,
+    "overshoot_pct": 8.252692307692303,
+    "ripple_pp": 1.5762999999999998,
+    "ripple_rms": 0.29806514488836794,
+    "settling_time": 0.013164999999999871
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.04126864336342373,
+    "iq_rms": 0.07929869157412309,
+    "overshoot_pct": 24.374499999999998,
+    "ripple_pp": 1.7374959,
+    "ripple_rms": 0.5185813123452634,
+    "settling_time": 0.009165000000000312
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 3.577970000000016e-06,
+    "iq_rms": 0.0181832622256725,
+    "overshoot_pct": 23.196125000000002,
+    "ripple_pp": 0.43932499999999997,
+    "ripple_rms": 0.020527426333228963,
+    "settling_time": 0.0001650000000008589
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.76192049,
+    "ripple_pp": 0.0006099999999999994,
+    "ripple_rms": 6.892938342970246e-05,
+    "settling_time": 0.0001650000000008589
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.04916463414414407,
+    "mean": 4.712755855855856,
+    "ripple_pp": 0.14892000000000039,
+    "ripple_rms": 0.018312302926085045,
+    "settling_time": 0.22416600000000209
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.08348397626501702,
+    "mean": 1.796239832120873,
+    "ripple_pp": 0.14856999999999987,
+    "ripple_rms": 0.02044871736118817,
+    "settling_time": 0.263166
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-estimated_current-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009306880201720436,
+    "ripple_pp": 0.03300599999999998,
+    "ripple_rms": 0.0013401309276732931,
+    "settling_time": 0.005164999999999864
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009495683270437372,
+    "overshoot_pct": 0.1705428571428504,
+    "ripple_pp": 0.025944999999999996,
+    "ripple_rms": 0.0010544949148543123,
+    "settling_time": 0.007165000000000532
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.017565492365081252,
+    "mean": -0.009988964597478178,
+    "ripple_pp": 1.6657220000000001,
+    "ripple_rms": 0.08685927066496527,
+    "settling_time": 2.019166000000002
+   },
+   "p11 P6 velocity limit speed": {
+    "abs_mean_error": 0.009423502914679194,
+    "iq_rms": 0.027925915860937196,
+    "ripple_pp": 1.5440399999999999,
+    "ripple_rms": 0.3400434695220173,
+    "settling_time": 0.11316800000000171
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.086750740785555,
+    "mean": -0.012389164953781626,
+    "ripple_pp": 3.81255,
+    "ripple_rms": 0.2607380406672671,
+    "settling_time": 2.0461680000000015
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.181235362544931e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0129722,
+    "ripple_rms": 0.0005026354849319112,
+    "settling_time": 0.007165000000000532
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.02420158561296848,
+    "iq_rms": 0.010436810437096662,
+    "ripple_pp": 1.8127900000000006,
+    "ripple_rms": 0.18427766520795996,
+    "settling_time": 0.026166000000000356
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.043894850329781576,
+    "iq_rms": 0.0068833733660124815,
+    "overshoot_pct": 9.003923076923078,
+    "ripple_pp": 2.43964,
+    "ripple_rms": 0.18771443593680257,
+    "settling_time": 0.029166000000000913
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.004962566362715304,
+    "iq_rms": 0.02906779119059386,
+    "overshoot_pct": 8.1026,
+    "ripple_pp": 1.897501,
+    "ripple_rms": 0.33949606566636076,
+    "settling_time": 0.0391660000000007
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.00086400728469285,
+    "iq_rms": 0.013539913370332515,
+    "overshoot_pct": 13.4896,
+    "ripple_pp": 1.226214,
+    "ripple_rms": 0.038037882842164715,
+    "settling_time": 0.014166000000001233
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.8541,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00016600000000188686
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.004376611053180213,
+    "mean": 4.85847661105318,
+    "ripple_pp": 0.2507299999999999,
+    "ripple_rms": 0.024907880620040568,
+    "settling_time": 0.08216800000000113
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.012862054026703262,
+    "mean": 1.8456145570264766,
+    "ripple_pp": 0.27525999999999984,
+    "ripple_rms": 0.035434458138678786,
+    "settling_time": 0.08616800000000246
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-estimated_current-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009306880201720436,
+    "ripple_pp": 0.03300599999999998,
+    "ripple_rms": 0.0013401309276732931,
+    "settling_time": 0.005164999999999864
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009495683270437372,
+    "overshoot_pct": 0.1705428571428504,
+    "ripple_pp": 0.025944999999999996,
+    "ripple_rms": 0.0010544949148543123,
+    "settling_time": 0.007165000000000532
+   },
+   "p10 P5 before angle": {
+    "mean": 1.8543713800000001,
+    "ripple_pp": 0.06950000000000012,
+    "ripple_rms": 0.027487427869766216,
+    "settling_time": 0.0001679999999986137
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.027778047611055,
+    "mean": 1.995753782078473,
+    "ripple_pp": 1.680637,
+    "ripple_rms": 0.3397805405746762,
+    "settling_time": 0.11416900000000041
+   },
+   "p12 P5 ff end angle": {
+    "mean": 5.850524028571429,
+    "ripple_pp": 0.04533999999999949,
+    "ripple_rms": 0.013625846359353476,
+    "settling_time": 0.00017000000000066962
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.01457520282818149,
+    "mean": -0.0016740905362220059,
+    "ripple_pp": 1.115008,
+    "ripple_rms": 0.047571009153324184,
+    "settling_time": 2.0231660000000034
+   },
+   "p14 P6 velocity limit speed": {
+    "abs_mean_error": 0.009544555735056637,
+    "iq_rms": 0.027924738311445128,
+    "ripple_pp": 1.5354299999999999,
+    "ripple_rms": 0.3400592422398963,
+    "settling_time": 0.14316800000000285
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.08604737375859794,
+    "mean": -0.012265571673384046,
+    "ripple_pp": 3.7955,
+    "ripple_rms": 0.25854687182313857,
+    "settling_time": 2.0791679999999992
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.181235362544931e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0129722,
+    "ripple_rms": 0.0005026354849319112,
+    "settling_time": 0.007165000000000532
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.02420158561296848,
+    "iq_rms": 0.010436810437096662,
+    "ripple_pp": 1.8127900000000006,
+    "ripple_rms": 0.18427766520795996,
+    "settling_time": 0.026166000000000356
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.043894850329781576,
+    "iq_rms": 0.0068833733660124815,
+    "overshoot_pct": 9.003923076923078,
+    "ripple_pp": 2.43964,
+    "ripple_rms": 0.18771443593680257,
+    "settling_time": 0.029166000000000913
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.004962566362715304,
+    "iq_rms": 0.02906779119059386,
+    "overshoot_pct": 8.1026,
+    "ripple_pp": 1.897501,
+    "ripple_rms": 0.33949606566636076,
+    "settling_time": 0.0391660000000007
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.00086400728469285,
+    "iq_rms": 0.013539913370332515,
+    "overshoot_pct": 13.4896,
+    "ripple_pp": 1.226214,
+    "ripple_rms": 0.038037882842164715,
+    "settling_time": 0.014166000000001233
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.8541,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00016600000000188686
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.004376611053180213,
+    "mean": 4.85847661105318,
+    "ripple_pp": 0.2507299999999999,
+    "ripple_rms": 0.024907880620040568,
+    "settling_time": 0.08216800000000113
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.012947932892260372,
+    "mean": 1.8455286781609197,
+    "ripple_pp": 0.27525999999999984,
+    "ripple_rms": 0.03582934924284856,
+    "settling_time": 0.08616800000000246
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-estimated_current-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009306880201720436,
+    "ripple_pp": 0.03300599999999998,
+    "ripple_rms": 0.0013401309276732931,
+    "settling_time": 0.005164999999999864
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009495683270437372,
+    "overshoot_pct": 0.1705428571428504,
+    "ripple_pp": 0.025944999999999996,
+    "ripple_rms": 0.0010544949148543123,
+    "settling_time": 0.007165000000000532
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.01677287128488019,
+    "mean": -0.0021971724536719284,
+    "ripple_pp": 0.978308,
+    "ripple_rms": 0.04311489803540514,
+    "settling_time": 2.043166000000003
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.181235362544931e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0129722,
+    "ripple_rms": 0.0005026354849319112,
+    "settling_time": 0.007165000000000532
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.02420158561296848,
+    "iq_rms": 0.010436810437096662,
+    "ripple_pp": 1.8127900000000006,
+    "ripple_rms": 0.18427766520795996,
+    "settling_time": 0.026166000000000356
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.043894850329781576,
+    "iq_rms": 0.0068833733660124815,
+    "overshoot_pct": 9.003923076923078,
+    "ripple_pp": 2.43964,
+    "ripple_rms": 0.18771443593680257,
+    "settling_time": 0.029166000000000913
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.004962566362715304,
+    "iq_rms": 0.02906779119059386,
+    "overshoot_pct": 8.1026,
+    "ripple_pp": 1.897501,
+    "ripple_rms": 0.33949606566636076,
+    "settling_time": 0.0391660000000007
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.00086400728469285,
+    "iq_rms": 0.013539913370332515,
+    "overshoot_pct": 13.4896,
+    "ripple_pp": 1.226214,
+    "ripple_rms": 0.038037882842164715,
+    "settling_time": 0.014166000000001233
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.8541,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00016600000000188686
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.040378811881189414,
+    "mean": 4.894478811881189,
+    "ripple_pp": 0.1532,
+    "ripple_rms": 0.007720449881559949,
+    "settling_time": 0.08116700000000243
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.0407440308221263,
+    "mean": 1.8537347810590632,
+    "ripple_pp": 0.14985999999999988,
+    "ripple_rms": 0.007514733803495696,
+    "settling_time": 0.08616700000000144
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-estimated_current-nocascade-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009328057992080141,
+    "ripple_pp": 0.03218700000000002,
+    "ripple_rms": 0.0013075340326517847,
+    "settling_time": 0.006165000000000198
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009512396502984188,
+    "overshoot_pct": 0.1705428571428504,
+    "ripple_pp": 0.025301000000000018,
+    "ripple_rms": 0.0010288322845374974,
+    "settling_time": 0.008164999999999978
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.01813863956135569,
+    "mean": -0.0022373551904411766,
+    "ripple_pp": 1.0159493,
+    "ripple_rms": 0.045824815580272966,
+    "settling_time": 2.1401660000000042
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.1051035625601574e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0126503,
+    "ripple_rms": 0.0004903842934305523,
+    "settling_time": 0.008164999999999978
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.02236908722109554,
+    "iq_rms": 0.011917590934608613,
+    "ripple_pp": 1.72044,
+    "ripple_rms": 0.18424328141132162,
+    "settling_time": 0.028166000000001024
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.03589742378048655,
+    "iq_rms": 0.007054566908912039,
+    "overshoot_pct": 8.607615384615386,
+    "ripple_pp": 2.43811,
+    "ripple_rms": 0.1826552267129196,
+    "settling_time": 0.03216600000000103
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.00042235264227641345,
+    "iq_rms": 0.032068165573803965,
+    "overshoot_pct": 6.012400000000002,
+    "ripple_pp": 1.6791750000000003,
+    "ripple_rms": 0.3342394146863491,
+    "settling_time": 0.04816600000000104
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0017305773796473553,
+    "iq_rms": 0.017532496608140706,
+    "overshoot_pct": 17.45295,
+    "ripple_pp": 1.227923,
+    "ripple_rms": 0.03948414520792463,
+    "settling_time": 0.015165999999998903
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.85308,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00016600000000188686
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.014372923884514499,
+    "mean": 4.867452923884515,
+    "ripple_pp": 0.14982000000000006,
+    "ripple_rms": 0.00822084368379984,
+    "settling_time": 0.09516700000000178
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.014606322342098466,
+    "mean": 1.8528466015424165,
+    "ripple_pp": 0.1469100000000001,
+    "ripple_rms": 0.009049175895560283,
+    "settling_time": 0.10516699999999979
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-voltage-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3569848030150754,
+    "ripple_pp": 0.03719499999999998,
+    "ripple_rms": 0.001510219156578087,
+    "settling_time": 0.0051640000000006125
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570060835850956,
+    "ripple_pp": 0.029237999999999986,
+    "ripple_rms": 0.0011883278010726042,
+    "settling_time": 0.007164000000000392
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.031671460566122786,
+    "mean": 0.010295465480445725,
+    "ripple_pp": 1.142461,
+    "ripple_rms": 0.09665675338691361,
+    "settling_time": 2.009165000000003
+   },
+   "p11 P6 velocity limit speed": {
+    "abs_mean_error": 0.007172496236828918,
+    "iq_rms": 0.06698225327406386,
+    "ripple_pp": 2.032485,
+    "ripple_rms": 0.5701431603843783,
+    "settling_time": 0.007167000000002588
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.0935649496875405,
+    "mean": 0.0072447115398617725,
+    "ripple_pp": 1.547907,
+    "ripple_rms": 0.25261614680912686,
+    "settling_time": 2.026167000000001
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.585201026823243e-05,
+    "ripple_pp": 0.0146193,
+    "ripple_rms": 0.000566458177236563,
+    "settling_time": 0.007164000000000392
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.005364222389558249,
+    "iq_rms": 0.06902860841739965,
+    "ripple_pp": 1.871871,
+    "ripple_rms": 0.5666766369273577,
+    "settling_time": 0.008165000000000422
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.003075631605435891,
+    "iq_rms": 0.02774533327719815,
+    "overshoot_pct": 8.252692307692303,
+    "ripple_pp": 1.5762999999999998,
+    "ripple_rms": 0.29806514488836794,
+    "settling_time": 0.013164999999999871
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.04126864336342373,
+    "iq_rms": 0.07929869157412309,
+    "overshoot_pct": 24.374499999999998,
+    "ripple_pp": 1.7374959,
+    "ripple_rms": 0.5185813123452634,
+    "settling_time": 0.009165000000000312
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 3.577970000000016e-06,
+    "iq_rms": 0.0181832622256725,
+    "overshoot_pct": 23.196125000000002,
+    "ripple_pp": 0.43932499999999997,
+    "ripple_rms": 0.020527426333228963,
+    "settling_time": 0.0001650000000008589
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.76252,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0001650000000008589
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.005856489707475987,
+    "mean": 4.756663510292524,
+    "ripple_pp": 0.15775999999999968,
+    "ripple_rms": 0.015473596405738518,
+    "settling_time": 0.15416700000000283
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.008646532419701813,
+    "mean": 1.7653100427122264,
+    "ripple_pp": 0.15019000000000005,
+    "ripple_rms": 0.011507917476842109,
+    "settling_time": 0.17716700000000252
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-voltage-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3569848030150754,
+    "ripple_pp": 0.03719499999999998,
+    "ripple_rms": 0.001510219156578087,
+    "settling_time": 0.0051640000000006125
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3570060835850956,
+    "ripple_pp": 0.029237999999999986,
+    "ripple_rms": 0.0011883278010726042,
+    "settling_time": 0.007164000000000392
+   },
+   "p10 P5 before angle": {
+    "mean": 1.76248,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.00016700000000113846
+   },
+   "p12 P5 ff end angle": {
+    "mean": 3.360570666666667,
+    "ripple_pp": 0.005170000000000119,
+    "ripple_rms": 0.0010485678820060422,
+    "settling_time": 0.00016899999999964166
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.020096134929258005,
+    "mean": -0.0008675335826923077,
+    "ripple_pp": 1.171375,
+    "ripple_rms": 0.045653294120940824,
+    "settling_time": 2.010165000000004
+   },
+   "p14 P6 velocity limit speed": {
+    "abs_mean_error": 0.0036103493975903067,
+    "iq_rms": 0.06727515556565146,
+    "ripple_pp": 2.012416,
+    "ripple_rms": 0.5674867722722552,
+    "settling_time": 0.008167000000000257
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.04154707863522381,
+    "mean": 0.0071498791595651316,
+    "ripple_pp": 1.235205,
+    "ripple_rms": 0.0740408788756813,
+    "settling_time": 2.010166999999999
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.585201026823243e-05,
+    "ripple_pp": 0.0146193,
+    "ripple_rms": 0.000566458177236563,
+    "settling_time": 0.007164000000000392
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.005364222389558249,
+    "iq_rms": 0.06902860841739965,
+    "ripple_pp": 1.871871,
+    "ripple_rms": 0.5666766369273577,
+    "settling_time": 0.008165000000000422
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.003075631605435891,
+    "iq_rms": 0.02774533327719815,
+    "overshoot_pct": 8.252692307692303,
+    "ripple_pp": 1.5762999999999998,
+    "ripple_rms": 0.29806514488836794,
+    "settling_time": 0.013164999999999871
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.04126864336342373,
+    "iq_rms": 0.07929869157412309,
+    "overshoot_pct": 24.374499999999998,
+    "ripple_pp": 1.7374959,
+    "ripple_rms": 0.5185813123452634,
+    "settling_time": 0.009165000000000312
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 3.577970000000016e-06,
+    "iq_rms": 0.0181832622256725,
+    "overshoot_pct": 23.196125000000002,
+    "ripple_pp": 0.43932499999999997,
+    "ripple_rms": 0.020527426333228963,
+    "settling_time": 0.0001650000000008589
+   },
+   "p7 P4 hold angle": {
+    "mean": 1.76252,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0001650000000008589
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.005856489707475987,
+    "mean": 4.756663510292524,
+    "ripple_pp": 0.15775999999999968,
+    "ripple_rms": 0.015473596405738518,
+    "settling_time": 0.15416700000000283
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.00872415290001527,
+    "mean": 1.7653876631925398,
+    "ripple_pp": 0.15019000000000005,
+    "ripple_rms": 0.011654987322246782,
+    "settling_time": 0.17716700000000252
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-voltage-nocascade-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "fail",
+   "align setup zero": {
+    "zero_error": 0.0
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.27455840703517587,
+    "ripple_pp": 0.031317999999999985,
+    "ripple_rms": 0.001329570969510683,
+    "settling_time": 0.005700000000000038
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.2745686112789526,
+    "ripple_pp": 0.027883999999999992,
+    "ripple_rms": 0.0011849801430953964,
+    "settling_time": 0.007699999999999818
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.024337899076934597,
+    "mean": 0.0016975084813438172,
+    "ripple_pp": 1.266188,
+    "ripple_rms": 0.052437279327507746,
+    "settling_time": 2.1016949999999994
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.8330245528321945e-05,
+    "ripple_pp": 0.013942,
+    "ripple_rms": 0.0005648589799388964,
+    "settling_time": 0.007699999999999818
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.001670972644376878,
+    "iq_rms": 0.0401940073291124,
+    "ripple_pp": 1.72233,
+    "ripple_rms": 0.492917641197199,
+    "settling_time": 0.02669499999999969
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.000989904378459805,
+    "iq_rms": 0.01746056429591051,
+    "overshoot_pct": 13.470192307692308,
+    "ripple_pp": 1.84612,
+    "ripple_rms": 0.2670211893865731,
+    "settling_time": 0.013695000000000235
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0023805069355,
+    "iq_rms": 0.02976377582739213,
+    "overshoot_pct": 23.530375,
+    "ripple_pp": 0.41418,
+    "ripple_rms": 0.02898646756517279,
+    "settling_time": 0.0006950000000003342
+   },
+   "p7 P4 hold angle": {
+    "mean": 0.5064111059999999,
+    "ripple_pp": 0.007796000000000025,
+    "ripple_rms": 0.0009446797524897025,
+    "settling_time": 0.0006960000000013622
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.05169761052488653,
+    "mean": 3.4547134954751133,
+    "ripple_pp": 0.14810999999999996,
+    "ripple_rms": 0.017744000703666014,
+    "settling_time": 0.23269600000000068
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.11343723003678496,
+    "mean": 0.5681507255118982,
+    "ripple_pp": 0.14943399999999996,
+    "ripple_rms": 0.018462342637622777,
+    "settling_time": 0.2436959999999999
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-voltage-nocascade-sine-motor_values-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 1.5105816300000001,
+    "ripple_pp": 8.999999999992347e-05,
+    "ripple_rms": 1.1333274019443181e-05,
+    "settling_time": 0.0006959999999999744
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.07708411295454543,
+    "mean": 4.4334975170454545,
+    "ripple_pp": 0.14773000000000014,
+    "ripple_rms": 0.016278743202575302,
+    "settling_time": 0.24069600000000002
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.13752462542029864,
+    "mean": 1.5710221424657533,
+    "ripple_pp": 0.14870000000000005,
+    "ripple_rms": 0.017086097950985268,
+    "settling_time": 0.22569599999999967
+   },
+   "p3 P6 limited step speed": {
+    "iq_rms": 0.020097095443774794,
+    "mean": -0.001432983030221625,
+    "ripple_pp": 1.143442,
+    "ripple_rms": 0.05006964026127456,
+    "settling_time": 2.0116950000000013
+   }
+  },
+  "phased/nema17_load-encoder-4pwm-voltage-nocascade-sine-perfect-none": {
    "_phases": {
     "1 tune": "pass",
     "2 torque": "pass",
@@ -117865,6 +121066,1049 @@
     "settling_time": 0.23898700000000161
    }
   },
+  "phased/nema17_load-magnetic-4pwm-estimated_current-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009578508342423242,
+    "ripple_pp": 0.022558999999999996,
+    "ripple_rms": 0.0009159618581561296,
+    "settling_time": 0.005986000000000047
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009423470466929373,
+    "overshoot_pct": 0.17037559523809295,
+    "ripple_pp": 0.028286000000000033,
+    "ripple_rms": 0.0011490482096103455,
+    "settling_time": 0.006986000000000381
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.0024009401481133036,
+    "mean": -0.000801037756097561,
+    "ripple_pp": 1.107325,
+    "ripple_rms": 0.04155114369994778,
+    "settling_time": 2.0259870000000006
+   },
+   "p11 P6 velocity limit speed": {
+    "abs_mean_error": 0.015874038954382108,
+    "iq_rms": 0.02697718899868034,
+    "ripple_pp": 2.0420499999999997,
+    "ripple_rms": 0.35288619893335077,
+    "settling_time": 0.04998900000000006
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.07401624981035845,
+    "mean": -0.003983041466342484,
+    "ripple_pp": 3.82513,
+    "ripple_rms": 0.1751497781336439,
+    "settling_time": 2.289989000000002
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.465338235894999e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0141434,
+    "ripple_rms": 0.0005477696752508161,
+    "settling_time": 0.006986000000000381
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.0078695698380562,
+    "iq_rms": 0.010152175923051327,
+    "ripple_pp": 1.7168100000000002,
+    "ripple_rms": 0.16787917687794932,
+    "settling_time": 0.02498699999999987
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.02200525354969507,
+    "iq_rms": 0.006586619988736064,
+    "overshoot_pct": 7.166000000000003,
+    "ripple_pp": 2.1319,
+    "ripple_rms": 0.1515156365687525,
+    "settling_time": 0.028987000000000762
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.010798251184834129,
+    "iq_rms": 0.026974822193608545,
+    "overshoot_pct": 10.275500000000001,
+    "ripple_pp": 2.032966,
+    "ripple_rms": 0.349696920818441,
+    "settling_time": 0.04698699999999967
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0008503265444947209,
+    "iq_rms": 0.0014460897352428393,
+    "overshoot_pct": 2.796805,
+    "ripple_pp": 1.0044501,
+    "ripple_rms": 0.030057812257280412,
+    "settling_time": 0.011987000000001302
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.0264382,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.004784322129435914,
+    "mean": 2.978346122129436,
+    "ripple_pp": 0.25028000000000006,
+    "ripple_rms": 0.027007383428406515,
+    "settling_time": 0.0849890000000002
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.010994036687871134,
+    "mean": -0.03264791455843496,
+    "ripple_pp": 0.260509,
+    "ripple_rms": 0.025431309767828064,
+    "settling_time": 0.08298900000000131
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-estimated_current-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009578508342423242,
+    "ripple_pp": 0.022558999999999996,
+    "ripple_rms": 0.0009159618581561296,
+    "settling_time": 0.005986000000000047
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009423470466929373,
+    "overshoot_pct": 0.17037559523809295,
+    "ripple_pp": 0.028286000000000033,
+    "ripple_rms": 0.0011490482096103455,
+    "settling_time": 0.006986000000000381
+   },
+   "p10 P5 before angle": {
+    "mean": -0.0270616222,
+    "ripple_pp": 0.0015220000000000025,
+    "ripple_rms": 0.00038870799457582585,
+    "settling_time": 0.00098899999999702
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.026931939021670372,
+    "mean": 1.9870398056410257,
+    "ripple_pp": 2.0859680000000003,
+    "ripple_rms": 0.3606813636877202,
+    "settling_time": 0.05098999999999876
+   },
+   "p12 P5 ff end angle": {
+    "mean": 3.971312638095238,
+    "ripple_pp": 0.045740000000000336,
+    "ripple_rms": 0.014920199545214698,
+    "settling_time": 0.00098899999999702
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.0029290555723442717,
+    "mean": -0.0075945181844660195,
+    "ripple_pp": 1.581709,
+    "ripple_rms": 0.07812469814877428,
+    "settling_time": 2.020986999999998
+   },
+   "p14 P6 velocity limit speed": {
+    "abs_mean_error": 0.016025907095456926,
+    "iq_rms": 0.026976919800467267,
+    "ripple_pp": 1.995418,
+    "ripple_rms": 0.35162442598725463,
+    "settling_time": 0.04198899999999739
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.07583873923107684,
+    "mean": -0.00413041893668305,
+    "ripple_pp": 3.8258099999999997,
+    "ripple_rms": 0.1748353934845374,
+    "settling_time": 2.283989000000002
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.465338235894999e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0141434,
+    "ripple_rms": 0.0005477696752508161,
+    "settling_time": 0.006986000000000381
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.0078695698380562,
+    "iq_rms": 0.010152175923051327,
+    "ripple_pp": 1.7168100000000002,
+    "ripple_rms": 0.16787917687794932,
+    "settling_time": 0.02498699999999987
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.02200525354969507,
+    "iq_rms": 0.006586619988736064,
+    "overshoot_pct": 7.166000000000003,
+    "ripple_pp": 2.1319,
+    "ripple_rms": 0.1515156365687525,
+    "settling_time": 0.028987000000000762
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.010798251184834129,
+    "iq_rms": 0.026974822193608545,
+    "overshoot_pct": 10.275500000000001,
+    "ripple_pp": 2.032966,
+    "ripple_rms": 0.349696920818441,
+    "settling_time": 0.04698699999999967
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0008503265444947209,
+    "iq_rms": 0.0014460897352428393,
+    "overshoot_pct": 2.796805,
+    "ripple_pp": 1.0044501,
+    "ripple_rms": 0.030057812257280412,
+    "settling_time": 0.011987000000001302
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.0264382,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.004784322129435914,
+    "mean": 2.978346122129436,
+    "ripple_pp": 0.25028000000000006,
+    "ripple_rms": 0.027007383428406515,
+    "settling_time": 0.0849890000000002
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.01111639368887296,
+    "mean": -0.03277027155943691,
+    "ripple_pp": 0.260509,
+    "ripple_rms": 0.025749219379068346,
+    "settling_time": 0.08298900000000131
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-estimated_current-cascade_ff-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009252337488152573,
+    "ripple_pp": 0.03466800000000003,
+    "ripple_rms": 0.001407601745610457,
+    "settling_time": 0.005986000000000047
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009450637953217211,
+    "overshoot_pct": 0.17037559523809295,
+    "ripple_pp": 0.027252,
+    "ripple_rms": 0.0011076042896341486,
+    "settling_time": 0.007985999999999827
+   },
+   "p10 P5 before angle": {
+    "mean": -0.027144760299999997,
+    "ripple_pp": 0.0013360000000000004,
+    "ripple_rms": 0.0004095904679236446,
+    "settling_time": 0.00098899999999702
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.03037789672186583,
+    "mean": 1.9884491697416975,
+    "ripple_pp": 1.6203850000000002,
+    "ripple_rms": 0.34549890435956854,
+    "settling_time": 0.10398999999999603
+   },
+   "p12 P5 ff end angle": {
+    "mean": 3.972260019047619,
+    "ripple_pp": 0.046720000000000095,
+    "ripple_rms": 0.01504588400604785,
+    "settling_time": 0.00098899999999702
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.002600601515245894,
+    "mean": -0.0014967237966601178,
+    "ripple_pp": 0.923413,
+    "ripple_rms": 0.03891491924863387,
+    "settling_time": 2.0329869999999985
+   },
+   "p14 P6 velocity limit speed": {
+    "abs_mean_error": 0.019725362620619524,
+    "iq_rms": 0.030625170745776236,
+    "ripple_pp": 2.114871,
+    "ripple_rms": 0.3497195517307711,
+    "settling_time": 0.03198899999999938
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.05005441837899601,
+    "mean": -0.0046972375861261935,
+    "ripple_pp": 1.6137519999999999,
+    "ripple_rms": 0.05743818286579673,
+    "settling_time": 2.221988999999997
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.341601646815427e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0136261,
+    "ripple_rms": 0.0005279722736674176,
+    "settling_time": 0.007985999999999827
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.005611494427558483,
+    "iq_rms": 0.011824195979521633,
+    "ripple_pp": 1.6022600000000002,
+    "ripple_rms": 0.16901218207607768,
+    "settling_time": 0.02698699999999965
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.015452319796954939,
+    "iq_rms": 0.00693109705008603,
+    "overshoot_pct": 5.1517692307692275,
+    "ripple_pp": 2.0396199999999993,
+    "ripple_rms": 0.13475450180645487,
+    "settling_time": 0.030986999999999654
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.0031335697319305744,
+    "iq_rms": 0.030579073920913823,
+    "overshoot_pct": 6.951999999999998,
+    "ripple_pp": 1.6935799999999999,
+    "ripple_rms": 0.33690766912632586,
+    "settling_time": 0.05398700000000112
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0007949458026183284,
+    "iq_rms": 0.0017767441695408306,
+    "overshoot_pct": 2.54026,
+    "ripple_pp": 0.8586582,
+    "ripple_rms": 0.025301535671891605,
+    "settling_time": 0.01498699999999964
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.0266101,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009890000000005728
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.0018927791620728662,
+    "mean": 2.975282679162073,
+    "ripple_pp": 0.1628400000000001,
+    "ripple_rms": 0.02250831569447222,
+    "settling_time": 0.18698900000000052
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.0075102329221001796,
+    "mean": -0.032227553760027186,
+    "ripple_pp": 0.18269572,
+    "ripple_rms": 0.024175022785182732,
+    "settling_time": 0.16198900000000194
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-estimated_current-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 estimated_current 0.3 iq": {
+    "abs_mean_error": 0.0009578508342423242,
+    "ripple_pp": 0.022558999999999996,
+    "ripple_rms": 0.0009159618581561296,
+    "settling_time": 0.005986000000000047
+   },
+   "p1 P2 estimated_current -0.3 iq": {
+    "abs_mean_error": 0.0009423470466929373,
+    "overshoot_pct": 0.17037559523809295,
+    "ripple_pp": 0.028286000000000033,
+    "ripple_rms": 0.0011490482096103455,
+    "settling_time": 0.006986000000000381
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.0025088594663297344,
+    "mean": -0.002205705213270142,
+    "ripple_pp": 1.261151,
+    "ripple_rms": 0.042523143214905,
+    "settling_time": 2.023986999999998
+   },
+   "p2 P2 estimated_current 0 iq": {
+    "abs_mean_error": 3.465338235894999e-05,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.0141434,
+    "ripple_rms": 0.0005477696752508161,
+    "settling_time": 0.006986000000000381
+   },
+   "p3 P3 v 5 speed": {
+    "abs_mean_error": 0.0078695698380562,
+    "iq_rms": 0.010152175923051327,
+    "ripple_pp": 1.7168100000000002,
+    "ripple_rms": 0.16787917687794932,
+    "settling_time": 0.02498699999999987
+   },
+   "p4 P3 v -8 speed": {
+    "abs_mean_error": 0.02200525354969507,
+    "iq_rms": 0.006586619988736064,
+    "overshoot_pct": 7.166000000000003,
+    "ripple_pp": 2.1319,
+    "ripple_rms": 0.1515156365687525,
+    "settling_time": 0.028987000000000762
+   },
+   "p5 P3 v 2 speed": {
+    "abs_mean_error": 0.010798251184834129,
+    "iq_rms": 0.026974822193608545,
+    "overshoot_pct": 10.275500000000001,
+    "ripple_pp": 2.032966,
+    "ripple_rms": 0.349696920818441,
+    "settling_time": 0.04698699999999967
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0008503265444947209,
+    "iq_rms": 0.0014460897352428393,
+    "overshoot_pct": 2.796805,
+    "ripple_pp": 1.0044501,
+    "ripple_rms": 0.030057812257280412,
+    "settling_time": 0.011987000000001302
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.0290310554,
+    "ripple_pp": 0.0026199000000000014,
+    "ripple_rms": 0.0002315195312513397,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": 0.011928453731595567,
+    "mean": 2.9828973983315956,
+    "ripple_pp": 0.15233000000000008,
+    "ripple_rms": 0.007504081166896563,
+    "settling_time": 0.08298800000000028
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": -0.039421224200498095,
+    "mean": -0.05652382586890244,
+    "ripple_pp": 0.14125949999999998,
+    "ripple_rms": 0.007327036270624377,
+    "settling_time": 0.08298800000000028
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-voltage-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570160673366834,
+    "ripple_pp": 0.025588999999999973,
+    "ripple_rms": 0.0010389673944460676,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3569984828973843,
+    "ripple_pp": 0.032084,
+    "ripple_rms": 0.001303338879809465,
+    "settling_time": 0.006985000000000241
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.009967683750644796,
+    "mean": 0.0018875647876019572,
+    "ripple_pp": 0.828577,
+    "ripple_rms": 0.029697103624481826,
+    "settling_time": 2.0109860000000026
+   },
+   "p11 P6 velocity limit speed": {
+    "abs_mean_error": 0.0004658425275829714,
+    "iq_rms": 0.07133683511470522,
+    "ripple_pp": 1.78511,
+    "ripple_rms": 0.5653735554338113,
+    "settling_time": 0.006988000000003325
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.025577261040700135,
+    "mean": 0.001003238663499734,
+    "ripple_pp": 0.9996575,
+    "ripple_rms": 0.034059319116562826,
+    "settling_time": 2.0429879999999976
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.9304864283324944e-05,
+    "ripple_pp": 0.0160421,
+    "ripple_rms": 0.0006213024516584138,
+    "settling_time": 0.006985000000000241
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.004118495233316644,
+    "iq_rms": 0.07119532203705103,
+    "ripple_pp": 1.9426309999999998,
+    "ripple_rms": 0.5661879876923113,
+    "settling_time": 0.00798600000000027
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.0024777279596976953,
+    "iq_rms": 0.028397596973243025,
+    "overshoot_pct": 8.337692307692306,
+    "ripple_pp": 1.4881600000000001,
+    "ripple_rms": 0.2996386318918872,
+    "settling_time": 0.015985999999999834
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.004817745570043441,
+    "iq_rms": 0.07979638671217135,
+    "overshoot_pct": 22.908499999999997,
+    "ripple_pp": 1.847844,
+    "ripple_rms": 0.47273812391042835,
+    "settling_time": 0.009985999999999606
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0006789598796389166,
+    "iq_rms": 0.005050133746828159,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.723972,
+    "ripple_rms": 0.019438589349824963,
+    "settling_time": 0.006986000000001269
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.000377965,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.002076688950953365,
+    "mean": 2.9975453460490464,
+    "ripple_pp": 0.1562199999999998,
+    "ripple_rms": 0.013503327902568406,
+    "settling_time": 0.1659879999999987
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.004621364371403036,
+    "mean": 0.00216671042044926,
+    "ripple_pp": 0.147500073,
+    "ripple_rms": 0.013095834669826136,
+    "settling_time": 0.1589880000000008
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-voltage-cascade-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570197625754527,
+    "ripple_pp": 0.024192999999999965,
+    "ripple_rms": 0.0009827860061944482,
+    "settling_time": 0.006985000000000241
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.35700311681772406,
+    "ripple_pp": 0.030335,
+    "ripple_rms": 0.0012328895951078586,
+    "settling_time": 0.007984999999999687
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.01110846920535043,
+    "mean": 0.0014449515384615385,
+    "ripple_pp": 0.9458474,
+    "ripple_rms": 0.03249463338416463,
+    "settling_time": 2.0109860000000026
+   },
+   "p11 P6 velocity limit speed": {
+    "abs_mean_error": 0.0006135115346035391,
+    "iq_rms": 0.06735837905296362,
+    "ripple_pp": 2.000278,
+    "ripple_rms": 0.561892398277637,
+    "settling_time": 0.006988000000003325
+   },
+   "p12 P6 move end speed": {
+    "iq_rms": 0.025376119156236963,
+    "mean": 0.0006206272652649601,
+    "ripple_pp": 0.9413749,
+    "ripple_rms": 0.027615569033918982,
+    "settling_time": 2.0429879999999976
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.719514579510112e-05,
+    "ripple_pp": 0.0151673,
+    "ripple_rms": 0.0005876872043314044,
+    "settling_time": 0.007984999999999687
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.003686192269076516,
+    "iq_rms": 0.06715666577079751,
+    "ripple_pp": 1.941895,
+    "ripple_rms": 0.562330635358793,
+    "settling_time": 0.008985999999999716
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.002815921450151304,
+    "iq_rms": 0.026627934023345987,
+    "overshoot_pct": 8.237307692307692,
+    "ripple_pp": 1.58448,
+    "ripple_rms": 0.29583012696686334,
+    "settling_time": 0.014986000000000388
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.0048152326646606625,
+    "iq_rms": 0.08021548553919716,
+    "overshoot_pct": 24.03075,
+    "ripple_pp": 1.971568,
+    "ripple_rms": 0.49711299803063125,
+    "settling_time": 0.009985999999999606
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0010686885656970913,
+    "iq_rms": 0.00548689663242832,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.978793,
+    "ripple_rms": 0.027947816089047842,
+    "settling_time": 0.006986000000001269
+   },
+   "p7 P4 hold angle": {
+    "mean": -9.89319e-05,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0011524714149171444,
+    "mean": 2.9987485966850826,
+    "ripple_pp": 0.14760000000000018,
+    "ripple_rms": 0.010950652404581021,
+    "settling_time": 0.19098800000000082
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.0031117780179670262,
+    "mean": 0.0018603747030497592,
+    "ripple_pp": 0.147918574,
+    "ripple_rms": 0.010450441515086015,
+    "settling_time": 0.18198800000000048
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-voltage-cascade_ff-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "fail",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "fail",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.27456850954773865,
+    "ripple_pp": 0.027974999999999972,
+    "ripple_rms": 0.0011876404023464853,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.27457761732124875,
+    "ripple_pp": 0.024907999999999986,
+    "ripple_rms": 0.0010584878450929603,
+    "settling_time": 0.007984999999999687
+   },
+   "p10 P5 before angle": {
+    "mean": 0.0010039299999999999,
+    "ripple_pp": 0.0,
+    "ripple_rms": 2.168404344971009e-19,
+    "settling_time": 0.0009879999999995448
+   },
+   "p12 P5 ff end angle": {
+    "mean": 1.6021047142857143,
+    "ripple_pp": 0.007460000000000022,
+    "ripple_rms": 0.001574275877162229,
+    "settling_time": 0.0009879999999995448
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.010155341376495963,
+    "mean": -0.0005056360576923077,
+    "ripple_pp": 1.3162,
+    "ripple_rms": 0.0407493152216529,
+    "settling_time": 2.0109860000000026
+   },
+   "p14 P6 velocity limit speed": {
+    "abs_mean_error": 0.0020174633653362584,
+    "iq_rms": 0.04190950868933172,
+    "ripple_pp": 1.8712600000000001,
+    "ripple_rms": 0.4966955575550579,
+    "settling_time": 0.021988000000003893
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.034468470078241754,
+    "mean": -0.0010987427243747917,
+    "ripple_pp": 0.9190032,
+    "ripple_rms": 0.019874285413018777,
+    "settling_time": 2.051987999999998
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -5.12683105534858e-05,
+    "ripple_pp": 0.0186651,
+    "ripple_rms": 0.0007558698014975477,
+    "settling_time": 0.006985000000000241
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.00011274062816601926,
+    "iq_rms": 0.041849512639632144,
+    "ripple_pp": 1.79587,
+    "ripple_rms": 0.4962392715303304,
+    "settling_time": 0.0269860000000004
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.0014581177654755528,
+    "iq_rms": 0.01756271938940479,
+    "overshoot_pct": 11.211346153846147,
+    "ripple_pp": 1.7165399999999997,
+    "ripple_rms": 0.26832437436241346,
+    "settling_time": 0.013986000000000942
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0003675784708249497,
+    "iq_rms": 0.0038696240270394604,
+    "overshoot_pct": 13.627999999999998,
+    "ripple_pp": 0.827793,
+    "ripple_rms": 0.018806659951573112,
+    "settling_time": 0.01298599999999972
+   },
+   "p7 P4 hold angle": {
+    "mean": 0.00123842,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.0020705546469619307,
+    "mean": 2.999167865353038,
+    "ripple_pp": 0.16098999999999997,
+    "ripple_rms": 0.01461945184831864,
+    "settling_time": 0.17398800000000136
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.004203781000578388,
+    "mean": 0.0033716463536165578,
+    "ripple_pp": 0.14951193,
+    "ripple_rms": 0.013180396005022613,
+    "settling_time": 0.16498800000000102
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-voltage-cascade_ff-sine-motor_values-none~from5": {
+   "_phases": {
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P4 hold angle": {
+    "mean": 0.0,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009979999999999989
+   },
+   "p1 P4 move 3 angle": {
+    "delta_error": -0.002206422719825074,
+    "mean": 2.997793577280175,
+    "ripple_pp": 0.15844000000000014,
+    "ripple_rms": 0.015149597180781123,
+    "settling_time": 0.16999799999999987
+   },
+   "p2 P4 move -3 angle": {
+    "delta_error": 0.004406182524729907,
+    "mean": 0.002199759804904632,
+    "ripple_pp": 0.14417305,
+    "ripple_rms": 0.01278567843556389,
+    "settling_time": 0.1659980000000001
+   },
+   "p3 P5 before angle": {
+    "mean": -0.000147098,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009980000000000544
+   },
+   "p5 P5 ff end angle": {
+    "mean": 1.601038419047619,
+    "ripple_pp": 0.00857999999999981,
+    "ripple_rms": 0.0017276344894568711,
+    "settling_time": 0.0009979999999991662
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.00886391462788692,
+    "mean": -0.0015520685274302214,
+    "ripple_pp": 1.075142,
+    "ripple_rms": 0.03487979628438494,
+    "settling_time": 2.011996
+   },
+   "p7 P6 velocity limit speed": {
+    "abs_mean_error": 0.0013532321699543104,
+    "iq_rms": 0.04172689192373177,
+    "ripple_pp": 1.67529,
+    "ripple_rms": 0.4961652929015125,
+    "settling_time": 0.023997999999998854
+   },
+   "p8 P6 move end speed": {
+    "iq_rms": 0.032811921306287024,
+    "mean": -0.0014422176458849432,
+    "ripple_pp": 1.0468489,
+    "ripple_rms": 0.024858860831166077,
+    "settling_time": 2.058997999999999
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-voltage-cascade_ff-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "5 ff": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570160673366834,
+    "ripple_pp": 0.025588999999999973,
+    "ripple_rms": 0.0010389673944460676,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3569984828973843,
+    "ripple_pp": 0.032084,
+    "ripple_rms": 0.001303338879809465,
+    "settling_time": 0.006985000000000241
+   },
+   "p10 P5 before angle": {
+    "mean": -0.000162073,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p11 P5 ff ramp speed speed": {
+    "iq_rms": 0.08292860168161166,
+    "mean": 0.8024406757135444,
+    "ripple_pp": 1.7407059,
+    "ripple_rms": 0.5093723950599169,
+    "settling_time": 0.07398899999999742
+   },
+   "p12 P5 ff end angle": {
+    "mean": 1.6004613238095238,
+    "ripple_pp": 0.00499000000000005,
+    "ripple_rms": 0.0013805662950932206,
+    "settling_time": 0.0009879999999995448
+   },
+   "p13 P6 limited step speed": {
+    "iq_rms": 0.008496205379168715,
+    "mean": 0.0015850803272377287,
+    "ripple_pp": 0.7082,
+    "ripple_rms": 0.025199698387177737,
+    "settling_time": 2.0119860000000003
+   },
+   "p14 P6 velocity limit speed": {
+    "abs_mean_error": 9.834002006003928e-05,
+    "iq_rms": 0.07132723234950672,
+    "ripple_pp": 1.8490399999999998,
+    "ripple_rms": 0.565545407521455,
+    "settling_time": 0.006988000000003325
+   },
+   "p15 P6 move end speed": {
+    "iq_rms": 0.03408482476468889,
+    "mean": 0.007672665293942276,
+    "ripple_pp": 1.0121902,
+    "ripple_rms": 0.07326586043838607,
+    "settling_time": 2.0019880000000008
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.9304864283324944e-05,
+    "ripple_pp": 0.0160421,
+    "ripple_rms": 0.0006213024516584138,
+    "settling_time": 0.006985000000000241
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.004118495233316644,
+    "iq_rms": 0.07119532203705103,
+    "ripple_pp": 1.9426309999999998,
+    "ripple_rms": 0.5661879876923113,
+    "settling_time": 0.00798600000000027
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.0024777279596976953,
+    "iq_rms": 0.028397596973243025,
+    "overshoot_pct": 8.337692307692306,
+    "ripple_pp": 1.4881600000000001,
+    "ripple_rms": 0.2996386318918872,
+    "settling_time": 0.015985999999999834
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.004817745570043441,
+    "iq_rms": 0.07979638671217135,
+    "overshoot_pct": 22.908499999999997,
+    "ripple_pp": 1.847844,
+    "ripple_rms": 0.47273812391042835,
+    "settling_time": 0.009985999999999606
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0006789598796389166,
+    "iq_rms": 0.005050133746828159,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.723972,
+    "ripple_rms": 0.019438589349824963,
+    "settling_time": 0.006986000000001269
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.000377965,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009879999999995448
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.002076688950953365,
+    "mean": 2.9975453460490464,
+    "ripple_pp": 0.1562199999999998,
+    "ripple_rms": 0.013503327902568406,
+    "settling_time": 0.1659879999999987
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.004684577819297875,
+    "mean": 0.0022299238683441912,
+    "ripple_pp": 0.147500073,
+    "ripple_rms": 0.013266686450919303,
+    "settling_time": 0.1589880000000008
+   }
+  },
+  "phased/nema17_load-magnetic-4pwm-voltage-nocascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "2 torque": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "align setup zero": {
+    "zero_error": 0.009999999999996447
+   },
+   "p0 P2 voltage 0.5 iq": {
+    "mean": 0.3570160673366834,
+    "ripple_pp": 0.025588999999999973,
+    "ripple_rms": 0.0010389673944460676,
+    "settling_time": 0.005984999999999907
+   },
+   "p1 P2 voltage -0.5 iq": {
+    "mean": -0.3569984828973843,
+    "ripple_pp": 0.032084,
+    "ripple_rms": 0.001303338879809465,
+    "settling_time": 0.006985000000000241
+   },
+   "p10 P6 limited step speed": {
+    "iq_rms": 0.009080227670734829,
+    "mean": 0.0019536797250167674,
+    "ripple_pp": 0.994675,
+    "ripple_rms": 0.03092731596727564,
+    "settling_time": 2.009986000000005
+   },
+   "p2 P2 voltage 0 iq": {
+    "mean": -3.9304864283324944e-05,
+    "ripple_pp": 0.0160421,
+    "ripple_rms": 0.0006213024516584138,
+    "settling_time": 0.006985000000000241
+   },
+   "p3 P3 v 2 speed": {
+    "abs_mean_error": 0.004118495233316644,
+    "iq_rms": 0.07119532203705103,
+    "ripple_pp": 1.9426309999999998,
+    "ripple_rms": 0.5661879876923113,
+    "settling_time": 0.00798600000000027
+   },
+   "p4 P3 v -3.2 speed": {
+    "abs_mean_error": 0.0024777279596976953,
+    "iq_rms": 0.028397596973243025,
+    "overshoot_pct": 8.337692307692306,
+    "ripple_pp": 1.4881600000000001,
+    "ripple_rms": 0.2996386318918872,
+    "settling_time": 0.015985999999999834
+   },
+   "p5 P3 v 0.8 speed": {
+    "abs_mean_error": 0.004817745570043441,
+    "iq_rms": 0.07979638671217135,
+    "overshoot_pct": 22.908499999999997,
+    "ripple_pp": 1.847844,
+    "ripple_rms": 0.47273812391042835,
+    "settling_time": 0.009985999999999606
+   },
+   "p6 P3 v 0 speed": {
+    "abs_mean_error": 0.0006789598796389166,
+    "iq_rms": 0.005050133746828159,
+    "overshoot_pct": 0.0,
+    "ripple_pp": 0.723972,
+    "ripple_rms": 0.019438589349824963,
+    "settling_time": 0.006986000000001269
+   },
+   "p7 P4 hold angle": {
+    "mean": -0.000377965,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 0.0009870000000020696
+   },
+   "p8 P4 move 3 angle": {
+    "delta_error": -0.046556758646723484,
+    "mean": 2.9530652763532763,
+    "ripple_pp": 0.1483500000000002,
+    "ripple_rms": 0.01857539800129557,
+    "settling_time": 0.2459869999999995
+   },
+   "p9 P4 move -3 angle": {
+    "delta_error": 0.08185761387851187,
+    "mean": 0.03492289023178808,
+    "ripple_pp": 0.1486103,
+    "ripple_rms": 0.01959714149252415,
+    "settling_time": 0.23898700000000161
+   }
+  },
   "phased/nema17_load-magnetic-4pwm_cs-dc_current-cascade-sine-perfect-none": {
    "_phases": {
     "1 tune": "pass",
@@ -120060,6 +124304,238 @@
     "ripple_pp": 0.839299,
     "ripple_rms": 0.02022254117003883,
     "settling_time": 2.0060009999999995
+   }
+  },
+  "phased/nema17_load-openloop-4pwm-estimated_current-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P3 v 2 open loop speed": {
+    "iq_rms": 0.1508145332106148,
+    "mean": 2.000081945927904,
+    "ripple_pp": 1.56863,
+    "ripple_rms": 0.5130291651790219,
+    "settling_time": 0.004001000000000088
+   },
+   "p1 P3 v -2 open loop speed": {
+    "iq_rms": 0.16344381309979947,
+    "mean": -2.0006782304609216,
+    "ripple_pp": 2.085738,
+    "ripple_rms": 0.7259321516026603,
+    "settling_time": 0.004000999999999699
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.0036391781844423167,
+    "mean": -0.001869915,
+    "ripple_pp": 0.979314,
+    "ripple_rms": 0.0379836126211525,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 P4 hold angle": {
+    "mean": 2.03307,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 2.4 angle": {
+    "delta_error": -0.008791238532110057,
+    "mean": 4.42427876146789,
+    "ripple_pp": 0.15091999999999928,
+    "ripple_rms": 0.02442895449996688,
+    "settling_time": 1.1280010000000011
+   },
+   "p5 P4 move -2.4 angle": {
+    "delta_error": 0.015218420251370102,
+    "mean": 2.03949718171926,
+    "ripple_pp": 0.14929000000000014,
+    "ripple_rms": 0.023832591021071162,
+    "settling_time": 1.1310010000000013
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.007232376054289304,
+    "mean": 6.197978509066484e-05,
+    "ripple_pp": 1.189091,
+    "ripple_rms": 0.029030401207527392,
+    "settling_time": 2.0110010000000003
+   }
+  },
+  "phased/nema17_load-openloop-4pwm-voltage-cascade-sine-motor_values-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P3 v 0.8 open loop speed": {
+    "iq_rms": 0.09023000474142195,
+    "mean": 0.7982691044666667,
+    "ripple_pp": 1.16634,
+    "ripple_rms": 0.18025929316966344,
+    "settling_time": 1.0000000000842668e-06
+   },
+   "p1 P3 v -0.8 open loop speed": {
+    "iq_rms": 0.09029035718822691,
+    "mean": -0.7982587379949875,
+    "ripple_pp": 1.1485567,
+    "ripple_rms": 0.17956533051200887,
+    "settling_time": 0.005001000000000033
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.006263217444944276,
+    "mean": -0.0028870062,
+    "ripple_pp": 0.944025,
+    "ripple_rms": 0.04817156084645837,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 P4 hold angle": {
+    "mean": 0.831078,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 0.96 angle": {
+    "delta_error": -0.0139462857142858,
+    "mean": 1.7771317142857141,
+    "ripple_pp": 0.1492199999999999,
+    "ripple_rms": 0.03448331664229907,
+    "settling_time": 1.0200010000000006
+   },
+   "p5 P4 move -0.96 angle": {
+    "delta_error": 0.027904082619508275,
+    "mean": 0.8450357969052225,
+    "ripple_pp": 0.14982600000000001,
+    "ripple_rms": 0.034886030939547126,
+    "settling_time": 1.016001000000001
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.013745688573352951,
+    "mean": 0.010383985621292023,
+    "ripple_pp": 1.0118732000000001,
+    "ripple_rms": 0.08520529772377679,
+    "settling_time": 1.9830009999999998
+   }
+  },
+  "phased/nema17_load-openloop-4pwm-voltage-cascade-sine-perfect-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P3 v 0.8 open loop speed": {
+    "iq_rms": 0.0757838377489586,
+    "mean": 0.7985547350966667,
+    "ripple_pp": 0.989349,
+    "ripple_rms": 0.11142524685901055,
+    "settling_time": 1.0000000000842668e-06
+   },
+   "p1 P3 v -0.8 open loop speed": {
+    "iq_rms": 0.07582175586010559,
+    "mean": -0.7984118386773548,
+    "ripple_pp": 1.1255709999999999,
+    "ripple_rms": 0.11060608750074506,
+    "settling_time": 0.004000999999999699
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.00482770071388129,
+    "mean": -0.0023045915,
+    "ripple_pp": 0.924228,
+    "ripple_rms": 0.04238516621769493,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 P4 hold angle": {
+    "mean": 0.831433,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 0.96 angle": {
+    "delta_error": -0.014643315682281055,
+    "mean": 1.7767896843177189,
+    "ripple_pp": 0.14973999999999998,
+    "ripple_rms": 0.034799394214273104,
+    "settling_time": 1.018001
+   },
+   "p5 P4 move -0.96 angle": {
+    "delta_error": 0.02846250620452484,
+    "mean": 0.8452521905222438,
+    "ripple_pp": 0.14980700000000002,
+    "ripple_rms": 0.03465044406549006,
+    "settling_time": 1.016001000000001
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.006561538460911669,
+    "mean": 0.00037667141900937085,
+    "ripple_pp": 0.839299,
+    "ripple_rms": 0.02022254117003883,
+    "settling_time": 2.0060009999999995
+   }
+  },
+  "phased/nema17_load-openloop-4pwm-voltage-cascade-sine-slow_mcu-none": {
+   "_phases": {
+    "1 tune": "pass",
+    "3 velocity": "pass",
+    "4 angle": "pass",
+    "6 limits": "pass",
+    "prologue": "pass"
+   },
+   "_status": "pass",
+   "p0 P3 v 0.8 open loop speed": {
+    "iq_rms": 0.07576133584930304,
+    "mean": 0.7982164872,
+    "ripple_pp": 0.989545,
+    "ripple_rms": 0.11213440593910932,
+    "settling_time": 1.0000000000842668e-06
+   },
+   "p1 P3 v -0.8 open loop speed": {
+    "iq_rms": 0.07580165553094673,
+    "mean": -0.7982255333097744,
+    "ripple_pp": 1.007144047,
+    "ripple_rms": 0.10982752460436264,
+    "settling_time": 0.005002999999999425
+   },
+   "p2 P3 v 0 open loop speed": {
+    "iq_rms": 0.0053733373034927775,
+    "mean": -0.00263469315,
+    "ripple_pp": 0.92217,
+    "ripple_rms": 0.04561750007333466,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p3 P4 hold angle": {
+    "mean": 0.831525,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.000000000139778e-06
+   },
+   "p4 P4 move 0.96 angle": {
+    "delta_error": -0.01464269622833847,
+    "mean": 1.7768823037716615,
+    "ripple_pp": 0.1495099999999998,
+    "ripple_rms": 0.034731708180025064,
+    "settling_time": 1.0190030000000014
+   },
+   "p5 P4 move -0.96 angle": {
+    "delta_error": 0.028435279965027815,
+    "mean": 0.8453175837366893,
+    "ripple_pp": 0.14958399999999994,
+    "ripple_rms": 0.034590109801731515,
+    "settling_time": 1.0170030000000008
+   },
+   "p6 P6 limited step speed": {
+    "iq_rms": 0.006209370472249133,
+    "mean": 0.000659895046854083,
+    "ripple_pp": 0.957863,
+    "ripple_rms": 0.02484603322225868,
+    "settling_time": 2.0060000000000002
    }
   },
   "phased/nema17_load-openloop-4pwm_cs-dc_current-cascade-sine-perfect-none": {
