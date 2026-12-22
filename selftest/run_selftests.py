@@ -5,6 +5,7 @@
   2. motor model against hand formulas (model_check.cpp)
   3. reproducibility: the quick series twice on the same library gives exactly the same measures
   4. bug injection: the quick series must fail on every broken library copy of mutants.yaml
+  5. broken builds and endless loops: the report says so, and the tests that can run still run
 
     python3 selftest/run_selftests.py [--lib dev] [--skip-mutants]
 """
@@ -40,6 +41,80 @@ def measures_of(out):
     with open(os.path.join(out, "results.json")) as f:
         res = json.load(f)["results"]
     return {sid: a["measures"] for sid, a in res.items()}
+
+
+def mutant(lib, out, name, file, old, new):
+    """Copy of the library with one change; None if the text is not found exactly once."""
+    d = os.path.join(out, "lib-" + name)
+    shutil.rmtree(d, ignore_errors=True)
+    shutil.copytree(lib, d)
+    p = os.path.join(d, file)
+    with open(p) as f:
+        src = f.read()
+    if src.count(old) != 1:
+        print("   %s: the text to change is not found once in %s (library changed?)" % (name, file))
+        return None
+    with open(p, "w") as f:
+        f.write(src.replace(old, new))
+    return d
+
+
+def broken_builds(lib, out):
+    """Step 5. Returns the failures."""
+    bad = []
+
+    def check(ok, what):
+        print("   %s: %s" % ("PASS" if ok else "FAIL", what))
+        if not ok:
+            bad.append(what)
+
+    def verdicts(d):
+        with open(os.path.join(d, "results.json")) as f:
+            res = json.load(f)
+        return res["verdicts"], res["results"]
+
+    def play(name, *change):
+        d, o = mutant(lib, out, name, *change), os.path.join(out, "broken-" + name)
+        shutil.rmtree(o, ignore_errors=True)
+        if d is None:
+            bad.append("%s not applied" % name)
+            return None
+        rc = suite(d, o, ["--filter", "velocity_*"])
+        if not os.path.exists(os.path.join(o, "summary.md")):
+            bad.append("%s: no report" % name)
+            return None
+        v, r = verdicts(o)
+        check(rc == 1, "%s: the suite fails" % name)
+        return d, v, r, open(os.path.join(o, "summary.md")).read()
+
+    got = play("no_build_all", "src/common/pid.cpp", "integral_prev = integral;", "integral_prev = integral")
+    if got:
+        _, v, _, rep = got
+        check(all(x.get("no_build") for x in v.values()), "no_build_all: every test marked as not compiled")
+        check("src/common/pid.cpp:" in rep and "error: " in rep, "no_build_all: compiler error in the report")
+    got = play("no_build_hall", "src/sensors/HallSensor.cpp", "last_pulse_diff = pulse_diff;", "last_pulse_diff = pulse_dif;")
+    if got:
+        d, v, _, rep = got
+        check(all(bool(x.get("no_build")) == ("hall" in i) for i, x in v.items()), "no_build_hall: only the hall tests")
+        check(all(x["status"] == "pass" for i, x in v.items() if "hall" not in i), "no_build_hall: the others pass")
+        o = os.path.join(out, "broken-phased")
+        shutil.rmtree(o, ignore_errors=True)
+        combo = "phased/gimbal-%s-3pwm_cs-foc_current-cascade-sine-perfect-none"
+        subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", d, "--strength", "2", "--out", o,
+                        "--filter", ",".join(combo % x for x in ("hall", "encoder"))], capture_output=True)
+        with open(os.path.join(o, "summary.json")) as f:
+            s = json.load(f)
+        check(set(s[combo % "hall"]["phases"].values()) == {"no build"}, "phased suite: no phase shown as passed")
+        check(s[combo % "encoder"]["status"] == "pass", "phased suite: the encoder run passes")
+    got = play("endless_loop", "src/common/base_classes/FOCMotor.cpp", "shaft_velocity = shaftVelocity(); ",
+               "shaft_velocity = shaftVelocity(); { volatile bool stuck = shaft_velocity < -4.0f; while (stuck) {} }")
+    if got:
+        _, _, r, _ = got
+        a = r["velocity_encoder/gimbal/step"]
+        run = next((c["detail"] for c in a["health"] if c["name"] == "run"), "")
+        check("frozen" in run and "phase p2 T-10" in run, "endless_loop: the report names the phase (%s)" % run)
+        check(any(k.startswith("p1 ") for k in a["measures"]), "endless_loop: the phase before is still measured")
+    return bad
 
 
 def main():
@@ -80,25 +155,26 @@ def main():
         with open(os.path.join(HERE, "mutants.yaml")) as f:
             mutants = yaml.safe_load(f)["mutants"]
         for m in mutants:
-            d = os.path.join(args.out, "lib-" + m["name"])
-            shutil.rmtree(d, ignore_errors=True)
-            shutil.copytree(lib["path"], d)
-            p = os.path.join(d, m["file"])
-            with open(p) as f:
-                src = f.read()
-            if src.count(m["old"]) != 1:
-                print("   %s: the text to change is not found once in %s (library changed?)" % (m["name"], m["file"]))
+            d = mutant(lib["path"], args.out, m["name"], m["file"], m["old"], m["new"])
+            if d is None:
                 failures.append("mutant %s not applied" % m["name"])
                 continue
-            with open(p, "w") as f:
-                f.write(src.replace(m["old"], m["new"]))
             print(" - %s (%s):" % (m["name"], m["about"]))
-            rc = suite(d, os.path.join(args.out, "mutant-" + m["name"]))
-            if rc == 1:
+            out = os.path.join(args.out, "mutant-" + m["name"])
+            rc = suite(d, out)
+            with open(os.path.join(out, "results.json")) as f:
+                built = not any(v.get("no_build") for v in json.load(f)["verdicts"].values())
+            if not built:
+                print("   FAIL: the changed library does not compile")
+                failures.append("mutant %s does not compile" % m["name"])
+            elif rc == 1:
                 print("   PASS: the suite failed, as it must")
             else:
                 print("   FAIL: the suite did not see this bug")
                 failures.append("mutant %s not detected" % m["name"])
+
+    step("5. broken builds and endless loops")
+    failures += broken_builds(lib["path"], args.out)
 
     print("\nself-tests: %s" % ("all passed" if not failures else "FAILED: " + ", ".join(failures)))
     return 1 if failures else 0

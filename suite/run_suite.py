@@ -271,6 +271,27 @@ def read_events(path):
         return list(csv.DictReader(f))
 
 
+STOPPED = {4: "frozen: an endless loop, simulated time no longer moves",
+           5: "stuck: loop() does not return",
+           6: "too slow: stopped by the real time limit"}
+
+
+def stopped_at(s, info):
+    """A run stopped before its end (STOPPED): (time after setup() [s] of the last sign of life, description), else
+    None. The phase running at that time is the one to look at, the later ones were never played."""
+    code = int(info.get("exit", 0))
+    if code not in STOPPED:
+        return None
+    if info["t_setup"] < 0:
+        return -1.0, "%s, in setup() at %.3f s" % (STOPPED[code], info["t_end"])
+    t = (info["t_loop"] if code == 5 else info["t_end"]) - info["t_setup"]
+    k = max((k for k, p in enumerate(s["phases"]) if p["t"] <= t), default=None)
+    txt = "%s, at %.3f s of %g s" % (STOPPED[code], t, s["tsim"])
+    if k is not None:
+        txt += ", in phase p%d %s (%d of %d)" % (k, s["phases"][k]["label"], k + 1, len(s["phases"]))
+    return t, txt
+
+
 def analyse(s, run_dir):
     """Measures of one finished run. Returns dict(measures, health, info)."""
     info = {}
@@ -287,7 +308,12 @@ def analyse(s, run_dir):
         health.append({"name": "monitor " + e["kind"], "ok": level != "fail", "warn": level != "fail",
                        "detail": "%s: first at %.3f s, %s times, peak %s" % (e["detail"], float(e["first"]) - max(0, info["t_setup"]),
                                                                            e["count"], e["peak"])})
-    if info.get("exit", 0) != 0:
+    stop = stopped_at(s, info)
+    if stop:
+        health.insert(0, {"name": "run", "ok": False, "detail": stop[1]})
+        if info["t_setup"] < 0:
+            return {"measures": {}, "health": health, "info": info, "events": events, "stopped": stop[0], "not_reached": []}
+    elif info.get("exit", 0) != 0:
         health.append({"name": "run", "ok": False, "detail": "simulator exit code %d" % info["exit"]})
         return {"measures": {}, "health": health, "info": info, "events": events}
     setup_out = serial.split("[sim] setup() returned")[0]
@@ -303,6 +329,8 @@ def analyse(s, run_dir):
         # the reply to command k: the serial output between its "[sim t s] > ..." line and the next command line
         marks = list(re.finditer(r"\n\[sim [0-9.]+ s\] (?:> |simulator: |script: ).*\n", serial))
         for k, cmd, pat in s["expects"]:
+            if k >= len(marks) and stop:
+                continue
             if k >= len(marks):
                 health.append({"name": "reply to %s" % cmd, "ok": False, "detail": "command not reached"})
                 continue
@@ -324,6 +352,8 @@ def analyse(s, run_dir):
                 text = setup_out
             elif k < len(marks):
                 text = serial[marks[k].end():marks[k + 1].start() if k + 1 < len(marks) else len(serial)]
+            elif stop:
+                continue
             else:
                 health.append({"name": "alignment %s" % cmd, "ok": False, "detail": "command not reached"})
                 continue
@@ -360,11 +390,15 @@ def analyse(s, run_dir):
     out = {}
     phases = s["phases"]
     prev_mean = None
+    not_reached = []  # phases a stopped run did not finish
     for k, p in enumerate(phases):
         t1 = phases[k + 1]["t"] if k + 1 < len(phases) else s["tsim"]
         if t1 - p["t"] < 1e-9:
             continue
         q = p["quantity"]
+        if stop and t1 > stop[0]:
+            not_reached.append("p%d %s %s" % (k, p["label"], q))
+            continue
         before = phases[k - 1]["target"] if k and phases[k - 1]["quantity"] == q else None
         m = measures.phase_measures(t, series["sensor_angle" if p.get("frame") == "sensor" else q], p["t"], t1, p["target"], before, br.get(q, 0.0) if isinstance(br := st["band_rel"], dict) else br, st["band_abs"][q],
                                     st["hold"], settle_from=p.get("settle_from"))
@@ -388,7 +422,8 @@ def analyse(s, run_dir):
         out[key] = {"quantity": q, "t0": p["t"], "t1": t1, "target": p["target"], "steady_from": m["steady_from"],
                     "values": res}
     out.update(align_out)
-    return {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
+    a = {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
+    return dict(a, stopped=stop[0], not_reached=not_reached) if stop else a
 
 
 def calibration_scenarios(calib, motors):
@@ -457,6 +492,11 @@ def unit_key(measure, quantity):
 
 def judge(s, a, ref):
     """Checks of one scenario: health, absolute limits, reference. ref: {phase key: {measure: value}} or None."""
+    if a.get("build_error"):
+        # nothing ran: the only check is the build. A failure even for a known bug or a scenario that fails on the
+        # reference, unless the reference does not build it either
+        same = ref is not None and ref.get("_status") == "no build"
+        return {"status": "dev fails too" if same else "fail", "checks": list(a["health"]), "no_build": True}
     checks = list(a["health"])
     lim = s["limits"]
     rc = s["reference"]
@@ -499,7 +539,7 @@ def judge(s, a, ref):
         if ref is not None and rv is None:
             checks.append({"name": key, "kind": "reference", "ok": True, "detail": "phase not in the reference"})
     if ref is not None:
-        for key in [k for k in ref if not k.startswith("_")]:
+        for key in [k for k in ref if not k.startswith("_") and "stopped" not in a]:
             if key not in a["measures"] and not any(c["name"] == key for c in checks):
                 checks.append({"name": key, "kind": "reference", "ok": False,
                                "detail": "measured in the reference, not here (phase never settled?)"})
@@ -548,9 +588,16 @@ def run_library(spec, scen, args, out_dir, post=None):
     print("library %s: %s (%s)" % (spec, lib["sha"], lib["path"]), flush=True)
     t0 = time.time()
     objs = {}  # per architecture ("32": examples marked arch: 32, unsigned long of 32 bits as on the MCUs)
+    lib_err = {}  # {library file that does not compile: build error}
     for arch in sorted({s.get("arch", "64") for s in scen}):
-        objs[arch] = build.build_library(lib["path"], os.path.join(args.cache, "build"), args.jobs,
-                                         reuse=lib["repo"] != "local", arch=arch)
+        objs[arch], errs = build.build_library(lib["path"], os.path.join(args.cache, "build"), args.jobs,
+                                               reuse=lib["repo"] != "local", arch=arch)
+        for f, e in errs.items():
+            lib_err.setdefault(f, e)
+    if lib_err:
+        lib["build_errors"] = lib_err
+    for ln in sorted({e["line"] for e in lib_err.values()}):
+        print("  DOES NOT COMPILE           %s" % ln, flush=True)
     drivers = None  # Arduino-FOC-drivers, only when a sketch uses it (SmoothingSensor, MXLEMMING observer...)
     if any(s["drivers"] for s in scen):
         drivers = library.resolve(args.drivers, os.path.join(args.cache, "lib"))
@@ -563,13 +610,13 @@ def run_library(spec, scen, args, out_dir, post=None):
         ino = next((os.path.join(base, p) for p in paths if os.path.exists(os.path.join(base, p))), None)
         exe = os.path.join(out_dir, "bin", ex)
         if ino is None:
-            build_err[ex] = "example not found in this library version: %s" % paths[0]
+            build_err[ex] = build.build_error("example not found in this library version: %s" % paths[0], lib["path"])
             continue
         if first.get("derive") == "stepper":
             derived = os.path.join(out_dir, "bin", ex + ".ino")
             err = build.derive_stepper(ino, derived)
             if err:
-                build_err[ex] = err
+                build_err[ex] = build.build_error(err, lib["path"])
                 continue
             ino = derived
         arch = first.get("arch", "64")
@@ -577,7 +624,11 @@ def run_library(spec, scen, args, out_dir, post=None):
                                   drivers["path"] if drivers and first["drivers"] else None, first["drivers"],
                                   first["defines"])
         if err:
-            build_err[ex] = err
+            e = build.build_error(err, lib["path"])
+            if lib_err and e["line"].startswith("link error: undefined reference"):
+                # the sketch needs a library file left out because it does not compile: that file is the cause
+                e = dict(next(iter(lib_err.values())), files=sorted(lib_err))
+            build_err[ex] = e
         else:
             bins[ex] = exe
     print("  built in %.1f s" % (time.time() - t0), flush=True)
@@ -586,7 +637,7 @@ def run_library(spec, scen, args, out_dir, post=None):
         d = os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
         os.makedirs(d, exist_ok=True)
         if s["example"] not in bins:
-            return s["id"], {"build_error": build_err.get(s["example"], "not built")}
+            return s["id"], {"build_error": build_err[s["example"]]}
         cfg = os.path.join(d, "scenario.cfg")
         if getattr(args, "reuse_runs", False) and os.path.exists(os.path.join(d, "info.txt")) and os.path.exists(cfg):
             # same scenario already played in this directory (same cfg, same build): keep its result
@@ -600,10 +651,20 @@ def run_library(spec, scen, args, out_dir, post=None):
         if getattr(args, "reuse_runs", False):
             with open(os.path.join(d, "bin.sha256"), "w") as f:
                 f.write(_sha(bins[s["example"]]))
+        info = os.path.join(d, "info.txt")
+        if os.path.exists(info):  # of an earlier run in this directory
+            os.remove(info)
+        p = subprocess.Popen([bins[s["example"]], cfg, d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
-            p = subprocess.run([bins[s["example"]], cfg, d], timeout=args.timeout, capture_output=True)
+            p.wait(args.timeout)
         except subprocess.TimeoutExpired:
-            return s["id"], {"timeout": args.timeout}
+            p.terminate()  # the simulator writes what it has (sim/hal.cpp), so the report can say how far it got
+            try:
+                p.wait(30)
+            except subprocess.TimeoutExpired:
+                p.kill()
+                p.wait()
+                return s["id"], {"timeout": args.timeout}
         if not os.path.exists(os.path.join(d, "info.txt")):  # the simulated firmware crashed (e.g. segfault)
             return s["id"], {"crash": "the simulator stopped without a result (exit code %d): the sketch or the "
                                       "library crashed, see %s" % (p.returncode, d)}
@@ -619,9 +680,12 @@ def run_library(spec, scen, args, out_dir, post=None):
         if "dir" in r:
             a = analyse(s, r["dir"])
             a["dir"] = r["dir"]
+        elif "build_error" in r:
+            e = r["build_error"]
+            a = {"measures": {}, "health": [{"name": "build", "ok": False, "detail": e["line"]}], "info": {}, "events": [],
+                 "build_error": e}
         else:
-            detail = ("build failed: " + r["build_error"][:2000]) if "build_error" in r else r["crash"] \
-                if "crash" in r else "no result after %d s (wall clock)" % r["timeout"]
+            detail = r["crash"] if "crash" in r else "no result after %d s (wall clock)" % r["timeout"]
             a = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}], "info": {}, "events": []}
         results[s["id"]] = post(s, a) if post else a
     return lib, results
@@ -631,7 +695,7 @@ def reference_of(results, verdicts=None):
     """Measures per scenario; "_status": the verdict of the reference run itself (health and limits only)."""
     ref = {sid: {k: ph["values"] for k, ph in a["measures"].items()} for sid, a in results.items()}
     for sid, v in (verdicts or {}).items():
-        ref[sid]["_status"] = v["status"]
+        ref[sid]["_status"] = "no build" if v.get("no_build") else v["status"]
     return ref
 
 
@@ -687,6 +751,9 @@ def main():
     ref, ref_info = None, None
     if args.against:
         ref_lib, ref_results = run_library(args.against, scen, args, os.path.join(args.out, "against"))
+        if ref_lib.get("build_errors"):
+            print("the reference %s does not compile: nothing to compare with" % args.against)
+            return 2
         ref = reference_of(ref_results, {s["id"]: judge(s, ref_results[s["id"]], None) for s in scen})
         ref_info = {"source": "live run", "library": ref_lib}
     elif not args.no_reference and os.path.exists(args.reference):
@@ -706,7 +773,9 @@ def main():
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter,
             "compiler": build.compiler_version(), "reference": ref_info, "flags": " ".join(build.FLAGS)}
-    if args.save_reference:
+    if args.save_reference and lib.get("build_errors"):
+        print("reference not written: the library does not compile")
+    elif args.save_reference:
         os.makedirs(os.path.dirname(os.path.abspath(args.save_reference)), exist_ok=True)
         with open(args.save_reference, "w") as f:
             json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
@@ -719,12 +788,12 @@ def main():
     ndev = sum(v["status"] == "dev fails too" for v in verdicts.values())
     for k, title in (("fail", "FAILED"), ("known bug", "known bug"), ("dev fails too", "fails on the reference too")):
         for sid in sorted(i for i, v in verdicts.items() if v["status"] == k):
-            print("  %-26s %s" % (title, sid))
-    print("%d scenarios, %d passed, %d failed%s%s  ->  %s" % (
-        len(scen), len(scen) - nfail - nknown - ndev, nfail, ", %d known bugs" % nknown if nknown else "",
+            print("  %-26s %s" % ("DOES NOT COMPILE" if k == "fail" and verdicts[sid].get("no_build") else title, sid))
+    print("%d scenarios, %d passed, %d failed%s%s%s  ->  %s" % (
+        len(scen), len(scen) - nfail - nknown - ndev, nfail, report.build_count(lib, verdicts.values()), ", %d known bugs" % nknown if nknown else "",
         ", %d fail on the reference too" % ndev if ndev else "",
         os.path.join(args.out, "report.md")))
-    return 1 if nfail else 0
+    return 1 if nfail or lib.get("build_errors") else 0
 
 
 if __name__ == "__main__":
