@@ -101,6 +101,84 @@ class StoppingPhase(unittest.TestCase):
         self.assertEqual(phased.shown("- [4 angle] p2 P4 move -1.8 angle ripple"), "- [angle] move -1.8 angle ripple")
         self.assertEqual(phased.shown("- [4 angle] p1 P4 move 3 angle ripple"), "- [angle] move 3 angle ripple")
 
+    def test_init_steps(self):
+        combo = {"sensor": "encoder", "driver": "3pwm_cs", "torque": "foc_current", "motor": "gimbal"}
+
+        def split(serial, checks, start_phase=0, **kw):
+            checks = [dict(ok=False, phase="prologue", **c) for c in checks]
+            s = {"combo": dict(combo, **kw), "start_phase": start_phase}
+            r = phased.split_init(s, {"prologue": "fail"}, checks, serial)
+            return " ".join("%s:%s" % (n, x) for n, x in r.items())
+        stuck = [{"name": "monitor setup_timeout"}, {"name": "run"}, {"name": "align setup zero", "detail": "not here"}]
+        a, b, c = "MOT:Align sensor.\nMOT:Index search...\n", "MOT:sensor dir: CW\n", "MOT:Align current sense.\n"
+        end = "\n[sim] setup() returned at 1 s"
+        self.assertEqual(split(a, stuck), "index:fail dir:None zero:None current:None")
+        self.assertEqual(split(a + b, stuck), "index:pass dir:pass zero:fail current:None")
+        self.assertEqual(split(a + b + c, stuck), "index:pass dir:pass zero:pass current:fail")
+        self.assertEqual(split("MOT:Align sensor.\n", stuck, sensor="hall"), "dir:fail zero:None current:None")
+        err = [{"name": "serial", "detail": "sketch printed 'MOT:Align error!'"}]
+        self.assertEqual(split(a + b + c + "MOT:Align error!" + end, err), "index:pass dir:pass zero:pass current:fail")
+        pp = [{"name": "serial", "detail": "sketch printed 'MOT:PP check: fail - est. pp: 9'"}]
+        self.assertEqual(split(a + b + "MOT:PP check: fail - est. pp: 9\n" + c + end, pp),
+                         "index:pass dir:fail zero:None current:None")
+        wrong = [{"name": "align setup zero"}]
+        self.assertEqual(split(a + b + c + end, wrong), "index:pass dir:pass zero:fail current:None")
+        self.assertEqual(split(c + end, [{"name": "p0 prologue loop closed speed"}], sensor="observer"),
+                         "current:pass spin-up:fail")
+        # continuation: stored alignment; unknown step or no step at all: still a failure
+        self.assertEqual(split(a, stuck, start_phase=2), "index:fail current:None")
+        self.assertEqual(split("", stuck), "init:fail index:None dir:None zero:None current:None")
+        self.assertEqual(split("", stuck, sensor="openloop", driver="3pwm"), "init:fail")
+
+    def test_step_names(self):
+        labels = ["P1 iq step", "P1 iq 0", "P2 foc_current 1", "P2 foc_current -1", "P2 foc_current 0", "P3 v 5 (mean)",
+                  "P3 v -10 (mean)", "P3 v 2 (mean)", "P3 v 0 (mean)", "P4 hold", "P4 move 3", "P4 move -3"]
+        s = {"combo": {"sensor": "hall"}, "phases": [{"label": x} for x in labels]}
+
+        def steps(phase, *names):
+            checks = [{"name": n.strip("!"), "ok": n[0] != "!", "phase": phase} for n in names]
+            return " ".join("%s:%s" % (n, x) for n, x in phased.phase_steps(s, checks, phase).items())
+        self.assertEqual(steps("1 tune", "p0 P1 iq step iq mean", "p1 P1 iq 0 iq ripple_pp", "1 tune gain q P",
+                               "1 tune iq at rest 0.2"), "gains:pass current step:pass back to 0:pass")
+        self.assertEqual(steps("2 torque", "p2 P2 foc_current 1 iq mean", "!2 torque iq at rest 1", "p3 P2 foc_current -1 iq",
+                               "p4 P2 foc_current 0 iq ripple_pp"), "forward:fail reverse:pass zero:pass")
+        self.assertEqual(steps("3 velocity", "3 velocity mean speed 5", "3 velocity mean speed -10",
+                               "!3 velocity mean speed 2", "3 velocity mean speed 0"),
+                         "step:pass reversal:pass slow speed:fail stop:pass")
+        s["combo"]["sensor"] = "openloop"
+        s["phases"] = [{"label": "P3 v %s open loop" % v} for v in (1, -1, 0)]
+        self.assertEqual(steps("3 velocity", "3 velocity mean speed 0", "!3 velocity mean speed -1", "3 velocity mean speed 1"),
+                         "forward:pass reversal:fail stop:pass")
+        s["phases"] = [{"label": x} for x in labels]
+        self.assertEqual(steps("4 angle", "p11 P4 move -3 angle delta_error", "p10 P4 move 3 angle ripple_pp",
+                               "!p9 P4 hold angle ripple_pp", "!monitor overcurrent"),
+                         "hold:fail move:pass move back:pass overcurrent:fail")
+        self.assertEqual(steps("6 limits", "6 limits true current", "6 limits mean speed 3"),
+                         "current limit:pass velocity limit:pass")
+
+    def test_unfold(self):
+        steps = [("✅", "slow speed"), ("❌", "stop")]
+        self.assertEqual(phased.unfold("❌", steps, "all"), "<details><summary>❌</summary>✅\u00a0slow\u00a0speed<br>❌\u00a0stop</details>")
+        self.assertEqual(phased.unfold("✅", steps, "failed"), "✅")
+        self.assertEqual(phased.unfold("❌", steps, None), "❌")
+        self.assertEqual(phased.unfold("❌", steps[1:], "all"), "❌")
+
+    def test_column_help_in_doc(self):
+        with open(os.path.join(os.path.dirname(phased.__file__), "..", "docs", "phased.md")) as f:
+            doc = f.read()
+        for c in list(phased.INIT_GROUPS) + [p.split()[-1] for p in phased.PHASES[1:]]:
+            self.assertIn('<a name="%s"></a>' % c, doc)
+            self.assertNotIn('"', phased.COLUMN_HELP[c])
+
+    def test_tally(self):
+        self.assertEqual(phased.tally(["pass"] * 3), "all 3 passed")
+        self.assertEqual(phased.tally(["pass", "fail", "known bug", "fail"]), "2 failed, 1 known bug / 4")
+
+    def test_worst(self):
+        self.assertEqual(phased.worst(["pass", "fail", None]), "fail")
+        self.assertEqual(phased.worst(["pass", None]), None)
+        self.assertEqual(phased.worst(["pass", "pass"]), "pass")
+
     def test_new_failures(self):
         per, was = {"3 velocity": "fail", "4 angle": "fail"}, {"3 velocity": "fail", "4 angle": "pass"}
         self.assertEqual(phased.new_failures(per, was), ["4 angle"])

@@ -64,6 +64,7 @@ jobs:
             python3 suite/phased.py --lib "$LIB" --filter "$FILTER"
             rc=$?
             cp out/phased/report.md out/phased/summary.json out/ 2>/dev/null
+            cp out/phased/report.md out/summary.md 2>/dev/null
             echo "::group::phased report"; cat out/phased/report.md; echo "::endgroup::"
           else
             ./run_tests.sh "${args[@]}"

@@ -861,6 +861,70 @@ def new_failures(per, was):
     return [p for p, x in per.items() if x == "fail" and was.get(p) != "fail"] if was else []
 
 
+INIT_STEPS = ["init", "index", "dir", "zero", "current", "spin-up"]  # "init": a failure that cannot be placed
+INIT_GROUPS = {"sensor": ["init", "index", "dir", "zero", "spin-up"], "current": ["current"]}  # columns of the report
+
+
+def init_steps(s):
+    """The steps of the start-up phase this run has, in the order of initFOC(): index search, direction (with the pole
+    pair check), zero angle, current sense alignment; sensorless: the open-loop spin-up."""
+    sensor = s["combo"]["sensor"]
+    align = sensor in HALLS + ("encoder", "magnetic") and not s["start_phase"]  # continuations: stored alignment
+    has = {"index": sensor == "encoder", "dir": align, "zero": align, "current": has_cs(s["combo"]),
+           "spin-up": sensor == "observer"}
+    return [n for n in INIT_STEPS if has.get(n)]
+
+
+def step_at(text):
+    """The start-up step that is running after this debug output of the library, None if it says nothing. The library
+    is silent between the index search and the direction: a stop there counts as index."""
+    for step, starts in (("current", ("Align current sense",)), ("zero", ("sensor dir:", "PP check", "Skip dir calib")),
+                         ("index", ("Index search",)), ("dir", ("Align sensor",))):
+        if any(x in text for x in starts):
+            return step
+    return None
+
+
+def init_step(c, setup, returned, steps):
+    """The start-up step a failed check belongs to ("init" if unknown)."""
+    name, detail = c["name"], c.get("detail", "")
+    printed = re.search(r"printed '(.*)'", detail)
+    step = None
+    if name == "serial" and printed:
+        line = printed.group(1)
+        step = "dir" if "PP check" in line or "notice movement" in line else \
+            step_at(setup[:setup.index(line)]) if line in setup else None
+    elif not returned and ("setup_timeout" in name or name == "run" or "not here" in detail):
+        step = step_at(setup)
+    elif "direction" in name or name.startswith("hall state"):
+        step = "dir"
+    elif "zero" in name:
+        step = "zero"
+    elif "spin-up" in steps:
+        step = "spin-up"
+    return step if step in steps else "init"
+
+
+def split_init(s, per, checks, serial, stopped=True):
+    """Results of the start-up steps, {step: pass | fail | None (after a failure)}; sets the "step" of the failed
+    start-up checks. A failure is always in the result, under "init" if the step is unknown."""
+    steps = init_steps(s)
+    if per.get("prologue") != "fail":
+        return {n: per.get("prologue") for n in steps}
+    setup, returned, _ = serial.partition("[sim] setup() returned")
+    bad = set()
+    for c in checks:
+        if not c["ok"] and c.get("phase") == "prologue":
+            c["step"] = init_step(c, setup, returned, steps)
+            bad.add(c["step"])
+    bad = bad or {"init"}
+    out, failed = {}, False
+    for n in (["init"] if "init" in bad else []) + steps:
+        out[n] = "fail" if n in bad else None if failed and (stopped or not returned) else "pass"
+        failed = failed or n in bad
+    return out
+
+
 def verdict(s, a, ref, was=None, keep_going=False):
     v = rs.judge(s, a, ref)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
@@ -906,7 +970,8 @@ def verdict(s, a, ref, was=None, keep_going=False):
         at = PHASES.index(stopped_by)
         per = {p: x if PHASES.index(p) <= at else "skipped" for p, x in per.items()}
         checks = [c for c in checks if PHASES.index(c["phase"]) <= at]
-    return {"status": status, "checks": checks, "phases": per, "first_fail": first, "stopped_by": stopped_by,
+    init = split_init(s, per, checks, a["serial"], bool(stopped_by))
+    return {"status": status, "checks": checks, "phases": per, "first_fail": first, "stopped_by": stopped_by, "init": init,
             "known_bug": kb["about"] if kb else None, "dev": (ref or {}).get("_phases")}
 
 
@@ -1061,35 +1126,167 @@ def shown(line):
                   line.replace("prologue", "init"))
 
 
-def write_report(out, lib, scen, results, spec, cs, ref_label=None):
-    sym = {"pass": "✅", "fail": "❌"}  # anything else: in this run's phases, but not played (failure before, no build)
+SUMMARY_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
-    def cell(now, dev):
-        """One symbol, or dev → this version when both ran and differ."""
-        return "➖" if now not in sym else sym[dev] + "→" + sym[now] if dev in sym and dev != now else sym[now]
-    cols = [p for p in PHASES if any(p in s["phase_list"] for s in scen)]
+# the columns of the report: what they test and their steps (text shown over the column title; docs/phased.md has more)
+COLUMN_HELP = {
+    "build": "The sketch compiles with this version of the library",
+    "sensor": "Sensor start-up. index: index search (encoder); dir: direction and pole pairs; zero: electrical angle; "
+              "spin-up: open loop, then the loop closes (sensorless)",
+    "current": "Alignment of the current sense with the driver phases",
+    "charac": "characteriseMotor() finds R and L, then the gains computed from them",
+    "tune": "tuneCurrentController(). gains: P and I computed from R and L; current step: iq reaches the target, rotor "
+            "held; back to 0",
+    "torque": "Torque mode, rotor held. forward, reverse, zero: the true current reaches each target",
+    "velocity": "Velocity mode, the speed reaches each target. step (open loop: forward), reversal, slow speed, stop; "
+                "sensorless: step, faster, back",
+    "angle": "Position mode. hold: stays still; move, move back: the rotor moves by the distance asked",
+    "ff": "Moving position target with velocity feed-forward. hold, ramp speed, end (settles), distance",
+    "limits": "current limit: lowered during a speed step; velocity limit: lowered during a move",
+    "fault": "before: speed before the fault; after: no runaway current once the fault is injected",
+    "endurance": "Long run. forward, reverse: mean speed held; current limit: respected all along",
+}
+
+
+def step_name(s, name, phase):
+    """The step of a phase a check belongs to, in plain words (see COLUMN_HELP). Checks that belong to no step
+    (monitors, exit code, warnings) keep their own name."""
+    rest = name[len(phase) + 1:] if name.startswith(phase + " ") else name
+    m = re.match(r"p(\d+) ", name)  # p<n>: the n-th measured window
+    label = next((p["label"] for p in s["phases"][int(m.group(1)):][:1]), "") if m else ""
+    words = (label or rest).replace(" (mean)", "")
+    value = re.search(r"(-?[0-9.]+)( open loop)?$", words)
+    value = float(value.group(1)) if value else None
+    sign = "zero" if value == 0 else "reverse" if value is not None and value < 0 else "forward"
+    if not m and not name.startswith(phase + " "):
+        return {"run": "stopped", "serial": "warning"}.get(name, name.replace("monitor ", "").replace("_", " "))
+    if phase in ("0 charac", "1 tune"):
+        return "gains" if "gain" in rest else "R and L" if "measured" in rest else \
+            "back to 0" if words.endswith("iq 0") else "current step"
+    if phase == "2 torque":
+        return sign
+    if phase == "3 velocity":
+        seq = [p["label"].replace(" (mean)", "").replace(" open loop", "") for p in s["phases"] if "P3 v " in p["label"]]
+        seq = [float(x.split()[-1]) for x in seq]
+        names = {"openloop": ["forward", "reversal", "stop"],
+                 "observer": ["step", "faster", "back"]}.get(s["combo"]["sensor"], ["step", "reversal", "slow speed", "stop"])
+        k = int(m.group(1)) - next((n for n, p in enumerate(s["phases"]) if "P3 v " in p["label"]), 0) if m else \
+            next((n for n, v in enumerate(seq) if v == value), -1)
+        return names[k] if 0 <= k < len(names) else "speed"
+    if phase == "4 angle":
+        return "hold" if "hold" in words else "move back" if value is not None and value < 0 else "move"
+    if phase == "5 ff":
+        return "hold" if "before" in words else "end" if "end" in words else "ramp speed" if "speed" in words else "distance"
+    if phase == "6 limits":
+        return "velocity limit" if "speed" in words or "velocity" in words else "current limit"
+    if phase == "7 fault":
+        return "before" if "before" in words or "speed" in words else "after"
+    if phase == "8 endurance":
+        return "current limit" if "current" in words else sign
+    return rest
+
+
+def phase_steps(s, checks, phase):
+    """{step: pass | fail} of a phase, in the order they are played."""
+    out = {}
+    for c in checks:
+        if c.get("phase") == phase:
+            n = step_name(s, c["name"], phase)
+            out[n] = "fail" if not c["ok"] or out.get(n) == "fail" else "pass"
+    order = re.findall(r"[\w -]+", COLUMN_HELP[phase.split()[-1]])
+    order = {x.strip(): k for k, x in reversed(list(enumerate(order)))}
+    return dict(sorted(out.items(), key=lambda x: order.get(x[0], 99)))
+
+
+def unfold(symbol, steps, details):
+    """A table cell with one symbol; a click on its triangle shows one symbol per step (GitHub renders <details> in a
+    table). details: "all" | "failed" (only cells with a failure unfold) | None."""
+    if len(steps) < 2 or symbol == "➖" or not details or details == "failed" and "❌" not in symbol:
+        return symbol
+    return "<details><summary>%s</summary>%s</details>" % (symbol, "<br>".join("%s\u00a0%s" % (x, n.replace(" ", "\u00a0"))
+                                                                               for x, n in steps))
+
+
+def title(column):
+    """A column title: its help is shown over it (mouse), a click opens the documentation."""
+    url = "%s/%s/blob/%s/docs/phased.md" % tuple(os.environ.get(k) or d for k, d in (
+        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
+        ("GITHUB_SHA", "dev")))
+    return '[%s](%s#%s "%s")' % (column, url, column, COLUMN_HELP[column])
+
+
+def worst(results):
+    """One result for several steps: fail if one failed, None (skipped) if one was not played."""
+    results = list(results)
+    return "fail" if "fail" in results else "pass" if results and all(x == "pass" for x in results) else None
+
+
+def tally(status):
+    """The result of a group of runs: "all 72 passed", "60 failed / 72", "1 known bug / 72"..."""
+    n = len(status)
+    other = ["%d %s" % (status.count(x), "failed" if x == "fail" else x) for x in
+             ["fail"] + sorted(set(status) - {"fail", "pass"}) if x in status]
+    return "%s / %d" % (", ".join(other), n) if other else "all %d passed" % n if n > 1 else "passed"
+
+
+def write_report(out, lib, scen, results, spec, cs, ref_label=None, most_details="all"):
+    cell = report.cell
+
+    def group(init, was, steps):
+        """The worst result of the steps; unfolds to one symbol per step when there are several."""
+        steps = [n for n in steps if n in init]
+        if not steps:
+            return ""
+        one = cell(worst(init[n] for n in steps), worst(was[n] for n in steps))
+        if len(steps) == 1:
+            return one
+        return unfold(one, [(cell(init[n], was[n]), n) for n in steps], most_details)
+
+    def played(s, v, p, before):
+        """A phase; unfolds to one symbol per step. The reference has one result per phase: a step is known to have
+        passed there only if the whole phase did."""
+        steps = phase_steps(s, v["checks"], p)
+        if v["phases"][p] not in report.SYMBOLS or worst(steps.values()) != v["phases"][p]:
+            return cell(v["phases"][p], before)  # not played, or the steps do not explain the result
+        was = "pass" if before == "pass" else None
+        return unfold(cell(v["phases"][p], before), [(cell(x, was), n) for n, x in steps.items()], most_details)
+    inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
-             "init = start-up: sensor, alignment, index search, current sense. A new failure in a phase the next ones "
-             "depend on stops the run there (see the failed checks); a failure already known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
+             "A click on ▸ shows the steps of a phase; the column titles explain them (mouse over, or click). A new "
+             "failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
+             "known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     top = lines + report.build_section(lib, broken, len(scen))
     lines = []
-    lines += ["| run | status | build | " + " | ".join(cols) + " |", "|---|---|---|" + "---|" * len(cols)]
+    groups = {}  # one foldable table per sensor, with the columns its runs use
     for s in scen:
-        a, v = results[s["id"]]
-        dev = {} if s["start_phase"] else v.get("dev") or {}  # continuations: only complete runs are compared with dev
-        row = [cell("fail" if v.get("no_build") else "pass", "pass" if dev else None)] + \
-              [cell(v["phases"][p], dev.get(p)) if p in v["phases"] else "" for p in cols]
-        lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
-                                             "**does not compile**" if v.get("no_build") else v["status"],
-                                             " | ".join(row)))
-    lines += ["", "✅ passed, ❌ failed, ➖ skipped after a failure, empty: not part of this test", ""]
-    if ref_label:
-        lines += ["An arrow compares with %s (%s → this version); one symbol: same result." % (ref_label, ref_label), "",
-                  "- ✅→❌ passed on %s, fails with this version" % ref_label,
-                  "- ❌→✅ failed on %s, fixed by this version" % ref_label, ""]
+        groups.setdefault(s["combo"]["sensor"], []).append(s)
+    for sensor, runs in groups.items():
+        icols = [g for g, steps in INIT_GROUPS.items() if any(n in inits[s["id"]] for s in runs for n in steps)]
+        cols = [p for p in PHASES[1:] if any(p in s["phase_list"] for s in runs)]
+        status = [results[s["id"]][1]["status"] for s in runs]
+        lines += ["<details%s><summary><b>%s</b>: %s</summary>" % (
+            " open" if "fail" in status else "", sensor, tally(status)), "",
+            "| run | status | " + " | ".join(title(x.split()[-1]) for x in ["build"] + icols + cols) + " |",
+            "|---|---|---|" + "---|" * len(icols + cols)]
+        for s in runs:
+            a, v = results[s["id"]]
+            dev = {} if s["start_phase"] else v.get("dev") or {}  # continuations: only complete runs are compared with dev
+            init = inits[s["id"]]
+            # the reference has one result for the whole start-up: a failure on dev counts for the step that fails here, or
+            # for the last one
+            dev_init, bad = dev.get("prologue"), [n for n, x in init.items() if x == "fail"] or list(init)[-1:]
+            was = {n: "pass" if dev_init == "pass" or dev_init and n not in bad else dev_init for n in init}
+            row = [cell("fail" if v.get("no_build") else "pass", "pass" if dev else None)] + \
+                  [group(init, was, INIT_GROUPS[g]) for g in icols] + \
+                  [played(s, v, p, dev.get(p)) if p in v["phases"] else "" for p in cols]
+            lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
+                                                 "**does not compile**" if v.get("no_build") else v["status"],
+                                                 " | ".join(row)))
+        lines += ["", "</details>", ""]
+    lines += report.legend(ref_label)
     lines += ["## Failed checks", ""]
     for s in scen:
         a, v = results[s["id"]]
@@ -1098,20 +1295,27 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None):
             continue
         lines.append("### %s (%s)" % (s["id"], v["status"]))
         if v.get("stopped_by"):
-            lines += ["Stopped by a new failure in phase **%s**: the next phases are not judged." % v["stopped_by"], ""]
+            at = v["stopped_by"]
+            if at == "prologue":
+                at = next((n for n, x in v["init"].items() if x == "fail"), at)
+            lines += ["Stopped by a new failure in phase **%s**: the next phases are not judged." % at, ""]
         if v.get("known_bug"):
             lines.append("Known bug%s: %s" % (" on dev" if v["status"] == "fail" else "", v["known_bug"]))
         for c in bad[:12]:
-            lines.append("- [%s] %s: %s" % (c.get("phase"), c["name"], rs_describe(c)))
+            lines.append("- [%s] %s: %s" % (c.get("step") or c.get("phase"), c["name"], rs_describe(c)))
         if len(bad) > 12:
             lines.append("- ... %d more" % (len(bad) - 12))
         lines.append("")
+    # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
+    text = "\n".join(top + [shown(x) for x in lines]) + "\n"
+    if len(text.encode()) > SUMMARY_MAX and most_details:  # too long: only the failures unfold, then nothing
+        return write_report(out, lib, scen, results, spec, cs, ref_label, "failed" if most_details == "all" else None)
     with open(os.path.join(out, "report.md"), "w") as f:
-        # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
-        f.write("\n".join(top + [shown(x) for x in lines]) + "\n")
+        f.write(text)
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
                       "first_fail": results[s["id"]][1]["first_fail"],
-                      "stopped_by": results[s["id"]][1].get("stopped_by")} for s in scen}
+                      "stopped_by": results[s["id"]][1].get("stopped_by"),
+                      "init": results[s["id"]][1].get("init")} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
 
