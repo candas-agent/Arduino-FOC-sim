@@ -29,7 +29,8 @@ import library  # noqa: E402
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
-          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20}
+          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
+          "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -276,9 +277,9 @@ def main():
             errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
             with open(exes[sk] + ".error", "w") as f:
                 f.write(build.build_error(errors[sk], lib["path"])["line"])
-    if len(errors) == len(exes) or any(failed for _, failed in objs.values()) and errors:
+    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32") and errors:
         return no_build(a.out, lib, next(iter(errors.values())))
-    # one sketch alone that does not compile: its cases fail, the others run
+    # one sketch alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     t1 = time.time()
     with ThreadPoolExecutor(a.jobs) as ex:
         list(ex.map(lambda c: run_case(c, exes[c["sketch"]], a.out, a.timeout), cases))
