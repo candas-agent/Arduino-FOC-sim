@@ -108,7 +108,7 @@ set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release 
 
 ## On GitHub: several machines, one report
 
-Run workflow "SimpleFOC test suite" with `suite: phased` shares the runs between 18 machines at most (the free plan runs
+Run workflow (Actions tab, "Simulation suite") with `suite: phased` shares the runs between 18 machines at most (the free plan runs
 20 jobs at once) and puts one report of the whole suite on the run page, the same as a run on one machine
 ([suite/split.py](../suite/split.py)):
 
