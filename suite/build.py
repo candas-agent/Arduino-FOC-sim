@@ -20,6 +20,9 @@ FLAGS = ["-O2", "-std=c++17", "-ffp-contract=off", "-ffunction-sections", "-fdat
 
 # "32": unsigned long and pointers of 32 bits as on the MCUs (micros() wraps after 71.6 min); SSE floats as the FPU
 ARCH_FLAGS = {"64": [], "32": ["-m32", "-msse2", "-mfpmath=sse"]}
+# "checked": the compiler reports reads outside a table and float to integer conversions that do not fit, to two
+# functions that the sketch must define (sketches/targeted_limits)
+ARCH_FLAGS["checked"] = ["-fsanitize=bounds,float-cast-overflow"]
 
 
 def compiler_version():
@@ -137,7 +140,8 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
         objs.append(o)
     # --gc-sections: library functions the sketch never reaches are dropped, so a hardware function an old library
     # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
-    r = subprocess.run([CXX] + ARCH_FLAGS[arch] + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
+    link = [] if arch == "checked" else ARCH_FLAGS[arch]  # without the run-time library of the compiler
+    r = subprocess.run([CXX] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None
 
 

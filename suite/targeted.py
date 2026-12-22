@@ -28,7 +28,8 @@ import library  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
-GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4}
+GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
+          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -102,7 +103,7 @@ def expand(spec):
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted")})
+                              "sketch": f.get("sketch", "targeted"), "arch": f.get("arch", "64")})
     return cases
 
 
@@ -119,6 +120,11 @@ def run_case(case, exe, out, timeout):
         for k, v in sorted(case["cfg"].items()):
             f.write("%s=%r\n" % (k, float(v)))
     checks, code = [], None
+    if not os.path.exists(exe):
+        with open(exe + ".error") as f:
+            error = f.read()
+        case.update(checks=[(False, "compiles", error)], status="fail", serial="", dir=d, messages=[])
+        return case
     try:
         code = subprocess.run([exe, cfg, d], capture_output=True, timeout=timeout).returncode
     except subprocess.TimeoutExpired:
@@ -217,6 +223,10 @@ def report(cases, spec, lib, wall):
             out.append("- `%s`: %s" % (c["id"], first_failure(c)))
             if c["messages"]:
                 out.append("  - the library said: %s" % "; ".join(m.strip() for m in c["messages"][:6]))
+    notes = [(n, d[7:]) for c in cases for ok, n, d in c["checks"] if ok and d.startswith("noted: ")]
+    if notes:
+        out += ["", "## Noted", "", "What comes out for an input without a right answer; not a failure.", ""]
+        out += ["- %s: %s" % n for n in notes]
     out += ["", "One case again: `python3 suite/targeted.py --lib %s --filter '<case>' -v`" % lib["label"], ""]
     return head, "\n".join(out)
 
@@ -252,15 +262,23 @@ def main():
         return 0
     t0 = time.time()
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
-    objs, failed = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
-                                       reuse=lib["repo"] != "local")
-    exes = {}
-    for sk in sorted({c["sketch"] for c in cases}):
+    exes, errors, objs = {}, {}, {}
+    for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
+        if arch not in objs:
+            objs[arch] = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
+                                             reuse=lib["repo"] != "local", arch=arch)
         exes[sk] = os.path.join(a.out, "bin", sk)
-        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs, exes[sk])
+        if os.path.exists(exes[sk]):
+            os.remove(exes[sk])
+        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[sk], arch)
         if err:
             # a library file that does not compile is left out: its error is the cause, the link error only follows
-            return no_build(a.out, lib, "\n".join(e["text"] for e in failed.values()) or "sketches/%s: %s" % (sk, err))
+            errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
+            with open(exes[sk] + ".error", "w") as f:
+                f.write(build.build_error(errors[sk], lib["path"])["line"])
+    if len(errors) == len(exes) or any(failed for _, failed in objs.values()) and errors:
+        return no_build(a.out, lib, next(iter(errors.values())))
+    # one sketch alone that does not compile: its cases fail, the others run
     t1 = time.time()
     with ThreadPoolExecutor(a.jobs) as ex:
         list(ex.map(lambda c: run_case(c, exes[c["sketch"]], a.out, a.timeout), cases))
