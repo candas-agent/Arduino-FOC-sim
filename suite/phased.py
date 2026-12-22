@@ -146,11 +146,12 @@ def pairwise(axes, ok, seed, strength=2, done=()):
 
     while todo:
         best, gain = None, -1
+        ordered = sorted(todo)  # sorted again only when a set leaves todo: this was 80 % of the time
         for _ in range(400 if t <= 2 else 60):
             # start from an uncovered set, fill the other axes at random (valid only)
             if not todo:
                 break
-            first = rnd.choice(sorted(todo))
+            first = rnd.choice(ordered)
             c = dict(first)
             for n in rnd.sample(names, len(names)):
                 if n in c:
@@ -165,6 +166,7 @@ def pairwise(axes, ok, seed, strength=2, done=()):
                 misses[first] = misses.get(first, 0) + 1
                 if misses[first] >= 20:
                     todo.discard(first)
+                    ordered = sorted(todo)
                 continue
             g = len(tuples(c) & todo)
             if g > gain:
