@@ -108,6 +108,27 @@ def code(s):
     return "`%s`" % s.replace("`", "'").replace("|", "/")
 
 
+SYMBOLS = {"pass": "✅", "fail": "❌"}
+
+
+def cell(now, ref):
+    """One symbol, or reference → this version when both ran and differ. Any other result: part of the test, but not
+    played (a failure before, no build)."""
+    if now not in SYMBOLS:
+        return "➖"
+    return SYMBOLS[ref] + "→" + SYMBOLS[now] if ref in SYMBOLS and ref != now else SYMBOLS[now]
+
+
+def legend(ref_label=None):
+    """The explanation of the symbols, under a table."""
+    L = ["", "✅ passed, ❌ failed, ➖ skipped after a failure, empty: not part of this test", ""]
+    if ref_label:
+        L += ["An arrow compares with %s (%s → this version); one symbol: same result." % (ref_label, ref_label), "",
+              "- ✅→❌ passed on %s, fails with this version" % ref_label,
+              "- ❌→✅ failed on %s, fixed by this version" % ref_label, ""]
+    return L
+
+
 def build_section(lib, failed, total):
     """Top of the report when something does not compile: each compiler error once, on one line, then the full
     messages (folded). failed: {scenario id: build error}."""
