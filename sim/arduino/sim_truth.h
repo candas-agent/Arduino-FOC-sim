@@ -11,4 +11,5 @@ struct SimTruth {
 SimTruth sim_truth();
 double sim_cfg(const char* key, double def);  // a value of the scenario file
 void sim_load(double nm);                      // braking load torque from now on [N m] (a large one holds the rotor)
+void sim_clock_skip(double s);                 // the clock of the board (micros, millis) jumps ahead, nothing else moves
 void sim_end();                               // ends the run now (files written)

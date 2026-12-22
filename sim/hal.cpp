@@ -169,15 +169,17 @@ static void monitor() {
 // step itself read the clock for free. loop() is padded to loop_us in total (main()).
 static void advance(double s);
 static bool g_in_advance = false;
+static double g_clock_skip = 0;  // [us] sim_clock_skip()
+void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
 unsigned long micros() {
   if (!g_m) return 0;
   if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
   // micros_start: clock value at power-up [us] (e.g. close to 2^32 to see the wrap of a 32-bit micros())
-  return (unsigned long)(uint64_t)(g_m->time() * 1e6 + C("micros_start", 0));
+  return (unsigned long)(uint64_t)(g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip);
 }
 unsigned long millis() {
   micros();
-  return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0)) / 1000);
+  return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip) / 1000);
 }
 void delay(unsigned long ms) { advance(ms * 1e-3); }
 void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
