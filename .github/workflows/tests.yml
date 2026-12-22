@@ -183,7 +183,7 @@ jobs:
           set -e
           echo "::group::phased report"; cat out/phased/report.md; echo "::endgroup::"
           # GitHub refuses a summary above 1 MiB (many failures): cut, the whole report is in the artifact
-          head -c 1000000 out/phased/report.md | iconv -c -f utf-8 -t utf-8 >> "$GITHUB_STEP_SUMMARY"
+          head -c 1000000 out/phased/report.md | { iconv -c -f utf-8 -t utf-8 || true; } >> "$GITHUB_STEP_SUMMARY"   # may cut a character
           if [ "$(wc -c < out/phased/report.md)" -gt 1000000 ]; then
             printf '\n\nCut here (too long for this page): the whole report is in the artifact `report`.\n' >> "$GITHUB_STEP_SUMMARY"
           fi
