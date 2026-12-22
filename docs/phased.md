@@ -106,6 +106,22 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
 set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run
 (dev, 60 s, 20/12): 836 runs + 86 continuations, no new failure; the only phase-8 failures are known bugs).
 
+## On GitHub: several machines, one report
+
+Run workflow (Actions tab, "Simulation suite") with `suite: phased` shares the runs between 18 machines at most (the free plan runs
+20 jobs at once) and puts one report of the whole suite on the run page, the same as a run on one machine
+([suite/split.py](../suite/split.py)):
+
+1. `phased-plan`: the list of combinations and the share of each machine. The runs of a motor and a sensor stay
+   together; the shares have about the same length (simulated time x PWM frequency). The library is resolved to a commit
+   here, so every machine tests the same one.
+2. `phased`: each machine plays its share and stores its results. It is red only if it stopped before the end.
+3. `phased-report`: the report, red if a run failed. A run without result (its machine stopped) is a failure.
+
+The same by hand: `--plan 3`, then `--only <pairs> --part parts/<n>.json` for each share, then `--merge parts`.
+
+The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
+
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
 `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes).
