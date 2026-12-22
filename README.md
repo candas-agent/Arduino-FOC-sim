@@ -77,6 +77,10 @@ It is **not** made for:
   (current loop tuning, torque, velocity, angle, feed-forward, limits; optional characterisation and fault injection)
   on generated combinations of motor, sensor, driver, torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
+- **Targeted tests** (`python3 suite/targeted.py`, about 40 s): some 430 short independent cases, one calibration or
+  calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
+  every order, encoder index, start angle, Clarke / Park, modulation, PID, filter; a case stops as soon as the
+  calibration is wrong: [docs/targeted.md](docs/targeted.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
   [commander_params](tests/scenarios.yaml#L180)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
@@ -108,6 +112,7 @@ changes can affect the suite (changes to `hardware_specific/` only are skipped).
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
+- [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
 

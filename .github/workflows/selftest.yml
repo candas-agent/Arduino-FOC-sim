@@ -33,3 +33,8 @@ jobs:
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 selftest/run_selftests.py --lib "$LIB"
+      - name: Self-tests of the targeted tests
+        if: always()
+        env:
+          LIB: ${{ inputs.library || 'dev' }}
+        run: python3 selftest/test_targeted.py --lib "$LIB"

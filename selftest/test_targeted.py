@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""Tests of the targeted tests (suite/targeted.py): no unexpected failure on the library, the same results twice, and
+a failure on each deliberately broken copy of mutants_targeted.yaml.
+
+    python3 selftest/test_targeted.py [--lib dev]
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+import yaml
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, os.path.join(ROOT, "suite"))
+import library  # noqa: E402
+
+
+def play(lib, out, pattern="*"):
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "targeted.py"), "--lib", lib, "--out", out,
+                        "--filter", pattern], capture_output=True, text=True)
+    print("   " + (r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1], flush=True)
+    return r.returncode
+
+
+def results(out):
+    with open(os.path.join(out, "results.json")) as f:
+        return [(c["id"], c["status"], c["checks"]) for c in json.load(f)["cases"]]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--lib", default="dev")
+    ap.add_argument("--out", default=os.path.join(ROOT, "out", "selftest-targeted"))
+    a = ap.parse_args()
+    lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))["path"]
+    failures = []
+
+    def check(ok, what):
+        print("   %s: %s" % ("PASS" if ok else "FAIL", what), flush=True)
+        if not ok:
+            failures.append(what)
+
+    one, two = os.path.join(a.out, "one"), os.path.join(a.out, "two")
+    check(play(lib, one) == 0, "no unexpected failure on %s" % a.lib)
+    some = "*/gimbal/*,math/*"
+    play(lib, two, some)
+    again = results(two)
+    ids = {x[0] for x in again}
+    check([x for x in results(one) if x[0] in ids] == again, "identical results twice")
+    with open(os.path.join(HERE, "mutants_targeted.yaml")) as f:
+        mutants = yaml.safe_load(f)["mutants"]
+    for m in mutants:
+        d = os.path.join(a.out, "lib-" + m["name"])
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.copytree(lib, d, ignore=shutil.ignore_patterns(".git"))
+        p = os.path.join(d, m["file"])
+        with open(p) as f:
+            src = f.read()
+        if src.count(m["old"]) != 1:
+            check(False, "%s: the text to change is not found once in %s (library changed?)" % (m["name"], m["file"]))
+            continue
+        with open(p, "w") as f:
+            f.write(src.replace(m["old"], m["new"]))
+        check(play(d, os.path.join(a.out, "mutant-" + m["name"]), m["filter"]) == 1, "%s seen (%s)" % (m["name"], m["about"]))
+    print("\ntargeted self-tests: %s" % ("all passed" if not failures else "FAILED: " + ", ".join(failures)))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

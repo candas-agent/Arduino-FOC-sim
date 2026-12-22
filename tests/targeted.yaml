@@ -1,0 +1,126 @@
+# Targeted tests: many short independent cases, each on one calibration or calculation of the library
+# (suite/targeted.py, docs/targeted.md). The hardware is connected in every way the library says it corrects; nothing
+# here is a user mistake or a broken part (those are in edge_cases.yaml).
+#
+# motors: simulator model (tests/motors.yaml) + what the sketch needs for this motor. cs_noise: one ADC step of noise on
+#   the current readings, as any real board has: without it a measured phase reads exactly 0 at times, which the library
+#   takes for a phase that is not measured (a case of its own in math/clarke)
+# families: one case per motor and per combination of the axes. Axes:
+#   cs_order   leg really measured by each pin given to the library, in its order ("BCA": the pin given as phase A
+#              measures leg B...); cs_slots: which of the library's phases A, B, C are given a pin (others: _NC)
+#   cs_sign    amplifier of each pin wired straight (+) or the other way round (-)
+#   wires      motor phase connected to each leg of the driver ("ACB": legs B and C swapped)
+#   halls      hall sensor connected to each of the pins given to HallSensor
+#   reversed   sensor mounted the other way round
+#   any other name: a simulator value (th0 start angle [electrical deg], enc_index [turn], mag_offset [turn]...)
+# known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
+#   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
+#   failed check in the same case is a failure. Patterns as in the shell.
+settings:
+  # pwm, model_div, sim_h: coarser steps than the scenarios, 3 to 4 times faster, same verdicts
+  model: {pwm: 10000, model_div: 12, sim_h: 0.0001, setup_max: 12, rec_dt: 0.002, mon_i_t: 0.002, cs_zero_a: 0.03, cs_zero_b: -0.05, cs_zero_c: 0.08}
+
+motors:
+  gimbal:
+    model: gimbal
+    set: {align_v: 3, index_speed: 3, voltage_limit: 6, current_limit: 2, vel_p: 0.2, vel_i: 2, speed: 10,
+          cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 0.4, torque_a: 0.3, mon_i_max: 3}
+  hub:
+    model: hub
+    set: {align_v: 1.2, index_speed: 3, voltage_limit: 4, current_limit: 2, vel_p: 0.2, vel_i: 5, speed: 4,
+          cs_gain: 0.1, cs_noise: 0.012, cur_p: 0.4, cur_i: 100, cs_check_a: 5, torque_a: 2, mon_i_max: 18}
+  drone:
+    model: drone
+    set: {align_v: 0.2, index_speed: 3, voltage_limit: 2, current_limit: 4, vel_p: 0.001, vel_i: 0.02, speed: 50, pwm: 50000,
+          cs_gain: 0.05, cs_noise: 0.024, cur_p: 0.02, cur_i: 50, cs_check_a: 2, torque_a: 1, mon_i_max: 12}
+  stepper:
+    model: nema17
+    set: {kind: 1, align_v: 2, voltage_limit: 6, current_limit: 2, cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 1.4,
+          torque_a: 0.5, mon_i_max: 4}
+
+families:
+  current_sense_3:
+    about: current sense alignment, three sensors, every order and sign of the amplifiers
+    set: {cs: 1}
+    motors: [gimbal, hub]
+    axes:
+      cs_order: [ABC, ACB, BAC, BCA, CAB, CBA]
+      cs_sign: ["+++", "++-", "+-+", "+--", "-++", "-+-", "--+", "---"]
+  current_sense_2:
+    about: current sense alignment, two sensors on any two legs, given to the library as any two phases, every order and sign
+    set: {cs: 1}
+    motors: [gimbal, hub]
+    axes:
+      cs_slots: [AB, AC, BC]
+      cs_order: [AB, BA, AC, CA, BC, CB]
+      cs_sign: ["++", "+-", "-+", "--"]
+  current_sense_stepper:
+    about: current sense alignment, stepper motor, both coils, every order and sign
+    set: {cs: 1}
+    motors: [stepper]
+    axes:
+      cs_order: [AB, BA]
+      cs_sign: ["++", "+-", "-+", "--"]
+  current_sense_noise:
+    about: current sense offsets with noisy readings (sd in A), three sensors
+    set: {cs: 1, cs_order: ABC, cs_sign: "+++"}
+    motors: [gimbal, hub]
+    axes:
+      cs_noise: [0.01, 0.03]
+      seed: [1, 2, 3]
+  motor_wires_magnetic:
+    about: sensor alignment, magnetic sensor, every order of the three motor wires, sensor mounted either way round
+    set: {sensor: 0}
+    motors: [gimbal, hub, drone]
+    axes:
+      wires: [ABC, ACB, BAC, BCA, CAB, CBA]
+      reversed: [0, 1]
+  motor_wires_hall:
+    about: sensor alignment, hall sensors, every order of the hall wires, motor wires straight or two of them swapped
+    set: {sensor: 3}
+    motors: [gimbal, hub, drone]
+    axes:
+      halls: [ABC, ACB, BAC, BCA, CAB, CBA]
+      wires: [ABC, BAC]
+  encoder_index:
+    about: index search and sensor alignment, encoder index anywhere on the turn, encoder mounted either way round
+    set: {sensor: 2, ppr: 2048}
+    motors: [gimbal, hub]
+    axes:
+      enc_index: [0.01, 0.2, 0.5, 0.8, 0.99]
+      reversed: [0, 1]
+  start_angle:
+    about: sensor alignment from any rotor position at power-up (electrical deg)
+    motors: [gimbal, hub, drone]
+    axes:
+      sensor: [magnetic, encoder, hall]
+      th0: [0, 60, 90, 120, 180, 240, 270, 300]
+  math:
+    about: control calculations without a motor
+    sketch: targeted_math
+    motors: [gimbal]
+    axes:
+      group: [clarke, park, modulation, pid, filter]
+
+known_bugs:
+  - about: >-
+      pins of phases A and B exchanged by the alignment ("Switch A-B"), but not the two readings the sign of phase A
+      is then judged on: phase A inverted by mistake, or not inverted when it should be (simplefoc/Arduino-FOC#556)
+    cases: [current_sense_3/*/BAC_*, current_sense_3/*/CAB_*, current_sense_2/*/AB_BA_*, current_sense_2/*/AB_CA_*,
+            current_sense_2/*/BC_AB_*, current_sense_2/*/BC_AC_*]
+    check: currents, voltage on A
+    passing: some
+  - about: >-
+      stepper, coils A and B exchanged by the alignment ("Switch A-B"): the sign of coil A is judged on the reading
+      from before the exchange, which is the noise of the other coil (alignStepperDriver)
+    cases: [current_sense_stepper/stepper/BA_*]
+    check: currents, voltage on A
+    passing: some
+  - about: >-
+      getABCurrents takes a measured phase that reads exactly 0 for a phase that is not measured: wrong currents for
+      that reading, with two sensors one of which is on phase C
+    cases: [math/clarke]
+    check: Clarke, sensors ? C, a measured phase at exactly 0
+  - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
+    cases: [math/park]
+    check: getDCCurrent, sign of iq

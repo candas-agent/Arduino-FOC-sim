@@ -1,0 +1,51 @@
+# Deliberately broken copies of the library, for the targeted tests (selftest/test_targeted.py): the cases of
+# `filter` must include a failure on each. Same format as mutants.yaml.
+mutants:
+  - name: cs_phase_c_inversion_ignored
+    about: the alignment sees that phase C is inverted but does not correct its gain
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "            SIMPLEFOC_DEBUG(\"CS: Inv C\");\n            gain_c *= -1;\n            phases_inverted = true; // signal that pins have been inverted\n        }\n    }\n\n    // construct"
+    new: "            SIMPLEFOC_DEBUG(\"CS: Inv C\");\n            gain_c *= 1;\n            phases_inverted = true; // signal that pins have been inverted\n        }\n    }\n\n    // construct"
+    filter: "current_sense_3/gimbal/ABC_*"
+  - name: cs_offsets_not_exchanged
+    about: pins A and C exchanged by the alignment, but not their zero offsets
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "                // switch phase A and C\n                _swap(pinA, pinC);\n                _swap(offset_ia, offset_ic);\n                _swap(gain_a, gain_c);\n                _swap(c_a.a, c_a.c);"
+    new: "                // switch phase A and C\n                _swap(pinA, pinC);\n                _swap(gain_a, gain_c);\n                _swap(c_a.a, c_a.c);"
+    filter: "current_sense_3/gimbal/CBA_*"
+  - name: clarke_two_of_three
+    about: with three sensors, only phases A and B are used
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "float mid = (1.f/3) * (current.a + current.b + current.c);"
+    new: "float mid = 0;"
+    filter: "math/clarke"
+  - name: cs_offset_few_readings
+    about: zero offsets of the current sense averaged over 10 readings instead of 1000
+    file: src/current_sense/InlineCurrentSense.cpp
+    old: "const int calibration_rounds = 1000;"
+    new: "const int calibration_rounds = 10;"
+    filter: "current_sense_noise/*"
+  - name: direction_always_cw
+    about: the sensor alignment always finds the direction CW
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "      sensor_direction = Direction::CCW;"
+    new: "      sensor_direction = Direction::CW;"
+    filter: "motor_wires_*/gimbal/*"
+  - name: hall_sector_table
+    about: two sectors of the hall table exchanged
+    file: src/sensors/HallSensor.h
+    old: "{ -1,  0,  4,  5,  2,  1,  3 , -1 }"
+    new: "{ -1,  4,  0,  5,  2,  1,  3 , -1 }"
+    filter: "motor_wires_hall/gimbal/*"
+  - name: svpwm_centering
+    about: SpaceVectorPWM without its midpoint clamp (clips before its linear limit)
+    file: src/BLDCMotor.cpp
+    old: "center -= (Umax+Umin) / 2;"
+    new: "center -= 0;"
+    filter: "math/modulation"
+  - name: pid_integral_not_limited
+    about: the integral of the PID is not limited (windup)
+    file: src/common/pid.cpp
+    old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
+    new: ""
+    filter: "math/pid"
