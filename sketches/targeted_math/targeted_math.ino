@@ -2,7 +2,9 @@
 // Clarke and Park transforms, modulation, PID and low-pass filter, each on a grid of inputs, against the textbook
 // formula computed here in double precision. The basic functions of foc_utils (_sin, _normalizeAngle...) are only
 // used through them. One group (sim_cfg "group") per run; same output as sketches/targeted:
-//   CHECK <ok|FAIL> <name> | <detail>          (every check of the group runs: they do not depend on each other)
+//   CHECK <ok|FAIL> <function>[: what] [<kind of value>] | <detail>
+// Every check of the group runs: they do not depend on each other. The report has one row per function and one column
+// per kind of value (the kinds below).
 #include <SimpleFOC.h>
 #include <stdarg.h>
 #include "sim_truth.h"
@@ -16,24 +18,38 @@ static void check(bool ok, const char* name, const char* fmt, ...) {
   snprintf(line, sizeof line, "CHECK %s %s | %s", ok ? "ok" : "FAIL", name, detail);
   Serial.println(line);
 }
+// kind of value of a point; a point that is of several kinds counts for the first of this list
+enum Kind { LARGE, ZERO, LIMIT, TURNS, NEGATIVE, SMALL, USUAL, KINDS };
+static const char* const kind_name[KINDS] = {"large", "0", "sector limit", "several turns", "negative", "small", "usual"};
+
 // worst error over a grid, and where it is; a NaN is the worst of all
-struct Worst {
+struct Worst1 {
   double err = 0;
   long n = 0;
   char at[160] = "";
-  void add(double e, const char* fmt, ...) {
-    n++;
+};
+struct Worst {
+  Worst1 kinds[KINDS];
+  void add(Kind kind, double e, const char* fmt, ...) {
+    Worst1& w = kinds[kind];
+    w.n++;
     e = fabs(e);
-    if (std::isnan(err) || !(std::isnan(e) || e > err)) return;
-    err = e;
+    if (std::isnan(w.err) || !(std::isnan(e) || e > w.err)) return;
+    w.err = e;
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(at, sizeof at, fmt, ap);
+    vsnprintf(w.at, sizeof w.at, fmt, ap);
     va_end(ap);
   }
   void report(const char* name, double tol, const char* what) {
-    check(err <= tol, name, "%s: worst error %.4g (tolerance %.3g) over %ld points%s%s", what, err, tol, n,
-          at[0] ? ", at " : "", at);
+    for (int k = KINDS - 1; k >= 0; k--) {
+      const Worst1& w = kinds[k];
+      if (!w.n) continue;
+      char full[160];
+      snprintf(full, sizeof full, "%s [%s]", name, kind_name[k]);
+      check(w.err <= tol, full, "%s: worst error %.4g (tolerance %.3g) over %ld points%s%s", what, w.err, tol, w.n,
+            w.at[0] ? ", at " : "", w.at);
+    }
   }
 };
 
@@ -57,6 +73,13 @@ template <class F> static void angles(F f) {
   for (int k = -96; k <= 96; k++) for (int s = -1; s <= 1; s++) f(k * M_PI / 24 + s * 1e-4);
 }
 
+// kind of an electrical angle: exactly 0, on or next to a multiple of 30 degrees, beyond one turn, negative
+static Kind angle_kind(double th) {
+  if (th == 0) return ZERO;
+  if (fabs(remainder(th, M_PI / 6)) < 2e-4) return LIMIT;
+  return fabs(th) > 2 * M_PI ? TURNS : th < 0 ? NEGATIVE : USUAL;
+}
+
 static void clarke() {
   FakeSense cs;
   const char* sets[4] = {"three sensors", "sensors A B", "sensors A C", "sensors B C"};
@@ -66,7 +89,7 @@ static void clarke() {
       const Abc i = phases(0, amp, th + 0.0123);  // no phase at exactly 0
       cs.now = {(float)(set == 3 ? 0 : i.a), (float)(set == 2 ? 0 : i.b), (float)(set == 1 ? 0 : i.c)};
       const ABCurrent_s r = cs.getABCurrents(cs.now);
-      w.add(hypot(r.alpha - i.a, r.beta - (i.a + 2 * i.b) / S3) / amp, "%g A, %.4f rad", amp, th);
+      w.add(amp > 1 ? LARGE : amp < 1 ? SMALL : USUAL, hypot(r.alpha - i.a, r.beta - (i.a + 2 * i.b) / S3) / amp, "%g A, %.4f rad", amp, th);
     });
     char name[80];
     snprintf(name, sizeof name, "Clarke, %s", sets[set]);
@@ -77,9 +100,9 @@ static void clarke() {
       Abc i = {k == 0 ? 0. : 1., k == 1 ? 0. : k == 0 ? 1. : -1., k == 2 ? 0. : -1.};
       cs.now = {(float)(set == 3 ? 0 : i.a), (float)(set == 2 ? 0 : i.b), (float)(set == 1 ? 0 : i.c)};
       const ABCurrent_s r = cs.getABCurrents(cs.now);
-      zero.add(hypot(r.alpha - i.a, r.beta - (i.a + 2 * i.b) / S3), "phase %c = 0, 1 A in the others", 'A' + k);
+      zero.add(ZERO, hypot(r.alpha - i.a, r.beta - (i.a + 2 * i.b) / S3), "phase %c = 0, 1 A in the others", 'A' + k);
     }
-    snprintf(name, sizeof name, "Clarke, %s, a measured phase at exactly 0", sets[set]);
+    snprintf(name, sizeof name, "Clarke, %s: a measured phase", sets[set]);
     zero.report(name, 1e-5, "alpha, beta [A]");
   }
   Worst w;  // with three sensors, an error common to the three readings must cancel (all three are used)
@@ -87,9 +110,9 @@ static void clarke() {
     const Abc i = phases(0, 1, th + 0.0123);
     cs.now = {(float)(i.a + 0.2), (float)(i.b + 0.2), (float)(i.c + 0.2)};
     const ABCurrent_s r = cs.getABCurrents(cs.now);
-    w.add(hypot(r.alpha - i.a, r.beta - (i.a + 2 * i.b) / S3), "%.4f rad", th);
+    w.add(USUAL, hypot(r.alpha - i.a, r.beta - (i.a + 2 * i.b) / S3), "%.4f rad", th);
   });
-  w.report("Clarke, three sensors, same 0.2 A error on each", 1e-5, "alpha, beta [A]");
+  w.report("Clarke, three sensors: same 0.2 A error on each", 1e-5, "alpha, beta [A]");
 }
 
 static void park() {
@@ -100,14 +123,15 @@ static void park() {
     cs.now = {(float)i.a, (float)i.b, (float)i.c};
     const DQCurrent_s r = cs.getFOCCurrents((float)th);
     const double amp = hypot(id, iq);
-    w.add(hypot(r.d - id, r.q - iq) / amp, "id %g, iq %g, %.4f rad", id, iq, th);
+    const Kind kind = angle_kind(th) == USUAL && iq < 0 ? NEGATIVE : angle_kind(th);
+    w.add(kind, hypot(r.d - id, r.q - iq) / amp, "id %g, iq %g, %.4f rad", id, iq, th);
     const double m = cs.getDCCurrent((float)th);
-    dc.add((fabs(m) - amp) / amp, "id %g, iq %g, %.4f rad", id, iq, th);
-    sign.add((m > 0) == (iq > 0) ? 0 : 1, "id %g, iq %g, %.4f rad", id, iq, th);
+    dc.add(kind, (fabs(m) - amp) / amp, "id %g, iq %g, %.4f rad", id, iq, th);
+    sign.add(kind, (m > 0) == (iq > 0) ? 0 : 1, "id %g, iq %g, %.4f rad", id, iq, th);
   });
-  w.report("Park, getFOCCurrents", 2e-3, "d, q relative to the current");
-  dc.report("getDCCurrent, magnitude", 6e-2, "relative to the current");  // _sqrt may be an approximation
-  sign.report("getDCCurrent, sign of iq", 0, "wrong sign = 1");
+  w.report("Park (getFOCCurrents)", 2e-3, "d, q relative to the current");
+  dc.report("getDCCurrent: magnitude", 6e-2, "relative to the current");  // _sqrt may be an approximation
+  sign.report("getDCCurrent: sign of iq", 0, "wrong sign = 1");
 }
 
 // voltage vector really applied (from the duty cycles) and the duty cycles
@@ -139,32 +163,31 @@ static void modulation() {
       const double uq = f * umax * cos(el), ud = f * umax * sin(el);
       const Out o = apply(m, d, uq, ud, th);
       const double al = ud * cos(th) - uq * sin(th), be = ud * sin(th) + uq * cos(th);
-      v.add(hypot(o.al - al, o.be - be) / umax, "Uq %.2f, Ud %.2f V, %.4f rad", uq, ud, th);
+      const Kind kind = angle_kind(th) != USUAL ? angle_kind(th) : uq < -1e-9 ? NEGATIVE : f < 0.1 ? SMALL : USUAL;
+      v.add(kind, hypot(o.al - al, o.be - be) / umax, "Uq %.2f, Ud %.2f V, %.4f rad", uq, ud, th);
       const double mid = (o.lo + o.hi) / 2 * d.voltage_power_supply;
-      if (!mo.centered) center.add(o.lo, "Uq %.2f, Ud %.2f V, %.4f rad", uq, ud, th);
-      else if (mo.type == FOCModulationType::SpaceVectorPWM) center.add(mid - d.voltage_limit / 2, "Uq %.2f, Ud %.2f V, %.4f rad", uq, ud, th);
+      if (!mo.centered) center.add(kind, o.lo, "Uq %.2f, Ud %.2f V, %.4f rad", uq, ud, th);
+      else if (mo.type == FOCModulationType::SpaceVectorPWM) center.add(kind, mid - d.voltage_limit / 2, "Uq %.2f, Ud %.2f V, %.4f rad", uq, ud, th);
     });
-    snprintf(name, sizeof name, "%s, voltage vector up to the linear limit", mo.name);
+    snprintf(name, sizeof name, "%s: voltage vector", mo.name);
     v.report(name, 3e-3, "relative to the limit");
-    if (center.n) {
-      snprintf(name, sizeof name, "%s, centering", mo.name);
-      center.report(name, 1e-3, mo.centered ? "middle of the phases from limit / 2 [V]" : "lowest duty cycle from 0");
-    }
+    snprintf(name, sizeof name, "%s: centering", mo.name);  // no point for SinePWM centered: no line
+    center.report(name, 1e-3, mo.centered ? "middle of the phases from limit / 2 [V]" : "lowest duty cycle from 0");
     for (double f : {1.05, 1.5, 3.0, 100.0}) for (int s = -1; s <= 1; s += 2) angles([&](double th) {
       const double uq = s * f * umax;
       const Out o = apply(m, d, uq, 0, th);
       const double top = d.voltage_limit / d.voltage_power_supply;
-      range.add(std::isnan(o.lo + o.hi) ? NAN : max(0.0, max(-o.lo, o.hi - top)), "Uq %.1f V, %.4f rad", uq, th);
-      dir.add(remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %.1f V, %.4f rad", uq, th);
-      low.add(max(0.0, 1 - hypot(o.al, o.be) / umax), "Uq %.1f V, %.4f rad", uq, th);
+      range.add(LARGE, std::isnan(o.lo + o.hi) ? NAN : max(0.0, max(-o.lo, o.hi - top)), "Uq %.1f V, %.4f rad", uq, th);
+      dir.add(LARGE, remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %.1f V, %.4f rad", uq, th);
+      low.add(LARGE, max(0.0, 1 - hypot(o.al, o.be) / umax), "Uq %.1f V, %.4f rad", uq, th);
     });
-    snprintf(name, sizeof name, "%s, saturated: duty cycles within 0 and the limit", mo.name);
+    snprintf(name, sizeof name, "%s: duty cycles within 0 and the limit", mo.name);
     range.report(name, 1e-6, "outside by");
-    snprintf(name, sizeof name, "%s, saturated: direction of the voltage", mo.name);
+    snprintf(name, sizeof name, "%s: direction of the voltage", mo.name);
     // deep in saturation the phases are at 0 or the limit: 6 directions when centered (half a step: 30 deg), 3
     // when pulled to 0 (the two upper phases are both clipped: 60 deg)
     dir.report(name, (mo.centered ? M_PI / 6 : M_PI / 3) + 0.01, "[rad]");
-    snprintf(name, sizeof name, "%s, saturated: at least the linear maximum", mo.name);
+    snprintf(name, sizeof name, "%s: at least the linear maximum", mo.name);
     low.report(name, 5e-3, "missing, relative");
   }
   // Trapezoid_150: the voltage leads by 0 to 30 deg, 15 on average (its 12 steps are placed as the 6 of _120)
@@ -176,9 +199,9 @@ static void modulation() {
     Worst dir;
     for (int s = -1; s <= 1; s += 2) angles([&](double th) {
       const Out o = apply(m, d, s * 2, 0, th);
-      dir.add(remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %d V, %.4f rad", s * 2, th);
+      dir.add(angle_kind(th) == USUAL && s < 0 ? NEGATIVE : angle_kind(th), remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %d V, %.4f rad", s * 2, th);
     });
-    snprintf(name, sizeof name, "%s, direction of the voltage within 30 deg", mo.name);
+    snprintf(name, sizeof name, "%s: direction of the voltage within 30 deg", mo.name);
     dir.report(name, mo.linear + 0.01, "[rad]");
   }
 }
@@ -187,28 +210,28 @@ static void pid() {
   {
     PIDController p(2, 0, 0, 0, 5, 1e-3f);
     Worst w;
-    for (double e : {-100.0, -2.5, -1.0, 0.0, 1e-6, 1.0, 2.5, 100.0}) w.add(p(e) - max(-5.0, min(5.0, 2 * e)), "error %g", e);
+    for (double e : {-100.0, -2.5, -1.0, 0.0, 1e-6, 1.0, 2.5, 100.0}) w.add(e == 0 ? ZERO : fabs(e) > 50 ? LARGE : e < 0 ? NEGATIVE : e < 1e-3 ? SMALL : USUAL, p(e) - max(-5.0, min(5.0, 2 * e)), "error %g", e);
     w.report("PID, P and output limit", 1e-6, "output");
   }
   {
     PIDController p(0, 10, 0, 0, 5, 1e-3f);
     Worst w;
-    for (int k = 1; k <= 400; k++) w.add(p(1) - 10 * 1e-3 * (k - 0.5), "step %d", k);
-    w.report("PID, integral of a constant error", 1e-3, "output");
+    for (int k = 1; k <= 400; k++) w.add(USUAL, p(1) - 10 * 1e-3 * (k - 0.5), "step %d", k);
+    w.report("PID, integral: constant error", 1e-3, "output");
     double o = 0;  // P and D are 0: the output is the integral
     for (int k = 0; k < 5000; k++) o = p(1);
-    check(fabs(o - 5) < 1e-3, "PID, integral stops at the limit", "%.4f after 5 s of saturation (limit 5)", o);
+    check(fabs(o - 5) < 1e-3, "PID, integral: stops at the limit [large]", "%.4f after 5 s of saturation (limit 5)", o);
     for (int k = 0; k < 500; k++) o = p(-1);
-    check(fabs(o) < 0.05, "PID, leaves the limit without delay", "%.4f, 0.5 s after the error reversed (0 expected)", o);
+    check(fabs(o) < 0.05, "PID, integral: leaves the limit without delay [large]", "%.4f, 0.5 s after the error reversed (0 expected)", o);
     p.reset();
     o = p(0);
-    check(fabs(o) < 1e-6, "PID, reset", "output %.4g after reset() with no error", o);
+    check(fabs(o) < 1e-6, "PID, reset [usual]", "output %.4g after reset() with no error", o);
   }
   {
     PIDController p(0, 0, 0.01, 0, 100, 1e-3f);
     p(0);
     const float a = p(1), b = p(1);
-    check(fabs(a - 10) < 1e-4 && fabs(b) < 1e-4, "PID, derivative", "%.4f on a step of 1 (10 expected), then %.4f (0 expected)", a, b);
+    check(fabs(a - 10) < 1e-4 && fabs(b) < 1e-4, "PID, derivative [usual]", "%.4f on a step of 1 (10 expected), then %.4f (0 expected)", a, b);
   }
   {
     PIDController p(10, 0, 0, 1000, 100, 1e-3f);
@@ -216,10 +239,10 @@ static void pid() {
     double prev = 0;
     for (int k = 0; k < 60; k++) {
       const double o = p(k < 20 ? 5 : -5), want = k < 20 ? min(50.0, prev + 1) : max(-50.0, prev - 1);
-      w.add(o - want, "step %d", k);
+      w.add(k < 20 ? USUAL : NEGATIVE, o - want, "step %d", k);
       prev = want;
     }
-    w.report("PID, output ramp both ways", 1e-3, "output");
+    w.report("PID, output ramp", 1e-3, "output");
   }
   {  // sampling time measured with micros()
     PIDController p(0, 10, 0, 0, 100);
@@ -228,7 +251,7 @@ static void pid() {
     double o = 0;
     for (int k = 0; k < 500; k++) { delayMicroseconds(100 + (k % 7) * 50); o = p(1); }
     const double want = 10 * (sim_truth().t - t0);
-    check(fabs(o - want) < 0.01 * want, "PID, measured sampling time", "integral %.4f, %.4f expected from the elapsed time", o, want);
+    check(fabs(o - want) < 0.01 * want, "PID, measured sampling time [usual]", "integral %.4f, %.4f expected from the elapsed time", o, want);
   }
 }
 
@@ -240,16 +263,16 @@ static void filter() {
     const double t0 = sim_truth().t;
     long k = 0;
     while ((measured ? sim_truth().t - t0 : k * 1e-4) < 0.05) { if (measured) delayMicroseconds(100); y = f(1); k++; }
-    check(fabs(y - (1 - exp(-1))) < 0.005, measured ? "low-pass, step after Tf, measured sampling time" : "low-pass, step after Tf, fixed sampling time",
+    check(fabs(y - (1 - exp(-1))) < 0.005, measured ? "low-pass, measured sampling time: step after Tf [usual]" : "low-pass, fixed sampling time: step after Tf [usual]",
           "%.4f after one time constant (0.632 expected)", y);
     for (k = 0; k < 10000; k++) { if (measured) delayMicroseconds(100); y = f(1); }
-    check(fabs(y - 1) < 1e-3, measured ? "low-pass, final value, measured sampling time" : "low-pass, final value, fixed sampling time", "%.5f for an input of 1", y);
+    check(fabs(y - 1) < 1e-3, measured ? "low-pass, measured sampling time: final value [usual]" : "low-pass, fixed sampling time: final value [usual]", "%.5f for an input of 1", y);
   }
   LowPassFilter f(0.05f);
   f(1);
   delay(1000);
   const float y = f(7);
-  check(fabs(y - 7) < 1e-6, "low-pass, first call after a pause", "%.4f for an input of 7 after 1 s without a call (no old value left)", y);
+  check(fabs(y - 7) < 1e-6, "low-pass, first call after a pause [usual]", "%.4f for an input of 7 after 1 s without a call (no old value left)", y);
 }
 
 void setup() {

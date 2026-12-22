@@ -31,6 +31,7 @@ void hallA() { hall->handleA(); }
 void hallB() { hall->handleB(); }
 void hallC() { hall->handleC(); }
 
+static bool failed = false, keep_on = false;  // keep_on: a wrong check does not stop the run yet
 static void check(bool ok, const char* name, const char* fmt, ...) {
   char detail[300], line[400];
   va_list ap;
@@ -39,7 +40,8 @@ static void check(bool ok, const char* name, const char* fmt, ...) {
   va_end(ap);
   snprintf(line, sizeof line, "CHECK %s %s | %s", ok ? "ok" : "FAIL", name, detail);
   Serial.println(line);
-  if (!ok) sim_end();  // the rest of the case would only measure the consequences
+  failed |= !ok;
+  if (failed && !keep_on) sim_end();  // the rest of the case would only measure the consequences
 }
 static bool within(double x, double target, double tol) { return fabs(x - target) <= tol; }  // false for NaN
 
@@ -170,6 +172,21 @@ static void csCheck(const char* name, double tol) {
         e.ta, e.tb, e.tc, tol, cs->pinA == _NC ? "; A not measured" : "", cs->pinB == _NC ? "; B not measured" : "",
         kind != 1 && cs->pinC == _NC ? "; C not measured" : "");
 }
+// same with a voltage on one leg, one check per measured phase; stops after the three if one is wrong
+static void csCheckPhases(char leg, double tol) {
+  const CsError e = csError(200);
+  const double err[3] = {e.a, e.b, e.c}, truth[3] = {e.ta, e.tb, e.tc};
+  const int pin[3] = {cs->pinA, cs->pinB, kind == 1 ? _NC : cs->pinC};
+  keep_on = true;
+  for (int k = 0; k < 3; k++) {
+    if (pin[k] == _NC) continue;
+    char name[60];
+    snprintf(name, sizeof name, "current of phase %c, voltage on %c", 'A' + k, leg);
+    check(within(err[k], 0, tol), name, "read %.3f A, true %.3f A (tolerance %.3f)", truth[k] + err[k], truth[k], tol);
+  }
+  keep_on = false;
+  if (failed) sim_end();
+}
 static void currentCase() {
   // the pins given to the library, in its order A, B, C (-1: _NC); which leg each one really measures is in the wiring
   int pin[3];
@@ -200,11 +217,10 @@ static void currentCase() {
   csCheck("zero current after alignment", tol0);
   // one leg after the other: every measured phase must read its own current with its own sign
   const double v = sim_cfg("align_v", 3), tol = tol0 + 0.02 * sim_cfg("cs_check_a", 0.4);
-  const char* leg[3] = {"currents, voltage on A", "currents, voltage on B", "currents, voltage on C"};
   for (int k = 0; k < (kind == 1 ? 2 : 3); k++) {
     setLegs(k == 0 ? v : 0, k == 1 ? v : 0, k == 2 ? v : 0);
     delay(300);
-    csCheck(leg[k], tol);
+    csCheckPhases('A' + k, tol);
   }
   setLegs(0, 0, 0);
   delay(100);

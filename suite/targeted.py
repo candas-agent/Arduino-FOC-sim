@@ -2,7 +2,7 @@
 """Targeted tests: many short independent cases, each on one calibration or calculation of the library.
 
     python3 suite/targeted.py                                # simplefoc/Arduino-FOC@dev, every case
-    python3 suite/targeted.py --lib pull/123
+    python3 suite/targeted.py --lib pull/123                 # compared with dev, played in the same run
     python3 suite/targeted.py --filter 'current_sense_*'     # some cases; --list to see them
 See docs/targeted.md. Cases: tests/targeted.yaml. Report: out/targeted/report.md.
 Exit code: 0 no unexpected failure, 1 at least one, 2 nothing could be run (build, filter).
@@ -25,6 +25,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import library  # noqa: E402
+import report as rep  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
@@ -162,62 +163,122 @@ def judge_known(c, known):
         c.update(status="known bug", known="; ".join(dict.fromkeys(k["about"] for k in hit)))
 
 
+def compare(c, dev):
+    """Adds the result of the same case on the reference library (dev). A known bug excuses only what fails there too."""
+    before = {n for ok, n, _ in dev["checks"] if not ok}
+    now = {n for ok, n, _ in c["checks"] if not ok}
+    c["dev"] = dev["checks"]
+    if c["status"] == "known bug" and now - before:
+        c["status"] = "fail"
+    elif not now and before:
+        c["status"] = "fixed"
+        c["known"] = c["known"] or "failed before: " + ", ".join(sorted(before))
+
+
 def first_failure(c):
     return "; ".join("%s: %s" % (n, d) for ok, n, d in c["checks"] if not ok)
 
 
-def grid(cases, axes):
-    """Table of one family and motor: last axis in columns, the others in rows. Only for two axes or more."""
-    cols = list(axes[-1][1])
-    mark = {"pass": "✓", "fail": "**✗**", "known bug": "(✗)", "fixed": "✓ (fixed)"}
-    by = {tuple(c["axes"].values()): mark[c["status"]] for c in cases}
-    out = ["| %s | %s |" % (" / ".join(a for a, _ in axes[:-1]), " | ".join("`%s`" % x for x in cols)),
-           "|" + "---|" * (len(cols) + 1)]
-    for row in itertools.product(*(v for _, v in axes[:-1])):
-        cells = [by.get(row + (x,), "") for x in cols]
-        if any(cells):
-            out.append("| %s | %s |" % (" ".join(str(x) for x in row), " | ".join(cells)))
-    return out
+def steps(checks, columns):
+    """{column: pass, fail, or None: not reached} for one case. A failure outside the listed checks (setup that never
+    returns, crash) counts for the first step that has no result yet."""
+    res = {}
+    for name, pats in columns.items():
+        hit = [ok for ok, n, _ in checks if any(fnmatch.fnmatchcase(n, p) for p in pats)]
+        res[name] = None if not hit else "pass" if all(hit) else "fail"
+    listed = [p for pats in columns.values() for p in pats]
+    if any(not ok and not any(fnmatch.fnmatchcase(n, p) for p in listed) for ok, n, _ in checks):
+        res[next((k for k, v in res.items() if v is None), list(res)[-1])] = "fail"
+    return res
 
 
-def report(cases, spec, lib, wall):
-    n = {s: sum(c["status"] == s for c in cases) for s in ("pass", "fail", "known bug", "fixed")}
-    head = "%d cases: %d passed, %d failed, %d known bugs" % (len(cases), n["pass"] + n["fixed"], n["fail"], n["known bug"])
-    out = ["# Targeted tests", "", "Library %s (`%s`), %.0f s." % (lib["label"], lib["sha"], wall), "",
-           "**%s**" % head, "", "| what is tested | motor | cases | passed | failed | known bugs |", "|---|---|---|---|---|---|"]
-    groups = []
+def step_rows(cases, columns):
+    """Table rows of one family: (case, motors, cells). Motors with the same results share a row."""
+    rows = {}
     for c in cases:
-        if (c["family"], c["motor"]) not in groups:
-            groups.append((c["family"], c["motor"]))
-    for fam, motor in groups:
-        cs = [c for c in cases if (c["family"], c["motor"]) == (fam, motor)]
-        k = {s: sum(c["status"] == s for c in cs) for s in n}
-        out.append("| %s (`%s`) | %s | %d | %d | %s | %d |" % (
-            spec["families"][fam]["about"], fam, "-" if spec["families"][fam].get("sketch") else motor, len(cs),
-            k["pass"] + k["fixed"], "**%d**" % k["fail"] if k["fail"] else "0", k["known bug"]))
-    bad = [c for c in cases if c["status"] in ("fail", "known bug", "fixed")]
-    if bad:
-        out += ["", "## Where", "", "✓ right, **✗** wrong, (✗) wrong for a known reason. Only the groups with a wrong case."]
-        for fam, motor in groups:
-            axes = list(spec["families"][fam]["axes"].items())
-            cs = [c for c in cases if (c["family"], c["motor"]) == (fam, motor)]
-            if len(axes) > 1 and any(c in bad for c in cs):
-                out += ["", "**%s, %s**" % (fam, motor), ""] + grid(cs, axes)
-    for title, status in (("Failed", "fail"), ("Known bugs", "known bug"), ("Listed as known bugs, but they pass", "fixed")):
-        sel = [c for c in cases if c["status"] == status]
-        if not sel:
-            continue
-        out += ["", "## " + title, ""]
-        if status != "fail":
-            for about in dict.fromkeys(c["known"] for c in sel):
-                same = [c for c in sel if c["known"] == about]
-                out.append("- %s (%d cases, e.g. `%s`)" % (about, len(same), same[0]["id"]))
-            continue
-        for c in sel:
+        now, dev = steps(c["checks"], columns), steps(c.get("dev") or [], columns)
+        absent = ["phase " + x for x in "ABC" if c["cfg"].get("cs") and "pin_cs_" + x.lower() not in c["cfg"]]
+        cells = ["" if k in absent else rep.cell(now[k], dev[k]) for k in columns]
+        name = " | ".join("`%s`" % x for x in c["axes"].values())
+        rows.setdefault((name, tuple(cells)), []).append(c["motor"])
+    return [(name, motors, cells) for (name, cells), motors in rows.items()]
+
+
+KINDS = ["usual", "0", "negative", "small", "large", "sector limit", "several turns"]  # order of the columns
+
+
+def math_rows(cases):
+    """Rows (function, cells by kind of value) from the names of the checks: function[: what] [kind]."""
+    now, dev = {}, {}
+    for c in cases:
+        for checks, res in ((c["checks"], now), (c.get("dev") or [], dev)):
+            for ok, n, _ in checks:
+                m = re.match(r"(.*?)(?:: .*?)? \[(.*)\]$", n)
+                key = (m.group(1), m.group(2)) if m else (c["id"], KINDS[0])
+                res[key] = "fail" if not ok or res.get(key) == "fail" else "pass"
+    kinds = [k for k in KINDS if any(k == x for _, x in now)] + sorted({k for _, k in now} - set(KINDS))
+    return kinds, [(f, [rep.cell(now[f, k], dev.get((f, k))) if (f, k) in now else "" for k in kinds])
+                   for f in dict.fromkeys(f for f, _ in now)]
+
+
+def block(fam, f, cases, spec):
+    """One foldable part of the report: open when a case fails unexpectedly."""
+    n = {s: sum(c["status"] == s for c in cases) for s in ("pass", "fail", "known bug", "fixed")}
+    about = ["%d %s" % (n[s], label) for s, label in (("fail", "failed"), ("known bug", "known bugs"), ("fixed", "fixed")) if n[s]]
+    if f.get("columns"):
+        what = "%d cases" % len(cases)
+        columns = spec["columns"][f["columns"]]
+        rows = step_rows(cases, columns)
+        same = [r for r in rows if all(x in ("✅", "") for x in r[2])]
+        axes = [spec["labels"].get(x, x) for x in f["axes"]]
+        table = ["| " + " | ".join(axes + ["motor"] + list(columns)) + " |", "|---|" + "---|" * (len(axes) + len(columns))]
+        if len(same) < len(rows):   # the cases without any failure: one row
+            rows = [r for r in rows if r not in same]
+        else:
+            same = []
+        table += ["| %s | %s | %s |" % (name, ", ".join(motors), " | ".join(cells)) for name, motors, cells in rows]
+        if same:
+            table.append("| **%d others** |%s %s |" % (sum(len(r[1]) for r in same), " |" * len(axes), " | ".join(same[0][2])))
+    else:
+        kinds, rows = math_rows(cases)
+        what = "%d functions" % len(rows)
+        bad = sum(any("❌" == x[-1:] for x in cells) for _, cells in rows)
+        about = ["%d with a %s" % (bad, "failure" if n["fail"] else "known bug")] if bad else []
+        table = ["| function | " + " | ".join(kinds) + " |", "|---|" + "---|" * len(kinds)]
+        table += ["| %s | %s |" % (name, " | ".join(cells)) for name, cells in rows]
+    icon = "❌" if n["fail"] else "✅"
+    out = ["<details%s><summary>%s <b>%s</b>: %s, %s</summary>" % (
+        " open" if n["fail"] else "", icon, f["title"], what, ", ".join(about) or "all passed"), "", f["about"] + " (`%s`)" % fam, ""]
+    out += table
+    for c in cases:
+        for known in [c["known"]] if c["status"] in ("known bug", "fixed") else []:
+            line = "- %s: %s" % (c["status"], known)
+            if line not in out:
+                out += ([""] if not out[-1].startswith("- ") else []) + [line]
+    failed = [c for c in cases if c["status"] == "fail"]
+    if failed:
+        out += ["", "<details><summary>What was measured</summary>", ""]
+        for c in failed:
             out.append("- `%s`: %s" % (c["id"], first_failure(c)))
             if c["messages"]:
                 out.append("  - the library said: %s" % "; ".join(m.strip() for m in c["messages"][:6]))
-    out += ["", "One case again: `python3 suite/targeted.py --lib %s --filter '<case>' -v`" % lib["label"], ""]
+        out += ["", "</details>"]
+    return out + ["", "</details>", ""]
+
+
+def report(cases, spec, lib, wall, ref=None):
+    n = {s: sum(c["status"] == s for c in cases) for s in ("pass", "fail", "known bug", "fixed")}
+    head = "%d cases: %d passed, %d failed, %d known bugs" % (len(cases), n["pass"] + n["fixed"], n["fail"], n["known bug"])
+    if n["fixed"]:
+        head += ", %d fixed" % n["fixed"]
+    out = ["# Targeted tests", "", "Library %s (`%s`)%s, %.0f s." % (
+        lib["label"], lib["sha"][:10], ", compared with %s (`%s`)" % (ref["label"], ref["sha"][:10]) if ref else "", wall), "", "**%s**" % head]
+    out += rep.legend(ref and ref["label"])
+    for fam, f in spec["families"].items():
+        cs = [c for c in cases if c["family"] == fam]
+        if cs:
+            out += block(fam, f, cs, spec)
+    out += ["One case again: `python3 suite/targeted.py --lib %s --filter '<case>' -v`" % lib["label"], ""]
     return head, "\n".join(out)
 
 
@@ -231,9 +292,27 @@ def no_build(out, lib, err):
     return 2
 
 
+def play(cases, lib, out, a):
+    """Builds the library and plays the cases with it. Returns the compiler error, None when they ran."""
+    objs, failed = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
+                                       reuse=lib["repo"] != "local")
+    exes = {}
+    for sk in sorted({c["sketch"] for c in cases}):
+        exes[sk] = os.path.join(out, "bin", sk)
+        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs, exes[sk])
+        if err:
+            # a library file that does not compile is left out: its error is the cause, the link error only follows
+            return "\n".join(e["text"] for e in failed.values()) or "sketches/%s: %s" % (sk, err)
+    with ThreadPoolExecutor(a.jobs) as ex:
+        list(ex.map(lambda c: run_case(c, exes[c["sketch"]], out, a.timeout), cases))
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lib", default="dev", help="library to test (see suite/library.py): dev, pull/N, owner/repo@ref, a path")
+    ap.add_argument("--against", default="dev", help="library to compare with, played in the same run; none: no comparison. "
+                    "Nothing is played twice when it is the tested library")
     ap.add_argument("--filter", default="*", help="only the case ids matching this glob; several separated by commas")
     ap.add_argument("--list", action="store_true", help="list the cases and stop")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
@@ -252,21 +331,24 @@ def main():
         return 0
     t0 = time.time()
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
-    objs, failed = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
-                                       reuse=lib["repo"] != "local")
-    exes = {}
-    for sk in sorted({c["sketch"] for c in cases}):
-        exes[sk] = os.path.join(a.out, "bin", sk)
-        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs, exes[sk])
-        if err:
-            # a library file that does not compile is left out: its error is the cause, the link error only follows
-            return no_build(a.out, lib, "\n".join(e["text"] for e in failed.values()) or "sketches/%s: %s" % (sk, err))
-    t1 = time.time()
-    with ThreadPoolExecutor(a.jobs) as ex:
-        list(ex.map(lambda c: run_case(c, exes[c["sketch"]], a.out, a.timeout), cases))
+    err = play(cases, lib, a.out, a)
+    if err:
+        return no_build(a.out, lib, err)
     for c in cases:
         judge_known(c, spec.get("known_bugs") or [])
-    head, text = report(cases, spec, lib, time.time() - t0)
+    ref = None if a.against in ("", "none") else library.resolve(a.against, os.path.join(ROOT, ".cache"))
+    if ref and ref["sha"] == lib["sha"]:
+        ref = None
+    if ref:
+        before = [dict(c) for c in cases]
+        err = play(before, ref, os.path.join(a.out, "against"), a)
+        if err:
+            print("no comparison, %s does not compile:\n%s" % (ref["label"], err))
+            ref = None
+        else:
+            for c, dev in zip(cases, before):
+                compare(c, dev)
+    head, text = report(cases, spec, lib, time.time() - t0, ref)
     with open(os.path.join(a.out, "report.md"), "w") as f:
         f.write(text)
     with open(os.path.join(a.out, "results.json"), "w") as f:
@@ -281,8 +363,8 @@ def main():
                 print("    > " + m.strip())
         elif c["status"] == "fail":
             print("  FAIL  %s: %s" % (c["id"], first_failure(c)))
-    print("library %s, built in %.0f s, ran in %.0f s\n%s  ->  %s" % (
-        lib["label"], t1 - t0, time.time() - t1, head, os.path.relpath(os.path.join(a.out, "report.md"))))
+    print("library %s%s, %.0f s\n%s  ->  %s" % (
+        lib["label"], " compared with " + ref["label"] if ref else "", time.time() - t0, head, os.path.relpath(os.path.join(a.out, "report.md"))))
     return 1 if any(c["status"] == "fail" for c in cases) else 0
 
 
