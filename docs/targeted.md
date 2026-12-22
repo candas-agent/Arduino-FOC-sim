@@ -40,6 +40,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `math` | 5 groups | Clarke, Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 4 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; no motor |
 | `integer_macros` | 1 | `_sign`, `_constrain`, `_round` with integers, in a sketch of their own: if they refuse integers, only this case fails |
+| `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
 
 Not covered yet: current sense of a hybrid stepper, low-side current sense, the PWM code of processors other than STM32.
 
@@ -75,6 +76,17 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   *Noted* in the report and is not a failure. For these cases the library is compiled with run-time checks of the tables
   and conversions (`arch: checked`).
 
+- *Sensors*: a described shaft moves step by step at an exact speed; its pulses reach the interrupt functions at their
+  exact time and `update()` / `getVelocity()` are called as `loop()` does. Situations: usual, slow, standstill (also for
+  two hours), reversal, vibration on the limit between two positions, zero crossing, overflow of `micros()` while moving
+  and at standstill, fast and slow loop, high speed, 6000 turns each way, index (first pass, pulses lost, reversal),
+  one failed reading, one invalid hall state. **Fails** when the position is not the one of the shaft, or when the speed
+  is wrong once the sensor has received what it needs. Not judged, because no sensor can know it: the speed just after a
+  start or a reversal, or between two pulses while the shaft slows down. Limits of the classes, not tested: more than
+  0.2 turn between two calls (angle sensors), a loop slower than the hall steps without interrupts, vibration with an encoder read
+  on one edge only (`Quadrature::OFF` counts it as movement), 2^31 encoder counts. These cases are compiled for 32 bits
+  (`arch: "32"`, package `g++-multilib`): `long` and the clock overflow as on the boards.
+
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
 
@@ -87,5 +99,5 @@ A new check goes in [sketches/targeted](../sketches/targeted/targeted.ino) or
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 16 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 21 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

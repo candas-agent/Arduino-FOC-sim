@@ -30,6 +30,7 @@ ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
+          "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
@@ -284,9 +285,9 @@ def main():
             errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
             with open(exes[sk] + ".error", "w") as f:
                 f.write(build.build_error(errors[sk], lib["path"])["line"])
-    if len(errors) == len(exes) or any(failed for _, failed in objs.values()) and errors:
+    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32") and errors:
         return no_build(a.out, lib, next(iter(errors.values())))
-    # one sketch alone that does not compile: its cases fail, the others run
+    # one sketch alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     t1 = time.time()
     with ThreadPoolExecutor(a.jobs) as ex:
         list(ex.map(lambda c: run_case(c, exes[c["sketch"]], a.out, a.timeout), cases))

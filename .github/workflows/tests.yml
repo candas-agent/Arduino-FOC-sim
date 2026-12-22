@@ -43,6 +43,8 @@ jobs:
       CXX: g++-13
     steps:
       - uses: actions/checkout@v4
+      - name: 32-bit compiler support (cases built with arch 32)
+        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
