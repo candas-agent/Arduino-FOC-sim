@@ -25,6 +25,7 @@ import yaml
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import measures  # noqa: E402
+import report  # noqa: E402
 import run_suite as rs  # noqa: E402
 
 ROOT = build.ROOT
@@ -836,15 +837,26 @@ def tag_phases(s, checks):
 
 def verdict(s, a, ref):
     v = rs.judge(s, a, ref)
+    if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
+        return dict(v, checks=tag_phases(s, v["checks"]), phases={p: "no build" for p in s["phase_list"]},
+                    first_fail=None, known_bug=None)
     # phases measured only to cut the time line (the limited step is checked on its true current, the end of the
     # velocity-limited move only lets it finish): their speed is not judged
     v["checks"] = [c for c in v["checks"] if not any(x in c["name"] for x in FREE_PHASES)]
     a["serial"] = open(os.path.join(a["dir"], "serial.log"), errors="replace").read() if a.get("dir") else ""
-    checks = tag_phases(s, v["checks"] + extra_checks(s, a))
+    stop = a.get("stopped")
+    if stop is None:
+        checks = tag_phases(s, v["checks"] + extra_checks(s, a))
+    else:  # stopped before the end: judge what was finished, blame the phase it stopped in
+        at = PHASES.index(phase_of(s, stop))
+        done = dict(s, extra=[x for x in s["extra"] if (PHASES.index(x[1]) < at if x[3] is None else x[3] <= stop)])
+        checks = tag_phases(s, [dict(c, phase=phase_of(s, stop)) if c["name"] == "run" else c
+                                for c in v["checks"]] + extra_checks(done, a))
     failed = [c for c in checks if not c["ok"]]
     per = {}
     for p in s["phase_list"]:
-        per[p] = "fail" if any(c["phase"] == p for c in failed) else "pass"
+        per[p] = "fail" if any(c["phase"] == p for c in failed) else \
+            "pass" if a.get("trace") and (stop is None or s["marks"].get(p, 0) <= stop) else None
     first = next((p for p in s["phase_list"] if per[p] == "fail"), None)
     status = "fail" if failed else "pass"
     kb = next((k for k in s.get("known_bugs", []) if fnmatch.fnmatch(s["id"], k["match"])), None)
@@ -959,7 +971,7 @@ def main():
 
     # commander drive vs code drive: the same trace
     for s in allscen:
-        if s["drive"] != "commander":
+        if s["drive"] != "commander" or results[s["id"]][1].get("no_build"):
             continue
         twin = s["id"].replace("@commander", "")
         a1, a0 = results[s["id"]][0], results.get(twin, (None,))[0]
@@ -975,8 +987,11 @@ def main():
         if not same:
             v["status"] = "fail"
     write_report(args.out, lib, allscen, results, spec, cs)
-    if args.save_reference:
-        refd = {sid: dict({k: ph["values"] for k, ph in a["measures"].items()}, _status=v["status"],
+    if args.save_reference and lib.get("build_errors"):
+        print("reference not written: the library does not compile")
+    elif args.save_reference:
+        refd = {sid: dict({k: ph["values"] for k, ph in a["measures"].items()},
+                          _status="no build" if v.get("no_build") else v["status"],
                           _phases=v["phases"])
                 for sid, (a, v) in results.items()}
         with open(args.save_reference, "w") as f:
@@ -985,29 +1000,32 @@ def main():
                        "scenarios": refd}, f, indent=1, sort_keys=True)
         print("reference written: %s" % args.save_reference)
     nfail = sum(v["status"] == "fail" for sid, (a, v) in results.items() if "~from" not in sid)
-    print("%d runs (+%d continuations), %d failed -> %s" % (
-        len(scen), len(allscen) - len(scen), nfail, os.path.join(args.out, "report.md")))
-    return 1 if nfail else 0
+    print("%d runs (+%d continuations), %d failed%s -> %s" % (
+        len(scen), len(allscen) - len(scen), nfail, report.build_count(lib, [v for _, v in results.values()]), os.path.join(args.out, "report.md")))
+    return 1 if nfail or lib.get("build_errors") else 0
 
 
 def write_report(out, lib, scen, results, spec, cs):
-    sym = {"pass": "●", "fail": "✗", None: "—"}
+    sym = {"pass": "●", "fail": "✗", "no build": "no build", None: "—"}
     cols = [p for p in PHASES]
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
-             "● phase passed, ✗ failed, — not played (skipped for this sensor, or not reached: see the continuation "
-             "line `~fromN`, played again from phase N with the true alignment).", "",
-             "| run | status | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
+             "● phase passed, ✗ failed, no build = does not compile, so nothing ran, — not played (skipped for this sensor, or not reached: see the continuation "
+             "line `~fromN`, played again from phase N with the true alignment).", ""]
+    broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
+    lines += report.build_section(lib, broken, len(scen))
+    lines += ["| run | status | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
     for s in scen:
         a, v = results[s["id"]]
         row = [sym[v["phases"].get(p)] if p in v["phases"] else "—" for p in cols]
-        lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""), v["status"], " | ".join(row)))
+        lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
+                                             "**does not compile**" if v.get("no_build") else v["status"], " | ".join(row)))
     lines += ["", "## Failed checks", ""]
     for s in scen:
         a, v = results[s["id"]]
         bad = [c for c in v["checks"] if not c["ok"]]
-        if not bad:
+        if not bad or v.get("no_build"):  # build errors: once, at the top
             continue
         lines.append("### %s (%s)" % (s["id"], v["status"]))
         if v.get("known_bug"):
@@ -1026,7 +1044,6 @@ def write_report(out, lib, scen, results, spec, cs):
 
 
 def rs_describe(c):
-    import report
     return report.describe(c)
 
 

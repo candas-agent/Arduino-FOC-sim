@@ -78,8 +78,9 @@ def main():
                             "--out", out], capture_output=True, text=True)
         last = (r.stdout.strip().splitlines() or ["no output"])[-1]
         print("  " + last, flush=True)
-        result = {0: "PASS", 1: "FAIL"}.get(r.returncode, "ERROR (%s)" % (r.stderr.strip().splitlines() or ["?"])[-1])
-        if r.returncode in (0, 1):
+        ended = " scenarios, " in last  # the totals line: without it the run stopped before its report
+        result = {0: "PASS", 1: "FAIL"}.get(r.returncode if ended else None, "ERROR (%s)" % (r.stderr.strip().splitlines() or ["?"])[-1])
+        if not result.startswith("ERROR"):
             result += ": " + last.split("->")[0].strip()
         state[str(n)] = {"sha": sha, "result": result,
                          "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}

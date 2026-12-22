@@ -56,16 +56,31 @@ def library_sources(lib):
     return sorted(p for p in out if os.path.exists(p))
 
 
+def build_error(text, lib):
+    """A build failure for the reports: {"line": the first error on one line, file:line first, "text": the whole
+    message}, with paths relative to the library or to this repository."""
+    for root in (lib, ROOT):
+        text = text.replace(os.path.join(os.path.abspath(root), ""), "").replace(os.path.join(root, ""), "")
+    text = text.strip()
+    lines = text.splitlines() or ["unknown build error"]
+    first = next((ln for ln in lines if re.search(r"\berror: ", ln)), lines[0])
+    m = re.search(r"undefined reference to [`'\u2018\"](.*)['\u2019]", text)
+    if m and first.startswith("collect2"):  # the linker names the symbol on another line
+        first = "link error: undefined reference to %s" % m.group(1)
+    return {"line": " ".join(first.split()), "text": text}
+
+
 def _compile(args):
     src, obj, inc, reuse, arch = args
     if reuse and os.path.exists(obj) and os.path.getmtime(obj) >= os.path.getmtime(src):
         return None
     r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-c", src, "-o", obj], capture_output=True, text=True)
-    return None if r.returncode == 0 else "%s\n%s" % (src, r.stderr)
+    return None if r.returncode == 0 else r.stderr or "%s: the compiler failed (exit code %d)" % (src, r.returncode)
 
 
 def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
-    """Compiles the library and the simulator once; returns the object files. reuse: keep object files of an
+    """Compiles the library and the simulator once. Returns the object files and {source file: build_error} for the
+    files that do not compile: they are left out, so the sketches that do not need them still build and run. reuse: keep object files of an
     earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
     # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
     h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, CXX, FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
@@ -85,10 +100,12 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), inc, False, arch))
     with ThreadPoolExecutor(jobs) as ex:
-        errors = [e for e in ex.map(_compile, work) if e]
-    if errors:
-        raise RuntimeError("library build failed:\n" + "\n".join(errors[:3]))
-    return [w[1] for w in work]
+        errors = list(ex.map(_compile, work))
+    failed = {}
+    for w, e in zip(work, errors):
+        if e:
+            failed[os.path.relpath(w[0], ROOT if w[0].startswith(SIM + os.sep) else lib)] = build_error(e, lib)
+    return [w[1] for w, e in zip(work, errors) if not e], failed
 
 
 def driver_sources(drivers, dirs):
