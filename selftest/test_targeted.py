@@ -19,9 +19,9 @@ sys.path.insert(0, os.path.join(ROOT, "suite"))
 import library  # noqa: E402
 
 
-def play(lib, out, pattern="*"):
+def play(lib, out, pattern="*", against="none"):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "targeted.py"), "--lib", lib, "--out", out,
-                        "--filter", pattern], capture_output=True, text=True)
+                        "--filter", pattern, "--against", against], capture_output=True, text=True)
     print("   " + (r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1], flush=True)
     return r.returncode
 
@@ -66,6 +66,13 @@ def main():
         with open(p, "w") as f:
             f.write(src.replace(m["old"], m["new"]))
         check(play(d, os.path.join(a.out, "mutant-" + m["name"]), m["filter"]) == 1, "%s seen (%s)" % (m["name"], m["about"]))
+    # the same broken copy compared with the library it comes from, then the other way round
+    m = mutants[0]
+    d, out = os.path.join(a.out, "lib-" + m["name"]), os.path.join(a.out, "compare")
+    for tested, ref, arrow, what in ((d, lib, "✅→❌", "broken"), (lib, d, "❌→✅", "fixed")):
+        play(tested, out, m["filter"], ref)
+        with open(os.path.join(out, "report.md")) as f:
+            check("| %s |" % arrow in f.read(), "comparison: %s shown as %s" % (what, arrow))
     print("\ntargeted self-tests: %s" % ("all passed" if not failures else "FAILED: " + ", ".join(failures)))
     return 1 if failures else 0
 

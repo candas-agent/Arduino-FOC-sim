@@ -6,7 +6,8 @@ a failure names the function and the wiring, not only its effect on the motion. 
 
 ```
 python3 suite/targeted.py                                  # simplefoc/Arduino-FOC@dev, every case
-python3 suite/targeted.py --lib pull/123                   # another version, as in run_tests.sh
+python3 suite/targeted.py --lib pull/123                   # another version, compared with dev
+python3 suite/targeted.py --lib pull/123 --against none    # without the comparison, twice as fast
 python3 suite/targeted.py --filter 'current_sense_3/*'     # some cases (several patterns: separated by commas)
 python3 suite/targeted.py --filter 'math/*' -v             # every check, and what the library printed
 python3 suite/targeted.py --list
@@ -14,7 +15,8 @@ python3 suite/targeted.py --list
 
 On GitHub: *Simulation suite*, *Run workflow*, suite = `targeted`; the report is on the page of the run.
 Exit code: 0 no unexpected failure, 1 at least one, 2 nothing could run (e.g. the library does not compile).
-Report: `out/targeted/report.md`; each run is kept in `out/targeted/runs/<case>/`.
+Report: `out/targeted/report.md`, one foldable part per family, open when a case fails: one row per case and one column
+per step, or, for `math`, one row per function and one column per kind of value; each run is kept in `out/targeted/runs/<case>/`.
 
 ## What is in, what is not
 
@@ -100,10 +102,17 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
 
+## Comparison with dev
+
+The same cases are played on dev in the same run (`--against`, dev by default; nothing more when dev is the tested
+library): no stored reference. ✅→❌ passed on dev and fails now, ❌→✅ the reverse, one symbol: same result. A known bug
+only excuses the checks that fail on dev too.
+
 ## Changing the cases
 
 [tests/targeted.yaml](../tests/targeted.yaml): motors, families and their axes; a new value in an axis is a new case.
-A new check goes in [sketches/targeted](../sketches/targeted/targeted.ino) or
+`columns` says which checks each step of the report holds. A new check goes in
+[sketches/targeted](../sketches/targeted/targeted.ino) or
 [sketches/targeted_math](../sketches/targeted_math/targeted_math.ino) (6PWM: `sketches/targeted_six_pwm`, STM32 timers:
 `sketches/targeted_stm32`). A bug of the library that is already known is
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
