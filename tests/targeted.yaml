@@ -40,6 +40,10 @@ motors:
     model: nema17
     set: {kind: 1, align_v: 2, voltage_limit: 6, current_limit: 2, cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 1.4,
           torque_a: 0.5, mon_i_max: 4}
+  hybrid:   # two coils on a 3PWM driver: coil A between legs A and C, coil B between legs B and C
+    model: nema17
+    set: {kind: 2, align_v: 2, voltage_limit: 6, current_limit: 2, cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 1.4,
+          torque_a: 0.5, mon_i_max: 4}
 
 labels:   # names of the axes in the report
   cs_order: legs measured
@@ -91,6 +95,27 @@ families:
     motors: [stepper]
     axes:
       cs_order: [AB, BA]
+      cs_sign: ["++", "+-", "-+", "--"]
+  current_sense_hybrid_3:
+    title: Current sense, hybrid stepper, 3 sensors
+    columns: current
+    about: current sense alignment, stepper motor on a 3PWM driver, three sensors, every order and sign of the amplifiers
+    set: {cs: 1}
+    motors: [hybrid]
+    axes:
+      cs_order: [ABC, ACB, BAC, BCA, CAB, CBA]
+      cs_sign: ["+++", "++-", "+-+", "+--", "-++", "-+-", "--+", "---"]
+  current_sense_hybrid_2:
+    title: Current sense, hybrid stepper, 2 sensors
+    columns: current
+    about: >-
+      current sense alignment, stepper motor on a 3PWM driver, two sensors on any two legs, given to the library as any
+      two phases, every order and sign
+    set: {cs: 1}
+    motors: [hybrid]
+    axes:
+      cs_slots: [AB, AC, BC]
+      cs_order: [AB, BA, AC, CA, BC, CB]
       cs_sign: ["++", "+-", "-+", "--"]
   current_sense_noise:
     title: Current sense, noisy readings
@@ -301,10 +326,33 @@ known_bugs:
     check: current of phase A, voltage on A
     passing: some
   - about: >-
+      hybrid stepper, three sensors with A and B exchanged once C is found, or one sensor on leg B given as A: the
+      comparison of the currents A and C (alignHybridDriver) lacks an absolute value, a phase A that reads about 0 is
+      accepted, "Switch A-B" is not done and the alignment returns a success
+    cases: [current_sense_hybrid_3/*/BAC_*, current_sense_hybrid_3/*/BCA_*, current_sense_hybrid_3/*/CAB_*,
+            current_sense_hybrid_2/*/AB_BC_*, current_sense_hybrid_2/*/AC_BC_*, current_sense_hybrid_2/*/AC_CB_*]
+    check: current of phase A, voltage on A
+  - about: >-
+      hybrid stepper, three sensors with A and B exchanged once C is found, or one sensor on leg B given as A: the
+      comparison of the currents A and C (alignHybridDriver) lacks an absolute value, a phase A that reads about 0 is
+      accepted, "Switch A-B" is not done and the alignment returns a success
+    cases: [current_sense_hybrid_3/*/BAC_*, current_sense_hybrid_3/*/BCA_*, current_sense_hybrid_3/*/CAB_*]
+    check: current of phase B, voltage on A
+  - about: >-
+      hybrid stepper, sensors on legs B and C, B given as B: with a voltage on A, the alignment compares A (not
+      measured) with C in place of B with C (alignHybridDriver): B, about 0, is taken for phase A and exchanged with it
+    cases: [current_sense_hybrid_2/*/AB_CB_*, current_sense_hybrid_2/*/BC_BC_*, current_sense_hybrid_2/*/BC_CB_*]
+    check: current of phase A, voltage on A
+  - about: >-
       getABCurrents takes a measured phase that reads exactly 0 for a phase that is not measured: wrong currents for
       that reading, with two sensors one of which is on phase C
     cases: [math/clarke]
     check: "Clarke, sensors ? C: a measured phase [[]0]"
+  - about: >-
+      getABCurrents, hybrid stepper: a measured phase A or B that reads exactly 0 is taken for a phase that is not
+      measured: wrong currents for that reading, with two sensors one of which is on phase A
+    cases: [math/clarke]
+    check: "Hybrid stepper currents, sensors A ?: a measured phase [[]0]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"

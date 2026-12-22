@@ -29,6 +29,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `current_sense_3` | 48 | three sensors: 6 orders x 8 signs |
 | `current_sense_2` | 72 | two sensors: on any two legs, in any order (6), 4 signs, given to the library as phases A B, A C or B C |
 | `current_sense_stepper` | 8 | both coils of a stepper: 2 orders x 4 signs |
+| `current_sense_hybrid_3`, `current_sense_hybrid_2` | 48, 72 | stepper on a 3PWM driver (hybrid): same orders and signs as the two first families |
 | `current_sense_noise` | 6 | zero offsets found with noisy readings |
 | `motor_wires_magnetic` | 12 | 6 orders of the motor wires, magnetic sensor mounted either way round |
 | `sensor_reversed` | 10 | magnetic sensors on I2C (AS5600, AS5048B), analog and PWM (interrupts, `pulseIn()`), mounted either way round |
@@ -40,7 +41,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `six_pwm_current` | 2 | current sense alignment and current loop on a 6PWM driver, hardware and software dead time |
 | `trapezoidal_alignment` | 2 | sensor alignment made with a trapezoidal modulation |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
-| `math` | 5 groups | Clarke, Park, modulation, PID, low-pass filter; no motor |
+| `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 4 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; no motor |
 | `integer_macros` | 1 | `_sign`, `_constrain`, `_round` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
@@ -48,7 +49,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: current sense of a hybrid stepper, low-side current sense, the PWM code of processors other than STM32.
+Not covered yet: low-side current sense, the PWM code of processors other than STM32.
 
 ## How a case is judged
 
@@ -118,5 +119,5 @@ only excuses the checks that fail on dev too.
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 27 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 29 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

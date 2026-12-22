@@ -163,3 +163,15 @@ mutants:
     old: "pulse_length_us = now_us - last_call_us;"
     new: "pulse_length_us = (float)now_us - (float)last_call_us;"
     filter: "read_pwm_clock/*"
+  - name: hybrid_c_sign
+    about: hybrid stepper, the sign of the current of phase C is not corrected
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "if( _sign(c.c) > 0 ){"
+    new: "if( false ){"
+    filter: "current_sense_hybrid_3/hybrid/ABC_*"
+  - name: hybrid_b_from_c
+    about: hybrid stepper with sensors on A and C, wrong sign in the current of phase B
+    file: src/common/base_classes/CurrentSense.cpp
+    old: "return_ABcurrent.beta = -current.c - current.a;"
+    new: "return_ABcurrent.beta = current.c - current.a;"
+    filter: "math/clarke"
