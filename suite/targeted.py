@@ -213,7 +213,8 @@ def step_rows(cases, columns):
     for c in cases:
         now, dev = steps(c["checks"], columns), steps(c.get("dev") or [], columns)
         absent = ["phase " + x for x in "ABC" if c["cfg"].get("cs") and "pin_cs_" + x.lower() not in c["cfg"]]
-        cells = ["" if k in absent else rep.cell(now[k], dev[k]) for k in columns]
+        # no sensor on that leg: empty, unless the library reads that phase all the same (sensor given to the wrong phase)
+        cells = ["" if k in absent and not now[k] else rep.cell(now[k], dev[k]) for k in columns]
         name = " | ".join("`%s`" % x for x in c["axes"].values())
         rows.setdefault((name, tuple(cells)), []).append(c["motor"])
     return [(name, motors, cells) for (name, cells), motors in rows.items()]
