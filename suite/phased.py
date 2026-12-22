@@ -1052,10 +1052,10 @@ def write_report(out, lib, scen, results, spec, cs):
              "already known on dev does not. `~fromN`: played again from a later phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     lines += report.build_section(lib, broken, len(scen))
-    lines += ["| run | status | " + " | ".join(cols) + " |", "|---|---|" + "---|" * len(cols)]
+    lines += ["| run | status | build | " + " | ".join(cols) + " |", "|---|---|---|" + "---|" * len(cols)]
     for s in scen:
         a, v = results[s["id"]]
-        row = [sym.get(v["phases"].get(p), "➖") for p in cols]
+        row = [sym["fail" if v.get("no_build") else "pass"]] + [sym.get(v["phases"].get(p), "➖") for p in cols]
         lines.append("| %s | %s | %s |" % (s["id"].replace("phased/", ""),
                                              "**does not compile**" if v.get("no_build") else v["status"],
                                              " | ".join(row)))
