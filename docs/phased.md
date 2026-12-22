@@ -32,6 +32,8 @@ One build per motor, sensor and driver: the rest (variant, modulation, start pha
 
 ## Phases
 
+The report shows the names without their number.
+
 | phase | what runs | pass if |
 |---|---|---|
 | init (`prologue` in the code) | `setup()`: sensor init and alignment, index search, current sense alignment; sensorless: open-loop spin-up, then the loop closes at speed | direction and zero angle of the alignment = the model's; no warning; hall state decoded by the library = the model's |
@@ -57,7 +59,7 @@ Not stopped:
 - a failure in the characterisation (phase 0: the next phases use the true motor values), in the closed-loop position,
   or in a later phase.
 
-Such a run is played again **from the next phase** (`~fromN` in the report): the sensor alignment is skipped with the
+Such a run is played again **from the next phase** (`from angle` in the report, `~from<index>` in the ids): the sensor alignment is skipped with the
 model's true direction and zero angle, as a stored calibration would be. `--keep-going` does this after every failure;
 `--save-reference` implies it, so that the reference has every phase.
 

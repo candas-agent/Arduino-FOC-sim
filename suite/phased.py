@@ -1052,6 +1052,15 @@ def main():
     return 1 if nfail or lib.get("build_errors") else 0
 
 
+def shown(line):
+    """A report line with the phase names as shown: init for the prologue, no phase numbers."""
+    line = re.sub(r"~from(\d)", lambda m: " from " + PHASES[int(m.group(1))].split()[-1], line)
+    line = re.sub(r"\bp\d+ P\d ", "", line)
+    # only where a phase name stands (column, [phase], start of a check name): "move 3 angle" is a target of 3 rad
+    return re.sub(r"(\[|\*\*|\| |\] )\d (%s)\b" % "|".join(p.split()[1] for p in PHASES[1:]), r"\1\2",
+                  line.replace("prologue", "init"))
+
+
 def write_report(out, lib, scen, results, spec, cs, ref_label=None):
     sym = {"pass": "✅", "fail": "❌"}  # anything else: in this run's phases, but not played (failure before, no build)
 
@@ -1063,7 +1072,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None):
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
              "init = start-up: sensor, alignment, index search, current sense. A new failure in a phase the next ones "
-             "depend on stops the run there (see the failed checks); a failure already known on dev does not. `~fromN`: played again from a later phase, with the true alignment.", ""]
+             "depend on stops the run there (see the failed checks); a failure already known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     top = lines + report.build_section(lib, broken, len(scen))
     lines = []
@@ -1098,8 +1107,8 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None):
             lines.append("- ... %d more" % (len(bad) - 12))
         lines.append("")
     with open(os.path.join(out, "report.md"), "w") as f:
-        # the start-up phase is shown as "init" ("prologue" in the code, the stored reference and summary.json)
-        f.write("\n".join(top + [x.replace("prologue", "init") for x in lines]) + "\n")
+        # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
+        f.write("\n".join(top + [shown(x) for x in lines]) + "\n")
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by")} for s in scen}

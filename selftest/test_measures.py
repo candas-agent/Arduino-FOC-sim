@@ -95,6 +95,12 @@ class StoppingPhase(unittest.TestCase):
         s = {"phase_list": self.LIST, "marks": {"prologue": 0, "6 limits": 20}}
         self.assertEqual(phased.tag_phases(s, [c])[0]["phase"], "prologue")
 
+    def test_names_shown(self):
+        self.assertEqual(phased.shown("| a-b~from5 | pass | 3 velocity | prologue |"), "| a-b from angle | pass | velocity | init |")
+        self.assertEqual(phased.shown("- [3 velocity] p7 P3 v 2 speed: value 3"), "- [velocity] v 2 speed: value 3")
+        self.assertEqual(phased.shown("- [4 angle] p2 P4 move -1.8 angle ripple"), "- [angle] move -1.8 angle ripple")
+        self.assertEqual(phased.shown("- [4 angle] p1 P4 move 3 angle ripple"), "- [angle] move 3 angle ripple")
+
     def test_new_failures(self):
         per, was = {"3 velocity": "fail", "4 angle": "fail"}, {"3 velocity": "fail", "4 angle": "pass"}
         self.assertEqual(phased.new_failures(per, was), ["4 angle"])
