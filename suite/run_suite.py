@@ -720,6 +720,8 @@ def main():
     ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"), help="library and object cache")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=300, help="wall-clock limit per scenario [s]")
+    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
+                    help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
     ap.add_argument("--plots", default="all", choices=["all", "fail", "none"])
     ap.add_argument("--list", action="store_true", help="list the scenarios and exit")
     args = ap.parse_args()
@@ -747,6 +749,9 @@ def main():
         for s in scen:
             print("%-45s %-6s %s" % (s["id"], s["series"], " ".join("@%g %s" % c for c in s["commands"])))
         return 0
+    if args.build == "stm32":  # always 32 bits
+        for s in scen:
+            s["arch"] = "stm32"
     if not scen:
         print("no scenario matches")
         return 2
@@ -777,7 +782,8 @@ def main():
         verdicts[s["id"]] = judge(s, results[s["id"]], r if ref is not None else None)
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter,
-            "compiler": build.compiler_version(), "reference": ref_info, "flags": " ".join(build.FLAGS)}
+            "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
+            "flags": " ".join(build.FLAGS + (build.ARCH_FLAGS["stm32"] if args.build == "stm32" else []))}
     if args.save_reference and lib.get("build_errors"):
         print("reference not written: the library does not compile")
     elif args.save_reference:
