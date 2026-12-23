@@ -420,7 +420,7 @@ def analyse(s, run_dir):
             res["delta_error"] = (m["mean"] - prev_mean - p["delta"]) if prev_mean is not None else math.nan
         prev_mean = m["mean"]
         out[key] = {"quantity": q, "t0": p["t"], "t1": t1, "target": p["target"], "steady_from": m["steady_from"],
-                    "values": res}
+                    "delta": p.get("delta"), "values": res}
     out.update(align_out)
     a = {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
     return dict(a, stopped=stop[0], not_reached=not_reached) if stop else a
@@ -512,8 +512,9 @@ def judge(s, a, ref):
             checks.append({"name": "%s zero_error" % key, "kind": "limit", "value": v["zero_error"],
                            "limit": lim[name], "ok": v["zero_error"] <= lim[name], "detail": ph.get("detail")})
         if "delta_error" in v:
+            most = min(lim["delta_error"], lim.get("delta_error_part", math.inf) * abs(ph.get("delta") or math.inf))
             checks.append({"name": "%s delta_error" % key, "kind": "limit", "value": v["delta_error"],
-                           "limit": lim["delta_error"], "ok": abs(v["delta_error"]) <= lim["delta_error"]})
+                           "limit": most, "ok": abs(v["delta_error"]) <= most})
         if ref is None:
             continue
         rv = ref.get(key)

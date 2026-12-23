@@ -250,6 +250,22 @@ class KnownChecksOfAnExample(unittest.TestCase):
         self.assertEqual((v["status"], v["note"]), ("pass", "known bug not reproduced: fixed?"))
 
 
+class SmallMove(unittest.TestCase):
+    """limits: delta_error_part of tests/scenarios.yaml: a small move that is not made is a failure."""
+
+    @staticmethod
+    def judge(delta, error):
+        s = {"limits": {"settling_time": 1, "overshoot_pct": 1, "delta_error": 0.15, "delta_error_part": 0.5}, "reference": {}}
+        ph = {"quantity": "angle", "delta": delta, "values": {"delta_error": error}}
+        return rs.judge(s, {"health": [], "measures": {"p1 T angle": ph}}, None)["status"]
+
+    def test_not_made(self):
+        self.assertEqual((self.judge(-0.1, 0.1), self.judge(0.1, 0.01)), ("fail", "pass"))
+
+    def test_large_move(self):
+        self.assertEqual((self.judge(3.14, 0.14), self.judge(3.14, 0.16)), ("pass", "fail"))
+
+
 class Spread(unittest.TestCase):
     """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
     S = {"limits": {}, "reference": {"rel": 0.1, "abs": {"speed": 0.0}}}
