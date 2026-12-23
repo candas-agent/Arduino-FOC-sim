@@ -1,0 +1,41 @@
+# Trial: one end-to-end case with a move to a negative open-loop angle, on an x86-64 and on a native arm64 machine
+name: trial-arm
+on:
+  push:
+    branches: [claude/project-thread-icd2d2]
+permissions:
+  contents: read
+jobs:
+  case:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      CXX: g++-13
+      CASE: phased/gimbal_load-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+      LIB: ae7b3add93b7ddb863cbb21ed31aae44330ae216
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q -r requirements.txt
+      - name: Build (library dev, then dev with the angle converted through int32_t)
+        run: |
+          uname -m; nproc; $CXX --version | head -1
+          build() { python3 suite/phased.py --lib "$1" --filter "$CASE" --no-continue --timeout 1 --cache "/tmp/c_$2" --out "/tmp/$2" || true; }
+          build "$LIB" dev
+          cp -r /tmp/c_dev/lib/simplefoc_* /tmp/devfix
+          sed -i 's/(unsigned int)(a \* /(unsigned int)(int32_t)(a * /' /tmp/devfix/src/common/foc_utils.cpp
+          grep -n 'unsigned int i = ' /tmp/devfix/src/common/foc_utils.cpp
+          build /tmp/devfix fix
+      - name: Run
+        run: |
+          sed 's/^tsim=.*/tsim=34.65/' "$(find /tmp/dev -name scenario.cfg)" > /tmp/neg.cfg
+          printf '%s\n' '@29.2 %lim v 20' '@29.2 %ctrl 2' '@29.2 %target 1' '@31.1 %torque 0' '@31.1 %lim u 3' \
+            '@31.1 %lim v 2' '@31.1 %ctrl 4' '@31.6 %target -3' >> /tmp/neg.cfg
+          for v in dev fix; do
+            exe=$(find /tmp/$v -name phased_gimbal_load_encoder_3pwm_cs -type f)
+            for i in 1 2 3; do mkdir -p /tmp/r_$v; "$exe" /tmp/neg.cfg /tmp/r_$v >/dev/null; echo "$v $(grep wall_s /tmp/r_$v/info.txt)"; done
+            echo "$v last line: $(tail -1 /tmp/r_$v/trace.csv)"; sha256sum /tmp/r_$v/trace.csv
+          done
