@@ -16,7 +16,9 @@ anyone else can fork the repository, enable the workflows in the Actions tab of 
 | `again` | test again those that did not change |
 
 The table is on the page of the run (job *Table*); each result in it links to the report of the pull request (jobs
-*Report #N*), a page that can be shared as it is. Every day the workflow of the default branch tests what is new. All the pull requests
+*Report #N*), a page that can be shared as it is. Both are then published at
+<https://candas-agent.github.io/Arduino-FOC-sim/>, next to the replays (`suite/pr_site.py`; a run on some pull requests changes
+only these there). Nothing runs by itself: only the button. All the pull requests
 at once take a few hours, a single one about 20 minutes.
 
 **On a computer** (Linux, macOS or WSL, git 2.38 or later):
@@ -43,6 +45,16 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    played too (first line of the table) and its own differences are not counted against the pull requests.
 
 A pull request already tested keeps its result until its commit, `dev` or the tests change.
+
+## Likely causes
+
+The tests show what changes, not why. [pr-causes.yaml](pr-causes.yaml) holds the causes found by an AI (Claude) reading the code,
+checked by changing it and playing the tests again. They have their own column in the table and their own part in the
+report, apart from the results. Each one is tied to the commit it was written for: a new run keeps it as long as the pull
+request does not change, and hides it afterwards. A run does not look for new causes.
+
+The same file lists the checks of the library that fail on GitHub whatever the pull request: they are not counted
+against it.
 
 ## Reading it
 

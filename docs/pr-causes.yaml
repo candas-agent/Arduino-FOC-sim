@@ -1,0 +1,79 @@
+# Likely causes shown in the table of the pull requests (docs/pull-requests.md), found by an AI (Claude) reading the
+# code, then checked by changing it and playing the tests again. A cause is shown only for the commit it was written
+# for: when the pull request changes, it disappears until somebody looks again.
+#   head: commit of the pull request; short: a few words for the table; text: paragraphs of the report;
+#   checked: how it was checked
+causes:
+  602:
+    head: d1258c6121
+    short: "the timer checks are skipped for 6 pins"
+    text:
+      - "The checks of the 6PWM timers now run only if `numPins > 6`: with exactly 6 pins they are skipped, and a combination of timers that cannot work is accepted. With the pairs shared between TIM1 and TIM8, the driver then crashes in its init."
+      - "In the same block, software 6PWM is refused unless every low side uses an inverted channel (`if (!lowside_inverted)`); dev refuses it if one of them does."
+    checked: "with `numPins >= 6` and dev's low side condition, the failing test passes. The other one, `timer_outputs`, fails on dev too."
+  598:
+    head: a8ec842d4d
+    short: "numbers with an exponent (`1.5e-05`) are misread"
+    text:
+      - "The new `parse_user_command()` takes every character that is not a digit, a sign, a dot, a comma or a space as part of the command letters. In `MI1.5e-05` (set the inductance), the `e` counts as a letter, so the value starts after it and is read as `-5` instead of `0.000015`."
+      - "The current controller is then tuned with a wrong inductance and the current runs away. On dev the whole number goes to `atof()`, which accepts an exponent."
+    checked: "with `e` accepted inside a number, the failing test passes."
+  597:
+    head: 188fe0ab7a
+    short: "the first time step counts from power-up, without a limit"
+    text:
+      - "The filters and the PID controllers now receive the time step from `move()` and `loopFOC()`. The first one is the time since power-up: several seconds after the alignment. Their own code replaced a step above 0.3 s (filters) or 0.5 s (PID), but the new versions with `dt` do not."
+      - "The integral part of the PID can then jump to its limit on the first loop: a jolt at start-up, up to an over-current on the drone motor."
+    checked: "with dev's limits put back in the two functions that take `dt`, the 619 targeted tests give the same results as dev, and the 24 `velocity_magnetic` tests on the gimbal motor pass (none without it), as do the 3 end-to-end runs played again. 6 of the 66 position tests played again still fail, all with Hall sensors: another cause, not looked for."
+  581:
+    head: 482ba92920
+    short: "in reverse, the back-EMF gets a sign but the current does not"
+    text:
+      - "In open-loop position the speed is now negative in reverse, as it should be, but the current setpoint stays positive (`current_limit`). With estimated current, the voltage is `current * R + back-EMF`: in reverse the back-EMF is now subtracted instead of added. The motor gets less voltage as it turns faster, and stalls."
+      - "Open-loop velocity already does this on dev."
+    checked: "with the absolute value of the speed in the back-EMF of open-loop position, the 12 open-loop runs with estimated current all pass."
+  577:
+    head: e2990da046
+    short: "the start angle moves by one electrical turn: probably intended"
+    text:
+      - "On dev, `HallSensor::init()` counts one electrical turn too many or too few for 2 of the 6 positions of the rotor at power-up. This change removes it, as its title says. The rotor of these tests starts in such a position, so its start angle is now different: the motor goes to another place for the same target and stops elsewhere."
+      - "The tests compare with the numbers of dev, which include the extra turn. Most of these failures are therefore a difference, not a sign that the change is wrong."
+    checked: "with dev's `updateState()` put back in `init()`, none of the 232 examples with Hall sensors and of the 32 end-to-end runs played again fails any more. With it, but without the extra turn, they fail again (14 of 14 tried)."
+  575:
+    head: 1fbe78879f
+    short: "a check that never worked on dev now stops the alignment"
+    text:
+      - "With sensors on phases B and C of a hybrid stepper, the voltage on A gives a current in C and almost none in B. The corrected check compares B with C, finds them different and stops with `Err B-C currents not equal!`."
+      - "On dev the check looks at A, which is not measured, so it never stops: the alignment goes on and swaps A and B by mistake. These runs only got further on dev; they already have a known bug there."
+    checked: "the message is in the log of the failing runs, and dev plays the same runs with a wrong current."
+  536:
+    head: 406dc48b1c
+    short: "the voltage limit of BLDC motors is now capped too"
+    text:
+      - "The title is about the hybrid stepper, but the change also adds `BLDCMotor::updateVoltageLimit()`, which caps the limit at the driver's limit divided by the square root of 3. A limit of 12 V sent by Commander becomes 6.93 V, and the motor settles more slowly."
+    checked: "without this function in `BLDCMotor`, the two failing tests pass."
+  529:
+    head: 309c2940a6
+    short: "`_sign()` returns 0 for positive values"
+    text:
+      - "The new `_sign()` returns `__builtin_signbit(val)`, which only says whether a number is negative: it gives 0 for a positive value, where dev gives 1."
+      - "In open-loop position the angle then never moves forwards, and the encoder index search, which uses it, never ends. In the current sense alignment, `_sign(c_b.c) > 0` is never true, so a reversed phase C is not corrected."
+    checked: "with dev's `_sign()` put back in this change, the 619 targeted tests give the same results as dev, and the 68 end-to-end runs played again (of 1837) all pass."
+  400:
+    head: ffcd9670d6
+    short: "a function that only exists for ESP32 is called on every board"
+    text:
+      - "`InlineCurrentSense` now calls `_startADC3PinConversionInline()` on every board, but only the ESP32 files define it. Anything that uses inline current sensing no longer links on the other boards."
+    checked: "with an empty default version of this function, the 48 tests of current sensing with 3 sensors on the gimbal motor give the same results as dev."
+  469:
+    head: 248f9fea2c
+    short: "probably a false alarm: the loop is 1 µs shorter"
+    text:
+      - "Once the speed is too old, `getVelocity()` now returns 0 without calling `micros()`. The values it returns are the same as on dev in these tests, but on the simulator each call of `micros()` takes 1 µs, so the control loop runs at slightly different moments."
+      - "Almost all these tests have badly placed Hall sensors or a small margin, and this is enough to move them over or under the limit. What this change fixes may be due to the same thing."
+    checked: "with one call of `micros()` put back in this case, none of the 232 examples with Hall sensors fails any more, nor the 2 end-to-end runs played again (of 3)."
+
+# Checks of the library that fail on GitHub whatever the pull request: not counted against it.
+known_checks:
+  "Test compiling (esp32:esp32:esp32doit-devkit-v1)": "since the ESP32 package 4.0.0, which removed SOC_MCPWM_* names the library uses"
+  "Test compiling (esp32:esp32:esp32s3)": "since the ESP32 package 4.0.0, which removed SOC_MCPWM_* names the library uses"
