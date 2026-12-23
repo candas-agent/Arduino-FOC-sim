@@ -106,6 +106,7 @@ class Plant {
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
+  double vper[3] = {0, 0, 0};  // node voltages averaged over the last PWM period (a filtered phase divider reads this)
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
   void phaseCurrents(double& a, double& b, double& c) const;
   double mechAngle() const { return th / P.pp; }
@@ -139,7 +140,7 @@ class Plant {
   void busStep(double h, double ibus);
   void blockOff(const double* old, const int* st);
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
-  double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0};
+  double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0}, vsum[3] = {0, 0, 0}, vsum_t = 0;
   int en = 0, pend_en = 0;
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;

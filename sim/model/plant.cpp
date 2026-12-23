@@ -102,6 +102,7 @@ void Plant::updateEnc() {
 
 // start of a PWM period: update event (new duties), ADC sample (old model: at the top, here), switching segments
 void Plant::newPeriod() {
+  if (vsum_t > 0) { for (int x = 0; x < 3; x++) { vper[x] = vsum[x] / vsum_t; vsum[x] = 0; } vsum_t = 0; }
   if (scope_on) { scope_on = false; scope_ready = true; }
   double a, b, c;
   const bool win = adcWindow();
@@ -194,6 +195,8 @@ void Plant::sub(double h, const int* st) {
       }
     }
   }
+  for (int x = 0; x < 3; x++) vsum[x] += vv[x] * h;
+  vsum_t += h;
   double al = (2 * vv[0] - vv[1] - vv[2]) / 3, be = (vv[1] - vv[2]) / S3;
   double vd = al * cs + be * sn, vq = -al * sn + be * cs;
   double psi = 1 / (P.kv * S3 * 0.104719755) / P.pp, we = w * P.pp;
