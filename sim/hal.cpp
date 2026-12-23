@@ -13,6 +13,7 @@
 //   trace.csv   true model state every rec_dt seconds (time counted from power-up)
 //   events.csv  simulator monitors (over-current, over-speed, NaN...): first time, last time, count, peak
 //   serial.log  everything the sketch printed, with the commands it received
+//   serial_timed.log  what the sketch printed, each line with its simulated time (only with SIM_TIMED_SERIAL=1)
 //   info.txt    end of setup(), start of the last loop() call, simulated time, wall-clock time, exit code
 // Exit code: 0 run complete, 2 usage error, 3 setup() never returned within setup_max seconds, 4 frozen: the code
 // computed for frozen_s seconds of processor time without any simulated time passing (endless loop), 5 one loop()
@@ -126,6 +127,7 @@ static double C(const char* k, double d) { auto it = cfg.find(k); return it == c
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
 static std::string g_out_dir;
 static FILE* g_serial = nullptr;
+static FILE* g_timed = nullptr; // what the sketch prints, each line with its simulated time (SIM_TIMED_SERIAL=1)
 static double g_t_setup = -1;  // end of setup() [s], -1 while setup() runs
 static double g_t_loop = -1;   // start of the running loop() call [s], -1 outside
 static double g_loop_max = 30; // longest loop() call allowed [simulated s]
@@ -133,6 +135,12 @@ static volatile sig_atomic_t g_stop = 0;  // SIGTERM received
 
 void sim_out(const char* x) {
   if (g_serial) fputs(x, g_serial);
+  static bool line_start = true;
+  for (const char* c = x; g_timed && *c; c++) {
+    if (line_start) fprintf(g_timed, "%.3f ", g_m ? g_m->time() : 0.0);
+    fputc(*c, g_timed);
+    line_start = *c == '\n';
+  }
 }
 
 // ---------------------------------------------------------------- monitors (true model state, every step)
@@ -592,6 +600,7 @@ static void finish(int code) {
   fclose(f);
   fclose(g_trace);
   fclose(g_serial);
+  if (g_timed) fclose(g_timed);
   exit(code);
 }
 
@@ -639,6 +648,7 @@ int main(int argc, char** argv) {
   }
   g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
   g_serial = fopen((g_out_dir + "/serial.log").c_str(), "w");
+  if (getenv("SIM_TIMED_SERIAL")) g_timed = fopen((g_out_dir + "/serial_timed.log").c_str(), "w");
   if (!g_trace || !g_serial) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
   fprintf(g_trace, "t,w,angle,id,iq,ia,ib,ic,da,db,dc,en\n");
 
