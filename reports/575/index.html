@@ -49,6 +49,11 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </tbody>
 </table></div>
 <p>877 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>With sensors on phases B and C of a hybrid stepper, the voltage on A gives a current in C and almost none in B. The corrected check compares B with C, finds them different and stops with <code>Err B-C currents not equal!</code>.</p>
+<p>On dev the check looks at A, which is not measured, so it never stops: the alignment goes on and swaps A and B by mistake. These runs only got further on dev; they already have a known bug there.</p>
+<p>Checked: the message is in the log of the failing runs, and dev plays the same runs with a wrong current.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>

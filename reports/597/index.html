@@ -49,6 +49,11 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </tbody>
 </table></div>
 <p>224 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>The filters and the PID controllers now receive the time step from <code>move()</code> and <code>loopFOC()</code>. The first one is the time since power-up: several seconds after the alignment. Their own code replaced a step above 0.3 s (filters) or 0.5 s (PID), but the new versions with <code>dt</code> do not.</p>
+<p>The integral part of the PID can then jump to its limit on the first loop: a jolt at start-up, up to an over-current on the drone motor.</p>
+<p>Checked: with dev's limits put back in the two functions that take <code>dt</code>, the 619 targeted tests give the same results as dev, and the 24 <code>velocity_magnetic</code> tests on the gimbal motor pass (none without it), as do the 3 end-to-end runs played again. 6 of the 66 position tests played again still fail, all with Hall sensors: another cause, not looked for.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>

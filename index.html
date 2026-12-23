@@ -45,7 +45,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <td><a href="reports/597/">❌ breaks</a></td>
 <td><strong>185</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>67</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a><br><strong>476</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
 <td><strong>10</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
-<td></td>
+<td>the first time step counts from power-up, without a limit</td>
 </tr>
 <tr>
 <td><a href="https://github.com/simplefoc/Arduino-FOC/pull/581">#581</a> fix​(open loop): store the signed shaft velocity in angle​Openloop​()</td>
@@ -59,14 +59,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <td><a href="reports/577/">❌ breaks</a></td>
 <td><strong>45</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>48</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
 <td><strong>9</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
-<td></td>
+<td>the start angle moves by one electrical turn: probably intended</td>
 </tr>
 <tr>
 <td><a href="https://github.com/simplefoc/Arduino-FOC/pull/575">#575</a> fix​(current sense): compare current magnitudes, not signed values</td>
 <td><a href="reports/575/">❌ breaks</a></td>
 <td><strong>2</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
 <td></td>
-<td></td>
+<td>a check that never worked on dev now stops the alignment</td>
 </tr>
 <tr>
 <td><a href="https://github.com/simplefoc/Arduino-FOC/pull/536">#536</a> fix: Hybrid​Stepper: center around supply voltage</td>
@@ -87,7 +87,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <td><a href="reports/469/">❌ breaks</a></td>
 <td><strong>9</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>3</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
 <td><strong>5</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
-<td></td>
+<td>probably a false alarm: the loop is 1 µs shorter</td>
 </tr>
 <tr>
 <td><a href="https://github.com/simplefoc/Arduino-FOC/pull/400">#400</a> [WIP] Esp32 I2S-based current sense (adc) driver</td>
