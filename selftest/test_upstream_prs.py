@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of the table of the pull requests (suite/upstream_prs.py) on made-up results: no network, no simulation."""
 import os
+import re
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -85,13 +86,17 @@ def main():
     check(set(up.read(args.state)) == {"1", "2", "3"}, "one without a result is played again next time")
     rows = [x for x in open(os.path.join(d, "summary.md")).read().splitlines() if x.startswith("| [#")]
     check(len({x.count("|") for x in rows}) == 1, "a title with | keeps the table in one piece")
-    check("| **1** example<br>**1** end-to-end | **1** example |" in rows[0], "the table has the numbers only")
+    check(re.sub(r"\]\(\S+?\)|\[", "", rows[0]).endswith("| **1** example<br>**1** end-to-end | **1** example |"), "the table has the numbers only")
     page = open(os.path.join(d, "summary.md")).read()
     kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
-    check("| **148** examples<br>**126** targeted |" in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
+    check("**148** [examples](" in up.table_text("a/b", "a" * 40, kept) and "velocity_encoder" not in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
     page += up.overview(prs[0], "a" * 40, {"examples": r})
-    check(all(">%s</a>" % c in page for c in ("Pull request", "Result", "Breaks", "Fixes", "Suite", "Played", "Merge", "Compiles")),
-          "every column title links to its explanation")
+    check("| Pull request | Result | Breaks | Fixes |" in page and "docs/phased.md)" in page, "a suite links to its description")
+    groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("phased", "start-up, index (encoder)")]
+    with open(os.path.join(up.ROOT, "tests", "targeted.yaml")) as f:
+        groups += [("targeted", x.get("title", k)) for k, x in up.yaml.safe_load(f)["families"].items()]
+    lost = {g for g in groups if not up.described(*g)}
+    check(not lost, "every group of tests has a description: %s" % (sorted(lost) or "yes"))
     check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
     check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
     print("pull request table: %s" % ("FAILED" if bad else "all passed"))

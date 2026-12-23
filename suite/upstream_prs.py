@@ -17,6 +17,7 @@ A GITHUB_TOKEN in the environment adds the result of the library's own checks (i
 """
 import argparse
 import datetime
+import functools
 import glob
 import hashlib
 import json
@@ -34,7 +35,6 @@ import build  # noqa: E402
 import library  # noqa: E402
 import path_filter  # noqa: E402
 import report  # noqa: E402
-import targeted  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
@@ -43,7 +43,6 @@ JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 NO_BUILD = "does not compile"  # the group of the tests that could not run
-DOC = "pull-requests.md"  # explains the column titles
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
 
@@ -332,10 +331,48 @@ def cell(s):
     return " ".join(str(s).replace("|", "/").replace("<", "&lt;").split())
 
 
-def titles(*columns):
-    """Header of a table: each title links to its explanation in the documentation."""
-    helps = targeted.doc_help(DOC)
-    return ["| %s |" % " | ".join(targeted.doc_link(re.sub(r"\W+", "-", c.lower()), c, helps, DOC) for c in columns), "|---" * len(columns) + "|"]
+def page(path):
+    """A file of this repository on GitHub, at the version of the tests that ran."""
+    return "%s/%s/blob/%s/%s" % (*(os.environ.get(k) or d for k, d in (
+        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
+        ("GITHUB_SHA", "dev"))), path)
+
+
+ABOUT = {"examples": "README.md#what-is-tested", "targeted": "docs/targeted.md", "phased": "docs/phased.md"}  # what a suite plays
+
+
+def suite_link(s):
+    return "[%s](%s)" % (SUITES[s], page(ABOUT[s]))
+
+
+@functools.lru_cache(None)
+def described(s, group):
+    """Where a group of tests of the report is described: file#place, None if nowhere."""
+    if group == NO_BUILD:
+        return None
+    if s == "examples":  # its definition: sketch, motors, set points
+        for name in ("examples", "scenarios", "edge_cases", "calibration", "features", "fuzz"):
+            with open(os.path.join(ROOT, "tests", name + ".yaml")) as f:
+                for i, line in enumerate(f, 1):
+                    if line.startswith("  %s:" % group):
+                        return "tests/%s.yaml#L%d" % (name, i)
+        return "tests/fuzz.yaml" if group == "fuzz" else None
+    if s == "targeted":  # its columns in the documentation
+        with open(os.path.join(ROOT, "tests", "targeted.yaml")) as f:
+            fam, x = next(((k, x) for k, x in yaml.safe_load(f)["families"].items() if x.get("title", k) == group), (None, {}))
+        place = x.get("columns") or fam
+        with open(os.path.join(ROOT, "docs", "targeted.md"), encoding="utf-8") as f:
+            return "docs/targeted.md#" + place if '<a name="%s">' % place in f.read() else None
+    phase = re.match(r"start-up, (\w+)|(\w+) \(", group)  # the phase that fails; for what is fixed, the sensor only
+    if not phase:
+        return "docs/phased.md#combinations"
+    return "docs/phased.md#" + (phase.group(2) or ("current" if phase.group(1) == "current" else "sensor"))
+
+
+def tests_link(s, group):
+    """Name of a group of tests, linked to what it plays."""
+    where = described(s, group)
+    return "[%s](%s)" % (cell(group), page(where)) if where else cell(group)
 
 
 def compiles(p, errors, only_a_test, played):
@@ -349,20 +386,20 @@ def overview(p, dev, res):
     """First page of the report of one pull request."""
     L = ["# [#%d](%s) %s" % (p["pr"], p["url"], cell(p["title"])), "",
          "By %s%s. Commit `%s`, tested on %s." % (p["author"] or "simplefoc", ", draft" if p["draft"] else "", p["head"][:10], today()), "",
-         "- %s with dev `%s`: %s" % (
-             targeted.doc_link("merge", "Merge", targeted.doc_help(DOC), DOC), dev[:10],
-             {"clean": "no conflict", "partial": "conflict only in files the simulator does not compile (%s)" % ", ".join(p["conflicts"]),
-              "conflict": "**conflict** in " + ", ".join(p["conflicts"])}[p["merge"]]),
-         "- %s: %s" % (targeted.doc_link("compiles", "Compiles", targeted.doc_help(DOC), DOC), compiles(
+         "- Merges into dev `%s`: %s" % (
+             dev[:10],
+             {"clean": "yes", "partial": "yes, except files the simulator does not compile (%s)" % ", ".join(p["conflicts"]),
+              "conflict": "**no**, conflict in " + ", ".join(p["conflicts"])}[p["merge"]]),
+         "- Compiles: %s" % (compiles(
              p, [e for r in res.values() if r for e in r["errors"]], test_only(res), any(res.values()))), ""]
     if not res:
         L += ["Not played: %s." % ("it has to be merged with dev first" if p["merge"] == "conflict" else
                                    "the simulator does not compile the files it changes"), ""]
     else:
-        L += titles("Suite", "Played", "Breaks", "Fixes")
+        L += ["| Suite | Played | Breaks | Fixes |", "|---|---|---|---|"]
     for s in res:
         r = res.get(s)
-        L.append("| %s | %s |" % (SUITES[s], "%d | %d | %d" % (r["n"], len(r["breaks"]), len(r["fixes"])) if r else
+        L.append("| %s | %s |" % (suite_link(s), "%d | %d | %d" % (r["n"], len(r["breaks"]), len(r["fixes"])) if r else
                                   "no result: did not run to the end | |"))
     L.append("")
     errors = sorted({e for r in res.values() if r for e in r["errors"]})
@@ -382,7 +419,7 @@ def overview(p, dev, res):
             L += ["Nothing.", ""]
             continue
         L += ["| Suite | Tests | Number | One of them | Why |", "|---|---|---|---|---|"]
-        L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], cell(g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
+        L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], tests_link(s, g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
     L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
     if len(p["files"]) > 40:
         L.append("- ... %d more" % (len(p["files"]) - 40))
@@ -450,12 +487,14 @@ def table_text(repo, dev, rows):
     L = ["# Open pull requests of %s" % repo, "",
          "%d pull requests, each merged into dev `%s` and compared with it on the simulator: %s." % (
              len(count), dev[:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
-         "Click a result for the details, a column title for its meaning. The numbers are tests: one cause can fail hundreds of them.", ""]
-    L += titles("Pull request", "Result", "Breaks", "Fixes")
+         "*Breaks*: tests that pass on dev and fail with the change; *fixes*: the opposite. One cause can fail hundreds of tests. "
+         "Click a result for the details, the name of a suite for its tests.", ""]
+    L += ["| Pull request | Result | Breaks | Fixes |", "|---|---|---|---|"]
+    keys = {"example": "examples", **{v: k for k, v in SUITES.items()}}
     for p, r in rows:
         name = RESULT[r["verdict"]]
         # a result kept from an older version also lists the tests
-        broken, fixed = ("<br>".join("**%s** %s" % x for x in re.findall(r"(\d+) (examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
+        broken, fixed = ("<br>".join("**%s** [%s](%s)" % (n, x, page(ABOUT[keys[x]])) for n, x in re.findall(r"(\d+) (examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
         L.append("| [%s](%s) %s%s | %s | %s | %s |" % (

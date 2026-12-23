@@ -47,18 +47,7 @@ A pull request already tested keeps its result until its commit, `dev` or the te
 ## Reading it
 
 The table has one short line for each pull request; its result links to the report, with the tests that change and why.
-The column titles link to these lines:
-
-| Column | Meaning |
-|---|---|
-| <a name="pull-request"></a>Pull request | its title; the number opens it on GitHub: discussion and code |
-| <a name="result"></a>Result | breaks, fixes, fails differently, same as dev, not testable here (see below); the link opens the report |
-| <a name="breaks"></a>Breaks | how many tests pass on dev and fail with the change, for each suite |
-| <a name="fixes"></a>Fixes | how many tests fail on dev and pass with the change, for each suite |
-| <a name="suite"></a>Suite | examples: the examples of the library on a simulated motor; targeted: one function at a time ([targeted.md](targeted.md)); end-to-end: start-up, then every control mode ([phased.md](phased.md)) |
-| <a name="played"></a>Played | how many tests of this suite ran |
-| <a name="merge"></a>Merge | whether it still merges into today's dev |
-| <a name="compiles"></a>Compiles | in the simulator, then for each family of boards (the library's own checks on GitHub) |
+In both, the name of a suite or of a group of tests links to the description of these tests.
 
 - One cause can fail hundreds of tests: the report groups them and shows one of each group. The number says how
   wide the effect is, not how serious.
