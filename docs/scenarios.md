@@ -29,7 +29,10 @@ scenarios:
 An angle target can be checked in the magnetic sensor's own frame (absolute, as the library sees it) with
 `frame: sensor` on the step; otherwise angles are measured as moves between setpoints.
 
-A known library bug: the same scenario with `known_bug: "<issue>: <what happens>"`.
+A known library bug: the same scenario with `known_bug: "<issue>: <what happens>"`. A bug of some checks only, or of many
+scenarios, goes in `known_bugs:` of [tests/scenarios.yaml](../tests/scenarios.yaml): `match` (scenarios) and `check` (names of the
+checks), another failed check stays a failure; `processor: arm` when it only shows in
+[code compiled as for a board](phased.md#compiled-as-for-a-board).
 
 Other checks of a hand-written scenario:
 - `expect_range: [low, high]` on a `send` step: the last number of the reply must be within the range (e.g. a

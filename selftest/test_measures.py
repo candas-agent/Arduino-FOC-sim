@@ -231,6 +231,25 @@ class KnownChecks(unittest.TestCase):
         self.assertEqual({k["processor"] for k in phased.load("phased.yaml")["known_bugs"] if "check" in k}, {"arm"})
 
 
+class KnownChecksOfAnExample(unittest.TestCase):
+    """known_bugs of tests/scenarios.yaml: some checks only, in a scenario that passes in the reference (run_suite.judge)."""
+
+    @staticmethod
+    def judge(*failed):
+        s = {"limits": {}, "reference": {}, "known_checks": [{"check": "p3 *", "about": "sine"}]}
+        return rs.judge(s, {"health": [{"name": n, "ok": False} for n in failed], "measures": {}}, {"_status": "pass"})
+
+    def test_known(self):
+        self.assertEqual(self.judge("p3 -3.1416 angle")["status"], "known bug")
+
+    def test_another_check_is_a_failure(self):
+        self.assertEqual(self.judge("p3 -3.1416 angle", "p1 6.2832 angle")["status"], "fail")
+
+    def test_fixed(self):
+        v = self.judge()
+        self.assertEqual((v["status"], v["note"]), ("pass", "known bug not reproduced: fixed?"))
+
+
 class Spread(unittest.TestCase):
     """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
     S = {"limits": {}, "reference": {"rel": 0.1, "abs": {"speed": 0.0}}}
