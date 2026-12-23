@@ -8,6 +8,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
 import upstream_prs as up  # noqa: E402
 
+os.environ.pop("GITHUB_RUN_ID", None)  # no request to GitHub from here: refused at random without a token (rate limit)
 bad = []
 
 
