@@ -123,6 +123,7 @@ machines, about 15 min) are run by hand from time to time and before a release. 
 library compiled [as for an STM32](docs/phased.md#compiled-as-for-a-board). The
 *Upstream pull requests* workflow makes one table of all the open pull requests of simplefoc/Arduino-FOC: what each one
 breaks and fixes compared with `dev`, with a report per pull request: [docs/pull-requests.md](docs/pull-requests.md).
+*Replay a pull request* makes a web page of what one of them changes, dev beside the change: [docs/replays.md](docs/replays.md).
 
 ## Documentation
 
@@ -133,6 +134,7 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
 - [All the open pull requests](docs/pull-requests.md): one table of what they break and fix, on GitHub or on a computer
+- [Replay of a pull request](docs/replays.md): a web page that shows the tests it changes, dev beside the change
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
 

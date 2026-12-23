@@ -36,6 +36,9 @@ jobs:
       - name: Self-tests of the table of pull requests
         if: always()
         run: python3 selftest/test_upstream_prs.py
+      - name: Self-tests of the replays
+        if: always()
+        run: python3 selftest/test_replays.py
       - name: Self-tests of the targeted tests
         if: always()
         env:

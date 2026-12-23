@@ -1,27 +1,35 @@
 #!/usr/bin/env python3
-"""Replays for the web page: the tests that a pull request breaks or fixes, played on dev and on dev with the change.
+"""Replays: the tests that a pull request breaks or fixes, shown on dev and with the change in a web page
+(docs/replays.md).
 
-    python3 suite/replays.py --reports reports --out replays            # every pull request of the table
-    python3 suite/replays.py --reports reports --out replays 529 573    # some of them
+    python3 suite/upstream_prs.py --prs 123 --phased    # its report, needed first
+    python3 suite/replays.py 123                        # plays its tests, writes the page out/site/pr/123/index.html
 
-The tests are those of the reports (suite/upstream_prs.py): one per group, the one named in the column "Failing test" or
-"Fixed test". Each is played by its own suite (run_suite.py, targeted.py, phased.py): same program, same scenario, same
-simulated board. Nothing is played again in the browser: the page shows the recorded motion and what the library printed.
+The tests are those of the report: one per group, the one named in the column "Failing test" or "Fixed test". Each is
+played by its own suite (run_suite.py, targeted.py, phased.py): same program, same scenario, same simulated board.
+Nothing is computed in the browser: the page (replay/index.html) shows the recorded motion and what the library printed.
+A test without a motor (a calculation, a reading) or that does not compile has nothing to show.
 
-Writes <out>/index.js (the pull requests and their tests) and <out>/<number>/<k>.js (one test, both libraries): scripts
+On GitHub (.github/workflows/replay.yml) an ARM machine records (--record) and another one makes the page (--page).
+Recorded: <out>/index.js (the pull request and its tests) and <out>/<number>/<k>.js (one test, both libraries): scripts
 that call replays() and replay(), so that the page also opens from a disk.
-A test without a motor (a calculation, a reading) or that does not compile has nothing to show: listed with "still".
 """
 import argparse
 import csv
 import glob
 import hashlib
+import html
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import library  # noqa: E402
+import upstream_prs  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOGETHER = 0.12     # s: commands or messages closer than this are one step
@@ -35,14 +43,14 @@ KINDS = {"What passes on dev and fails with this change": "breaks",
 def plain(cell):
     """A cell of a report without its links and marks."""
     cell = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", cell)
-    return cell.replace("\u200b", "").replace("`", "").replace("**", "").replace("\\|", "|").strip()
+    return html.unescape(cell).replace("\u200b", "").replace("`", "").replace("**", "").replace("\\|", "|").strip()
 
 
 def read_report(path):
     """Title, commit and tests of a report: [{suite, group, count, id, why, kind}]."""
     text = open(path, encoding="utf-8").read()
     pr, title = re.search(r"^# \[#(\d+)\]\([^)]*\) (.*)$", text, re.M).groups()
-    commit = re.search(r"Commit `(\w+)`", text)
+    commit, dev = re.search(r"Commit `(\w+)`", text), re.search(r"Merges into dev `(\w+)`", text)
     tests, kind = [], None
     for ln in text.splitlines():
         if ln.startswith("## "):
@@ -51,12 +59,12 @@ def read_report(path):
             c = [plain(x) for x in re.split(r"(?<!\\)\|", ln)[1:-1]]
             if len(c) >= 5 and c[0] in ("examples", "targeted", "end-to-end") and "/" in c[3]:
                 tests.append({"suite": c[0], "group": c[1], "count": int(c[2]), "id": c[3], "why": c[4], "kind": kind})
-    return {"pr": int(pr), "title": plain(title), "sha": commit.group(1) if commit else "", "tests": tests}
+    return {"pr": int(pr), "title": plain(title), "sha": commit.group(1), "dev": dev.group(1), "tests": tests}
 
 
-def play(test, lib, work, cache):
+def play(test, lib, work, cache, build):
     """Plays one test on one library. Returns the directory of the run, None when there is none."""
-    out = os.path.join(work, hashlib.sha1((lib + " " + test["id"]).encode()).hexdigest()[:16])
+    out = os.path.join(work, hashlib.sha1(" ".join((lib, test["id"], build)).encode()).hexdigest()[:16])
     suite = {"examples": ["run_suite.py", "--series", "full", "--no-reference", "--plots", "none", "--cache", cache],
              "targeted": ["targeted.py", "--against", "none"],
              "end-to-end": ["phased.py", "--no-reference", "--no-continue", "--cache", cache]}[test["suite"]]
@@ -66,7 +74,7 @@ def play(test, lib, work, cache):
             break
         with open(out + ".log", "w") as log:
             subprocess.run([sys.executable, os.path.join(ROOT, "suite", suite[0]), *suite[1:], "--lib", lib, "--jobs", "1",
-                            "--filter", test["id"], "--out", out], stdout=log, stderr=log,
+                            "--build", build, "--filter", test["id"], "--out", out], stdout=log, stderr=log,
                            env=dict(os.environ, SIM_TIMED_SERIAL="1"))
         if "cannot fetch" not in open(out + ".log").read():  # several runs fetching at once disturb each other
             break
@@ -173,61 +181,108 @@ def marks_of(d, test_id):
     return json.load(open(path)).get(test_id, {}).get("marks") if os.path.exists(path) else None
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--reports", required=True, help="directory of the reports (pr-<number>.md)")
-    ap.add_argument("--out", required=True)
-    ap.add_argument("--work", default=os.path.join(ROOT, "out", "replays"), help="runs, kept: a second call only plays what is new")
-    ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
-    ap.add_argument("--dev", default="dev", help="the version the reports compare with")
-    ap.add_argument("--no-end-to-end", action="store_true", help="leave the end-to-end tests out (their results only count "
-                    "on a 32-bit ARM machine)")
-    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
-    ap.add_argument("prs", nargs="*", type=int)
-    a = ap.parse_args()
+def find_report(directory, pr):
+    """The report of a pull request, in the results of upstream_prs.py or as pr-<number>.md."""
+    for name in ("pr-%d/overview.md" % pr, "pr-%d.md" % pr):
+        if os.path.exists(os.path.join(directory, name)):
+            return os.path.join(directory, name)
+    sys.exit("no report of pull request %d in %s: first run upstream_prs.py --prs %d (on GitHub: Upstream pull requests)" % (pr, directory, pr))
+
+
+def record(a):
+    """Plays the tests of the report on dev and with the change, at the commits of the report. Returns whether there is
+    something to show."""
+    r = read_report(find_report(a.reports, a.pr))
+    if a.no_end_to_end:
+        r["tests"] = [t for t in r["tests"] if t["suite"] != "end-to-end"]
+    for k in ("dev", "sha"):
+        if len(r[k]) < 40:  # the report has the first characters, git wants them all
+            r[k] = upstream_prs.api("repos/%s/commits/%s" % (a.repo, r[k]))["sha"]
+    r["build"] = a.build
+    libs = ["%s@%s" % (a.repo, r["dev"]), "%s@%s+%s" % (a.repo, r["dev"], r["sha"])]
     os.makedirs(a.work, exist_ok=True)
-    rows = [read_report(p) for p in glob.glob(os.path.join(a.reports, "pr-*.md"))]
-    rows = sorted((r for r in rows if not a.prs or r["pr"] in a.prs), key=lambda r: -r["pr"])
-    for r in rows:
-        r["dev"] = a.dev
-        r["tests"] = [t for t in r["tests"] if not (a.no_end_to_end and t["suite"] == "end-to-end")]
-    todo = {}
-    for r in rows:
-        for t in r["tests"]:
-            for lib in (a.dev, "%s+pull/%d" % (a.dev, r["pr"])):
-                todo[lib, t["id"]] = t
-    # the first test of each library fetches and compiles it, the others find it ready
-    first = {}
-    for (lib, i), t in todo.items():
-        first.setdefault((lib, t["suite"]), (t, lib))
     dirs = {}
 
     def one(job):
         t, lib = job
-        dirs[lib, t["id"]] = play(t, lib, a.work, a.cache)
-        print("%s %s: %s" % (lib, t["id"], "played" if dirs[lib, t["id"]] else "nothing"), flush=True)
+        dirs[lib, t["id"]] = play(t, lib, a.work, a.cache, a.build)
+        print("%s, %s: %s" % ("dev" if lib == libs[0] else "#%d" % a.pr, t["id"], "played" if dirs[lib, t["id"]] else "nothing recorded"), flush=True)
 
-    for lib in sorted({k[0] for k in first}):  # one after the other: they share the cache
-        for (l, s), job in first.items():
-            if l == lib:
-                one(job)
+    # the first test of each suite fetches the library and compiles the simulator, the others find them ready
+    first = list({t["suite"]: t for t in reversed(r["tests"])}.values())
+    for lib in libs:
+        for t in first:
+            one((t, lib))
     with ThreadPoolExecutor(a.jobs) as pool:
-        list(pool.map(one, [(t, lib) for (lib, i), t in todo.items() if (lib, i) not in dirs]))
-    index = []
-    for r in rows:
-        d = os.path.join(a.out, str(r["pr"]))
-        os.makedirs(d, exist_ok=True)
-        for k, t in enumerate(r["tests"]):
-            runs = [dirs[lib, t["id"]] for lib in (a.dev, "%s+pull/%d" % (a.dev, r["pr"]))]
-            runs = [recorded(x, marks_of(x, t["id"])) if x else None for x in runs]
-            if not any(runs):
-                t["still"] = True
-                continue
-            with open(os.path.join(d, "%d.js" % k), "w") as f:
-                f.write("replay(%s)\n" % json.dumps({"rate": RATE, "dev": runs[0], "pr": runs[1]}, separators=(",", ":")))
-        index.append(r)
-    with open(os.path.join(a.out, "index.js"), "w") as f:
-        f.write("replays(%s)\n" % json.dumps(index, indent=1, ensure_ascii=False))
+        list(pool.map(one, [(t, lib) for t in r["tests"] if t not in first for lib in libs]))
+    shutil.rmtree(a.out, ignore_errors=True)
+    os.makedirs(os.path.join(a.out, str(a.pr)))
+    for k, t in enumerate(r["tests"]):
+        runs = [dirs[lib, t["id"]] for lib in libs]
+        runs = [recorded(x, marks_of(x, t["id"])) if x else None for x in runs]
+        if any(runs):
+            call(os.path.join(a.out, str(a.pr), "%d.js" % k), "replay", {"rate": RATE, "dev": runs[0], "pr": runs[1]})
+        else:
+            t["still"] = True
+    call(os.path.join(a.out, "index.js"), "replays", [r])
+    return any("still" not in t for t in r["tests"])
+
+
+def call(path, name, data):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("%s(%s)\n" % (name, json.dumps(data, separators=(",", ":"))))
+
+
+def called(path):
+    """The data of a recorded file. Read as data and written again before it goes in a page: the machine that recorded it
+    ran the code of a pull request."""
+    text = open(path, encoding="utf-8").read()
+    return json.loads(text[text.index("(") + 1:text.rindex(")")])
+
+
+def make_page(a):
+    """<site>/pr/<number>/, and the list of the pages of the site."""
+    r = called(os.path.join(a.out, "index.js"))[0]
+    if r["pr"] != a.pr:
+        sys.exit("%s holds pull request %s" % (a.out, r["pr"]))
+    d = os.path.join(a.site, "pr", str(a.pr))
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(os.path.join(d, str(a.pr)))
+    shutil.copy(os.path.join(ROOT, "replay", "index.html"), d)
+    call(os.path.join(d, "index.js"), "replays", [r])
+    for k, t in enumerate(r["tests"]):
+        if "still" not in t:
+            call(os.path.join(d, str(a.pr), "%d.js" % k), "replay", called(os.path.join(a.out, str(a.pr), "%d.js" % k)))
+    pages = sorted((called(f)[0] for f in glob.glob(os.path.join(a.site, "pr", "*", "index.js"))), key=lambda x: -x["pr"])
+    with open(os.path.join(ROOT, "replay", "list.html"), encoding="utf-8") as f:
+        text = f.read()
+    rows = ['<li><a href="pr/%d/">#%d %s</a></li>' % (x["pr"], x["pr"], html.escape(x["title"])) for x in pages]
+    with open(os.path.join(a.site, "index.html"), "w", encoding="utf-8") as f:
+        f.write(text.replace("<!-- pages -->", "\n".join(rows)))
+    print("page: %s" % os.path.join(d, "index.html"))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("pr", type=int, help="number of the pull request")
+    ap.add_argument("--repo", default=library.DEFAULT_REPO)
+    ap.add_argument("--reports", default=os.path.join(ROOT, "out", "prs"), help="results of upstream_prs.py")
+    ap.add_argument("--out", default=os.path.join(ROOT, "out", "replay"), help="what is recorded")
+    ap.add_argument("--site", default=os.path.join(ROOT, "out", "site"), help="where the page goes, next to those of other pull requests")
+    ap.add_argument("--work", default=os.path.join(ROOT, "out", "replay_runs"), help="runs, kept: a second call only plays what is new")
+    ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
+    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
+                    help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--no-end-to-end", action="store_true", help="leave the end-to-end tests out")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--record", action="store_true", help="only play and record")
+    g.add_argument("--page", action="store_true", help="only make the page of what is recorded")
+    a = ap.parse_args()
+    if not a.page and not record(a):
+        sys.exit("nothing to replay for pull request %d: no test with a motor changes" % a.pr)
+    if not a.record:
+        make_page(a)
 
 
 if __name__ == "__main__":

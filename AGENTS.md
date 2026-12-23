@@ -58,6 +58,8 @@ python3 suite/upstream_prs.py --prs 123          # a pull request merged into de
 python3 selftest/run_selftests.py                # tests of the tool
 python3 selftest/test_targeted.py                # tests of the targeted tests
 python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
+python3 suite/replays.py 123                     # page that replays what this pull request changes (docs/replays.md)
+python3 selftest/test_replays.py                 # tests of the replays
 ```
 
 Report: `out/report.md` (one line per test, summary at the end), `out/details.md` (measures, plots). See
