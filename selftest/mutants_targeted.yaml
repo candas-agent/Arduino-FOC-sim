@@ -175,3 +175,22 @@ mutants:
     old: "return_ABcurrent.beta = -current.c - current.a;"
     new: "return_ABcurrent.beta = current.c - current.a;"
     filter: "math/clarke"
+  # losses of accuracy too small for the tolerance of the other checks of these functions
+  - name: sine_coarser_interpolation
+    about: _sin interpolates with 6 bits instead of 8
+    file: src/common/foc_utils.cpp
+    old: "int frac = i & 0xff;"
+    new: "int frac = i & 0xfc;"
+    filter: "extremes/accuracy"
+  - name: atan2_coefficient
+    about: _atan2, last coefficient of the polynomial 1 % off
+    file: src/common/foc_utils.cpp
+    old: "-0.0464964749f"
+    new: "-0.0460315f"
+    filter: "extremes/accuracy"
+  - name: sqrt_other_constant
+    about: _sqrt with a rounded constant
+    file: src/common/foc_utils.cpp
+    old: "0x5f375a86"
+    new: "0x5f380000"
+    filter: "extremes/accuracy"

@@ -179,13 +179,15 @@ families:
     axes:
       group: [clarke, park, modulation, pid, filter]
   extremes:
-    title: Extreme values
-    about: basic functions, modulation and controllers with extreme values (0, tiny, huge, infinite, NaN)
+    title: Extreme values and accuracy
+    about: >-
+      basic functions, modulation and controllers with extreme values (0, tiny, huge, infinite, NaN); accuracy of the
+      approximations
     sketch: targeted_limits
     arch: checked   # reads outside a table and conversions that do not fit are reported (suite/build.py)
     motors: [gimbal]
     axes:
-      group: [angles, basic, extreme_modulation, bad_input]
+      group: [angles, basic, extreme_modulation, bad_input, accuracy]
   integer_macros:
     title: Macros with integers
     about: _sign, _constrain and _round with integers
