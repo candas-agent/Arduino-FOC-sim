@@ -127,6 +127,75 @@ static void trig() {
   { Probe p("_atan2", "NaN"); p.any("NaN, 1", []() { return _atan2(NOT, 1); }); }
 }
 
+// ------------------------------------------------------------------------- accuracy of the approximations: difference
+// with the true functions (double precision) over the whole range they are used in. The limits are just above the errors
+// of the method itself (docs/targeted.md): a real loss of accuracy fails. suite/targeted.py reads the numbers of the
+// two lines (accuracy_values): keep their format.
+struct Accuracy {
+  const char *function, *unit, *input;
+  double limit_largest, limit_mean;
+  double largest = -1, at = 0, sum = 0;
+  long n = 0;
+  char stopped[160] = "";
+  Accuracy(const char* function, const char* unit, const char* input, double limit_largest, double limit_mean)
+    : function(function), unit(unit), input(input), limit_largest(limit_largest), limit_mean(limit_mean) {}
+  // error(): difference with the true function, for the input x
+  template <class F> void add(double x, F error) {
+    volatile double e = 0;
+    if (!guarded([&]() { e = fabs(error()); })) {
+      e = INFINITY;
+      snprintf(stopped, sizeof stopped, ", reads outside a table at %s", table_at);
+    } else if (cast_at[0]) {
+      e = INFINITY;
+      snprintf(stopped, sizeof stopped, ", converted to an integer that cannot hold it at %s", cast_at);
+    }
+    const double v = std::isnan(e) ? (double)INFINITY : (double)e;
+    if (v > largest) { largest = v; at = x; }
+    sum += v;
+    n++;
+  }
+  ~Accuracy() {
+    char name[80];
+    snprintf(name, sizeof name, "%s: largest error [accuracy]", function);
+    check(largest <= limit_largest, name, "%.3g %s for %s = %.5g (limit %g)%s", largest, unit, input, at, limit_largest, stopped);
+    snprintf(name, sizeof name, "%s: mean error [accuracy]", function);
+    check(sum / n <= limit_mean, name, "%.3g %s, %ld values (limit %g)", sum / n, unit, n, limit_mean);
+  }
+};
+
+static void accuracy() {
+  // one turn, the range _normalizeAngle gives: 16 angles per step of the angle inside _sin (1/65536 turn)
+  const long N = 1L << 20;
+  struct Fn { const char* name; float (*f)(float); double (*want)(double); };
+  const Fn fns[] = {{"_sin", [](float a) { return _sin(a); }, [](double a) { return sin(a); }},
+                    {"_cos", [](float a) { return _cos(a); }, [](double a) { return cos(a); }},
+                    {"_sincos, sine", [](float a) { float s, c; _sincos(a, &s, &c); return s; }, [](double a) { return sin(a); }},
+                    {"_sincos, cosine", [](float a) { float s, c; _sincos(a, &s, &c); return c; }, [](double a) { return cos(a); }}};
+  for (const Fn& fn : fns) {
+    Accuracy acc(fn.name, "%", "angle [rad]", 0.018, 0.0055);  // % of the largest sine, 1
+    for (long k = 0; k <= N; k++) {
+      const float a = min((float)(k * 2 * M_PI / N), _2PI);
+      acc.add(a, [&]() { return 100 * (fn.f(a) - fn.want(a)); });
+    }
+  }
+  {  // every direction, with three lengths of the vector
+    Accuracy acc("_atan2", "deg", "angle [rad]", 0.0125, 0.0042);
+    for (long k = 0; k < N; k++) for (double length : {1e-3, 1.0, 1e3}) {
+      const double a = -M_PI + (k + 0.5) * 2 * M_PI / N;
+      const float y = length * sin(a), x = length * cos(a);
+      acc.add(a, [&]() { return 180 / M_PI * off_angle(_atan2(y, x), atan2(y, x)); });
+    }
+  }
+  {  // relative error; the method repeats itself at each power of 4: 1e-6 to 1e6 in 20 of them
+    Accuracy acc("_sqrt", "%", "x", 3.5, 2.4);
+    const long M = 50000;
+    for (long k = 0; k < 20 * M; k++) {
+      const float v = pow(4, -10 + (double)k / M);
+      acc.add(v, [&]() { return 100 * (_sqrt(v) / sqrt((double)v) - 1); });
+    }
+  }
+}
+
 static void basic() {
   auto norm = [](Probe& p, float a) {
     // the library works modulo its own 2 pi, a float; 2 pi itself is allowed by its documentation
@@ -264,6 +333,7 @@ void setup() {
     case 11: basic(); break;
     case 12: modulation(); break;
     case 13: state(); break;
+    case 14: accuracy(); break;
   }
   Serial.println("DONE");
   sim_end();
