@@ -17,6 +17,8 @@ On GitHub: *Simulation suite*, *Run workflow*, suite = `targeted`; the report is
 Exit code: 0 no unexpected failure, 1 at least one, 2 nothing could run (e.g. the library does not compile).
 Report: `out/targeted/report.md`, one foldable part per family, open when a case fails: one row per case and one column
 per step, or, for `math`, one row per function and one column per kind of value; each run is kept in `out/targeted/runs/<case>/`.
+The column titles of the report are links to [the columns of the report](#the-columns-of-the-report), which says what each test does
+and when it fails.
 
 ## What is in, what is not
 
@@ -117,6 +119,209 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
 
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
+
+## The columns of the report
+
+A click on a column title of the report opens its row here, and a mouse over the title shows the second cell. An empty
+cell in the report: that case does not make this check. Each family that has its own columns has its own table below,
+because the same word can hold different values (a *large* current, a *large* angle). The sketches with the exact values are
+in [sketches/](../sketches) (`targeted*`).
+
+<a name="case"></a>
+### What describes the case
+
+The first columns of the families that play one calibration on many wirings.
+
+| column | what it is |
+|---|---|
+| <a name="case-motor"></a>motor | simulated motors that gave this result ([tests/targeted.yaml](../tests/targeted.yaml)): gimbal (small currents), hub (hoverboard wheel), drone (very low resistance), stepper, hybrid (stepper on a 3PWM driver) |
+| <a name="case-legs-measured"></a>legs measured | leg really measured by each current sense pin, in the order the pins are given to the library: `BCA` means that the pin given as phase A measures leg B |
+| <a name="case-signs"></a>signs | amplifier of each pin wired straight (`+`) or the other way round (`-`) |
+| <a name="case-given-as"></a>given as | with two sensors: the two phases of the library that are given a pin, the third one is `_NC` |
+| <a name="case-noise-a"></a>noise [A] | standard deviation of the noise on each current reading |
+| <a name="case-seed"></a>seed | number of the random draw of the noise: same settings, other noise |
+| <a name="case-dead-time"></a>dead_time | 6PWM: dead time made by the timer (hardware) or by the code of the library (software) |
+| <a name="case-wires"></a>wires | motor phase connected to each leg of the driver: `ACB` means that B and C are swapped |
+| <a name="case-halls"></a>halls | hall sensor connected to each of the three pins given to `HallSensor` |
+| <a name="case-reversed"></a>reversed | 1: sensor mounted the other way round, its angle decreases when the motor turns forward |
+| <a name="case-index-at-turn"></a>index at [turn] | place of the encoder index on the turn |
+| <a name="case-rotor-at-deg"></a>rotor at [deg] | electrical angle of the rotor at power-up |
+| <a name="case-sensor"></a>sensor | position sensor used |
+| <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
+| <a name="case-modulation-align"></a>modulation_align | modulation used during the alignment |
+
+<a name="current"></a>
+### Current sense alignment
+
+Families `current_sense_3`, `current_sense_2`, `current_sense_stepper`, `current_sense_hybrid_3`, `current_sense_hybrid_2`,
+`current_sense_noise`, `six_pwm_current`. The library must find which leg each pin measures, and its sign. The sensor alignment is
+skipped (true values given). The steps are played from left to right and stop at the first wrong one. Everything is
+compared with the true currents of the simulated motor at the instant of each reading. *Zero limit* below: one ADC step
+(2.4 mA gimbal and steppers, 12 mA hub) plus four standard deviations of the noise left after averaging.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="current-start-up"></a>start-up | `init()` of the current sense, then `initFOC()`, which runs the current sense alignment | both must return a success | one returns 0, or never returns |
+| <a name="current-zero"></a>zero | mean of 200 readings with 0 V on the motor, after `init()` and again after the alignment; each amplifier has its own offset | the true current, 0 A | a measured phase is off by more than the zero limit |
+| <a name="current-phase-a"></a>phase A | a voltage on leg A, then B, then C (two coils: A then B): what the library reads for phase A, mean of 200 readings | the true current of phase A, with its sign | the error is above the zero limit + 2 % of the usual test current (0.4 A gimbal, 5 A hub, 1.4 A steppers). A wrong order or sign is far beyond |
+| <a name="current-phase-b"></a>phase B | the same three voltages: what the library reads for phase B | the true current of phase B, with its sign | same limit |
+| <a name="current-phase-c"></a>phase C | the same three voltages: what the library reads for phase C | the true current of phase C, with its sign | same limit |
+| <a name="current-torque-current"></a>torque current | current control (`foc_current`) with the rotor held, a positive target then a negative one (0.3 A gimbal, 2 A hub, 0.5 A steppers), mean over 50 ms once settled | the target for the true q current, 0 for the true d current, and the true d and q for the ones the library reads | one of them is off by more than the zero limit + 10 % of the target |
+
+A phase without a sensor has an empty cell.
+
+<a name="position"></a>
+### Sensor alignment
+
+Families `motor_wires_magnetic`, `sensor_reversed`, `motor_wires_hall`, `encoder_index`, `start_angle`, `six_pwm_motor`,
+`trapezoidal_alignment`. The library must find the direction of the sensor and the zero of the electrical angle. The steps are played
+from left to right and stop at the first wrong one. *Angle limit* below: 0.15 rad electrical (8.6°); with hall sensors, which only
+give the sector, half a sector more: 0.67 rad (38.6°).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="position-start-up"></a>start-up | `initFOC()`: index search if there is an index, then direction and zero of the sensor | it must return a success | it returns 0, or never returns |
+| <a name="position-direction"></a>direction | the direction found (`sensor_direction`) | the true one, known from the wiring of the case | it is the other one, or unknown |
+| <a name="position-angle-at-rest"></a>angle at rest | the electrical angle the library computes with the zero it found, motor stopped | the true electrical angle of the simulated rotor | the difference is above the angle limit |
+| <a name="position-angle-turning"></a>angle turning | the same while the speed control turns the motor (10 rad/s gimbal, 4 hub, 50 drone; 4 for `sensor_reversed`), forward then backward: mean difference over 0.5 s, after 1 s | the true electrical angle at the same instants | the mean difference is above the angle limit |
+| <a name="position-speed"></a>speed | during the same runs, the mean speed of the motor | the speed target | the true speed is more than 10 % away from the target |
+
+<a name="six_pwm_driver"></a>
+### 6PWM driver outputs (`six_pwm_driver`)
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="six_pwm_driver-usual"></a>usual | every check of the case, one case per row. `outputs`: enable, disable, four sets of duties, voltage limit, dead time. `phase_states`: one phase off, high side only, low side only, then on again. `trapezoidal`: one electrical turn in steps of 5° | what the six simulated MOSFETs do over a PWM period: share of the time each one is on, dead time, current in a phase that is off | a share is off by more than 0.01 % of the period, a dead time by more than 1 ns, a phase that is off carries more than 10 mA, the wrong phase floats, or the direction of the voltage is off by more than 30° (`Trapezoid_150`: not between 0 and 30° ahead) |
+
+<a name="stm32_six_pwm"></a>
+### 6PWM on STM32 timers (`stm32_six_pwm`)
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_six_pwm-usual"></a>usual | every check of the case, one case per row. `timer_choice`: twelve sets of six pins, then a second motor. `timer_outputs`: for the accepted sets, five sets of duties, one phase off, high or low side only | the right answer for these pins (hardware 6PWM, software 6PWM or refused), then the state of the six pins worked out from the timer registers over a whole period | a set is accepted or refused by mistake, or gets the wrong timer outputs; a timer does not run at the frequency asked (0.2 %); both sides of a leg are on; the mean voltage is off by more than 0.2 % of the supply; the dead time is not between half of `dead_zone` and `dead_zone` (3 % margin) |
+
+<a name="math"></a>
+### Calculations (`math`)
+
+One row per function. Each cell holds the worst result over all the values of that kind, compared with the textbook formula in
+double precision. Limits, the same in every column of the table:
+
+| function | fails when the difference is above |
+|---|---|
+| Clarke, currents of a hybrid stepper | 0.001 % of the current |
+| Park (`getFOCCurrents`) | 0.2 % of the current |
+| `getDCCurrent` | 6 % of the current (it uses the approximate `_sqrt`); its sign must be the one of the q current |
+| modulation: voltage vector, centering | 0.3 % of the largest voltage; 1 mV (pulled to 0: lowest duty cycle 0.1 %) |
+| `Trapezoid_120`, `Trapezoid_150` | direction of the voltage: 30° |
+| PID | output: 1e-6 for P and the limit, 1e-3 for the integral and the ramp; 1 % of the integral with a measured sampling time |
+| low-pass filter | 0.5 % of the step after one time constant, 0.1 % at the end |
+
+| column | what the test does | detail by function |
+|---|---|---|
+| <a name="math-usual"></a>usual | normal values | Clarke: 1 A at 579 angles, with 3 sensors, and with 2 sensors on any two phases. Park, modulation: positive angles within a turn, away from the sector limits. PID: each term alone, limit, ramp, reset, sampling time. Filter: a step, and the first call after a pause |
+| <a name="math-0"></a>0 | an input that is exactly 0 | Clarke: a measured phase reads exactly 0 A while 1 A flows in the two others. Park, modulation: electrical angle of exactly 0. PID: no error |
+| <a name="math-negative"></a>negative | negative values | Park, modulation: negative angle, or negative q current or voltage. PID: negative error, ramp downwards |
+| <a name="math-small"></a>small | very small values | Clarke: 0.01 A. Modulation: 2 % of the largest voltage. PID: error of 1e-6 |
+| <a name="math-large"></a>large | very large values, saturation | Clarke: 40 A. Modulation: 1.05 to 100 times the largest voltage; the duty cycles must stay between 0 and the limit, the voltage must keep its direction (30° centered, 60° pulled to 0) and at least 99.5 % of the linear maximum. PID: error of 100; the integral stops at the limit and leaves it at once |
+| <a name="math-sector-limit"></a>sector limit | electrical angle on a multiple of 30°, and 0.0001 rad before and after it | the angles where the modulation and the Park transform change formula or sign |
+| <a name="math-several-turns"></a>several turns | electrical angle between one and two turns, in both directions | an angle that the caller has not brought back within one turn |
+
+<a name="extremes"></a>
+### Extreme values and accuracy (`extremes`)
+
+One row per function. A number that does not fit in the integer it is converted to, or a read outside a table, is a failure in every
+column but *infinite* and *NaN*, where only the read outside a table is. Limits against the true result, unless a column says otherwise:
+`_sin`, `_cos`, `_sincos` 0.0005; `_atan2` 0.001 rad; `_normalizeAngle` 1e-6 rad and within 0 and 2 pi; `_sqrt` 4 %; `_sign`, `_round`, `_constrain`
+exact; direction of the voltage 0.01 rad (`SinePWM`, `SpaceVectorPWM`) or 30° (trapezoidal).
+
+| column | what the test does | detail by function |
+|---|---|---|
+| <a name="extremes-usual"></a>usual | normal values, as a base for the other columns | sine, cosine and `_atan2`: about 1000 angles over a turn. `_sqrt`: 0.1 to 100 |
+| <a name="extremes-0"></a>0 | an input of exactly 0, and of -0 | `_atan2(0, 0)`: any angle is right, but it must be a number |
+| <a name="extremes-one-0"></a>one 0 | `_atan2` with only one of its two inputs at 0 | the four axes, with lengths from 1e-30 to 1e30 |
+| <a name="extremes-negative"></a>negative | negative values | sine, cosine: 0 to -1 turn. Modulation: every sector limit down to -1 turn. `_sqrt(-1)` has no right answer: noted |
+| <a name="extremes-small"></a>small | the smallest numbers a `float` can hold, up to 1e-4 | none may become 0 where the sign counts (`_sign`), or stop the program |
+| <a name="extremes-large"></a>large | large values that a long run can give | angles of 10 to 10 000 rad (`_normalizeAngle`: 100 000). Sine and cosine: 0.005, because a `float` this large has fewer decimals. `_round`: up to 16 777 216 |
+| <a name="extremes-very-large"></a>very large | huge values, up to the largest `float` (3.4e38) | sine and cosine: 500 000 to 10 000 000 rad, limit 0.5. PID and filter: one input of 1e30, then 2000 normal ones; the output must be the same as without it (0.001) |
+| <a name="extremes-sector-limit"></a>sector limit | every multiple of 30°, and the nearest numbers a `float` can hold beside it | functions: the number just before and just after. Modulation: the seven next ones |
+| <a name="extremes-infinite"></a>infinite | an infinite input | no right answer: what comes out is noted. `_sign` and `_constrain` have one. PID and filter: fail when the output is still not a number after 2000 normal inputs |
+| <a name="extremes-nan"></a>NaN | an input that is not a number (0/0, a failed calculation) | same rules as *infinite*; `reset()` must also clean the PID |
+| <a name="extremes-after-nan"></a>after NaN | modulation: one call with a NaN angle, then a normal one | nothing of the bad call may be left: the direction of the voltage must be right again |
+| <a name="extremes-accuracy"></a>accuracy | largest error of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt` over the whole range they are used in | about a million values against the true functions in double precision. Fails above 0.018 % (sine, cosine), 0.0125° (`_atan2`), 3.5 % (`_sqrt`), or when the mean error is above 0.0055 %, 0.0042°, 2.4 %. Details in *Accuracy* above |
+
+<a name="integer_macros"></a>
+### Macros with integers (`integer_macros`)
+
+`_sign`, `_constrain` (between -5 and 5) and `_round` given integers instead of `float`. The result must be exact.
+
+| column | what the test does |
+|---|---|
+| <a name="integer_macros-usual"></a>usual | the value 7 |
+| <a name="integer_macros-0"></a>0 | the value 0 |
+| <a name="integer_macros-negative"></a>negative | the value -7 |
+| <a name="integer_macros-large"></a>large | `_sign` of 2 000 000 000, close to the largest 32 bit integer |
+
+<a name="sensors"></a>
+### Position and speed of the sensors (`sensors`)
+
+A shaft described by the test moves step by step at an exact speed; the sensor class receives its pulses, or its angle, at their exact
+time. One row per sensor. Compared with the exact position and speed of the shaft, at each `update()`. Limits, the same in every column:
+
+- position: 0.02 step of the sensor (one count per line: 4 steps more, the size of a line), and `getAngle()` must agree;
+- speed of one reading: 3 % (hall, encoder), 50 % (hall without interrupts, which only sees the time of its own calls), 0.2 % and one
+  step of the sensor (magnetic); mean speed: 1 %;
+- at standstill the speed must be exactly 0: after 0.1 s (encoder), 2.6 times the last step (hall), at once (magnetic).
+
+| column | what the test does |
+|---|---|
+| <a name="sensors-usual"></a>usual | 400 steps forward, 800 backward, at a normal speed, `update()` every 150 us |
+| <a name="sensors-slow"></a>slow | very low speed: one hall step per second, one encoder step every 20 ms; then a stop, then backward |
+| <a name="sensors-standstill"></a>standstill | stopped at power-up, then short movements with 0.5 s stops between them |
+| <a name="sensors-long-standstill"></a>long standstill | stopped for two hours, one `update()` per minute, then a movement: the overflows of the clock must not give a speed |
+| <a name="sensors-reversal"></a>reversal | changes of direction, at different places between two positions (encoder with index: also across the index) |
+| <a name="sensors-vibration"></a>vibration | the shaft shakes 1000 times on the limit between two positions: no step may be gained or lost. The speed is judged once the shaft is still |
+| <a name="sensors-high-speed"></a>high speed | the fastest the class can follow, both ways: a hall step every 60 us, an encoder step every 4 us, 0.15 turn between two readings of a magnetic sensor |
+| <a name="sensors-zero-crossing"></a>zero crossing | movements and vibration around position 0, then a whole turn: the number of turns must stay right |
+| <a name="sensors-many-turns"></a>many turns | 6000 turns forward, then a normal movement: the position must still be exact far from the start |
+| <a name="sensors-negative-turns"></a>negative turns | the same, 6000 turns backward |
+| <a name="sensors-clock-overflow"></a>clock overflow | `micros()` passes 2^31 then 2^32 (back to 0), while the shaft moves and while it is stopped |
+| <a name="sensors-fast-loop"></a>fast loop | `update()` every 30 us: many calls between two steps |
+| <a name="sensors-slow-loop"></a>slow loop | `update()` every 5 ms: many steps between two calls (not for halls without interrupts, which miss steps) |
+| <a name="sensors-failed-reading"></a>failed reading | angle sensor: one to three readings in a row give an error (a negative angle), now and then. They must be ignored, the position and speed after them must be right |
+| <a name="sensors-first-index"></a>first index | encoder with index: the first passage makes the index the zero. The position must be counted from it, the speed must not see the jump, `needsSearch()` must change from 1 to 0 |
+| <a name="sensors-first-index-backwards"></a>first index backwards | the same, the index first met while turning backward |
+| <a name="sensors-invalid-state"></a>invalid state | hall sensor: noise puts the three signals at the same level (000 or 111), a state that does not exist, for an instant or until the next position. The position must stay right |
+| <a name="sensors-lost-pulses"></a>lost pulses | encoder with index: 12 steps are lost, five times. Each time the next index must put the position right again |
+
+<a name="reading"></a>
+### Reading of a magnetic sensor
+
+The test moves the magnet, the simulated chip answers. Compared with the true angle of the magnet. Common limits:
+
+- angle at rest, 128 places around the turn: 1.5 steps of the sensor (PWM: 1.5 times what 1.7 us of pulse is worth);
+- angle turning, both ways: it must be one the magnet had since the oldest instant the sensor can know (I2C 0.2 ms, 0.6 ms on a slow
+  bus; analog 0.05 ms; PWM two periods with interrupts, one with `pulseIn()`), with the same margin; the number of turns must be right;
+- mean speed turning: 1 %;
+- after a fault: 0.02 turn, during the fault and afterwards.
+
+| column | what the test does |
+|---|---|
+| <a name="read_i2c"></a><a name="read_i2c-usual"></a>`read_i2c`: usual | bus at 400 kHz, magnet at rest then turning at 10 turns/s both ways, with the settings of the library for this chip, then with the same values given by hand; the error code must be 0 |
+| <a name="read_i2c-slow-bus"></a>`read_i2c`: slow bus | the same turning magnet with the bus at 100 kHz |
+| <a name="read_i2c_faults"></a><a name="read_i2c_faults-one-reading-not-answered"></a>`read_i2c_faults`: one reading not answered | the chip does not answer one reading, at 140 places of the turn. The angle must not jump, no turn may be gained or lost, and `currWireError` must report it for that reading only |
+| <a name="read_i2c_faults-bus-held-low"></a>`read_i2c_faults`: bus held low | the bus is blocked during one reading, then free. `currWireError` must report it, then be 0; the angle must be right again (0.001 turn) |
+| <a name="read_i2c_bus"></a><a name="read_i2c_bus-usual"></a>`read_i2c_bus`: usual | `checkBus()` on a free bus: must return 0, and the angle must be right afterwards (0.001 turn) |
+| <a name="read_i2c_bus-blocked-chip"></a>`read_i2c_bus`: blocked chip | a chip holds the data line low until it gets some clock pulses. `checkBus()` must free it and return 0, and the angle must be right afterwards |
+| <a name="read_i2c_bus-blocked-for-good"></a>`read_i2c_bus`: blocked for good | the data line stays low whatever is done: `checkBus()` must return 2 |
+| <a name="read_i2c_bus-clock-line-held"></a>`read_i2c_bus`: clock line held | the clock line is held low by another device: `checkBus()` must return 1 |
+| <a name="read_analog"></a><a name="read_analog-usual"></a>`read_analog`: usual | ADC values of 14 to 1020 over the turn, magnet at rest, turning at 10 turns/s both ways, then 0.2 s on the limit between the end and the start of the turn: no turn may be counted |
+| <a name="read_analog-part-of-the-range"></a>`read_analog`: part of the range | the same with an output that only uses 102 to 921 |
+| <a name="read_analog-noise"></a>`read_analog`: noise | the same with a noise of 1.5 ADC steps (standard deviation); the limits are 7.5 ADC steps larger |
+| <a name="read_pwm"></a><a name="read_pwm-920-hz"></a><a name="read_pwm-115-hz"></a>`read_pwm`: 920 Hz, 115 Hz | PWM frequency of the chip. Magnet at rest, then turning both ways (one turn in 200 periods), with both constructors; at rest the mean speed must be under 0.01 turn/s, turning no reading may give more than 1.6 times the true speed |
+| <a name="read_pwm-920-hz-100-us-between-two-readings"></a><a name="read_pwm-920-hz-700-us-between-two-readings"></a><a name="read_pwm-115-hz-100-us-between-two-readings"></a><a name="read_pwm-115-hz-700-us-between-two-readings"></a>`read_pwm`: 100 us, 700 us between two readings | without interrupts, the loop does something else between two readings, so that a reading starts anywhere in the PWM period: 200 angles at rest |
+| <a name="read_pwm_faults"></a><a name="read_pwm_faults-one-pulse-missing"></a>`read_pwm_faults`: one pulse missing | one pulse does not come, at 140 places of the turn. The angle must not jump, no turn may be gained or lost |
+| <a name="read_pwm_faults-interrupt-5-us-late"></a>`read_pwm_faults`: interrupt 5 us late | the interrupt of one edge is served 5 us late, as when another one is running: same rules |
+| <a name="read_pwm_clock"></a><a name="read_pwm_clock-clock-overflow"></a>`read_pwm_clock`: clock overflow | `micros()` goes back to 0 while the magnet turns, both ways |
 
 ## Comparison with dev
 
