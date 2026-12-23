@@ -33,6 +33,7 @@ defaults:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
     settling_time: 1.5    # [s]
     delta_error: 0.15     # angle move vs the commanded move [rad] (~1.5 hall steps)
+    delta_error_part: 0.5 # and at most this part of the move: a small move that is not made is a failure
     zero_error: 0.15      # zero electric angle found by the alignment vs the model [electrical rad] (~9 deg): the dry
                           # friction stops the rotor a few degrees short of the field (gimbal_load: ~6 deg)
     zero_error_hall: 0.6  # same with hall sensors: half a sector (30 deg) + 4 deg
@@ -116,13 +117,13 @@ matrix:
 # Reported bugs of some checks only (docs/scenarios.md). processor: arm: only where the program runs as ARM code; the stored
 # reference is made on a PC, where they do not show. Another failed check of the same scenario is a failure.
 known_bugs:
-  - match: "angle_openloop/*/half*"
+  - match: "angle_openloop/*/*"
     processor: arm
-    check: "p[34] * angle delta_error"   # the move to -3.1416 and the one back from there
+    check: "p[34] * angle delta_error"   # the move below zero and the one back from there
     about: &arm_sine >-
       open loop, move to a negative angle: _sin() of a negative angle is 0 on an ARM processor (float converted to
       unsigned int), so the three phases get the same voltage and the rotor does not move (open pull request 524)
-  - match: "stepper_openloop_position/*/step*"
+  - match: "stepper_openloop_position/*/*"
     processor: arm
     check: "p[34] * angle delta_error"
     about: *arm_sine
