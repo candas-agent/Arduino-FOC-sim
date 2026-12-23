@@ -1,0 +1,18 @@
+# Trial, not for merge: which arm64 machines run 32-bit ARM code
+name: trial-cpu
+on:
+  push:
+    branches: [claude/trial-qemu-arm]
+permissions:
+  contents: read
+jobs:
+  cpu:
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-22.04-arm]
+        n: [1, 2, 3, 4, 5, 6, 7]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: echo "CPU $(lscpu | grep -E 'Model name|op-mode' | tr -s ' ' | tr '\n' ' ') kernel $(uname -r)"; ls -la /dev/kvm || true
