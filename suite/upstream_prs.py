@@ -259,7 +259,7 @@ def result_examples(d):
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
             r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
-        elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" or v.get("note")):  # note: a known bug that is gone
+        elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" or group in skip and v.get("note")):  # a known bug of ARM is gone
             r["fixes"][sid] = {"group": group, "why": "failed on dev"}
         if group in skip:
             continue
