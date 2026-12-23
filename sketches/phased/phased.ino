@@ -6,9 +6,11 @@
 // Build settings (-D, written by suite/phased.py):
 //   MOTOR_STEPPER (else BLDC), POLE_PAIRS, SUPPLY_V, ALIGN_V, VOLTAGE_LIMIT, CURRENT_LIMIT, VELOCITY_LIMIT
 //   MOTOR_R, MOTOR_KV, MOTOR_L: motor values in the BLDCMotor constructor (observer only)
-//   SENSOR_HALL (+ SENSOR_SMOOTHING: behind a SmoothingSensor) | SENSOR_ENCODER=<lines> (with index) | SENSOR_MAGNETIC | SENSOR_OBSERVER (MXLEMMING, Arduino-FOC-drivers)
+//   SENSOR_HALL (+ SENSOR_SMOOTHING: behind a SmoothingSensor) | SENSOR_ENCODER=<lines> (with index) | SENSOR_MAGNETIC (SPI)
+//   | SENSOR_MAGNETIC_I2C | SENSOR_MAGNETIC_ANALOG | SENSOR_MAGNETIC_PWM | SENSOR_OBSERVER (MXLEMMING, Arduino-FOC-drivers)
 //   | SENSOR_NONE (open loop)
-//   DRIVER_3PWM | DRIVER_2PWM | DRIVER_4PWM; CS_MV_PER_A: inline current sense on A0 / A2 (else none)
+//   DRIVER_3PWM | DRIVER_2PWM | DRIVER_4PWM | DRIVER_HYBRID (stepper on a 3PWM driver)
+//   CS_MV_PER_A: inline current sense (else none) on phases A and B, or CS_PHASES_AC | CS_PHASES_BC | CS_PHASES_ABC
 //   CUR_P, CUR_I, CUR_TF: current loop; VEL_P, VEL_I, VEL_TF: velocity loop; ANGLE_P: angle loop (cascade); computed
 //   from the motor values by suite/phased.py
 // Run settings (scenario file, read with sim_cfg): start_phase (> 0: the sensor alignment is skipped, the true
@@ -42,7 +44,9 @@ double sim_cfg(const char* k, double d);
 bool sim_script_next(char* buf, int n);
 void sim_check_hall(int state);
 
-#ifdef MOTOR_STEPPER
+#if defined(DRIVER_HYBRID)
+HybridStepperMotor motor = HybridStepperMotor(POLE_PAIRS);  // coils between legs A-C and B-C
+#elif defined(MOTOR_STEPPER)
 StepperMotor motor = StepperMotor(POLE_PAIRS);
 #elif defined(SENSOR_OBSERVER)
 // the observer reads the flux linkage from the motor's KV once, in its constructor: the values must be given here
@@ -65,6 +69,13 @@ BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8, 7, 12);
 
 #if defined(SENSOR_MAGNETIC)
 MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, 10);
+#elif defined(SENSOR_MAGNETIC_I2C)
+MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
+#elif defined(SENSOR_MAGNETIC_ANALOG)
+MagneticSensorAnalog sensor = MagneticSensorAnalog(A1, 14, 1020);
+#elif defined(SENSOR_MAGNETIC_PWM)
+MagneticSensorPWM sensor = MagneticSensorPWM(2, 920, 4351, 128, 4223);  // AS5600 at 920 Hz
+void doPWM() { sensor.handlePWM(); }
 #elif defined(SENSOR_ENCODER)
 Encoder sensor = Encoder(2, 3, SENSOR_ENCODER, A1);
 void doA() { sensor.handleA(); }
@@ -85,7 +96,15 @@ MXLEMMINGObserverSensor sensor = MXLEMMINGObserverSensor(motor);
 #endif
 
 #ifdef CS_MV_PER_A
+#if defined(CS_PHASES_AC)
+InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, _NC, A3);
+#elif defined(CS_PHASES_BC)
+InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, _NC, A2, A3);
+#elif defined(CS_PHASES_ABC)
+InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, A2, A3);
+#else
 InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, A2);
+#endif
 #endif
 
 Commander command = Commander(Serial);
@@ -165,6 +184,8 @@ void setup() {
   PciManager.registerListener(&listenerIndex);
 #elif defined(SENSOR_HALL)
   sensor.enableInterrupts(doA, doB, doC);
+#elif defined(SENSOR_MAGNETIC_PWM)
+  sensor.enableInterrupt(doPWM);
 #endif
 #if defined(SENSOR_SMOOTHING)
   // phase correction: the constructor sets -30 electrical deg for a hall sensor; cfg smooth_phase [rad] overrides it
@@ -218,9 +239,12 @@ void setup() {
   if (sim_cfg("start_phase", 0) > 0) {
     motor.sensor_direction = sim_cfg("true_dir", 1) > 0 ? Direction::CW : Direction::CCW;
     motor.zero_electric_angle = sim_cfg("true_zero", 0);
+#if defined(DRIVER_HYBRID) && defined(CS_MV_PER_A)
+    current_sense.skip_align = true;  // the pins and signs given are the right ones: an alignment that fails stops initFOC()
+#endif
   }
 #endif
-#ifndef MOTOR_STEPPER
+#if !defined(MOTOR_STEPPER) || defined(DRIVER_HYBRID)
   // modulation of the run (scenario value "modulation": 0 SinePWM, 1 SpaceVectorPWM, 2 Trapezoid_120, 3 Trapezoid_150)
   motor.foc_modulation = (FOCModulationType)(int)sim_cfg("modulation", 0);
 #endif
