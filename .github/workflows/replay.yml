@@ -5,8 +5,6 @@
 name: Replay a pull request
 run-name: "Replay #${{ inputs.pr }}"
 on:
-  push:
-    branches: [claude/project-thread-sd7udz]
   workflow_dispatch:
     inputs:
       pr:
@@ -27,7 +25,7 @@ jobs:
       - name: Last report of this pull request
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ inputs.pr || '529' }}
+          PR: ${{ inputs.pr }}
         run: |
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::a number is expected, without #"; exit 1; }
           # only the runs of this repository: a fork can store an artifact with the same name
@@ -54,7 +52,7 @@ jobs:
     uses: ./.github/workflows/arm-share.yml
     with:
       share: >-
-        {"suite": "replay", "name": "${{ inputs.pr || '529' }}"}
+        {"suite": "replay", "name": "${{ inputs.pr }}"}
 
   page:
     name: Page
@@ -65,7 +63,7 @@ jobs:
       contents: write   # branch "replays"
       pages: write      # asks GitHub to publish it
     env:
-      PR: ${{ inputs.pr || '529' }}
+      PR: ${{ inputs.pr }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -75,7 +73,7 @@ jobs:
       - run: pip install -r requirements.txt
       - uses: actions/download-artifact@v4
         with:
-          name: replay-${{ inputs.pr || '529' }}
+          name: replay-${{ inputs.pr }}
           path: out/replay
       - name: Make the page
         run: |
