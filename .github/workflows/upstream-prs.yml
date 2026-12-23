@@ -65,46 +65,15 @@ jobs:
             out/prs/plan.json
             out/prs/state.json
 
-  # examples suite (full series), one machine for each pull request
+  # examples suite (full series), one ARM machine for each pull request
   tests:
+    name: Examples
     needs: plan
     if: needs.plan.outputs.tests != '[]'
-    name: "Examples #${{ matrix.pr }}"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      max-parallel: 4       # with the 2 + 13 below: one of the 20 machines stays free for the other workflows
-      matrix:
-        pr: ${{ fromJson(needs.plan.outputs.tests) }}
-    env:
-      CXX: g++-13            # pinned compiler: the stored reference was made with it
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: 32-bit compiler support (examples built with arch 32)
-        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - uses: actions/download-artifact@v4
-        with:
-          name: plan
-          path: out/prs
-      - run: python3 suite/upstream_prs.py --test ${{ matrix.pr }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: tests-${{ matrix.pr }}
-          path: |
-            out/prs/pr-*/*/report.md
-            out/prs/pr-*/*/details.md
-            out/prs/pr-*/*/results.json
-            out/prs/pr-*/*/plots/
-          if-no-files-found: ignore
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.tests }}
+      parallel: 4       # with the 2 + 13 below: one of the 20 machines stays free for the other workflows
 
   # targeted tests (docs/targeted.md), one ARM machine for each pull request
   targeted:
@@ -149,8 +118,8 @@ jobs:
           path: out/prs
       - uses: actions/download-artifact@v4
         with:
-          pattern: tests-${{ matrix.pr }}
-          path: out/prs
+          pattern: examples-${{ matrix.pr }}
+          path: out/prs/pr-${{ matrix.pr }}/examples
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:

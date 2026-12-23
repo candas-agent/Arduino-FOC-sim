@@ -28,4 +28,5 @@ a load torque.
 Sketches that use the [Arduino-FOC-drivers](https://github.com/simplefoc/Arduino-FOC-drivers) library
 (SmoothingSensor, MXLEMMING observer) get the folders they need from a pinned commit of it (`--drivers` to test
 another). An example marked `arch: 32` is built as 32-bit code (`unsigned long` of 32 bits as on the MCUs: needs
-`g++-multilib`), so a scenario can start the clock just before `micros()` wraps around.
+`g++-multilib`), so a scenario can start the clock just before `micros()` wraps around. On GitHub every
+example is 32-bit code, compiled [as for a board](phased.md#compiled-as-for-a-board).

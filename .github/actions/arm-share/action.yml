@@ -1,8 +1,8 @@
 name: Play one share of a suite on an ARM machine
-description: Runs suite/phased.py or suite/targeted.py, compiled as for an STM32, and stores the results (arm-share.yml)
+description: Runs suite/run_suite.py, suite/phased.py or suite/targeted.py, compiled as for an STM32, and stores the results (arm-share.yml)
 inputs:
   share:
-    description: 'JSON {"suite": "phased" or "targeted", "name", "lib", "filter", "pairs" (phased), "against" (targeted), "report" (targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
+    description: 'JSON {"suite": "examples", "phased" or "targeted", "name", "lib", "filter", "series" (examples), "pairs" (phased), "against" (examples, targeted), "report" (examples, targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
     required: true
 outputs:
   played:
@@ -40,15 +40,25 @@ runs:
         LIB: ${{ fromJson(inputs.share).lib }}
         FILTER: ${{ fromJson(inputs.share).filter }}
         PAIRS: ${{ fromJson(inputs.share).pairs }}
-        AGAINST: ${{ fromJson(inputs.share).against || 'dev' }}
+        AGAINST: ${{ fromJson(inputs.share).against }}
+        SERIES: ${{ fromJson(inputs.share).series }}
+        REPORT: ${{ fromJson(inputs.share).report }}
       run: |
         set +e
         if [ "$SUITE" = phased ]; then
           python3 suite/phased.py --build stm32 --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "results/$NAME.json"
           rc=$?
           [ -f "results/$NAME.json" ] && rc=0   # its failures are in the report of the whole suite
+        elif [ "$SUITE" = examples ]; then
+          args=(--build stm32 --lib "$LIB" --series "$SERIES" --filter "$FILTER" --out results)
+          if [ -n "$AGAINST" ]; then args+=(--against "$AGAINST"); fi
+          if [ "$REPORT" != yes ]; then args+=(--plots fail); fi
+          python3 suite/run_suite.py "${args[@]}"
+          rc=$?
+          rm -rf results/lib/bin results/against/bin
+          if [ "$REPORT" != yes ]; then rm -rf results/lib results/against; fi   # traces: only for one library
         else
-          python3 suite/targeted.py --build stm32 --lib "$LIB" --filter "$FILTER" --against "$AGAINST"
+          python3 suite/targeted.py --build stm32 --lib "$LIB" --filter "$FILTER" --against "${AGAINST:-dev}"
           rc=$?
           mkdir -p results
           cp out/targeted/report.md out/targeted/results.json results/
@@ -69,5 +79,10 @@ runs:
         RC: ${{ steps.run.outputs.rc }}
       run: |
         if [ "$SUITE" = phased ]; then exit "$RC"; fi
-        if [ "$REPORT" = yes ]; then cat results/report.md >> "$GITHUB_STEP_SUMMARY"; exit "$RC"; fi
+        page=results/report.md
+        if [ "$SUITE" = examples ]; then page=results/summary.md; fi
+        if [ "$REPORT" = yes ]; then
+          if [ -f "$page" ]; then cat "$page" >> "$GITHUB_STEP_SUMMARY"; fi
+          exit "$RC"
+        fi
         test -f results/report.md

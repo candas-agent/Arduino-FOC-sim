@@ -65,9 +65,9 @@ def compile_file(src, obj, more, arch="64"):
     return None if r.returncode == 0 else r.stderr or "%s: the compiler failed (exit code %d)" % (src, r.returncode)
 
 
-def compiler_version():
+def compiler_version(arch="64"):
     try:
-        return subprocess.run([CXX, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+        return subprocess.run([compiler(arch), "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     except (OSError, IndexError):
         return "unknown"
 
