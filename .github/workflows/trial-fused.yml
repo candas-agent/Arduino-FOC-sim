@@ -1,0 +1,25 @@
+name: trial-fused
+on:
+  push:
+    branches: [claude/trial-fused]
+permissions:
+  contents: read
+jobs:
+  study:
+    strategy:
+      fail-fast: false
+      matrix:
+        fused: ["yes", "no"]
+        inertia: ["1", "0.997", "0.998", "0.999", "0.9995", "1.0005", "1.001", "1.002", "1.003"]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - run: lscpu | grep -q '32-bit, 64-bit'
+      - uses: actions/checkout@v4
+      - run: |
+          pip install --break-system-packages -q -r requirements.txt
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q g++-13-arm-linux-gnueabihf >/dev/null
+      - run: python3 trial/study.py
+        env:
+          FUSED: ${{ matrix.fused }}
+          INERTIA: ${{ matrix.inertia }}
+          LIB: simplefoc/Arduino-FOC@ae7b3add93b7ddb863cbb21ed31aae44330ae216
