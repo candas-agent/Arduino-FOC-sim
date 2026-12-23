@@ -53,7 +53,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PRS: ${{ inputs.prs || 'open' }}
-          PHASED: ${{ inputs.end_to_end == false && '' || '--phased' }}
+          PHASED: ${{ (github.event_name != 'workflow_dispatch' || inputs.end_to_end) && '--phased' || '' }}
           AGAIN: ${{ inputs.again && '--again' || '' }}
         run: |
           python3 suite/upstream_prs.py --plan --prs "$PRS" $PHASED $AGAIN
