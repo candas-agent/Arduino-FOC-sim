@@ -226,7 +226,8 @@ void Plant::sub(double h, const int* st) {
   }
   double dw = 0;
   if (!P.locked) {
-    double tl = t >= P.tload ? P.tl : 0, fr = P.tc + (P.brake ? tl : 0), net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0);
+    double tl = t >= P.tload ? P.tl : 0, fr = P.tc + (P.brake ? tl : 0), net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0)
+        + (P.cog2 != 0 ? P.cog2 * std::sin(P.ncog2 * th / P.pp + P.cogph2) : 0) + (P.cog3 != 0 ? P.cog3 * std::sin(P.ncog3 * th / P.pp + P.cogph3) : 0);
     if (P.ts > P.tc) { const double x = P.vs > 0 ? w / P.vs : 1e9; fr += (P.ts - P.tc) * std::exp(-x * x); }
     if (std::fabs(w) < 1e-4) { if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J; }
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }

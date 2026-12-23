@@ -43,6 +43,9 @@ struct PlantParams {
   // cogging: torque cog * sin(ncog * mechanical angle + cogph) [Nm], zero mean, holds the rotor at rest up to its
   // amplitude (on top of the dry friction). ncog = LCM(slots, poles) per turn: 270 for 27 slots / 30 poles
   double cog = 0, ncog = 270, cogph = 0;
+  // two more cogging lines, same form (cog2 * sin(ncog2 * mech + cogph2)...), 0 = none: a measured profile has several
+  // (Phoque2 5065 motor: 14, 28 and 12 per turn); the rest position uses the first line only
+  double cog2 = 0, ncog2 = 0, cogph2 = 0, cog3 = 0, ncog3 = 0, cogph3 = 0;
   double tl = 0, tload = 0;  // load torque [Nm] from time tload [s]
   bool brake = true;         // load opposes the motion (true) or constant torque (false)
   bool locked = false;       // rotor held (calibration, static vector)
