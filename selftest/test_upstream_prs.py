@@ -91,7 +91,7 @@ def main():
     page += up.overview(prs[0], "a" * 40, {"examples": r})
     check(all(">%s</a>" % c in page for c in ("Pull request", "Result", "Breaks", "Fixes", "Suite", "Played", "Merge", "Compiles")),
           "every column title links to its explanation")
-    check(up.narrow("a limit_voltage_vector") == "a limit_<wbr>voltage_<wbr>vector", "long names can be cut on a phone")
+    check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
     check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
     print("pull request table: %s" % ("FAILED" if bad else "all passed"))
     return 1 if bad else 0

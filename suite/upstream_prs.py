@@ -437,8 +437,9 @@ def numbers(res, kind):
 
 
 def narrow(title):
-    """Lets a phone cut the long names of a title (limit_voltage_vector, tuneCurrentController): the table fits its screen."""
-    return re.sub(r"(?<=[a-z]{2})(?=[A-Z(])|(?<=_)(?=[A-Za-z]{2})", "<wbr>", title)
+    """Lets a phone cut the long names of a title (limit_voltage_vector, tuneCurrentController): the table fits its screen.
+    Zero-width spaces: GitHub removes <wbr>."""
+    return re.sub(r"(?<=[a-z]{2})(?=[A-Z(])|(?<=_)(?=[A-Za-z]{2})", "\u200b", title)
 
 
 def table_text(repo, dev, rows):
