@@ -80,7 +80,7 @@ Not stopped:
   or in a later phase.
 
 Such a run is played again **from the next phase** (`from angle` in the report, `~from<index>` in the ids): the sensor alignment is skipped with the
-model's true direction and zero angle, as a stored calibration would be. `--keep-going` does this after every failure;
+model's true direction and zero angle, as a stored calibration would be, and the gains and control mode of the skipped phases are set. `--keep-going` does this after every failure;
 `--save-reference` implies it, so that the reference has every phase.
 
 **Gains** are not tuned by hand: they are computed from the true motor values (`gains()`): current loop from R, L and
@@ -122,6 +122,14 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
   report. A run that freezes or is stopped fails in the phase it was in; the phases before keep their result, the next
   ones follow the rule above ([report.md](report.md)).
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
+  Some runs are very sensitive: on dev, an inertia changed by 0.1 % moves a measure of one complete run in five beyond
+  the 10 % allowed. So ([suite/spread.py](../suite/spread.py)):
+  - the reference holds what dev covers by itself with six other inertias (0.997 to 1.003): the smallest and largest value
+    of each measure (the 10 % come on top), the speeds that do not settle every time, and the phases that pass or fail
+    depending on the inertia (there, a result is never counted as a difference with dev);
+  - a phase that fails only by comparison with dev is played again with three more inertias (0.9995 to 1.0015). If it
+    passes once, it is not a failure; it is listed under "Different from dev, but not every time" at the end of the
+    report. A failed limit, a start-up error or a crash is never forgiven.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
 set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run
 (dev, 60 s, 20/12): 836 runs + 86 continuations, no new failure; the only phase-8 failures are known bugs).
@@ -144,5 +152,5 @@ The compiled programs are not kept: they are about 2 % of the time, and a new li
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
 `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
-analysis or report changes).
+analysis or report changes), `--inertia <factor>` (e.g. 1.0007: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.

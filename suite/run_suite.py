@@ -517,6 +517,7 @@ def judge(s, a, ref):
         if ref is None:
             continue
         rv = ref.get(key)
+        rng = (ref.get("_range") or {}).get(key) or {}  # what the reference version covers by itself (suite/spread.py)
         for name, val in v.items():
             # an angle hold is measured in the sensor frame, whose zero depends on the start-up: only the moves
             # between holds (delta_error) are compared
@@ -528,19 +529,23 @@ def judge(s, a, ref):
                                "ok": True, "detail": "no reference value"})
                 continue
             ab = rc["abs"].get(unit_key(name, q), 0)
+            lo, hi = rng.get(name) or (r, r)
             if name in LOWER_IS_BETTER:
-                bound = r * (1 + rc["rel"]) + ab
+                bound = hi * (1 + rc["rel"]) + ab
                 ok = val <= bound
             else:
                 bound = rc["rel"] * abs(r) + ab
-                ok = abs(val - r) <= bound
+                ok = lo - rc["rel"] * abs(lo) - ab <= val <= hi + rc["rel"] * abs(hi) + ab
             checks.append({"name": "%s %s" % (key, name), "kind": "reference", "value": val, "ref": r,
                            "limit": bound, "ok": ok, "lower_is_better": name in LOWER_IS_BETTER})
+            if name in rng:
+                checks[-1]["range"] = [lo, hi]
         if ref is not None and rv is None:
             checks.append({"name": key, "kind": "reference", "ok": True, "detail": "phase not in the reference"})
     if ref is not None:
         for key in [k for k in ref if not k.startswith("_") and "stopped" not in a]:
-            if key not in a["measures"] and not any(c["name"] == key for c in checks):
+            if key not in a["measures"] and key not in ref.get("_optional", []) \
+                    and not any(c["name"] == key for c in checks):
                 checks.append({"name": key, "kind": "reference", "ok": False,
                                "detail": "measured in the reference, not here (phase never settled?)"})
     for c in s.get("compare") or []:
