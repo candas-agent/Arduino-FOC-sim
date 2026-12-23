@@ -45,7 +45,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
-| `integer_macros` | 1 | `_sign`, `_constrain`, `_round` with integers, in a sketch of their own: if they refuse integers, only this case fails |
+| `integer_macros` | 1 | `_sign` and `_constrain` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
@@ -252,7 +252,7 @@ exact; direction of the voltage 0.01 rad (`SinePWM`, `SpaceVectorPWM`) or 30° (
 <a name="integer_macros"></a>
 ### Macros with integers (`integer_macros`)
 
-`_sign`, `_constrain` (between -5 and 5) and `_round` given integers instead of `float`. The result must be exact.
+`_sign` and `_constrain` (between -5 and 5) given integers instead of `float`. The result must be exact.
 
 | column | what the test does |
 |---|---|
