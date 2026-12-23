@@ -17,7 +17,6 @@ that call replays() and replay(), so that the page also opens from a disk.
 import argparse
 import csv
 import glob
-import hashlib
 import html
 import json
 import os
@@ -25,7 +24,6 @@ import re
 import shutil
 import subprocess
 import sys
-from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import library  # noqa: E402
@@ -62,23 +60,19 @@ def read_report(path):
     return {"pr": int(pr), "title": plain(title), "sha": commit.group(1), "dev": dev.group(1), "tests": tests}
 
 
-def play(test, lib, work, cache, build):
-    """Plays one test on one library. Returns the directory of the run, None when there is none."""
-    out = os.path.join(work, hashlib.sha1(" ".join((lib, test["id"], build)).encode()).hexdigest()[:16])
-    suite = {"examples": ["run_suite.py", "--series", "full", "--no-reference", "--plots", "none", "--cache", cache],
-             "targeted": ["targeted.py", "--against", "none"],
-             "end-to-end": ["phased.py", "--no-reference", "--no-continue", "--cache", cache]}[test["suite"]]
-    find = lambda: next(iter(glob.glob(os.path.join(out, "**", "serial_timed.log"), recursive=True)), None)
-    for _ in range(3):
-        if find():
-            break
-        with open(out + ".log", "w") as log:
-            subprocess.run([sys.executable, os.path.join(ROOT, "suite", suite[0]), *suite[1:], "--lib", lib, "--jobs", "1",
-                            "--build", build, "--filter", test["id"], "--out", out], stdout=log, stderr=log,
-                           env=dict(os.environ, SIM_TIMED_SERIAL="1"))
-        if "cannot fetch" not in open(out + ".log").read():  # several runs fetching at once disturb each other
-            break
-    return os.path.dirname(find()) if find() else None
+def play(suite, ids, lib, out, a):
+    """Plays tests of one suite on one library. Returns {test: directory of its run}, without those that did not run."""
+    cmd = {"examples": ["run_suite.py", "--series", "full", "--no-reference", "--plots", "none", "--cache", a.cache],
+           "targeted": ["targeted.py", "--against", "none"],
+           "end-to-end": ["phased.py", "--no-reference", "--no-continue", "--cache", a.cache]}[suite]
+    subprocess.run([sys.executable, os.path.join(ROOT, "suite", cmd[0]), *cmd[1:], "--lib", lib, "--jobs", str(a.jobs),
+                    "--build", a.build, "--filter", ",".join(ids), "--out", out], env=dict(os.environ, SIM_TIMED_SERIAL="1"))
+    found = {}
+    for i in ids:
+        d = os.path.join(out, "runs", i) if suite == "targeted" else os.path.join(out, "lib", "runs", i.replace("/", "__"))
+        if os.path.exists(os.path.join(d, "serial_timed.log")):
+            found[i] = d
+    return found
 
 
 def recorded(d, marks=None):
@@ -177,7 +171,7 @@ def steps(printed, sent, ready, marks):
 
 def marks_of(d, test_id):
     """The phases of an end-to-end run and their start after setup() (phased.py), None for the other suites."""
-    path = os.path.join(d, "..", "..", "..", "summary.json")
+    path = os.path.join(os.path.dirname(d), "..", "..", "summary.json")
     return json.load(open(path)).get(test_id, {}).get("marks") if os.path.exists(path) else None
 
 
@@ -200,25 +194,17 @@ def record(a):
             r[k] = upstream_prs.api("repos/%s/commits/%s" % (a.repo, r[k]))["sha"]
     r["build"] = a.build
     libs = ["%s@%s" % (a.repo, r["dev"]), "%s@%s+%s" % (a.repo, r["dev"], r["sha"])]
-    os.makedirs(a.work, exist_ok=True)
+    shutil.rmtree(a.work, ignore_errors=True)
     dirs = {}
-
-    def one(job):
-        t, lib = job
-        dirs[lib, t["id"]] = play(t, lib, a.work, a.cache, a.build)
-        print("%s, %s: %s" % ("dev" if lib == libs[0] else "#%d" % a.pr, t["id"], "played" if dirs[lib, t["id"]] else "nothing recorded"), flush=True)
-
-    # the first test of each suite fetches the library and compiles the simulator, the others find them ready
-    first = list({t["suite"]: t for t in reversed(r["tests"])}.values())
-    for lib in libs:
-        for t in first:
-            one((t, lib))
-    with ThreadPoolExecutor(a.jobs) as pool:
-        list(pool.map(one, [(t, lib) for t in r["tests"] if t not in first for lib in libs]))
+    for suite in dict.fromkeys(t["suite"] for t in r["tests"]):
+        ids = [t["id"] for t in r["tests"] if t["suite"] == suite]
+        for k, lib in enumerate(libs):
+            dirs.update({(k, i): d for i, d in play(suite, ids, lib, os.path.join(a.work, "%s-%d" % (suite, k)), a).items()})
     shutil.rmtree(a.out, ignore_errors=True)
     os.makedirs(os.path.join(a.out, str(a.pr)))
     for k, t in enumerate(r["tests"]):
-        runs = [dirs[lib, t["id"]] for lib in libs]
+        runs = [dirs.get((n, t["id"])) for n in (0, 1)]
+        print("%s: %s" % (t["id"], ", ".join("%s %s" % (n, "played" if d else "NOT PLAYED") for n, d in zip(("dev", "#%d" % a.pr), runs))))
         runs = [recorded(x, marks_of(x, t["id"])) if x else None for x in runs]
         if any(runs):
             call(os.path.join(a.out, str(a.pr), "%d.js" % k), "replay", {"rate": RATE, "dev": runs[0], "pr": runs[1]})
@@ -263,7 +249,7 @@ def main():
     ap.add_argument("--reports", default=os.path.join(ROOT, "out", "prs"), help="results of upstream_prs.py")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "replay"), help="what is recorded")
     ap.add_argument("--site", default=os.path.join(ROOT, "out", "site"), help="where the page goes, next to those of other pull requests")
-    ap.add_argument("--work", default=os.path.join(ROOT, "out", "replay_runs"), help="runs, kept: a second call only plays what is new")
+    ap.add_argument("--work", default=os.path.join(ROOT, "out", "replay_runs"), help="the runs of the suites")
     ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
