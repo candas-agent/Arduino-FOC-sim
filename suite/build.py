@@ -8,6 +8,7 @@ Same compiler + same flags + same sources = the same binary: results are reprodu
 import hashlib
 import re
 import os
+import platform
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -34,19 +35,29 @@ ARCH_FLAGS["stm32"] = STM32_ABI + [
     "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb", "-Os", "-std=gnu++17", "-fno-threadsafe-statics",
     "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit", "--param", "max-inline-insns-single=500", "-DNDEBUG",
     "-fno-stack-protector", "-U_FORTIFY_SOURCE"]
+ARCH_FLAGS["stm32_checked"] = ARCH_FLAGS["stm32"] + ARCH_FLAGS["checked"]
+
+
+def on_arm(target):
+    """The programs run as ARM code: --build stm32, or an ARM computer."""
+    return target.startswith("stm32") or platform.machine() in ("aarch64", "arm64")
+
+
+def compiler(arch):
+    return STM32_CXX if arch.startswith("stm32") else CXX
 
 
 def compile_command(src, obj, more, arch="64"):
     """The command that compiles one file; more: include paths and defines."""
     simulator = src.startswith(SIM + os.sep)
-    return [STM32_CXX if arch == "stm32" else CXX] + FLAGS + \
-        (STM32_ABI if arch == "stm32" and simulator else ARCH_FLAGS[arch]) + more + ["-c", src, "-o", obj]
+    return [compiler(arch)] + FLAGS + \
+        (STM32_ABI if arch.startswith("stm32") and simulator else ARCH_FLAGS[arch]) + more + ["-c", src, "-o", obj]
 
 
 def compile_file(src, obj, more, arch="64"):
     """Compiles one file. Returns None or the compiler error."""
     r = subprocess.run(compile_command(src, obj, more, arch), capture_output=True, text=True)
-    if r.returncode == 0 and arch == "stm32":
+    if r.returncode == 0 and arch.startswith("stm32"):
         # the linker refuses to mix microcontroller (M) and Linux (A) code, which share these instructions: without the
         # attributes it does not know
         r = subprocess.run([re.sub(r"g\+\+(-\d+)?$", "objcopy", STM32_CXX), "--remove-section", ".ARM.attributes", obj],
@@ -115,7 +126,7 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     files that do not compile: they are left out, so the sketches that do not need them still build and run. reuse: keep object files of an
     earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
     # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
-    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, STM32_CXX if arch == "stm32" else CXX, FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
+    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, compiler(arch), FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
     for d in ("arduino", "model"):
         for f in sorted(os.listdir(os.path.join(SIM, d))):
             if f.endswith(".h"):
@@ -169,8 +180,8 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     # --gc-sections: library functions the sketch never reaches are dropped, so a hardware function an old library
     # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
     # checked: without the run-time library of the compiler; stm32: a complete program, no ARM library to install
-    link = [] if arch == "checked" else ["-static", "-no-pie"] if arch == "stm32" else ARCH_FLAGS[arch]
-    r = subprocess.run([STM32_CXX if arch == "stm32" else CXX] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
+    link = [] if arch == "checked" else ["-static", "-no-pie"] if arch.startswith("stm32") else ARCH_FLAGS[arch]
+    r = subprocess.run([compiler(arch)] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None
 
 

@@ -13,7 +13,9 @@ python3 suite/targeted.py --filter 'math/*' -v             # every check, and wh
 python3 suite/targeted.py --list
 ```
 
-On GitHub: *Simulation suite*, *Run workflow*, suite = `targeted`; the report is on the page of the run.
+On GitHub: *Simulation suite*, *Run workflow*, suite = `targeted`; the report is on the page of the run. There the tests are
+[compiled as for a board](phased.md#compiled-as-for-a-board) (`--build stm32`) and run on an ARM machine; on a computer the default is
+a normal build.
 Exit code: 0 no unexpected failure, 1 at least one, 2 nothing could run (e.g. the library does not compile).
 Report: `out/targeted/report.md`, one foldable part per family, open when a case fails: one row per case and one column
 per step, or, for `math`, one row per function and one column per kind of value; each run is kept in `out/targeted/runs/<case>/`.
@@ -220,11 +222,12 @@ double precision. Limits, the same in every column of the table:
 |---|---|---|
 | <a name="math-usual"></a>usual | normal values | Clarke: 1 A at 579 angles, with 3 sensors, and with 2 sensors on any two phases. Park, modulation: positive angles within a turn, away from the sector limits. PID: each term alone, limit, ramp, reset, sampling time. Filter: a step, and the first call after a pause |
 | <a name="math-0"></a>0 | an input that is exactly 0 | Clarke: a measured phase reads exactly 0 A while 1 A flows in the two others. Park, modulation: electrical angle of exactly 0. PID: no error |
-| <a name="math-negative"></a>negative | negative values | Park, modulation: negative angle, or negative q current or voltage. PID: negative error, ramp downwards |
+| <a name="math-negative"></a>negative | negative values | Park, modulation: negative q current or voltage. PID: negative error, ramp downwards |
+| <a name="math-negative-angle"></a>negative angle | electrical angle down to -2 turns | Park, modulation: `_sin()` of the library is 0 there on an ARM processor (known bug), not on a PC |
 | <a name="math-small"></a>small | very small values | Clarke: 0.01 A. Modulation: 2 % of the largest voltage. PID: error of 1e-6 |
 | <a name="math-large"></a>large | very large values, saturation | Clarke: 40 A. Modulation: 1.05 to 100 times the largest voltage; the duty cycles must stay between 0 and the limit, the voltage must keep its direction (30° centered, 60° pulled to 0) and at least 99.5 % of the linear maximum. PID: error of 100; the integral stops at the limit and leaves it at once |
 | <a name="math-sector-limit"></a>sector limit | electrical angle on a multiple of 30°, and 0.0001 rad before and after it | the angles where the modulation and the Park transform change formula or sign |
-| <a name="math-several-turns"></a>several turns | electrical angle between one and two turns, in both directions | an angle that the caller has not brought back within one turn |
+| <a name="math-several-turns"></a>several turns | electrical angle between one and two turns | an angle that the caller has not brought back within one turn |
 
 <a name="extremes"></a>
 ### Extreme values and accuracy (`extremes`)

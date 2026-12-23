@@ -33,6 +33,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       tests: ${{ steps.plan.outputs.tests }}
+      targeted: ${{ steps.plan.outputs.targeted }}
       phased: ${{ steps.plan.outputs.phased }}
       reports: ${{ steps.plan.outputs.reports }}
     steps:
@@ -56,7 +57,7 @@ jobs:
           AGAIN: ${{ inputs.again && '--again' || '' }}
         run: |
           python3 suite/upstream_prs.py --plan --prs "$PRS" $PHASED $AGAIN
-          for k in tests phased reports; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
+          for k in tests targeted phased reports; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
       - uses: actions/upload-artifact@v4
         with:
           name: plan
@@ -64,16 +65,16 @@ jobs:
             out/prs/plan.json
             out/prs/state.json
 
-  # examples suite (full series) and targeted tests, one machine for each pull request
+  # examples suite (full series), one machine for each pull request
   tests:
     needs: plan
     if: needs.plan.outputs.tests != '[]'
-    name: "Tests #${{ matrix.pr }}"
+    name: "Examples #${{ matrix.pr }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 5       # with the 14 below: one of the 20 machines stays free for the other workflows
+      max-parallel: 4       # with the 2 + 13 below: one of the 20 machines stays free for the other workflows
       matrix:
         pr: ${{ fromJson(needs.plan.outputs.tests) }}
     env:
@@ -105,19 +106,29 @@ jobs:
             out/prs/pr-*/*/plots/
           if-no-files-found: ignore
 
-  # end-to-end suite (docs/phased.md), each pull request shared between several machines
+  # targeted tests (docs/targeted.md), one ARM machine for each pull request
+  targeted:
+    name: Targeted
+    needs: plan
+    if: needs.plan.outputs.targeted != '[]'
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.targeted }}
+      parallel: 2
+
+  # end-to-end suite (docs/phased.md), each pull request shared between several ARM machines
   phased:
     name: End-to-end
     needs: plan
     if: needs.plan.outputs.phased != '[]'
-    uses: ./.github/workflows/phased-shares.yml
+    uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.plan.outputs.phased }}
-      parallel: 14
+      parallel: 13
 
   # the report of each pull request, on the page of the run
   reports:
-    needs: [plan, tests, phased]
+    needs: [plan, tests, targeted, phased]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.reports != '[]' }}
     name: "Report #${{ matrix.pr }}"
     runs-on: ubuntu-24.04
@@ -140,6 +151,11 @@ jobs:
         with:
           pattern: tests-${{ matrix.pr }}
           path: out/prs
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: targeted-${{ matrix.pr }}
+          path: out/prs/pr-${{ matrix.pr }}/targeted
           merge-multiple: true
       - uses: actions/download-artifact@v4
         with:

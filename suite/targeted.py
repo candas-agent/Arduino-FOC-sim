@@ -267,7 +267,7 @@ def step_rows(cases, columns):
     return [(name, motors, cells) for (name, cells), motors in rows.items()]
 
 
-KINDS = ["usual", "0", "one 0", "negative", "small", "large", "very large", "sector limit", "several turns", "infinite",
+KINDS = ["usual", "0", "one 0", "negative", "negative angle", "small", "large", "very large", "sector limit", "several turns", "infinite",
          "NaN", "after NaN", "accuracy",
          "slow", "standstill", "long standstill", "reversal", "vibration", "high speed", "zero crossing", "many turns",
          "negative turns", "clock overflow", "fast loop", "slow loop"]  # order of the columns
@@ -442,11 +442,16 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=float, default=20, help="longest computing time of one case [s]")
+    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
+                    help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
     ap.add_argument("-v", action="store_true", help="print every check")
     a = ap.parse_args()
     spec = load("targeted.yaml")
     pats = a.filter.split(",")
     cases = [c for c in expand(spec) if any(fnmatch.fnmatchcase(c["id"], p) for p in pats)]
+    if a.build == "stm32":  # always 32 bits
+        for c in cases:
+            c["arch"] = "stm32_checked" if c["arch"] == "checked" else "stm32"
     if not cases:
         print("no case matches %r (--list shows them)" % a.filter)
         return 2
@@ -459,7 +464,7 @@ def main():
     if err:
         return no_build(a.out, lib, err)
     for c in cases:
-        judge_known(c, spec.get("known_bugs") or [])
+        judge_known(c, [k for k in spec.get("known_bugs") or [] if k.get("processor") != "arm" or build.on_arm(a.build)])
     ref = None if a.against in ("", "none") else library.resolve(a.against, os.path.join(ROOT, ".cache"))
     if ref and ref["path"] == lib["path"]:  # one folder per commit; the sha of a local copy may be that of another repository
         ref = None

@@ -17,7 +17,6 @@ import itertools
 import json
 import math
 import os
-import platform
 import random
 import re
 import sys
@@ -687,7 +686,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["marks"] = marks
     s["step_s"] = step
     s["extra"] = extra
-    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or on_arm()]
+    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or build.on_arm(ARCH)]
     s["phase_list"] = [p for p in PHASES if p in marks or p == "prologue"]
     return s
 
@@ -915,11 +914,6 @@ def stopping_phase(s, per, status, was):
         if per[p] == "fail" and p in blocking(s) and (was.get(p) != "fail" if was else status == "fail"):
             return p
     return None
-
-
-def on_arm():
-    """The runs are played by ARM code: a build for STM32, or an ARM computer."""
-    return ARCH == "stm32" or platform.machine() in ("aarch64", "arm64")
 
 
 def known_checks(s, failed, was, dev):
