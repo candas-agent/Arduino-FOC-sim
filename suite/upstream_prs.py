@@ -95,17 +95,20 @@ def suites_for(files, phased):
     return ["targeted"] if path_filter.stm32(files) else []
 
 
-def checks_of(repo, sha):
-    """Result of the library's own checks on GitHub (it compiles for each family of boards)."""
+def checks_of(repo, sha, dev_fails=()):
+    """The library's own checks on GitHub (it compiles for each family of boards): (summary, names of those that fail).
+    dev_fails: those that fail on dev too."""
     if not os.environ.get("GITHUB_TOKEN"):
-        return "?"
+        return "?", []
     try:
-        done = [c["conclusion"] for c in paged("repos/%s/commits/%s/check-runs" % (repo, sha), "check_runs")
+        done = [(c["name"], c["conclusion"]) for c in paged("repos/%s/commits/%s/check-runs" % (repo, sha), "check_runs")
                 if c["status"] == "completed" and c["conclusion"] not in ("skipped", "neutral", "cancelled", "action_required")]
     except urllib.error.URLError:
-        return "?"
-    bad = sum(c != "success" for c in done)
-    return "none" if not done else "%d of %d fail" % (bad, len(done)) if bad else "pass"
+        return "?", []
+    bad = sorted({n for n, c in done if c != "success"})
+    new = [n for n in bad if n not in dev_fails]
+    return "none" if not done else "**%d of %d fail**: %s" % (len(new), len(done), ", ".join(new[:3]) + (", ..." if len(new) > 3 else "")) if new else \
+        "%d fail, as on dev" % len(bad) if bad else "pass", bad
 
 
 def tests_id():
@@ -114,11 +117,11 @@ def tests_id():
     return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith("suite/upstream_prs.py")).encode()).hexdigest()
 
 
-def examine(repo, pr, dev, phased):
+def examine(repo, pr, dev, phased, dev_fails):
     """What is known of a pull request before playing it."""
     n, head = pr["number"], pr["head"]["sha"]
     p = {"pr": n, "title": pr["title"], "author": pr["user"]["login"], "draft": bool(pr.get("draft")), "head": head,
-         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head)}
+         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head, dev_fails)[0]}
     try:
         m = library.merge(repo, dev, "pull/%d" % n, CACHE, ignore=library.not_compiled)
         p["merge"], p["conflicts"] = "partial" if m["conflicts"] else "clean", m["conflicts"]
@@ -140,16 +143,18 @@ def plan(args):
         missing = wanted - {p["number"] for p in prs}
         prs = [p for p in prs if p["number"] in wanted] + [api("repos/%s/pulls/%d" % (args.repo, n)) for n in sorted(missing)]
     state, tests = read(args.state, {}), tests_id()
+    dev_checks, dev_fails = checks_of(args.repo, dev)
+    print("the library's own checks on dev: %s" % dev_checks)
     todo = []
     for pr in prs:
-        p = examine(args.repo, pr, dev, args.phased)
+        p = examine(args.repo, pr, dev, args.phased, dev_fails)
         p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"], tests, p["suites"])).encode()).hexdigest()
         old = state.get(str(p["pr"]))
         if old and old["key"] == p["key"] and not args.again:
             p["kept"] = old
         todo.append(p)
         print("#%d %s: %s, %s" % (p["pr"], p["title"], p["merge"], "already tested" if "kept" in p else
-                                  ", ".join(p["suites"]) or "nothing to play"), flush=True)
+                                  ", ".join(p["suites"]) or "nothing to play") + "; boards: " + p["checks"], flush=True)
     refs = {reference(f)["library"]["sha"] for f in ("dev.json", "phased.json")}
     play = [p for p in todo if p["suites"] and p["merge"] != "conflict" and "kept" not in p]
     if play and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
@@ -406,7 +411,7 @@ def make_table(args, the_plan):
     for p, r in rows:
         ok = "**no**: " + report.code(r["errors"][0]) if r["errors"] else "yes" if r["played"] else "not compiled here"
         if r["checks"] not in ("?", "none"):
-            ok += "<br>boards: " + r["checks"]
+            ok += "<br>boards: " + r["checks"].replace("|", "/")
         name = RESULT[r["verdict"]]
         L.append("| %s | %s%s | %s | %s | %s | %s | %s | %s |" % (
             "[%s](%s)" % ("#%d" % p["pr"] if p["pr"] else "dev", p["url"]), cell(p["title"]), " (draft)" if p["draft"] else "",
