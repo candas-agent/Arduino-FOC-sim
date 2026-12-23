@@ -1,5 +1,5 @@
-# The end-to-end suite (docs/phased.md) and the targeted tests (docs/targeted.md) on ARM machines, called by tests.yml and
-# upstream-prs.yml: plays every share and stores its results as the artifact <suite>-<name>. The library is compiled as for an
+# The examples suite, the end-to-end suite (docs/phased.md) and the targeted tests (docs/targeted.md) on ARM machines, called
+# by tests.yml and upstream-prs.yml: plays every share and stores its results as the artifact <suite>-<name>. The library is compiled as for an
 # STM32 and the programs run directly on the machines that accept 32-bit programs (arm-share.yml).
 name: ARM shares
 on:

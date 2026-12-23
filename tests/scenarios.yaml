@@ -113,6 +113,20 @@ matrix:
   - {examples: [hybrid_velocity_magnetic], motors: [nema17_load], profiles: [step, slow],
      override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
 
+# Reported bugs of some checks only (docs/scenarios.md). processor: arm: only where the program runs as ARM code; the stored
+# reference is made on a PC, where they do not show. Another failed check of the same scenario is a failure.
+known_bugs:
+  - match: "angle_openloop/*/half*"
+    processor: arm
+    check: "p[34] * angle delta_error"   # the move to -3.1416 and the one back from there
+    about: &arm_sine >-
+      open loop, move to a negative angle: _sin() of a negative angle is 0 on an ARM processor (float converted to
+      unsigned int), so the three phases get the same voltage and the rotor does not move (open pull request 524)
+  - match: "stepper_openloop_position/*/step*"
+    processor: arm
+    check: "p[34] * angle delta_error"
+    about: *arm_sine
+
 # Hand-written scenarios: steps may send any command ("send") and say what to measure after it.
 scenarios:
   full_control_hall/modes:

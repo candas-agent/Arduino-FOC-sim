@@ -1,6 +1,6 @@
 # What each test does
 
-Every test runs the SimpleFOC library on a PC, with a simulated board, sensor and motor. The same tests run on `dev` and
+Every test runs the SimpleFOC library on a computer, with a simulated board, sensor and motor. The same tests run on `dev` and
 on the change being checked, and the results are compared. Each name below opens a short page in simple words.
 
 ## Library examples
