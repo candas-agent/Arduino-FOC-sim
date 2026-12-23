@@ -338,7 +338,7 @@ def page(path):
         ("GITHUB_SHA", "dev"))), path)
 
 
-ABOUT = {"examples": "README.md#what-is-tested", "targeted": "docs/targeted.md", "phased": "docs/phased.md"}  # what a suite plays
+ABOUT = {"examples": "docs/tests.md#examples", "targeted": "docs/targeted.md", "phased": "docs/phased.md"}  # what a suite plays
 
 
 def suite_link(s):
@@ -347,26 +347,20 @@ def suite_link(s):
 
 @functools.lru_cache(None)
 def described(s, group):
-    """Where a group of tests of the report is described: file#place, None if nowhere."""
+    """Where a group of tests of the report is explained in simple words: file#place, None if nowhere."""
     if group == NO_BUILD:
         return None
-    if s == "examples":  # its definition: sketch, motors, set points
-        for name in ("examples", "scenarios", "edge_cases", "calibration", "features", "fuzz"):
-            with open(os.path.join(ROOT, "tests", name + ".yaml")) as f:
-                for i, line in enumerate(f, 1):
-                    if line.startswith("  %s:" % group):
-                        return "tests/%s.yaml#L%d" % (name, i)
-        return "tests/fuzz.yaml" if group == "fuzz" else None
-    if s == "targeted":  # its columns in the documentation
+    if s == "examples":
+        place = "examples-" + group
+    elif s == "targeted":
         with open(os.path.join(ROOT, "tests", "targeted.yaml")) as f:
-            fam, x = next(((k, x) for k, x in yaml.safe_load(f)["families"].items() if x.get("title", k) == group), (None, {}))
-        place = x.get("columns") or fam
-        with open(os.path.join(ROOT, "docs", "targeted.md"), encoding="utf-8") as f:
-            return "docs/targeted.md#" + place if '<a name="%s">' % place in f.read() else None
-    phase = re.match(r"start-up, (\w+)|(\w+) \(", group)  # the phase that fails; for what is fixed, the sensor only
-    if not phase:
-        return "docs/phased.md#combinations"
-    return "docs/phased.md#" + (phase.group(2) or ("current" if phase.group(1) == "current" else "sensor"))
+            place = "targeted-" + next((k for k, x in yaml.safe_load(f)["families"].items() if x.get("title", k) == group), "?")
+    else:  # the step that fails; for what is fixed, the sensor only
+        step = re.match(r"(?:start-up, )?(\w[\w-]*) \(", group)
+        place = "sensor-" + group if not step else "step-" + (
+            step.group(1) if not group.startswith("start-up") or step.group(1) == "current" else "sensor")
+    with open(os.path.join(ROOT, "docs", "tests.md"), encoding="utf-8") as f:
+        return "docs/tests.md#" + place if '<a name="%s">' % place in f.read() else None
 
 
 def tests_link(s, group):

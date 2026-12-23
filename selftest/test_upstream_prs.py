@@ -94,6 +94,9 @@ def main():
     check("| Failed tests | Example |" in page and "| Fixed tests | Example |" in page, "a number says what it counts")
     check("| Pull request | Result | Breaks | Fixes |" in page and "docs/phased.md)" in page, "a suite links to its description")
     groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("phased", "start-up, index (encoder)")]
+    with open(os.path.join(up.ROOT, "tests", "phased.yaml")) as f:  # what is fixed is grouped by sensor
+        y = up.yaml.safe_load(f)
+        groups += [("phased", k) for a in [y["axes"]] + y["added_values"] for k in a.get("sensor", [])]
     with open(os.path.join(up.ROOT, "tests", "targeted.yaml")) as f:
         groups += [("targeted", x.get("title", k)) for k, x in up.yaml.safe_load(f)["families"].items()]
     lost = {g for g in groups if not up.described(*g)}
