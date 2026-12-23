@@ -1,34 +1,47 @@
 name: Play one share of the end-to-end suite
-description: Runs suite/phased.py for some motor-sensor pairs on an ARM machine and stores the results (phased-shares.yml)
+description: Runs suite/phased.py for some motor-sensor pairs on an ARM machine and stores the results (phased-share.yml)
 inputs:
   name: {description: name of the share, required: true}
   lib: {description: library version, required: true}
   filter: {description: scenario ids, required: true}
   pairs: {description: motor-sensor pairs, required: true}
-  build: {description: "stm32 or computer (suite/phased.py --build)", required: true}
+outputs:
+  played:
+    description: "no: this machine runs 64-bit programs only, nothing was played"
+    value: ${{ steps.cpu.outputs.arm32 }}
 runs:
   using: composite
   steps:
-    - name: Compilers (32-bit ARM, and the pinned one of the 64-bit build)
+    - name: Does this machine run 32-bit programs?
+      id: cpu
       shell: bash
-      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13 g++-13-arm-linux-gnueabihf
+      run: |
+        if lscpu | grep -q '32-bit, 64-bit'; then echo "arm32=yes" >> "$GITHUB_OUTPUT"
+        else echo "arm32=no" >> "$GITHUB_OUTPUT"; echo "::notice::64-bit only: this share goes to another machine"; fi
+    - name: Compiler for 32-bit ARM
+      if: steps.cpu.outputs.arm32 == 'yes'
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf
     - uses: actions/setup-python@v5
+      if: steps.cpu.outputs.arm32 == 'yes'
       with:
         python-version: "3.12"
         cache: pip
-    - shell: bash
+    - name: Python packages
+      if: steps.cpu.outputs.arm32 == 'yes'
+      shell: bash
       run: pip install -r requirements.txt
     - name: Run this share
+      if: steps.cpu.outputs.arm32 == 'yes'
       shell: bash
       env:
-        CXX: g++-13
         NAME: ${{ inputs.name }}
         LIB: ${{ inputs.lib }}
         FILTER: ${{ inputs.filter }}
         PAIRS: ${{ inputs.pairs }}
-        BUILD: ${{ inputs.build }}
-      run: python3 suite/phased.py --build "$BUILD" --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$NAME.json" || test -f "parts/$NAME.json"
+      run: python3 suite/phased.py --build stm32 --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$NAME.json" || test -f "parts/$NAME.json"
     - uses: actions/upload-artifact@v4
+      if: steps.cpu.outputs.arm32 == 'yes'
       with:
         name: phased-${{ inputs.name }}
         path: parts/

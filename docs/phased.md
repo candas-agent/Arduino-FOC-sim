@@ -163,8 +163,8 @@ column `negative` of the open loop).
   instead of two. This changes the last digits everywhere and would need its own reference.
 - `processor: arm` in `known_bugs:` ([tests/phased.yaml](../tests/phased.yaml)) is a bug that only shows on ARM; with `phase:` and
   `check:` it excuses these checks only.
-- Some of the GitHub ARM machines accept 64-bit programs only. Their share goes to another machine; if that one refuses too, it
-  is played as 64-bit ARM code.
+- Some of the GitHub ARM machines accept 64-bit programs only. Their share goes to another machine, up to ten tries
+  ([phased-share.yml](../.github/workflows/phased-share.yml)): nothing is played as 64-bit code.
 - Registers, timers, interrupts and the time a calculation takes are still not tested: only the generic code of the library
   runs.
 
