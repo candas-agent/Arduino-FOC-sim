@@ -16,7 +16,7 @@ Three suites, each run on its own:
 | suite | question it answers | size | command |
 |---|---|---|---|
 | examples | do the library examples still behave like `dev`? | about 880 scenarios (quick series: about 1 min) | `./run_tests.sh` |
-| [phased](docs/phased.md) (end to end) | does every combination of motor, sensor, driver and mode work, from start-up to the limits? | about 1200 runs | `python3 suite/phased.py` |
+| [phased](docs/phased.md) (end to end) | does every combination of motor, sensor, driver and mode work, from start-up to the limits? | about 1840 runs | `python3 suite/phased.py` |
 | [targeted](docs/targeted.md) | which calibration or calculation is wrong? | more than 600 short cases, about 1 min | `python3 suite/targeted.py` |
 
 Its goal is to find **bugs of the library**: not usage mistakes, not the physical limits of a motor or a sensor
@@ -88,7 +88,7 @@ It is **not** made for:
   (velocity, d current, q voltage), current loop auto-tuning (`FC`): [tests/features.yaml](tests/features.yaml)
 - **Phased suite** (`python3 suite/phased.py`): one generic sketch played through the phases of a motor's life
   (current loop tuning, torque, velocity, angle, feed-forward, limits; optional characterisation and fault injection)
-  on generated combinations of motor, sensor, driver, torque mode, angle mode, modulation and variant (full product
+  on generated combinations of motor, sensor, driver (three-phase, stepper, hybrid stepper), torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
 - **Targeted tests** (`python3 suite/targeted.py`, about 1 min): more than 600 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
@@ -119,7 +119,7 @@ Any branch, pull request, commit, fork or local checkout can be tested: see [doc
 **On GitHub, without installing anything:** the *Simulation suite* workflow has a *Run workflow* button (library,
 suite, series, comparison); the report is on the page of the run. The quick series and the targeted tests run on every
 push to `main` and `dev`; the full series (long scenarios included) and the phased suite (shared between up to 18
-machines, about 7 min) are run by hand from time to time and before a release. The
+machines, about 8 min) are run by hand from time to time and before a release. The
 *Upstream pull requests* workflow runs the quick series on each open pull request of simplefoc/Arduino-FOC whose
 changes can affect the suite (changes to `hardware_specific/` only are skipped, except the STM32 drivers: targeted tests `stm32_*`).
 
