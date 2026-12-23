@@ -7,6 +7,7 @@ import tempfile
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
+import phased  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 os.environ.pop("GITHUB_RUN_ID", None)  # no request to GitHub from here: refused at random without a token (rate limit)
@@ -59,6 +60,10 @@ def main():
         dead: {"status": "fail", "phases": {}, "stopped_by": "prologue", "first_fail": "prologue", "init": {"current": "fail"}}})
     q = up.result_phased(os.path.join(d, "pr-6"))
     check(list(q["differs"]) == [dead] and not q["breaks"], "end-to-end: a run where nothing worked on dev is not broken by the change")
+    gain = {"name": "gain", "ok": False, "phase": "1 tune", "detail": "2, expected 1"}
+    v = {"stopped_by": "1 tune", "checks": [{"name": "trace", "ok": False, "phase": "prologue", "detail": "x"}, gain, dict(gain, name="b")]}
+    check(phased.why(v) == "gain: 2, expected 1 +1 more" and phased.why({"checks": [dict(gain, ok=True)]}) == "",
+          "end-to-end: the reason is what was measured in the phase that failed")
 
     case = {"known": None, "messages": [], "t": 1}
     no = [[False, "initFOC", "returned 0"]]

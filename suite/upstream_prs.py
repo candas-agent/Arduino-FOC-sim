@@ -291,7 +291,8 @@ def result_phased(d):
             # on dev nothing worked after the start-up either: this change only fails sooner
             before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
             kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
-            r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
+            r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD,
+                          "why": (v.get("why") or "fails in: " + at)[:200] if built else ""}
         elif v["status"] == "fixed" or v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
     return r
