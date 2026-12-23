@@ -6,10 +6,19 @@
 and no motor.** The library and its own example sketches are compiled unmodified for the PC and run against a
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
-whether a branch, a commit or a pull request still behaves like `dev`: about 870 scenarios in about 16 minutes.
+whether a branch, a commit or a pull request still behaves like `dev`: about 880 scenarios in about 13 minutes on 4 cores.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
-test MCU-specific code, timing or performance, real drivers or the low-level behaviour of sensors: a pass here is not
-a proof that a version works on a board.
+test timing or performance, real drivers or, with one exception, MCU-specific code: a pass here is not a proof that a
+version works on a board.
+
+Three suites, each run on its own:
+
+| suite | question it answers | size | command |
+|---|---|---|---|
+| examples | do the library examples still behave like `dev`? | about 880 scenarios (quick series: about 1 min) | `./run_tests.sh` |
+| [phased](docs/phased.md) (end to end) | does every combination of motor, sensor, driver and mode work, from start-up to the limits? | about 1200 runs | `python3 suite/phased.py` |
+| [targeted](docs/targeted.md) | which calibration or calculation is wrong? | more than 600 short cases, about 1 min | `python3 suite/targeted.py` |
+
 Its goal is to find **bugs of the library**: not usage mistakes, not the physical limits of a motor or a sensor
 (e.g. a hall sensor gives no angle between its edges), and not poor tuning. Checks are relaxed only where such a
 limit is shown (and documented in [docs/phased.md](docs/phased.md)); a limit that does not hold, even with a poor
@@ -81,10 +90,12 @@ It is **not** made for:
   (current loop tuning, torque, velocity, angle, feed-forward, limits; optional characterisation and fault injection)
   on generated combinations of motor, sensor, driver, torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
-- **Targeted tests** (`python3 suite/targeted.py`, about 40 s): some 430 short independent cases, one calibration or
+- **Targeted tests** (`python3 suite/targeted.py`, about 1 min): more than 600 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
-  every order, encoder index, start angle, Clarke / Park, modulation, PID, filter; a case stops as soon as the
-  calibration is wrong: [docs/targeted.md](docs/targeted.md)
+  every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
+  computed by the sensors; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
+- **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
+  code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
   [commander_params](tests/scenarios.yaml#L180)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
@@ -106,8 +117,9 @@ pip install -r requirements.txt       # PyYAML, matplotlib
 Any branch, pull request, commit, fork or local checkout can be tested: see [docs/adapting.md](docs/adapting.md).
 
 **On GitHub, without installing anything:** the *Simulation suite* workflow has a *Run workflow* button (library,
-series, comparison). It runs the quick series on every push to `main` and `dev`; the full series (about 11 min on GitHub, long
-scenarios included) is run by hand from time to time and before a release. The
+suite, series, comparison); the report is on the page of the run. The quick series and the targeted tests run on every
+push to `main` and `dev`; the full series (long scenarios included) and the phased suite (shared between up to 18
+machines, about 7 min) are run by hand from time to time and before a release. The
 *Upstream pull requests* workflow runs the quick series on each open pull request of simplefoc/Arduino-FOC whose
 changes can affect the suite (changes to `hardware_specific/` only are skipped, except the STM32 drivers: targeted tests `stm32_*`).
 
@@ -116,6 +128,7 @@ changes can affect the suite (changes to `hardware_specific/` only are skipped, 
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
+- [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
@@ -125,15 +138,17 @@ changes can affect the suite (changes to `hardware_specific/` only are skipped, 
 `python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
 hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
+`python3 selftest/test_targeted.py` does the same for the targeted tests.
 
 ## Layout
 
 ```
 run_tests.sh      one command: build, run, report
-suite/            scenarios and checks (run_suite.py), measures, report, build, library fetch, PR workflow
-sim/              simulated hardware (hal.cpp), Arduino API for the PC (arduino/), motor and board model (model/)
+suite/            the three suites (run_suite.py, phased.py, targeted.py), measures, report, build, library fetch, PR workflow
+sim/              simulated hardware (hal.cpp), Arduino API for the PC (arduino/), motor and board model (model/),
+                  STM32 timer registers (stm32/)
 tests/            examples, motors, variants, scenarios, edge cases, random campaign, reference
-sketches/         feature, edge-case and Arduino-FOC-drivers sketches of this repository
+sketches/         feature, edge-case, phased, targeted and Arduino-FOC-drivers sketches of this repository
 selftest/         tests of the tool
 docs/             documentation
 ```

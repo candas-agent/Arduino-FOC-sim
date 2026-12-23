@@ -50,10 +50,10 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 ```
 ./run_tests.sh                                   # quick series, dev
-./run_tests.sh --series full                     # everything (~7 min on 4 cores)
+./run_tests.sh --series full                     # everything (~13 min on 4 cores)
 ./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
 ./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
-python3 suite/targeted.py                        # targeted tests (~40 s on 4 cores)
+python3 suite/targeted.py                        # targeted tests (~1 min on 4 cores)
 python3 selftest/run_selftests.py                # tests of the tool
 python3 selftest/test_targeted.py                # tests of the targeted tests
 ```
