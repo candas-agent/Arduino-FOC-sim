@@ -207,6 +207,30 @@ class StoppingPhase(unittest.TestCase):
         self.assertIsNone(self.stop(["3 velocity"], status="known bug"))
 
 
+class KnownChecks(unittest.TestCase):
+    """A known bug of some checks of one phase, that the reference (made on a PC) does not have."""
+    BUG = {"match": "phased/*-openloop-*", "phase": "4 angle", "check": "*below zero*", "about": "sine"}
+    WAS = {"3 velocity": "pass", "4 angle": "pass"}
+
+    def known(self, *names, phase="4 angle"):
+        s = {"id": "phased/hub-openloop-3pwm", "phase_list": list(self.WAS), "known_bugs": [self.BUG]}
+        return phased.known_checks(s, [{"phase": phase, "name": n} for n in names], self.WAS, self.WAS)
+
+    def test_only_these_checks(self):
+        bug, was, dev = self.known("p7 P4 below zero -7.3 angle delta_error")
+        self.assertEqual((bug, was["4 angle"], dev["4 angle"], was["3 velocity"]), (self.BUG, "fail", "fail", "pass"))
+
+    def test_another_check_of_the_phase_is_new(self):
+        bug, was, _ = self.known("p7 P4 below zero -7.3 angle delta_error", "p5 P4 move 3 angle delta_error")
+        self.assertEqual((bug, was["4 angle"]), (None, "pass"))
+
+    def test_fixed(self):  # nothing fails: the phase failed on this processor before
+        self.assertEqual(self.known()[1]["4 angle"], "fail")
+
+    def test_processor(self):
+        self.assertEqual({k["processor"] for k in phased.load("phased.yaml")["known_bugs"] if "check" in k}, {"arm"})
+
+
 class Spread(unittest.TestCase):
     """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
     S = {"limits": {}, "reference": {"rel": 0.1, "abs": {"speed": 0.0}}}

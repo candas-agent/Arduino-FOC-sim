@@ -195,7 +195,9 @@ def plan(args):
         shares = read(f)["machines"]
     write(os.path.join(args.out, "plan.json"), {
         "repo": args.repo, "dev": dev, "prs": todo, "tests": [p["pr"] for p in play if set(p["suites"]) - {"phased"}],
-        "phased": [{"pr": p["pr"], "lib": p["lib"], "pairs": s, "share": k} for p in long for k, s in enumerate(shares)],
+        # .github/workflows/phased-shares.yml
+        "phased": [{"name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": s}
+                   for p in long for k, s in enumerate(shares)],
         "reports": [p["pr"] for p in todo if "kept" not in p]})
 
 
@@ -284,7 +286,7 @@ def result_phased(d):
             before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
             kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
             r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
-        elif v["status"] == "pass" and was != "pass":
+        elif v["status"] == "fixed" or v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
     return r
 

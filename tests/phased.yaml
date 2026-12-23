@@ -72,6 +72,13 @@ known_bugs:
       high, so the velocity loop settles about 5 % slow. The magnetic sensor (angle difference) has no such bias
   - match: "phased/nema17-encoder-*-estimated_current-cascade_ff-*"
     about: *enc_bias
+  - match: "phased/*-openloop-*"  # only these checks, and only where the program runs as ARM code
+    processor: arm
+    phase: "4 angle"
+    check: "*below zero*"
+    about: >-
+      open loop, move to a negative angle: _sin() of a negative angle is 0 on an ARM processor (float converted to
+      unsigned int), so the three phases get the same voltage and the rotor stops (open pull request 524)
   - match: "phased/*-openloop-*-estimated_current-*"
     about: >-
       not reported yet: velocity_openloop / angle_openloop return the current limit as a positive magnitude and

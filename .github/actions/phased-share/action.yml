@@ -1,0 +1,34 @@
+name: Play one share of the end-to-end suite
+description: Runs suite/phased.py for some motor-sensor pairs on an ARM machine and stores the results (phased-shares.yml)
+inputs:
+  name: {description: name of the share, required: true}
+  lib: {description: library version, required: true}
+  filter: {description: scenario ids, required: true}
+  pairs: {description: motor-sensor pairs, required: true}
+  build: {description: "stm32 or computer (suite/phased.py --build)", required: true}
+runs:
+  using: composite
+  steps:
+    - name: Compilers (32-bit ARM, and the pinned one of the 64-bit build)
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13 g++-13-arm-linux-gnueabihf
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        cache: pip
+    - shell: bash
+      run: pip install -r requirements.txt
+    - name: Run this share
+      shell: bash
+      env:
+        CXX: g++-13
+        NAME: ${{ inputs.name }}
+        LIB: ${{ inputs.lib }}
+        FILTER: ${{ inputs.filter }}
+        PAIRS: ${{ inputs.pairs }}
+        BUILD: ${{ inputs.build }}
+      run: python3 suite/phased.py --build "$BUILD" --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$NAME.json" || test -f "parts/$NAME.json"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: phased-${{ inputs.name }}
+        path: parts/

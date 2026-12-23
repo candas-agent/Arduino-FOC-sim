@@ -17,6 +17,7 @@ import itertools
 import json
 import math
 import os
+import platform
 import random
 import re
 import sys
@@ -37,6 +38,7 @@ DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
           "8 endurance"]
+ARCH = "64"  # --build: "stm32" compiles the library as for a board (suite/build.py)
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
@@ -678,14 +680,14 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["ino_root"] = "suite"
     s["derive"] = None
     s["serial_ok"] = ["Phased sketch ready"]
-    s["arch"] = "64"
+    s["arch"] = ARCH
     s["defines"] = defines
     s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else \
         ["encoders/smoothing"] if sensor == "hall_smooth" else []
     s["marks"] = marks
     s["step_s"] = step
     s["extra"] = extra
-    s["known_bugs"] = spec.get("known_bugs", [])
+    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or on_arm()]
     s["phase_list"] = [p for p in PHASES if p in marks or p == "prologue"]
     return s
 
@@ -915,6 +917,24 @@ def stopping_phase(s, per, status, was):
     return None
 
 
+def on_arm():
+    """The runs are played by ARM code: a build for STM32, or an ARM computer."""
+    return ARCH == "stm32" or platform.machine() in ("aarch64", "arm64")
+
+
+def known_checks(s, failed, was, dev):
+    """The known bugs with a `check:` (one phase, some checks of it) that this run meets on this processor. The reference is
+    made on a PC, where they do not show: returns (bug or None, was, dev) with the phase failed in the reference too, unless
+    another check fails there."""
+    for k in s.get("known_bugs", []):
+        if "check" not in k or k["phase"] not in s["phase_list"] or not fnmatch.fnmatch(s["id"], k["match"]):
+            continue
+        if any(c["phase"] == k["phase"] and not fnmatch.fnmatch(c["name"], k["check"]) for c in failed):
+            return None, was, dev
+        return k, was and dict(was, **{k["phase"]: "fail"}), dev and dict(dev, **{k["phase"]: "fail"})
+    return None, was, dev
+
+
 def new_failures(per, was):
     """The phases that fail here and not in the reference run (`was`: its phases)."""
     return [p for p, x in per.items() if x == "fail" and was.get(p) != "fail"] if was else []
@@ -1017,7 +1037,13 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
                 for d in (was, dev)]
     first = next((p for p in s["phase_list"] if per[p] == "fail"), None)
     status = "fail" if failed else "pass"
-    kb = next((k for k in s.get("known_bugs", []) if fnmatch.fnmatch(s["id"], k["match"])), None)
+    kb = next((k for k in s.get("known_bugs", []) if "check" not in k and fnmatch.fnmatch(s["id"], k["match"])), None)
+    here, was, dev = known_checks(s, failed, was, dev)
+    if here and per.get(here["phase"]) == "fail":
+        if kb:
+            kb = dict(kb, about="%s; %s" % (kb["about"], here["about"]))
+        elif was or all(c["phase"] == here["phase"] for c in failed):
+            kb = here
     if failed and kb:
         status = "known bug"  # reported upstream: shown, does not fail the suite
     elif failed and s["combo"].get("modulation", "").startswith("trap"):
@@ -1058,6 +1084,8 @@ def main():
     ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
+                    help="stm32: the library compiled as for a board, run by an ARM machine (docs/phased.md)")
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
@@ -1092,8 +1120,9 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE
+    global ENDURANCE, ARCH
     ENDURANCE = args.endurance
+    ARCH = {"computer": "64", "stm32": "stm32"}[args.build]
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
