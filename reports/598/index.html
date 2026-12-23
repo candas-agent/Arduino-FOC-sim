@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#598 Commander: parse once, improve parsing</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/598">#598</a> Commander: parse once, improve parsing</h1>
+<p>By Moddingear. Commit <code>a8ec842d4d</code>, tested on 2026-12-23.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/tests/README.md">examples</a></td>
+<td>877</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/targeted.md">targeted</a></td>
+<td>619</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
+<td>1</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>877 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>The new <code>parse_user_command()</code> takes every character that is not a digit, a sign, a dot, a comma or a space as part of the command letters. In <code>MI1.5e-05</code> (set the inductance), the <code>e</code> counts as a letter, so the value starts after it and is read as <code>-5</code> instead of <code>0.000015</code>.</p>
+<p>The current controller is then tuned with a wrong inductance and the current runs away. On dev the whole number goes to <code>atof()</code>, which accepts an exponent.</p>
+<p>Checked: with <code>e</code> accepted inside a number, the failing test passes.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/tests/step_tune.md">tune (magnetic_analog)</a></td>
+<td>1</td>
+<td><code>phased/drone-magnetic_analog-3pwm_cs-voltage-cascade_ff-svpwm-motor_values-none@commander</code></td>
+<td>fails in: tune</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<p>Nothing.</p>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/communication/Commander.cpp</code></li>
+<li><code>src/communication/Commander.h</code></li>
+<li><code>src/communication/commands.h</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 598 --phased</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

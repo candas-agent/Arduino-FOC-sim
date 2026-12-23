@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#575 fix(current sense): compare current magnitudes, not signed values</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/575">#575</a> fix(current sense): compare current magnitudes, not signed values</h1>
+<p>By stijncarelsbergh. Commit <code>1fbe78879f</code>, tested on 2026-12-23.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/README.md">examples</a></td>
+<td>877</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md">targeted</a></td>
+<td>619</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
+<td>2</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>877 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_current.md">start-up, current (magnetic)</a></td>
+<td>1</td>
+<td><code>phased/nema17_load-magnetic-hybrid_cs_bc-voltage-cascade_ff-sine-sense_errors-none</code></td>
+<td>fails in: start-up, current</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_current.md">start-up, current (openloop)</a></td>
+<td>1</td>
+<td><code>phased/nema17-openloop-hybrid_cs_bc-estimated_current-cascade-sine-sense_errors-none</code></td>
+<td>fails in: start-up, current</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<p>Nothing.</p>
+<h2>What fails on dev too, in another way</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_current_sense_hybrid_3.md">Current sense, hybrid stepper, 2 sensors</a></td>
+<td>24</td>
+<td><code>current_sense_hybrid_2/hybrid/AB_BC_++</code></td>
+<td>initFOC: returned 0 (dev: current of phase A, voltage on A)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_current_sense_hybrid_3.md">Current sense, hybrid stepper, 3 sensors</a></td>
+<td>24</td>
+<td><code>current_sense_hybrid_3/hybrid/BAC_+++</code></td>
+<td>initFOC: returned 0 (dev: current of phase A, voltage on A, current of phase B, voltage on A)</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_current.md">start-up, current (encoder)</a></td>
+<td>2</td>
+<td><code>phased/nema17-encoder-hybrid_cs_bc-dc_current-nocascade-svpwm-sense_errors-none</code></td>
+<td>fails in: start-up, current</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/common/base_classes/CurrentSense.cpp</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 575 --phased</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

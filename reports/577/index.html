@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#577 fix(hall sensor): initialise the state and don&#x27;t fake a rotation at start-up</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/577">#577</a> fix(hall sensor): initialise the state and don't fake a rotation at start-up</h1>
+<p>By stijncarelsbergh. Commit <code>e2990da046</code>, tested on 2026-12-23.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/README.md">examples</a></td>
+<td>877</td>
+<td>45</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md">targeted</a></td>
+<td>619</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
+<td>48</td>
+<td>9</td>
+</tr>
+</tbody>
+</table></div>
+<p>714 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/angle_hall.md">angle_hall</a></td>
+<td>28</td>
+<td><code>angle_hall/gimbal/half</code></td>
+<td>p0 start angle settling_time 0.06 (dev 0.023)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/fuzz.md">fuzz</a></td>
+<td>4</td>
+<td><code>fuzz/edge_hub_hall/12</code></td>
+<td>overcurrent (peak 5.89374)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/motion_downsample.md">motion_downsample</a></td>
+<td>3</td>
+<td><code>motion_downsample/gimbal_load/ramp@hall_errors</code></td>
+<td>p3 ramp to 0 speed settling_time 0.401 (dev 0.135) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_hall.md">velocity_hall</a></td>
+<td>3</td>
+<td><code>velocity_hall/gimbal/step@hall_errors</code></td>
+<td>p3 T0 speed settling_time 0.264 (dev 0.149) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
+<td>2</td>
+<td><code>trapezoid_150/gimbal_load/slow@cogging</code></td>
+<td>p3 T0 speed settling_time 0.202 (dev 0.098)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/edge_hub_hall.md">edge_hub_hall</a></td>
+<td>1</td>
+<td><code>edge_hub_hall/limits</code></td>
+<td>p3 M0 speed ripple_pp 0.3783 (dev 0.2837) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/full_control_encoder.md">full_control_hall</a></td>
+<td>1</td>
+<td><code>full_control_hall/modes</code></td>
+<td>p1 A0 angle settling_time 0.251 (dev 0.099) +2 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/phase_resistance.md">phase_resistance</a></td>
+<td>1</td>
+<td><code>phase_resistance/gimbal_load/fast@slow_mcu</code></td>
+<td>p3 T0 speed ripple_pp 0.3626 (dev 0.2941)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_hall.md">startup_drone_hall</a></td>
+<td>1</td>
+<td><code>startup_drone_hall/alignment</code></td>
+<td>p0 start speed ripple_pp 37.72 (dev 27.74) +2 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_hall.md">startup_hub_hall</a></td>
+<td>1</td>
+<td><code>startup_hub_hall/alignment</code></td>
+<td>p2 M0 speed settling_time 0.09801 (dev 0.04701) +1 more</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_torque.md">torque (hall_smooth)</a></td>
+<td>21</td>
+<td><code>phased/drone-hall_smooth-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
+<td>fails in: torque</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_angle.md">angle (hall)</a></td>
+<td>9</td>
+<td><code>phased/gimbal-hall-3pwm_cs_ac-dc_current-cascade-svpwm-motor_values-none</code></td>
+<td>fails in: angle</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_velocity.md">velocity (hall)</a></td>
+<td>9</td>
+<td><code>phased/gimbal-hall-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
+<td>fails in: velocity</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td>6</td>
+<td><code>phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade-svpwm-perfect-none</code></td>
+<td>fails in: angle</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_ff.md">ff (hall_smooth)</a></td>
+<td>2</td>
+<td><code>phased/drone-hall_smooth-3pwm_cs-foc_current-cascade_ff-svpwm-perfect-none</code></td>
+<td>fails in: ff</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (hall)</a></td>
+<td>1</td>
+<td><code>phased/drone-hall-3pwm_cs-voltage-cascade-svpwm-slow_mcu-none</code></td>
+<td>fails in: tune</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>8</td>
+<td><code>phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-sine-hall_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_hall.md">hall</a></td>
+<td>1</td>
+<td><code>phased/gimbal-hall-3pwm_cs_bc-estimated_current-cascade-svpwm-hall_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/sensors/HallSensor.cpp</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 577 --phased</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

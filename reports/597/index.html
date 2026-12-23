@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#597 Share timestep value for all of move() and loopFOC()</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/597">#597</a> Share timestep value for all of move() and loopFOC()</h1>
+<p>By Moddingear. Commit <code>188fe0ab7a</code>, tested on 2026-12-23.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/README.md">examples</a></td>
+<td>877</td>
+<td>185</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md">targeted</a></td>
+<td>619</td>
+<td>67</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
+<td>476</td>
+<td>10</td>
+</tr>
+</tbody>
+</table></div>
+<p>224 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_magnetic.md">velocity_magnetic</a></td>
+<td>61</td>
+<td><code>velocity_magnetic/gimbal/fast</code></td>
+<td>p0 start speed settling_time 0.04598 (dev 0.000986) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/angle_hall.md">angle_hall</a></td>
+<td>28</td>
+<td><code>angle_hall/gimbal/half</code></td>
+<td>p0 start angle settling_time 0.65 (dev 0.023)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_magnetic.md">startup_hub_magnetic</a></td>
+<td>13</td>
+<td><code>startup_hub_magnetic/alignment</code></td>
+<td>p0 start speed ripple_pp 3.883 (dev 3.369)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/angle_encoder.md">angle_encoder</a></td>
+<td>12</td>
+<td><code>angle_encoder/gimbal_light/half</code></td>
+<td>p0 start angle settling_time 0.076 (dev 0) +2 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/angle_magnetic.md">angle_magnetic</a></td>
+<td>12</td>
+<td><code>angle_magnetic/gimbal_light/small</code></td>
+<td>p0 start angle ripple_pp 0.2203 (dev 0.1795)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_magnetic.md">startup_drone_magnetic</a></td>
+<td>10</td>
+<td><code>startup_drone_magnetic/alignment</code></td>
+<td>p0 start speed ripple_pp 37.8 (dev 33.7)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/stepper_current_encoder.md">stepper_current_encoder</a></td>
+<td>8</td>
+<td><code>stepper_current_encoder/nema17_load/small@adc_16bit</code></td>
+<td>p2 T-0.05 iq ripple_pp 0.0251 (dev 0.01679)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_encoder.md">velocity_encoder</a></td>
+<td>4</td>
+<td><code>velocity_encoder/gimbal/ramp@bemf_harmonics</code></td>
+<td>p3 ramp to 0 speed ripple_pp 0.404 (dev 0.3383)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_i2c.md">velocity_i2c</a></td>
+<td>4</td>
+<td><code>velocity_i2c/gimbal_light/ramp</code></td>
+<td>p0 start speed settling_time 0.02419 (dev 0.000191) +4 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_pwm.md">velocity_pwm</a></td>
+<td>4</td>
+<td><code>velocity_pwm/gimbal_light/ramp</code></td>
+<td>p1 ramp to 30 speed: never settled within 1.8 of 30 +3 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/fuzz.md">fuzz</a></td>
+<td>3</td>
+<td><code>fuzz/edge_hub_hall/29</code></td>
+<td>overcurrent (peak 21.8087)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/stepper_velocity_encoder.md">stepper_velocity_encoder</a></td>
+<td>3</td>
+<td><code>stepper_velocity_encoder/nema17_load/ramp_10@motor_values</code></td>
+<td>p3 ramp to 0 speed ripple_pp 1.166 (dev 0.2546) +3 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_analog.md">velocity_analog</a></td>
+<td>3</td>
+<td><code>velocity_analog/gimbal_light/ramp</code></td>
+<td>p0 start speed settling_time 0.02377 (dev 0.000775) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_hall.md">velocity_hall</a></td>
+<td>3</td>
+<td><code>velocity_hall/gimbal/fast@hall_errors</code></td>
+<td>p3 T0 speed settling_time 0.236 (dev 0.147)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/current_encoder.md">current_encoder</a></td>
+<td>2</td>
+<td><code>current_encoder/gimbal_load/small@sense_errors</code></td>
+<td>p0 start iq settling_time 0.117 (dev 0.005) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_encoder.md">startup_drone_encoder</a></td>
+<td>2</td>
+<td><code>startup_drone_encoder/alignment</code></td>
+<td>p0 start speed iq_rms 0.3161 (dev 0.2292) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/calibrated_magnetic.md">calibrated_magnetic</a></td>
+<td>1</td>
+<td><code>calibrated_magnetic/off_centre_magnet</code></td>
+<td>p0 start speed: never settled within 0.3 of 0</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a></td>
+<td>1</td>
+<td><code>commander_cs_encoder/tune_current</code></td>
+<td>p4 M0 speed settling_time 0.441 (dev 0.33) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/encoder_500.md">encoder_500</a></td>
+<td>1</td>
+<td><code>encoder_500/gimbal_load/step</code></td>
+<td>p3 T0 speed iq_rms 0.02983 (dev 0.02031)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/full_control_encoder.md">full_control_encoder</a></td>
+<td>1</td>
+<td><code>full_control_encoder/modes</code></td>
+<td>p4 A5 speed ripple_pp 1.027 (dev 0.9131)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/hybrid_openloop.md">hybrid_current_encoder</a></td>
+<td>1</td>
+<td><code>hybrid_current_encoder/nema17_load/small@sense_errors</code></td>
+<td>p0 start iq settling_time 0.135 (dev 0) +1 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/motion_downsample.md">motion_downsample</a></td>
+<td>1</td>
+<td><code>motion_downsample/gimbal_load/ramp@hall_errors</code></td>
+<td>p3 ramp to 0 speed ripple_pp 0.5479 (dev 0.2985) +2 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/smoothing_hall.md">smoothing_hall</a></td>
+<td>1</td>
+<td><code>smoothing_hall/velocity@hall_errors</code></td>
+<td>p5 S1 speed ripple_pp 0.2596 (dev 0.2053)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_hall.md">startup_drone_hall</a></td>
+<td>1</td>
+<td><code>startup_drone_hall/alignment</code></td>
+<td>p0 start speed ripple_pp 31.21 (dev 27.74) +5 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_magnetic.md">startup_gimbal_magnetic</a></td>
+<td>1</td>
+<td><code>startup_gimbal_magnetic/alignment</code></td>
+<td>p0 start speed ripple_pp 11.25 (dev 9.441)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_magnetic_cs.md">startup_gimbal_magnetic_cs</a></td>
+<td>1</td>
+<td><code>startup_gimbal_magnetic_cs/cs_realign_fr</code></td>
+<td>p0 start speed settling_time 0.09998 (dev 0.00099)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_encoder.md">startup_hub_encoder</a></td>
+<td>1</td>
+<td><code>startup_hub_encoder/alignment</code></td>
+<td>p1 M5 speed ripple_pp 0.7049 (dev 0.5411) +3 more</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_hall.md">startup_hub_hall</a></td>
+<td>1</td>
+<td><code>startup_hub_hall/alignment</code></td>
+<td>p2 M0 speed overshoot_pct 10.26 (dev 6.458)</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/stepper_full_control_magnetic.md">stepper_full_control_magnetic</a></td>
+<td>1</td>
+<td><code>stepper_full_control_magnetic/commander_params</code></td>
+<td>overcurrent (peak 4.63793)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_start_angle.md">Rotor angle at power-up</a></td>
+<td>24</td>
+<td><code>start_angle/drone/magnetic_th00</code></td>
+<td>monitor overcurrent: phase current above mon_i_max for mon_i_t: first at 4.129 s, peak 28.453</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_motor_wires_hall.md">Hall and motor wires</a></td>
+<td>12</td>
+<td><code>motor_wires_hall/drone/ABC_ABC</code></td>
+<td>monitor overcurrent: phase current above mon_i_max for mon_i_t: first at 4.126 s, peak 25.6511</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_motor_wires_magnetic.md">Motor wires, magnetic sensor</a></td>
+<td>12</td>
+<td><code>motor_wires_magnetic/drone/ABC_reversed0</code></td>
+<td>monitor overcurrent: phase current above mon_i_max for mon_i_t: first at 4.129 s, peak 28.453</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_current_sense_3.md">Current sense, 2 sensors</a></td>
+<td>11</td>
+<td><code>current_sense_2/gimbal/AB_AC_++</code></td>
+<td>torque current positive: target 0.300 A, true q 0.266, true d -0.028; read - true: q -0.000, d -0.001 (tolerance 0.033)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_current_sense_noise.md">Current sense, noisy readings</a></td>
+<td>6</td>
+<td><code>current_sense_noise/gimbal/cs_noise0.01_seed1</code></td>
+<td>torque current positive: target 0.300 A, true q 0.286, true d 0.051; read - true: q -0.001, d -0.001 (tolerance 0.036)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_six_pwm_motor.md">6PWM driver, motor running</a></td>
+<td>2</td>
+<td><code>six_pwm_motor/hub/hardware_Trapezoid_150</code></td>
+<td>monitor overcurrent: phase current above mon_i_max for mon_i_t: first at 4.132 s, peak 20.0557</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (magnetic)</a></td>
+<td>396</td>
+<td><code>phased/drone-magnetic-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
+<td>fails in: tune</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_velocity.md">velocity (magnetic)</a></td>
+<td>29</td>
+<td><code>phased/gimbal-magnetic-3pwm-estimated_current-cascade-sine-perfect-none</code></td>
+<td>fails in: velocity</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_torque.md">torque (magnetic)</a></td>
+<td>11</td>
+<td><code>phased/gimbal-magnetic-3pwm_cs_abc-voltage-cascade-sine-slow_mcu-none</code></td>
+<td>fails in: torque</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (encoder)</a></td>
+<td>7</td>
+<td><code>phased/gimbal_light-encoder-3pwm_cs-foc_current-cascade_ff-svpwm-slow_mcu-none</code></td>
+<td>fails in: tune</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (magnetic_analog)</a></td>
+<td>7</td>
+<td><code>phased/drone-magnetic_analog-3pwm_cs-voltage-cascade_ff-svpwm-motor_values-none</code></td>
+<td>fails in: tune</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (magnetic_i2c)</a></td>
+<td>6</td>
+<td><code>phased/gimbal-magnetic_i2c-3pwm_cs-dc_current-nocascade-sine-adc_16bit-none</code></td>
+<td>fails in: tune</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_torque.md">torque (hall_smooth)</a></td>
+<td>4</td>
+<td><code>phased/gimbal-hall_smooth-3pwm_cs-dc_current-nocascade-svpwm-slow_mcu-none</code></td>
+<td>fails in: torque</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (magnetic_pwm)</a></td>
+<td>4</td>
+<td><code>phased/gimbal-magnetic_pwm-3pwm_cs-estimated_current-nocascade-svpwm-perfect-none</code></td>
+<td>fails in: tune</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td>2</td>
+<td><code>phased/drone-hall_smooth-3pwm-voltage-cascade-sine-perfect-none</code></td>
+<td>fails in: angle</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_velocity.md">velocity (hall)</a></td>
+<td>2</td>
+<td><code>phased/gimbal_load-hall-3pwm-estimated_current-cascade_ff-svpwm-hall_errors-none</code></td>
+<td>fails in: velocity</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_velocity.md">velocity (magnetic_pwm)</a></td>
+<td>2</td>
+<td><code>phased/gimbal_light-magnetic_pwm-3pwm_cs-foc_current-cascade-sine-sense_errors-none</code></td>
+<td>fails in: velocity</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_velocity.md">velocity (observer)</a></td>
+<td>2</td>
+<td><code>phased/drone-observer-3pwm_cs-estimated_current-cascade-sine-perfect-none</code></td>
+<td>fails in: velocity</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_limits.md">limits (hall_smooth)</a></td>
+<td>1</td>
+<td><code>phased/hub-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none</code></td>
+<td>fails in: limits</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_sensor.md">start-up, spin-up (observer)</a></td>
+<td>1</td>
+<td><code>phased/drone-observer-3pwm_cs-estimated_current-cascade-sine-adc_10bit-none</code></td>
+<td>fails in: start-up, spin-up</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_torque.md">torque (magnetic_i2c)</a></td>
+<td>1</td>
+<td><code>phased/drone-magnetic_i2c-3pwm-estimated_current-nocascade-svpwm-perfect-none</code></td>
+<td>fails in: torque</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_torque.md">torque (magnetic_pwm)</a></td>
+<td>1</td>
+<td><code>phased/drone-magnetic_pwm-3pwm_cs-dc_current-nocascade-svpwm-adc_16bit-none</code></td>
+<td>fails in: torque</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>6</td>
+<td><code>phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-sine-hall_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_encoder.md">encoder</a></td>
+<td>2</td>
+<td><code>phased/nema17_load-encoder-hybrid_cs_abc-dc_current-cascade-svpwm-perfect-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_hall.md">hall</a></td>
+<td>2</td>
+<td><code>phased/gimbal-hall-3pwm_cs-dc_current-cascade_ff-sine-sense_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/common/base_classes/FOCMotor.cpp</code></li>
+<li><code>src/common/base_classes/FOCMotor.h</code></li>
+<li><code>src/common/lowpass_filter.cpp</code></li>
+<li><code>src/common/lowpass_filter.h</code></li>
+<li><code>src/common/pid.cpp</code></li>
+<li><code>src/common/pid.h</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 597 --phased</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

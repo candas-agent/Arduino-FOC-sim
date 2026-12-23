@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#602 stm32 findtimer: allow inverted channel usage</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/602">#602</a> stm32 findtimer: allow inverted channel usage</h1>
+<p>By Moddingear. Commit <code>d1258c6121</code>, tested on 2026-12-23.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md">targeted</a></td>
+<td>2</td>
+<td>1</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>The checks of the 6PWM timers now run only if <code>numPins &gt; 6</code>: with exactly 6 pins they are skipped, and a combination of timers that cannot work is accepted. With the pairs shared between TIM1 and TIM8, the driver then crashes in its init.</p>
+<p>In the same block, software 6PWM is refused unless every low side uses an inverted channel (<code>if (!lowside_inverted)</code>); dev refuses it if one of them does.</p>
+<p>Checked: with <code>numPins &gt;= 6</code> and dev's low side condition, the failing test passes. The other one, <code>timer_outputs</code>, fails on dev too.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_stm32_six_pwm.md">6PWM on STM32 timers</a></td>
+<td>1</td>
+<td><code>stm32_six_pwm/timer_choice</code></td>
+<td>F103, pairs on TIM1 and TIM8: expected: hardware 6PWM; got: crash in the driver init (invalid memory access)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<p>Nothing.</p>
+<h2>What fails on dev too, in another way</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_stm32_six_pwm.md">6PWM on STM32 timers</a></td>
+<td>1</td>
+<td><code>stm32_six_pwm/timer_outputs</code></td>
+<td>hardware, F103, TIM1 pairs: all off after init: high/low sides on: A 0.000/1.000, B 0.000/1.000, C 0.000/1.000 of the period (dev: hardware, F103, TIM1 pairs: all off after init, hardware, F103, TIM8</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/drivers/hardware_specific/stm32/stm32_searchtimers.cpp</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 602</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

@@ -3,14 +3,303 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SimpleFOC pull requests, replayed</title>
-<style>:root{color-scheme:light dark}body{font:17px/1.5 system-ui,sans-serif;max-width:640px;margin:auto;padding:16px}li{margin:12px 0}</style>
+<title>Open pull requests of simplefoc/Arduino-FOC, simulated</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
 </head>
-<body>
-<h1>SimpleFOC pull requests, replayed</h1>
-<p>Recorded runs of the <a href="https://github.com/candas-agent/Arduino-FOC-sim">simulated test suite</a>, dev beside the pull request.</p>
-<ul>
-<li><a href="pr/529/">#529 Avoid reevaluating arguments in _round, _constrain, _sign.</a></li>
-</ul>
+<body class="table">
+<h1>Open pull requests of simplefoc/Arduino-FOC</h1>
+<p>39 pull requests, each merged into dev <code>ae7b3add93</code> and compared with it on the simulator: 10 ❌ breaks, 8 ✅ fixes, 1 🔸 fails differently, 11 ✅ same as dev, 9 ➖ not testable here.</p>
+<p><em>Breaks</em>: tests that pass on dev and fail with the change; <em>fixes</em>: the opposite. One cause can fail hundreds of tests. Click a result for the details, the name of a suite for its tests.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Pull request</th>
+<th>Result</th>
+<th>Breaks</th>
+<th>Fixes</th>
+<th>Likely cause (written by an AI)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/602">#602</a> stm32 findtimer: allow inverted channel usage</td>
+<td><a href="reports/602/">❌ breaks</a></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a></td>
+<td></td>
+<td>the timer checks are skipped for 6 pins</td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/598">#598</a> Commander: parse once, improve parsing</td>
+<td><a href="reports/598/">❌ breaks</a></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+<td>numbers with an exponent (<code>1.5e-05</code>) are misread</td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/597">#597</a> Share timestep value for all of move​() and loop​FOC()</td>
+<td><a href="reports/597/">❌ breaks</a></td>
+<td><strong>185</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>67</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a><br><strong>476</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td><strong>10</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/581">#581</a> fix​(open loop): store the signed shaft velocity in angle​Openloop​()</td>
+<td><a href="reports/581/">❌ breaks</a></td>
+<td><strong>6</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+<td>in reverse, the back-EMF gets a sign but the current does not</td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/577">#577</a> fix​(hall sensor): initialise the state and don't fake a rotation at start-up</td>
+<td><a href="reports/577/">❌ breaks</a></td>
+<td><strong>45</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>48</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td><strong>9</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/575">#575</a> fix​(current sense): compare current magnitudes, not signed values</td>
+<td><a href="reports/575/">❌ breaks</a></td>
+<td><strong>2</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/536">#536</a> fix: Hybrid​Stepper: center around supply voltage</td>
+<td><a href="reports/536/">❌ breaks</a></td>
+<td><strong>2</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a></td>
+<td></td>
+<td>the voltage limit of BLDC motors is now capped too</td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/529">#529</a> Avoid reevaluating arguments in <em>​round, </em>​constrain, _​sign.</td>
+<td><a href="reports/529/">❌ breaks</a><br><a href="https://candas-agent.github.io/Arduino-FOC-sim/pr/529/">▶ replay</a></td>
+<td><strong>148</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>126</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a><br><strong>774</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+<td><code>_sign()</code> returns 0 for positive values</td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/469">#469</a> Fix hall sensor velocity estimation</td>
+<td><a href="reports/469/">❌ breaks</a></td>
+<td><strong>9</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>3</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td><strong>5</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/400">#400</a> [WIP] Esp32 I2S-based current sense (adc) driver</td>
+<td><a href="reports/400/">❌ breaks</a></td>
+<td><strong>does not compile</strong><br><strong>251</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">examples</a><br><strong>495</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a><br><strong>1402</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+<td>a function that only exists for ESP32 is called on every board</td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/606">#606</a> tune​Current​Controller​(): restore motor status on refused bandwidth, Lq for the d gain</td>
+<td><a href="reports/606/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">example</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/605">#605</a> open_​loop_​position example: V command sets the velocity limit</td>
+<td><a href="reports/605/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">example</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/591">#591</a> Return failure value on i2c read errors</td>
+<td><a href="reports/591/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/579">#579</a> fix​(magnetic sensor i2c): mask and shift the left-aligned LSB bits correctly</td>
+<td><a href="reports/579/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/574">#574</a> fix​(current sense): check the polarity of the channel that was just relabelled</td>
+<td><a href="reports/574/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">example</a><br><strong>2</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/573">#573</a> fix​(current sense): swap the measured currents, not a variable with itself</td>
+<td><a href="reports/573/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">example</a><br><strong>32</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/targeted.md">targeted</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/524">#524</a> Fix potential undefined behavior in sin/cos</td>
+<td><a href="reports/524/">✅ fixes</a></td>
+<td></td>
+<td><strong>204</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/phased.md">end-to-end</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/472">#472</a> Fix stepper motor low side current sensing (draft)</td>
+<td><a href="reports/472/">✅ fixes</a></td>
+<td></td>
+<td><strong>1</strong> <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/dev/docs/tests/README.md">example</a></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/488">#488</a> Fix issue with angle wrap-around</td>
+<td><a href="reports/488/">🔸 fails differently</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/604">#604</a> Lowside​Current​Sense: wait for the first ADC conversion before calibrating the offsets</td>
+<td><a href="reports/604/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/601">#601</a> Preliminary port to HALv2</td>
+<td><a href="reports/601/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/599">#599</a> Add optional dq voltage vector limiter (limit_​voltage_​vector)</td>
+<td><a href="reports/599/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/595">#595</a> _​isset: compare integers as integers (overloads)</td>
+<td><a href="reports/595/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/584">#584</a> fix​(hall sensor): read direction inside the critical section in get​Velocity​()</td>
+<td><a href="reports/584/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/583">#583</a> fix​(foc utils): restore the FLT_​MIN guard in _​atan2()</td>
+<td><a href="reports/583/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/582">#582</a> fix​(magnetic sensor pwm): scale the pulse​In() timeout with the PWM frequency</td>
+<td><a href="reports/582/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/580">#580</a> fix​(trapezoid commutation): non-centred modulation produced no output for Uq &lt; 0</td>
+<td><a href="reports/580/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/578">#578</a> fix​(magnetic sensor spi): the data mask must not be a static local</td>
+<td><a href="reports/578/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/576">#576</a> fix​(commander): guard the fixed-size callback arrays in add​()</td>
+<td><a href="reports/576/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/570">#570</a> Fix typos and stale documentation comments (comments/docs only)</td>
+<td><a href="reports/570/">✅ same as dev</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/603">#603</a> ESP32: support ESP-IDF 6 (arduino-esp32 4.x) in the MCPWM and LEDC drivers</td>
+<td><a href="reports/603/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/594">#594</a> STM32F1: re-enable the injected ADC interrupt after each conversion</td>
+<td><a href="reports/594/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/593">#593</a> library.json: complete manifest, so that it can be published to the Platform​IO registry</td>
+<td><a href="reports/593/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/590">#590</a> Reject RP2040 3-PWM pins sharing a compare channel (draft)</td>
+<td><a href="reports/590/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/586">#586</a> Add Phoque-series example setup</td>
+<td><a href="reports/586/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/585">#585</a> stm32: fix ADC build for STM32G0</td>
+<td><a href="reports/585/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/554">#554</a> stm32_​adc_​utils: make constexpr some functions, add <em>​OPAMP</em>​internal_​channel_​to_​ADC</td>
+<td><a href="reports/554/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/546">#546</a> stm32: do not declare ADC interrupts unless using SIMPLEFOC_​STM32_​ADC_​INTERRUPT</td>
+<td><a href="reports/546/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td><a href="https://github.com/simplefoc/Arduino-FOC/pull/538">#538</a> docs: add Chinese README translation (README_​CN.md)</td>
+<td><a href="reports/538/">➖ not testable here</a></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
 </body>
 </html>
