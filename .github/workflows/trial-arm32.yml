@@ -6,6 +6,7 @@ on:
     branches: [claude/trial-arm32]
 permissions:
   contents: read
+  actions: read
 env:
   LIB: simplefoc/Arduino-FOC@ae7b3add93b7ddb863cbb21ed31aae44330ae216
 jobs:
@@ -33,6 +34,8 @@ jobs:
       - run: |
           pip install --break-system-packages -q -r requirements.txt
           sudo apt-get update -q >/dev/null; sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi binutils-arm-linux-gnueabi >/dev/null
+      - uses: actions/download-artifact@v4   # made by the run trial-arm
+        with: {name: reference, path: tests/reference, run-id: 51345337628, github-token: "${{ github.token }}"}
       - run: MCU=${{ matrix.mcu }} CXX="$PWD/trial/stm32cxx" python3 suite/phased.py --lib "$LIB" --only "${{ matrix.pairs }}" --part "parts/${{ matrix.pairs }}.json"
       - run: file $(find out/phased -name 'phased_*' -type f ! -name '*.o' | head -1) | cut -c1-200
       - run: mkdir -p sha && (cd out/phased && find . -name trace.csv | sort | xargs sha256sum) > "sha/${{ strategy.job-index }}.txt"
@@ -50,6 +53,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install --break-system-packages -q -r requirements.txt
+      - uses: actions/download-artifact@v4   # made by the run trial-arm
+        with: {name: reference, path: tests/reference, run-id: 51345337628, github-token: "${{ github.token }}"}
       - uses: actions/download-artifact@v4
         with: {pattern: "part-${{ matrix.mcu }}-*", path: parts}
       - uses: actions/download-artifact@v4
@@ -60,3 +65,18 @@ jobs:
           head -c 1000000 out/phased/report.md | { iconv -c -f utf-8 -t utf-8 || true; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: "report-${{ matrix.mcu }}", path: out/phased/}
+  reference:   # the open loop runs of the reference, in the log
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4   # made by the run trial-arm
+        with: {name: reference, path: tests/reference, run-id: 51345337628, github-token: "${{ github.token }}"}
+      - run: |
+          python3 - <<'P'
+          import base64, json, lzma
+          s = json.load(open("tests/reference/phased.json"))["scenarios"]
+          t = json.dumps({k: v for k, v in s.items() if "-openloop-" in k}).encode()
+          b = base64.b64encode(lzma.compress(t, preset=9)).decode()
+          for i in range(0, len(b), 4000):
+              print("REF", b[i:i + 4000])
+          P
