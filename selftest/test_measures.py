@@ -202,12 +202,21 @@ class StoppingPhase(unittest.TestCase):
         self.assertIsNone(self.stop(["3 velocity"], status="known bug"))
 
 
+class Combinations(unittest.TestCase):
+    """Drivers and current sensors of the phased suite."""
+
+    def test_phases_with_a_current_sensor(self):
+        for driver, phases in (("3pwm", ""), ("3pwm_cs", "ab"), ("4pwm_cs", "ab"), ("hybrid_cs_bc", "bc"), ("3pwm_cs_abc", "abc")):
+            self.assertEqual(phased.cs_phases({"driver": driver}), phases)
+
+
 class Split(unittest.TestCase):
     """The phased suite on several machines (suite/split.py)."""
 
     @staticmethod
     def run_of(motor, sensor, k, pwm=25000):
-        return {"id": "phased/%s-%s-%d" % (motor, sensor, k), "combo": {"motor": motor, "sensor": sensor}, "tsim": 10.0,
+        return {"id": "phased/%s-%s-%d" % (motor, sensor, k), "tsim": 10.0,
+                "combo": {"motor": motor, "sensor": sensor, "driver": "3pwm"},
                 "cfg": {"pwm": pwm}, "phase_list": ["prologue", "3 velocity"], "start_phase": 0, "drive": "code"}
 
     def test_plan_gives_each_pair_to_one_machine(self):
@@ -219,6 +228,11 @@ class Split(unittest.TestCase):
         # a drone pair is twice as long as a hub one: never two of them on the same machine
         self.assertEqual(max(sum(u.startswith("drone") for u in m) for m in p), 1)
         self.assertEqual(len(split.plan(scen, 50)), 6)
+
+    def test_hybrid_steppers_are_apart(self):
+        a, b = self.run_of("nema17", "encoder", 0), self.run_of("nema17", "encoder", 1)
+        b["combo"]["driver"] = "hybrid_cs_ac"
+        self.assertEqual([split.unit(s) for s in (a, b)], ["nema17-encoder", "nema17-encoder-hybrid"])
 
     def test_parts_give_the_order_of_one_machine_and_missing_runs_fail(self):
         scen = [self.run_of(m, "hall", k) for k in range(2) for m in ("hub", "drone")]
