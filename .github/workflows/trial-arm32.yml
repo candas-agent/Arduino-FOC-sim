@@ -1,0 +1,62 @@
+# Trial, not for merge: the whole end-to-end suite with the library compiled as for an STM32 (trial/stm32cxx), run by an
+# arm64 machine
+name: trial-arm32
+on:
+  push:
+    branches: [claude/trial-arm32]
+permissions:
+  contents: read
+env:
+  LIB: simplefoc/Arduino-FOC@ae7b3add93b7ddb863cbb21ed31aae44330ae216
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q -r requirements.txt
+      - id: plan
+        run: |
+          python3 suite/phased.py --lib "$LIB" --plan 18
+          echo "plan=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+  phased:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        mcu: [m4, m3]
+        pairs: ${{ fromJson(needs.plan.outputs.plan).machines }}
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install --break-system-packages -q -r requirements.txt
+          sudo apt-get update -q >/dev/null; sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi binutils-arm-linux-gnueabi >/dev/null
+      - run: MCU=${{ matrix.mcu }} CXX="$PWD/trial/stm32cxx" python3 suite/phased.py --lib "$LIB" --only "${{ matrix.pairs }}" --part "parts/${{ matrix.pairs }}.json"
+      - run: file $(find out/phased -name 'phased_*' -type f ! -name '*.o' | head -1) | cut -c1-200
+      - run: mkdir -p sha && (cd out/phased && find . -name trace.csv | sort | xargs sha256sum) > "sha/${{ strategy.job-index }}.txt"
+      - uses: actions/upload-artifact@v4
+        with: {name: "part-${{ matrix.mcu }}-${{ strategy.job-index }}", path: parts/}
+      - uses: actions/upload-artifact@v4
+        with: {name: "sha-${{ matrix.mcu }}-${{ strategy.job-index }}", path: sha/}
+  report:
+    needs: phased
+    if: ${{ !cancelled() && needs.phased.result != 'skipped' }}
+    strategy:
+      matrix:
+        mcu: [m4, m3]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {pattern: "part-${{ matrix.mcu }}-*", path: parts}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "sha-${{ matrix.mcu }}-*", path: sha, merge-multiple: true}
+      - run: |
+          python3 suite/phased.py --merge parts || true
+          cat sha/*.txt | sort -k2 > out/phased/sha.txt
+          head -c 1000000 out/phased/report.md | { iconv -c -f utf-8 -t utf-8 || true; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: "report-${{ matrix.mcu }}", path: out/phased/}
