@@ -68,7 +68,7 @@ def main():
     check(up.verdict(pr(6, ["src/BLDCMotor.cpp"]), {"targeted": dict(t, breaks={}), "examples": t, "phased": q}) == "breaks" and
           up.verdict(dict(pr(6, []), suites=["targeted"]), {"targeted": dict(t, breaks={})}) == "differs", "verdict: fails differently")
     names = {"targeted": {"n": 0, "breaks": {}, "fixes": {}, "errors": ["sketches/targeted_stm32/targeted_stm32.ino:83: error: x"]}}
-    check(up.verdict(dict(pr(6, []), suites=["targeted"]), names) == "not testable", "a test that uses removed names says nothing on the change")
+    check(up.verdict(dict(pr(6, []), suites=["targeted"]), names) == "not testable", "a test sketch that does not compile says nothing on the change")
 
     base = {"breaks": {ok[1]: {}}, "fixes": {}}
     check(not up.without_dev(dict(r), base)["breaks"], "what dev breaks by itself is not counted")

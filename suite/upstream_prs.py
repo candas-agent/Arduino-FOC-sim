@@ -308,7 +308,7 @@ def verdict(p, res):
 
 
 def test_only(res):
-    """Nothing could be played because a test sketch uses names that the change removes: it says nothing on the change."""
+    """Nothing could be played because a test sketch does not compile with the change: it says nothing on the change."""
     return bool(res) and all(r and not r["n"] and r["errors"] and all(e.startswith("sketches/") for e in r["errors"]) for r in res.values())
 
 
@@ -339,7 +339,7 @@ def overview(p, dev, res):
     L.append("")
     errors = sorted({e for r in res.values() if r for e in r["errors"]})
     if errors:
-        L += ["## A test of the simulator does not compile with it (it uses names that this change removes): not played"
+        L += ["## A test of the simulator does not compile with it: not played"
               if test_only(res) else "## Does not compile", ""] + ["- %s" % report.code(e) for e in errors] + [""]
     ex = res.get("examples")
     if ex:

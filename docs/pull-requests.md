@@ -36,8 +36,8 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    ESP32 driver...) the version of the pull request is taken. One suite can do the same: `--lib dev+pull/123`.
 2. **Choice of the tests.** [tests/paths.yaml](../tests/paths.yaml) says which files the suites compile. A change of
    `src/` goes through the three suites; of the library's examples only, the examples suite; of the STM32 drivers only, the
-   targeted tests `stm32_*`; of anything else, none (*not testable here*). The same when those tests use names of the
-   library that the change removes: they cannot be compiled, which says nothing about the change.
+   targeted tests `stm32_*`; of anything else, none (*not testable here*). The same when
+   the sketch of those tests does not compile with the change: that says nothing about the change.
 3. **Comparison with dev.** *Breaks*: passes on `dev`, fails with the change. *Fixes*: the opposite. *Fails differently*: fails on
    both, but on another check (an error reported sooner, for example). What fails on both in the same way is not counted. If `dev` moved since the references of [tests/reference](../tests/reference) were stored, `dev` is
    played too (first line of the table) and its own differences are not counted against the pull requests.
