@@ -119,7 +119,7 @@ Any branch, pull request, commit, fork or local checkout can be tested: see [doc
 **On GitHub, without installing anything:** the *Simulation suite* workflow has a *Run workflow* button (library,
 suite, series, comparison); the report is on the page of the run. The quick series and the targeted tests run on every
 push to `main` and `dev`; the full series (long scenarios included) and the phased suite (shared between up to 18
-machines, about 8 min) are run by hand from time to time and before a release. The
+ARM machines, the library compiled as for an STM32, about 15 min) are run by hand from time to time and before a release. The
 *Upstream pull requests* workflow makes one table of all the open pull requests of simplefoc/Arduino-FOC: what each one
 breaks and fixes compared with `dev`, with a report per pull request: [docs/pull-requests.md](docs/pull-requests.md).
 
