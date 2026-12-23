@@ -412,7 +412,7 @@ def overview(p, dev, res):
         if not rows:
             L += ["Nothing.", ""]
             continue
-        L += ["| Suite | Tests | %s tests | Sample test | Why |" % ("Fixed" if kind == "fixes" else "Failed"), "|---|---|---|---|---|"]
+        L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
         L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], tests_link(s, g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
     L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
     if len(p["files"]) > 40:
