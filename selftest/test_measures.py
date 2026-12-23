@@ -238,8 +238,11 @@ class Spread(unittest.TestCase):
         def check(phase, kind, ok=False):
             return {"phase": phase, "kind": kind, "ok": ok}
         v = {"checks": [check("2 torque", "reference"), check("3 velocity", "reference"), check("3 velocity", "limit"),
-                        check("4 angle", "reference"), check("6 limits", "reference", ok=True)]}
-        self.assertEqual(spread.to_confirm(v, {"2 torque": "pass", "3 velocity": "pass", "4 angle": "fail"}), {"2 torque"})
+                        check("4 angle", "reference"), check("5 ff", "reference"), check("6 limits", "reference", ok=True)]}
+        v["phases"] = dict.fromkeys(["2 torque", "3 velocity", "4 angle", "5 ff", "6 limits"])
+        was = {"2 torque": "pass", "3 velocity": "pass", "4 angle": "fail"}
+        self.assertEqual(spread.to_confirm(v, was), {"2 torque", "5 ff"})
+        self.assertEqual(spread.to_confirm(v, was, ["2 torque", "3 velocity"]), {"2 torque"})  # 3 stops the run
 
     def test_other_inertia(self):
         s = {"cfg": {"J": 2.0, "R": 1.0}}

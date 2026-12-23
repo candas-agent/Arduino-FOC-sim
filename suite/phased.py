@@ -1151,7 +1151,7 @@ def main():
                 continue
             full = dict(rs.analyse(s, a["dir"]), dir=a["dir"])  # every phase, also after the one that stops the run
             v, was = judged(s, full, keep_going=True)
-            todo = spread.to_confirm(v, was)
+            todo = spread.to_confirm(v, was, blocking(s))
             if todo:
                 left[s["id"]], passed[s["id"]] = (s, todo), set()
         for k, factor in enumerate(spread.CONFIRM_INERTIA):

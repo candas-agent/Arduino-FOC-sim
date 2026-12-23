@@ -45,13 +45,16 @@ def add_spread(ref, others):
     return ref
 
 
-def to_confirm(v, was):
-    """The phases that fail here, not in the reference run (`was`: its phases), and only by comparison with it."""
+def to_confirm(v, was, blocking=()):
+    """The phases that fail here, not in the reference run (`was`: its phases), and only by comparison with it. None
+    after a phase of `blocking` that fails for another reason: that one stops the run whatever the next ones do."""
     bad = {}
     for c in v["checks"]:
         if not c["ok"]:
             bad.setdefault(c["phase"], []).append(c.get("kind") == "reference")
-    return {p for p, by_reference in bad.items() if all(by_reference) and (was or {}).get(p) != "fail"}
+    new = [p for p in v["phases"] if p in bad and (was or {}).get(p) != "fail"]
+    stop = next((k for k, p in enumerate(new) if p in blocking and not all(bad[p])), len(new))
+    return {p for p in new[:stop] if all(bad[p])}
 
 
 def save(path, reference):
