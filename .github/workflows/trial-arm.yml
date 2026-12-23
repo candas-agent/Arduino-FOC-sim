@@ -1,41 +1,99 @@
-# Trial: one end-to-end case with a move to a negative open-loop angle, on an x86-64 and on a native arm64 machine
+# Trial, not for merge: reference of the open loop runs, then the whole end-to-end suite on x86-64 and on native arm64
 name: trial-arm
 on:
   push:
     branches: [claude/project-thread-icd2d2]
 permissions:
   contents: read
+env:
+  CXX: g++-13
+  LIB: simplefoc/Arduino-FOC@ae7b3add93b7ddb863cbb21ed31aae44330ae216
 jobs:
-  case:
+  ref:
     strategy:
-      fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-24.04-arm]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    env:
-      CXX: g++-13
-      CASE: phased/gimbal_load-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none
-      LIB: ae7b3add93b7ddb863cbb21ed31aae44330ae216
+        f: ["drone-openloop-*,phased/hub-openloop-*", "gimbal-openloop-*,phased/gimbal_light-openloop-*", "gimbal_load-openloop-*",
+            "nema17-openloop-*-sine-*", "nema17-openloop-*-svpwm-*", "nema17_load-openloop-*-sine-*", "nema17_load-openloop-*-svpwm-*"]
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - run: pip install --break-system-packages -q -r requirements.txt
-      - name: Build (library dev, then dev with the angle converted through int32_t)
+      - run: python3 suite/phased.py --lib dev --filter "phased/${{ matrix.f }}" --no-reference --save-reference "ref_${{ strategy.job-index }}.json" || test -s "ref_${{ strategy.job-index }}.json"
+      - uses: actions/upload-artifact@v4
+        with: {name: "ref-${{ strategy.job-index }}", path: "ref_*.json"}
+  plan:
+    needs: ref
+    runs-on: ubuntu-24.04
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {pattern: "ref-*", path: refs, merge-multiple: true}
+      - run: |
+          python3 - <<'P'
+          import glob, json, sys
+          sys.path.insert(0, "suite")
+          import spread
+          path = "tests/reference/phased.json"
+          base = json.load(open(path))
+          old = {k for k in base["scenarios"] if "-openloop-" in k}
+          new = {}
+          for f in glob.glob("refs/*.json"):
+              r = json.load(open(f))
+              assert r["library"]["sha"] == base["library"]["sha"], r["library"]
+              new.update(r["scenarios"])
+          print("only old:", sorted(old - set(new)), "only new:", sorted(set(new) - old), len(new))
+          for k in old: del base["scenarios"][k]
+          base["scenarios"].update(new)
+          spread.save(path, base)
+          P
+          git diff --stat
+      - uses: actions/upload-artifact@v4
+        with: {name: reference, path: tests/reference/phased.json}
+      - id: plan
         run: |
-          uname -m; nproc; $CXX --version | head -1
-          build() { python3 suite/phased.py --lib "$1" --filter "$CASE" --no-continue --timeout 1 --cache "/tmp/c_$2" --out "/tmp/$2" || true; }
-          build "$LIB" dev
-          cp -r /tmp/c_dev/lib/simplefoc_* /tmp/devfix
-          sed -i 's/(unsigned int)(a \* /(unsigned int)(int32_t)(a * /' /tmp/devfix/src/common/foc_utils.cpp
-          grep -n 'unsigned int i = ' /tmp/devfix/src/common/foc_utils.cpp
-          build /tmp/devfix fix
-      - name: Run
-        run: |
-          sed 's/^tsim=.*/tsim=34.65/' "$(find /tmp/dev -name scenario.cfg)" > /tmp/neg.cfg
-          printf '%s\n' '@29.2 %lim v 20' '@29.2 %ctrl 2' '@29.2 %target 1' '@31.1 %torque 0' '@31.1 %lim u 3' \
-            '@31.1 %lim v 2' '@31.1 %ctrl 4' '@31.6 %target -3' >> /tmp/neg.cfg
-          for v in dev fix; do
-            exe=$(find /tmp/$v -name phased_gimbal_load_encoder_3pwm_cs -type f)
-            for i in 1 2 3; do mkdir -p /tmp/r_$v; "$exe" /tmp/neg.cfg /tmp/r_$v >/dev/null; echo "$v $(grep wall_s /tmp/r_$v/info.txt)"; done
-            echo "$v last line: $(tail -1 /tmp/r_$v/trace.csv)"; sha256sum /tmp/r_$v/trace.csv
-          done
+          python3 suite/phased.py --lib "$LIB" --plan 18
+          echo "plan=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+  phased:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+        pairs: ${{ fromJson(needs.plan.outputs.plan).machines }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {name: reference, path: tests/reference}
+      - run: python3 suite/phased.py --lib "$LIB" --only "${{ matrix.pairs }}" --part "parts/${{ matrix.pairs }}.json"
+      - run: mkdir -p sha && (cd out/phased && find . -name trace.csv | sort | xargs sha256sum) > "sha/${{ strategy.job-index }}.txt"
+      - uses: actions/upload-artifact@v4
+        with: {name: "part-${{ matrix.os }}-${{ strategy.job-index }}", path: parts/}
+      - uses: actions/upload-artifact@v4
+        with: {name: "sha-${{ matrix.os }}-${{ strategy.job-index }}", path: sha/}
+  report:
+    needs: phased
+    if: ${{ !cancelled() && needs.phased.result != 'skipped' }}
+    strategy:
+      matrix:
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --break-system-packages -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: {name: reference, path: tests/reference}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "part-${{ matrix.os }}-[0-9]*", path: parts}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "sha-${{ matrix.os }}-[0-9]*", path: sha, merge-multiple: true}
+      - run: |
+          python3 suite/phased.py --merge parts || true
+          cat sha/*.txt | sort -k2 > out/phased/sha.txt
+          head -c 1000000 out/phased/report.md | { iconv -c -f utf-8 -t utf-8 || true; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: "report-${{ matrix.os }}", path: out/phased/}
