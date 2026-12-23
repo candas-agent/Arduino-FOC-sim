@@ -42,7 +42,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `trapezoidal_alignment` | 2 | sensor alignment made with a trapezoidal modulation |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
-| `extremes` | 4 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; no motor |
+| `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
 | `integer_macros` | 1 | `_sign`, `_constrain`, `_round` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
@@ -83,6 +83,21 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   *Noted* in the report and is not a failure. For these cases the library is compiled with run-time checks of the tables
   and conversions (`arch: checked`).
 
+- *Accuracy* (column of the same table, group `accuracy`): the approximations against the true functions in double precision,
+  over the whole range they are used in. The column shows the largest error, of dev and of the tested version when they
+  differ; the mean error and the input of the largest one are under the table. Speed is not measured.
+
+  | function | inputs | on dev: largest, mean | limits |
+  |---|---|---|---|
+  | `_sin`, `_cos`, `_sincos` | one turn, 1 048 577 angles (16 per step of 1/65536 turn that the function uses) | 0.016 %, 0.005 % (100 % = 1) | 0.018 %, 0.0055 % |
+  | `_atan2` | 1 048 576 directions, vectors of length 0.001, 1 and 1000 | 0.0117°, 0.0037° | 0.0125°, 0.0042° |
+  | `_sqrt` | 1e-6 to 1e6, 1 000 000 values, 50 000 per power of 4 (the error repeats itself) | 3.44 %, 2.3 % (relative) | 3.5 %, 2.4 % |
+
+  The limits are just above the errors of the methods themselves. Sine: rounding of the angle (0.0096 %), straight line
+  between two values of the table (0.0075 %), rounding to 1/32768 (up to 0.0046 %); not all at the same angle, 0.017 % at most.
+  `_atan2`: error of the polynomial. `_sqrt`: error of the constant without a correction step. A version that is less
+  accurate but within the limits passes, and the two numbers show it. A new method with other errors needs new limits.
+
 - *Sensors*: a described shaft moves step by step at an exact speed; its pulses reach the interrupt functions at their
   exact time and `update()` / `getVelocity()` are called as `loop()` does. Situations: usual, slow, standstill (also for
   two hours), reversal, vibration on the limit between two positions, zero crossing, overflow of `micros()` while moving
@@ -119,5 +134,5 @@ only excuses the checks that fail on dev too.
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 29 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 32 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.
