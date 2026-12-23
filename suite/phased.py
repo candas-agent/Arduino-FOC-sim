@@ -1235,10 +1235,9 @@ def main():
         refd = spread.add_spread(stored(results), [
             stored(play([spread.with_inertia(s, f) for s in allscen], "inertia%d" % k)[1])
             for k, f in enumerate(spread.REFERENCE_INERTIA)])
-        with open(args.save_reference, "w") as f:
-            json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
-                       "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-                       "scenarios": refd}, f, indent=1, sort_keys=True)
+        spread.save(args.save_reference, {
+            "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
+            "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "scenarios": refd})
         print("reference written: %s" % args.save_reference)
     return summary(args, lib, scen, allscen, results)
 

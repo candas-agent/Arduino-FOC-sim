@@ -6,6 +6,8 @@ that has nothing to do with the quality of the control moves the ripple by a fac
 - a run that differs from dev only by a comparison with the reference is played again with CONFIRM_INERTIA: a phase
   that passes once is not a regression (phased.py: confirm). The checks with a limit of their own are never forgiven.
 """
+import json
+import re
 
 REFERENCE_INERTIA = (0.997, 0.9985, 0.999, 1.001, 1.002, 1.003)
 CONFIRM_INERTIA = (1.0005, 0.9995, 1.0015)  # not those of the reference
@@ -50,3 +52,10 @@ def to_confirm(v, was):
         if not c["ok"]:
             bad.setdefault(c["phase"], []).append(c.get("kind") == "reference")
     return {p for p, by_reference in bad.items() if all(by_reference) and (was or {}).get(p) != "fail"}
+
+
+def save(path, reference):
+    """Writes the reference, a range on one line."""
+    text = json.dumps(reference, indent=1, sort_keys=True)
+    with open(path, "w") as f:
+        f.write(re.sub(r"\[\s+([-+.\de]+),\s+([-+.\de]+)\s+\]", r"[\1, \2]", text))
