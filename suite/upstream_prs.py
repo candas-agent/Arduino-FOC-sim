@@ -338,7 +338,7 @@ def page(path):
         ("GITHUB_SHA", "dev"))), path)
 
 
-ABOUT = {"examples": "docs/tests.md#examples", "targeted": "docs/targeted.md", "phased": "docs/phased.md"}  # what a suite plays
+ABOUT = {"examples": "docs/tests/README.md", "targeted": "docs/targeted.md", "phased": "docs/phased.md"}  # what a suite plays
 
 
 def suite_link(s):
@@ -347,20 +347,17 @@ def suite_link(s):
 
 @functools.lru_cache(None)
 def described(s, group):
-    """Where a group of tests of the report is explained in simple words: file#place, None if nowhere."""
+    """Where a group of tests of the report is explained in simple words: a page of its own (a phone does not go to
+    a place inside a page), None if nowhere."""
     if group == NO_BUILD:
         return None
-    if s == "examples":
-        place = "examples-" + group
-    elif s == "targeted":
-        with open(os.path.join(ROOT, "tests", "targeted.yaml")) as f:
-            place = "targeted-" + next((k for k, x in yaml.safe_load(f)["families"].items() if x.get("title", k) == group), "?")
-    else:  # the step that fails; for what is fixed, the sensor only
-        step = re.match(r"(?:start-up, )?(\w[\w-]*) \(", group)
-        place = "sensor-" + group if not step else "step-" + (
-            step.group(1) if not group.startswith("start-up") or step.group(1) == "current" else "sensor")
-    with open(os.path.join(ROOT, "docs", "tests.md"), encoding="utf-8") as f:
-        return "docs/tests.md#" + place if '<a name="%s">' % place in f.read() else None
+    step = s == "phased" and re.match(r"(start-up, )?(\w[\w-]*) \(", group)  # what is fixed has the sensor only
+    if step:  # the step that fails
+        name = "step_%s.md" % (step.group(2) if not step.group(1) or step.group(2) == "current" else "sensor")
+        return "docs/tests/" + name if os.path.exists(os.path.join(ROOT, "docs", "tests", name)) else None
+    with open(os.path.join(ROOT, "docs", "tests", "README.md"), encoding="utf-8") as f:
+        name = re.search(r"\[%s\]\((\w+\.md)\)" % re.escape(group), f.read())
+    return "docs/tests/" + name.group(1) if name else None
 
 
 def tests_link(s, group):

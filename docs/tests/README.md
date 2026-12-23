@@ -1,0 +1,146 @@
+# What each test does
+
+Every test runs the SimpleFOC library on a PC, with a simulated board, sensor and motor. The same tests run on `dev` and
+on the change being checked, and the results are compared. Each name below opens a short page in simple words.
+
+## Library examples
+
+Each test starts a sketch, sends it targets on the serial port, and measures what the simulated motor really does.
+
+### Speed control
+
+- [velocity_encoder](velocity_encoder.md)
+- [velocity_hall](velocity_hall.md)
+- [velocity_magnetic](velocity_magnetic.md)
+- [velocity_i2c](velocity_i2c.md)
+- [velocity_analog](velocity_analog.md)
+- [velocity_pwm](velocity_pwm.md)
+- [velocity_openloop](velocity_openloop.md)
+- [encoder_500](encoder_500.md), [encoder_2048](encoder_500.md), [encoder_16384](encoder_500.md)
+- [motion_downsample](motion_downsample.md)
+- [trapezoid_150](trapezoid_150.md)
+- [phase_resistance](phase_resistance.md)
+- [smoothing_hall](smoothing_hall.md)
+- [calibrated_magnetic](calibrated_magnetic.md)
+- [mxlemming_hub](mxlemming_hub.md)
+
+### Position control
+
+- [angle_encoder](angle_encoder.md)
+- [angle_hall](angle_hall.md)
+- [angle_magnetic](angle_magnetic.md)
+- [angle_openloop](angle_openloop.md)
+- [custom_control](custom_control.md)
+
+### Torque and current control
+
+- [voltage_encoder](voltage_encoder.md), [voltage_hall](voltage_encoder.md), [voltage_magnetic](voltage_encoder.md)
+- [current_encoder](current_encoder.md)
+
+### Settings changed while running (Commander)
+
+- [full_control_encoder](full_control_encoder.md), [full_control_hall](full_control_encoder.md), [full_control_magnetic](full_control_encoder.md)
+- [full_control_magnetic_32](full_control_magnetic_32.md)
+- [commander_cs_encoder](commander_cs_encoder.md)
+
+### Hub motor and faults
+
+- [edge_hub_hall](edge_hub_hall.md)
+- [characterise_hub](characterise_hub.md)
+- [skip_align_hub](skip_align_hub.md)
+- [skip_align_hub_wrong_zero](skip_align_hub_wrong_zero.md), [skip_align_hub_wrong_dir](skip_align_hub_wrong_zero.md)
+- [fuzz](fuzz.md)
+
+### Start-up calibration
+
+- [startup_gimbal_magnetic](startup_gimbal_magnetic.md), [startup_hub_magnetic](startup_gimbal_magnetic.md), [startup_drone_magnetic](startup_gimbal_magnetic.md)
+- [startup_gimbal_encoder](startup_gimbal_encoder.md), [startup_hub_encoder](startup_gimbal_encoder.md), [startup_drone_encoder](startup_gimbal_encoder.md)
+- [startup_gimbal_hall](startup_gimbal_hall.md), [startup_hub_hall](startup_gimbal_hall.md), [startup_drone_hall](startup_gimbal_hall.md)
+- [startup_gimbal_magnetic_cs](startup_gimbal_magnetic_cs.md)
+
+### Stepper motors
+
+- [stepper_openloop](stepper_openloop.md), [stepper_openloop_position](stepper_openloop.md)
+- [stepper_velocity_encoder](stepper_velocity_encoder.md), [stepper_velocity_magnetic](stepper_velocity_encoder.md), [stepper_velocity_magnetic_2pwm](stepper_velocity_encoder.md)
+- [stepper_angle_magnetic](stepper_angle_magnetic.md)
+- [stepper_voltage_magnetic](stepper_voltage_magnetic.md)
+- [stepper_current_encoder](stepper_current_encoder.md), [stepper_current_lowside](stepper_current_encoder.md)
+- [stepper_full_control_magnetic](stepper_full_control_magnetic.md)
+- [hybrid_openloop](hybrid_openloop.md), [hybrid_velocity_magnetic](hybrid_openloop.md), [hybrid_current_encoder](hybrid_openloop.md), [hybrid_voltage_limit](hybrid_openloop.md)
+
+## One function at a time
+
+Short tests of a single calibration or calculation. The exact steps and limits are in [targeted.md](../targeted.md).
+
+### Current measurement
+
+- [Current sense, 3 sensors](targeted_current_sense_3.md), [Current sense, 2 sensors](targeted_current_sense_3.md)
+- [Current sense, stepper](targeted_current_sense_stepper.md)
+- [Current sense, hybrid stepper, 3 sensors](targeted_current_sense_hybrid_3.md), [Current sense, hybrid stepper, 2 sensors](targeted_current_sense_hybrid_3.md)
+- [Current sense, noisy readings](targeted_current_sense_noise.md)
+
+### Start-up calibration
+
+- [Motor wires, magnetic sensor](targeted_motor_wires_magnetic.md)
+- [Hall and motor wires](targeted_motor_wires_hall.md)
+- [Sensor alignment, I2C, analog and PWM](targeted_sensor_reversed.md)
+- [Encoder index search](targeted_encoder_index.md)
+- [Rotor angle at power-up](targeted_start_angle.md)
+- [Sensor alignment, trapezoidal modulation](targeted_trapezoidal_alignment.md)
+
+### Drivers with six signals (6PWM)
+
+- [6PWM driver outputs](targeted_six_pwm_driver.md)
+- [6PWM driver, motor running](targeted_six_pwm_motor.md)
+- [6PWM driver, current sense](targeted_six_pwm_current.md)
+- [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
+
+### Calculations, without a motor
+
+- [Calculations](targeted_math.md)
+- [Extreme values and accuracy](targeted_extremes.md)
+- [Macros with integers](targeted_integer_macros.md)
+
+### Position sensors, without a motor
+
+- [Position and speed of the sensors](targeted_sensors.md)
+- [I2C sensor](targeted_read_i2c.md)
+- [I2C sensor, faults](targeted_read_i2c_faults.md)
+- [I2C bus check](targeted_read_i2c_bus.md)
+- [Analog sensor](targeted_read_analog.md)
+- [PWM sensor](targeted_read_pwm.md)
+- [PWM sensor, faults](targeted_read_pwm_faults.md)
+- [PWM sensor, clock overflow](targeted_read_pwm_clock.md)
+
+## From start-up to the limits
+
+One sketch plays the whole life of a motor, step by step, on about 1800 combinations of motor, sensor, driver and
+settings. When a step fails, the next ones are not judged, because they would mostly show the consequences. The exact
+combinations and limits are in [phased.md](../phased.md).
+
+### The steps
+
+- [Compiling](step_build.md)
+- [Start-up, position sensor](step_sensor.md)
+- [Start-up, current sensors](step_current.md)
+- [Measuring the motor](step_charac.md)
+- [Tuning the current control](step_tune.md)
+- [Torque](step_torque.md)
+- [Speed](step_velocity.md)
+- [Position](step_angle.md)
+- [Following a moving position](step_ff.md)
+- [Limits](step_limits.md)
+- [Faults](step_fault.md)
+- [Long run](step_endurance.md)
+
+### The sensors
+
+- [hall](sensor_hall.md)
+- [hall_smooth](sensor_hall_smooth.md)
+- [encoder](sensor_encoder.md)
+- [magnetic](sensor_magnetic.md)
+- [magnetic_i2c](sensor_magnetic_i2c.md)
+- [magnetic_analog](sensor_magnetic_analog.md)
+- [magnetic_pwm](sensor_magnetic_pwm.md)
+- [observer](sensor_observer.md)
+- [openloop](sensor_openloop.md)

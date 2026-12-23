@@ -100,6 +100,7 @@ def main():
     with open(os.path.join(up.ROOT, "tests", "targeted.yaml")) as f:
         groups += [("targeted", x.get("title", k)) for k, x in up.yaml.safe_load(f)["families"].items()]
     lost = {g for g in groups if not up.described(*g)}
+    lost |= {g for g in groups if up.described(*g) and not os.path.exists(os.path.join(up.ROOT, up.described(*g)))}
     check(not lost, "every group of tests has a description: %s" % (sorted(lost) or "yes"))
     check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
     check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
