@@ -124,6 +124,9 @@ inline HAL_StatusTypeDef HAL_TIM_PWM_ConfigChannel(TIM_HandleTypeDef* h, const T
 #define __HAL_TIM_GET_COMPARE(h, ch) (*simCcr((h)->Instance, (int)(ch) / 4 + 1))
 #define __HAL_TIM_SET_COMPARE(h, ch, v) (*simCcr((h)->Instance, (int)(ch) / 4 + 1) = (v))
 #define __HAL_TIM_IS_TIM_COUNTING_DOWN(h) (((h)->Instance->CR1 & TIM_CR1_DIR) != 0)
+#define LL_TIM_COUNTERDIRECTION_UP 0x0U
+#define LL_TIM_COUNTERDIRECTION_DOWN TIM_CR1_DIR
+inline uint32_t LL_TIM_GetDirection(const TIM_TypeDef* t) { return t->CR1 & TIM_CR1_DIR; }
 // clocks of an F103 at 72 MHz: APB1 36 MHz (its timers at twice that), APB2 72 MHz
 typedef struct { uint32_t ClockType, SYSCLKSource, AHBCLKDivider, APB1CLKDivider, APB2CLKDivider; } RCC_ClkInitTypeDef;
 #define RCC_HCLK_DIV1 0u

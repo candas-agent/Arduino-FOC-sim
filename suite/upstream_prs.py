@@ -1,28 +1,53 @@
 #!/usr/bin/env python3
-"""Run the quick series on every open pull request of the library whose changes can affect the suite.
+"""All the open pull requests of the library in one table: what each one breaks and fixes compared with dev, and one
+report per pull request (docs/pull-requests.md).
 
-For each open PR of --repo (default simplefoc/Arduino-FOC): read its changed files (GitHub REST API), keep it only if
-tests/paths.yaml says the change can change a result (a change of the STM32 driver code: the targeted tests stm32_*), skip it if its head commit was already tested (state file),
-otherwise run the quick series on it against the stored dev reference. Writes a markdown table (--summary) and keeps
-each report under --out/pr-<N>/.
+Each pull request is merged into today's dev on this computer (nothing is written on GitHub), then goes through the
+three suites: examples (full series), targeted tests, end-to-end (phased.py, long: --phased). One that changes no code
+the suites compile (tests/paths.yaml) is listed, not played. One already tested with the same dev, the same commit and
+the same tests keeps its result (state.json), unless --again.
 
-    python3 suite/upstream_prs.py [--repo simplefoc/Arduino-FOC] [--max 20] [--state out/prs/state.json]
-A GITHUB_TOKEN in the environment raises the API rate limit (the repository is public: no token is needed to read).
+    python3 suite/upstream_prs.py                       # all of them, on this computer (15 min each on 4 cores)
+    python3 suite/upstream_prs.py --prs 123,456 --phased
+Reports: out/prs/summary.md (the table), out/prs/pr-<N>/overview.md and the report of each suite next to it.
+
+On GitHub, one machine per step (.github/workflows/upstream-prs.yml): --plan, then --test N and the shares of
+phased.py, then --report N, then --table.
+A GITHUB_TOKEN in the environment adds the result of the library's own checks (it compiles for the boards).
 """
 import argparse
 import datetime
+import glob
+import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
+import yaml
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import build  # noqa: E402
+import library  # noqa: E402
 import path_filter  # noqa: E402
+import report  # noqa: E402
+import targeted  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+CACHE = os.path.join(ROOT, ".cache", "lib")
+SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end"}  # name in the reports
+JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
+SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
+MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
+NO_BUILD = "does not compile"  # the group of the tests that could not run
+DOC = "pull-requests.md"  # explains the column titles
+PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
 
+# ------------------------------------------------------------------------------------------------ GitHub, files
 def api(path):
     req = urllib.request.Request("https://api.github.com/" + path, headers={"Accept": "application/vnd.github+json"})
     if os.environ.get("GITHUB_TOKEN"):
@@ -31,83 +56,478 @@ def api(path):
         return json.load(r)
 
 
-def paged(path):
+def paged(path, key=None):
     out, page = [], 1
     while True:
         items = api("%s%sper_page=100&page=%d" % (path, "&" if "?" in path else "?", page))
+        items = items[key] if key else items
         out += items
         if len(items) < 100:
             return out
         page += 1
 
 
-def play(cmd, totals, what=""):
-    """Run a suite: PASS, FAIL or ERROR, and its totals line (the last one, which contains `totals`)."""
-    r = subprocess.run([sys.executable] + cmd, capture_output=True, text=True)
-    last = (r.stdout.strip().splitlines() or ["no output"])[-1]
-    print("  " + last, flush=True)
-    ended = totals in last  # without it the run stopped before its report
-    verdict = {0: "PASS", 1: "FAIL"}.get(r.returncode) if ended else None
-    if verdict is None:
-        return "%sERROR (%s)" % (what, (r.stderr.strip().splitlines() or ["?"])[-1])
-    return "%s%s: %s" % (what, verdict, last.split("->")[0].strip())
+def read(path, default=None):
+    if not os.path.exists(path):
+        return default
+    with open(path) as f:
+        return json.load(f)
+
+
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
+
+def write(path, data):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w") as f:
+        if isinstance(data, str):
+            f.write(data)
+        else:
+            json.dump(data, f, indent=1, sort_keys=True)
+
+
+def reference(name):
+    return read(os.path.join(ROOT, "tests", "reference", name))
+
+
+# ------------------------------------------------------------------------------------------------ plan
+def suites_for(files, phased):
+    """The suites a list of changed files can change."""
+    rel = path_filter.relevant(files)
+    if any(f.startswith("src/") for f in rel):
+        return ["examples", "targeted"] + (["phased"] if phased else [])
+    if rel:  # only examples of the library: the other suites have their own sketches
+        return ["examples"]
+    return ["targeted"] if path_filter.stm32(files) else []
+
+
+def checks_of(repo, sha):
+    """The library's own checks on GitHub (it compiles for each family of boards): {"n": how many ended, "fail": names},
+    None if unknown."""
+    if not os.environ.get("GITHUB_TOKEN"):
+        return None
+    try:
+        done = [(c["name"], c["conclusion"]) for c in paged("repos/%s/commits/%s/check-runs" % (repo, sha), "check_runs")
+                if c["status"] == "completed" and c["conclusion"] not in ("skipped", "neutral", "cancelled", "action_required")]
+    except urllib.error.URLError:
+        return None
+    return {"n": len(done), "fail": sorted({n for n, c in done if c != "success"})}
+
+
+def checks_text(c, others):
+    """The checks in one cell. others: those that fail on dev, or on many pull requests (a board package that changed
+    since): not the fault of this one."""
+    if c is None:
+        return "?"
+    if not c["n"]:
+        return "none"
+    own = [n for n in c["fail"] if n not in others]
+    if own:
+        return "**%d of %d fail**: %s" % (len(own), c["n"], ", ".join(own[:3]) + (", ..." if len(own) > 3 else ""))
+    return "pass" if not c["fail"] else "%d fail, but not only here: %s" % (len(c["fail"]), ", ".join(c["fail"][:3]))
+
+
+def tests_id():
+    """Identifies the tests: a new version of them makes the old results useless. This file only presents them."""
+    r = subprocess.run(["git", "ls-tree", "-r", "HEAD", "suite", "sim", "sketches", "tests"], cwd=ROOT, capture_output=True, text=True)
+    return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith("suite/upstream_prs.py")).encode()).hexdigest()
+
+
+def examine(repo, pr, dev, phased):
+    """What is known of a pull request before playing it."""
+    n, head = pr["number"], pr["head"]["sha"]
+    p = {"pr": n, "title": pr["title"], "author": pr["user"]["login"], "draft": bool(pr.get("draft")), "head": head,
+         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head)}
+    try:
+        m = library.merge(repo, dev, "pull/%d" % n, CACHE, ignore=library.not_compiled)
+        p["merge"], p["conflicts"] = "partial" if m["conflicts"] else "clean", m["conflicts"]
+        p["head"] = m["head"]
+    except library.Conflict as e:
+        p["merge"], p["conflicts"], p["head"] = "conflict", e.files, e.head
+    p["files"] = library.changed(repo, dev, p["head"], CACHE)
+    p["suites"] = suites_for(p["files"], phased)
+    p["lib"] = "%s@%s+%s" % (repo, dev, p["head"])
+    return p
+
+
+def plan(args):
+    """Writes plan.json: every pull request, and what each machine has to play."""
+    dev = library.resolve("%s@dev" % args.repo, CACHE)["sha"]
+    prs = sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"])
+    if args.prs != "open":
+        wanted = {int(x) for x in re.findall(r"\d+", args.prs)}
+        missing = wanted - {p["number"] for p in prs}
+        prs = [p for p in prs if p["number"] in wanted] + [api("repos/%s/pulls/%d" % (args.repo, n)) for n in sorted(missing)]
+    state, tests = read(args.state, {}), tests_id()
+    todo = []
+    for pr in prs:
+        p = examine(args.repo, pr, dev, args.phased)
+        p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"], tests, p["suites"])).encode()).hexdigest()
+        old = state.get(str(p["pr"]))
+        if old and old["key"] == p["key"] and not args.again:
+            p["kept"] = old
+        todo.append(p)
+        print("#%d %s: %s, %s" % (p["pr"], p["title"], p["merge"], "already tested" if "kept" in p else
+                                  ", ".join(p["suites"]) or "nothing to play"), flush=True)
+    count = {}
+    for p in todo:
+        for name in (p["checks"] or {}).get("fail", []):
+            count[name] = count.get(name, 0) + 1
+    others = set((checks_of(args.repo, dev) or {}).get("fail", [])) | {n for n, k in count.items() if k >= MANY}
+    for p in todo:
+        p["checks"] = checks_text(p["checks"], others)
+        print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
+    refs = {reference(f)["library"]["sha"] for f in ("dev.json", "phased.json")}
+    play = [p for p in todo if p["suites"] and p["merge"] != "conflict" and "kept" not in p]
+    if play and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
+        p = {"pr": 0, "title": "dev itself", "author": "", "draft": False, "head": dev, "merge": "clean", "conflicts": [],
+             "files": [], "checks": "?", "url": "https://github.com/%s/tree/dev" % args.repo, "key": "",
+             "suites": ["examples"] + (["phased"] if args.phased else []), "lib": "%s@%s" % (args.repo, dev)}
+        todo.insert(0, p)
+        play.insert(0, p)
+    long = [p for p in play if "phased" in p["suites"]]
+    shares = []
+    if long:
+        f = os.path.join(args.out, "shares.json")
+        subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", long[0]["lib"], "--plan",
+                        str(max(1, min(SHARES_MAX, JOBS_MAX // len(long)))), "--plan-out", f], check=True)
+        shares = read(f)["machines"]
+    write(os.path.join(args.out, "plan.json"), {
+        "repo": args.repo, "dev": dev, "prs": todo, "tests": [p["pr"] for p in play if set(p["suites"]) - {"phased"}],
+        "phased": [{"pr": p["pr"], "lib": p["lib"], "pairs": s, "share": k} for p in long for k, s in enumerate(shares)],
+        "reports": [p["pr"] for p in todo if "kept" not in p]})
+
+
+# ------------------------------------------------------------------------------------------------ playing one
+def folder(args, n):
+    return os.path.join(args.out, "pr-%d" % n)
+
+
+def test(args, p):
+    """The examples suite and the targeted tests of one pull request."""
+    d = folder(args, p["pr"])
+    cmds = []
+    if "examples" in p["suites"]:
+        cmds.append(["run_suite.py", "--lib", p["lib"], "--series", "full", "--plots", "fail", "--out", os.path.join(d, "examples")])
+    if "targeted" in p["suites"]:
+        only = [] if path_filter.relevant(p["files"]) else ["--filter", "stm32_*"]
+        cmds.append(["targeted.py", "--lib", p["lib"], "--against", p["lib"].split("+")[0], "--out", os.path.join(d, "targeted")] + only)
+    for c in cmds:
+        print("+ " + " ".join(c), flush=True)
+        subprocess.run([sys.executable, os.path.join(ROOT, "suite", c[0])] + c[1:])  # what it found is in its files
+
+
+# ------------------------------------------------------------------------------------------------ results of one
+def result_examples(d):
+    res, ref = read(os.path.join(d, "examples", "results.json")), reference("dev.json")["scenarios"]
+    if not res:
+        return None
+    r = {"n": len(res["verdicts"]), "breaks": {}, "fixes": {}, "changed": 0,
+         "errors": sorted({e["line"] for e in (res["meta"]["library"].get("build_errors") or {}).values()})}
+    for sid, v in res["verdicts"].items():
+        was, group = ref.get(sid) or {}, sid.split("/")[0]
+        if v.get("no_build") and v["status"] == "fail":
+            group = NO_BUILD
+            r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
+        if v["status"] == "fail":
+            r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
+        elif v["status"] == "pass" and was.get("_status", "pass") != "pass":
+            r["fixes"][sid] = {"group": group, "why": "failed on dev"}
+        now = {k: x["values"] for k, x in res["results"][sid]["measures"].items()}
+        r["changed"] += bool(v.get("no_build")) or json.dumps(now, sort_keys=True) != json.dumps(
+            {k: x for k, x in was.items() if not k.startswith("_")}, sort_keys=True)
+    return r
+
+
+def result_targeted(d):
+    res = read(os.path.join(d, "targeted", "results.json"))
+    if not res:  # no case ran: the report has the compiler error, or the machine stopped
+        page = os.path.join(d, "targeted", "report.md")
+        text = open(page).read() if os.path.exists(page) else ""
+        if "Does not compile: no case was run" not in text:
+            return None
+        return {"n": 0, "breaks": {}, "fixes": {}, "errors": [build.build_error(text.split("```")[1], "")["line"]]}
+    with open(os.path.join(ROOT, "tests", "targeted.yaml")) as f:
+        titles = {k: x.get("title", k) for k, x in yaml.safe_load(f)["families"].items()}
+    r = {"n": len(res["cases"]), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
+    for c in res["cases"]:
+        if c["status"] == "fail":
+            why = next("%s: %s" % (name, detail) for ok, name, detail in c["checks"] if not ok)
+            built = not why.startswith("compiles: ")
+            kind = "differs" if c.get("dev_failed") else "breaks"  # a test that dev fails too, on another check
+            if kind == "differs":
+                why += " (dev: %s)" % ", ".join(c["dev_failed"][:2])
+            r[kind][c["id"]] = {"group": titles[c["id"].split("/")[0]] if built else NO_BUILD, "why": why[:200]}
+        elif c["status"] == "fixed":
+            r["fixes"][c["id"]] = {"group": titles[c["id"].split("/")[0]], "why": c["known"]}
+    return r
+
+
+def result_phased(d):
+    res, ref = read(os.path.join(d, "phased", "summary.json")), reference("phased.json")["scenarios"]
+    if not res:
+        return None
+    runs = {i: v for i, v in res.items() if "~from" not in i}  # a continuation is the same run, played further
+    if any(v["phases"] and set(v["phases"].values()) == {"not played"} for v in runs.values()):
+        return None  # a machine stopped before the end (split.load_parts): no result, rather than failures that are not
+    r = {"n": len(runs), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
+    for i, v in runs.items():
+        sensor, was = i.split("/")[1].split("-")[1], (ref.get(i) or {}).get("_status", "pass")
+        if v["status"] == "fail":
+            at = v.get("stopped_by") or v.get("first_fail") or "run"
+            if at == "prologue":
+                at = "start-up, " + next((k for k, x in (v.get("init") or {}).items() if x == "fail"), "init")
+            at = re.sub(r"^\d ", "", at)
+            built = "no build" not in v["phases"].values()
+            # on dev nothing worked after the start-up either: this change only fails sooner
+            before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
+            kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
+            r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
+        elif v["status"] == "pass" and was != "pass":
+            r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
+    return r
+
+
+RESULTS = {"examples": result_examples, "targeted": result_targeted, "phased": result_phased}
+
+
+def without_dev(res, base):
+    """Removes what dev itself breaks or fixes (only when dev is newer than the stored reference)."""
+    for kind in ("breaks", "fixes"):
+        res[kind] = {i: x for i, x in res[kind].items() if i not in (base or {}).get(kind, {})}
+    return res
+
+
+def verdict(p, res):
+    """breaks, differs, fixes, same, not testable, conflict or error."""
+    if p["merge"] == "conflict":
+        return "conflict"
+    if not p["suites"]:
+        return "not testable"
+    if any(res.get(s) is None for s in p["suites"]):
+        return "error"
+    if test_only(res):
+        return "not testable"
+    return "breaks" if any(r["breaks"] or r["errors"] for r in res.values()) else \
+        "fixes" if any(r["fixes"] for r in res.values()) else "differs" if any(r.get("differs") for r in res.values()) else "same"
+
+
+def test_only(res):
+    """Nothing could be played because a test sketch does not compile with the change: it says nothing on the change."""
+    return bool(res) and all(r and not r["n"] and r["errors"] and all(e.startswith("sketches/") for e in r["errors"]) for r in res.values())
+
+
+def grouped(items):
+    """[(group, number, first example, why)], the largest group first."""
+    g = {}
+    for i, x in items.items():
+        g.setdefault(x["group"], []).append((i, x["why"]))
+    return sorted(((k, len(v), v[0][0], v[0][1]) for k, v in g.items()), key=lambda x: (-x[1], x[0]))
+
+
+def cell(s):
+    return " ".join(str(s).replace("|", "/").replace("<", "&lt;").split())
+
+
+def titles(*columns):
+    """Header of a table: each title links to its explanation in the documentation."""
+    helps = targeted.doc_help(DOC)
+    return ["| %s |" % " | ".join(targeted.doc_link(re.sub(r"\W+", "-", c.lower()), c, helps, DOC) for c in columns), "|---" * len(columns) + "|"]
+
+
+def compiles(p, errors, only_a_test, played):
+    """Whether it compiles: in the simulator, then for the boards (the library's own checks)."""
+    text = "not compiled in the simulator" if not played else "yes" if not errors else \
+        "a test of the simulator does not" if only_a_test else "**no**"
+    return text if p["checks"] in ("?", "none") else "%s; boards: %s" % (text, cell(p["checks"]))
+
+
+def overview(p, dev, res):
+    """First page of the report of one pull request."""
+    L = ["# [#%d](%s) %s" % (p["pr"], p["url"], cell(p["title"])), "",
+         "By %s%s. Commit `%s`, tested on %s." % (p["author"] or "simplefoc", ", draft" if p["draft"] else "", p["head"][:10], today()), "",
+         "- %s with dev `%s`: %s" % (
+             targeted.doc_link("merge", "Merge", targeted.doc_help(DOC), DOC), dev[:10],
+             {"clean": "no conflict", "partial": "conflict only in files the simulator does not compile (%s)" % ", ".join(p["conflicts"]),
+              "conflict": "**conflict** in " + ", ".join(p["conflicts"])}[p["merge"]]),
+         "- %s: %s" % (targeted.doc_link("compiles", "Compiles", targeted.doc_help(DOC), DOC), compiles(
+             p, [e for r in res.values() if r for e in r["errors"]], test_only(res), any(res.values()))), ""]
+    if not res:
+        L += ["Not played: %s." % ("it has to be merged with dev first" if p["merge"] == "conflict" else
+                                   "the simulator does not compile the files it changes"), ""]
+    else:
+        L += titles("Suite", "Played", "Breaks", "Fixes")
+    for s in res:
+        r = res.get(s)
+        L.append("| %s | %s |" % (SUITES[s], "%d | %d | %d" % (r["n"], len(r["breaks"]), len(r["fixes"])) if r else
+                                  "no result: did not run to the end | |"))
+    L.append("")
+    errors = sorted({e for r in res.values() if r for e in r["errors"]})
+    if errors:
+        L += ["## A test of the simulator does not compile with it: not played"
+              if test_only(res) else "## Does not compile", ""] + ["- %s" % report.code(e) for e in errors] + [""]
+    ex = res.get("examples")
+    if ex:
+        L += ["%d of the %d simulations of the examples give exactly the same numbers as dev." % (ex["n"] - ex["changed"], ex["n"]), ""]
+    for kind, title in () if not res else (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change"),
+                        ("differs", "What fails on dev too, in another way")):
+        rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
+        if not rows and kind == "differs":
+            continue
+        L += ["## " + title, ""]
+        if not rows:
+            L += ["Nothing.", ""]
+            continue
+        L += ["| Suite | Tests | Number | One of them | Why |", "|---|---|---|---|---|"]
+        L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], cell(g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
+    L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
+    if len(p["files"]) > 40:
+        L.append("- ... %d more" % (len(p["files"]) - 40))
+    if res:
+        L += ["", "Played again on a computer: `python3 suite/upstream_prs.py --prs %d%s`" % (
+            p["pr"], " --phased" if "phased" in p["suites"] else "")]
+    return "\n".join(L + [""])
+
+
+def make_report(args, p, dev):
+    """overview.md, one page per suite (cut to what GitHub accepts) and result.json."""
+    d = folder(args, p["pr"])
+    parts = os.path.join(d, "parts")
+    if "phased" in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
+        subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, "phased")])
+    res = {s: RESULTS[s](d) for s in p["suites"]} if p["merge"] != "conflict" else {}
+    text = overview(p, dev, res)
+    write(os.path.join(d, "overview.md"), text)
+    write(os.path.join(d, "result.json"), res)
+    print(text)
+    os.makedirs(os.path.join(d, "pages"), exist_ok=True)
+    write(os.path.join(d, "pages", "overview.md"), text)
+    for s in p["suites"]:
+        src = os.path.join(d, s, "report.md")
+        if os.path.exists(src):
+            with open(src, "rb") as f:
+                page = f.read()
+            if len(page) > PAGE_MAX:
+                page = page[:PAGE_MAX].decode("utf-8", "ignore").encode() + b"\n\nCut here: the whole report is in the artifact of this run.\n"
+            with open(os.path.join(d, "pages", s + ".md"), "wb") as f:
+                f.write(page)
+
+
+# ------------------------------------------------------------------------------------------------ the table
+RESULT = {"breaks": "❌ breaks", "fixes": "✅ fixes", "differs": "🔸 fails differently", "same": "✅ same as dev", "not testable": "➖ not testable here",
+          "conflict": "⚠️ conflict", "error": "⚠️ no result"}
+
+
+def report_links():
+    """{pull request: page of its report} for the machines "Report #N" of this GitHub run."""
+    run, repo = os.environ.get("GITHUB_RUN_ID"), os.environ.get("GITHUB_REPOSITORY")
+    if not run or not repo:
+        return {}
+    jobs = paged("repos/%s/actions/runs/%s/jobs?filter=latest" % (repo, run), "jobs")
+    names = [(re.fullmatch(r"Report #(\d+)", j["name"]), j["id"]) for j in jobs]
+    return {int(m.group(1)): "%s/%s/actions/runs/%s#summary-%d" % (
+        os.environ.get("GITHUB_SERVER_URL", "https://github.com"), repo, run, i) for m, i in names if m}
+
+
+def numbers(res, kind):
+    """How many tests, for each suite: the list of them is in the report of the pull request."""
+    count = [(len((res.get(s) or {}).get(kind, {})), name) for s, name in SUITES.items()]
+    return "<br>".join("%d %s" % (n, name[:-1] if name == "examples" and n == 1 else name) for n, name in count if n)
+
+
+def narrow(title):
+    """Lets a phone cut the long names of a title (limit_voltage_vector, tuneCurrentController): the table fits its screen.
+    Zero-width spaces: GitHub removes <wbr>."""
+    return re.sub(r"(?<=[a-z]{2})(?=[A-Z(])|(?<=_)(?=[A-Za-z]{2})", "\u200b", title)
+
+
+def table_text(repo, dev, rows):
+    """The table: one short line for each pull request. rows: [(pull request, result)], in order."""
+    count = [r["verdict"] for p, r in rows if p["pr"]]
+    L = ["# Open pull requests of %s" % repo, "",
+         "%d pull requests, each merged into dev `%s` and compared with it on the simulator: %s." % (
+             len(count), dev[:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
+         "Click a result for the details, a column title for its meaning. The numbers are tests: one cause can fail hundreds of them.", ""]
+    L += titles("Pull request", "Result", "Breaks", "Fixes")
+    for p, r in rows:
+        name = RESULT[r["verdict"]]
+        # a result kept from an older version also lists the tests
+        broken, fixed = ("<br>".join("**%s** %s" % x for x in re.findall(r"(\d+) (examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
+        if r["errors"] and not r.get("test_only"):
+            broken = "**does not compile**" + ("<br>" + broken if broken else "")
+        L.append("| [%s](%s) %s%s | %s | %s | %s |" % (
+            "#%d" % p["pr"] if p["pr"] else "dev", p["url"], narrow(cell(p["title"])), " (draft)" if p["draft"] else "",
+            "[%s](%s)" % (name, r["report"]) if r["report"] else name, broken, fixed))
+    return "\n".join(L + [""])
+
+
+def make_table(args, the_plan):
+    links, state, rows = report_links(), read(args.state, {}), []
+    base = read(os.path.join(folder(args, 0), "result.json"), {})
+    for p in the_plan["prs"]:
+        n = p["pr"]
+        if "kept" in p:
+            row = dict(p["kept"], title=p["title"], checks=p["checks"])
+        else:
+            res = read(os.path.join(folder(args, n), "result.json"), {})
+            res = {s: without_dev(r, base.get(s)) if r and n else r for s, r in res.items()}
+            row = {"key": p["key"], "title": p["title"], "verdict": verdict(p, res), "breaks": numbers(res, "breaks"),
+                   "differs": numbers(res, "differs"), "test_only": test_only(res),
+                   "fixes": numbers(res, "fixes"), "date": today(), "checks": p["checks"], "merge": p["merge"],
+                   "errors": sorted({e for r in res.values() if r for e in r["errors"]}),
+                   "report": links.get(n) or ("pr-%d/overview.md" % n if os.path.exists(os.path.join(folder(args, n), "overview.md")) else None),
+                   "played": [s for s in p["suites"] if res.get(s)]}
+            if n and row["verdict"] != "error":  # without a result: played again next time
+                state[str(n)] = row
+        rows.append((p, row))
+    write(args.state, state)
+    order = list(RESULT)
+    rows.sort(key=lambda x: (x[0]["pr"] != 0, order.index(x[1]["verdict"]), -x[0]["pr"]))
+    count = [r["verdict"] for p, r in rows if p["pr"]]
+    text = table_text(the_plan["repo"], the_plan["dev"], rows)
+    write(os.path.join(args.out, "summary.md"), text)
+    write(os.path.join(args.out, "summary.json"), {"repo": the_plan["repo"], "dev": the_plan["dev"], "rows": [
+        dict({k: p[k] for k in ("pr", "title", "author", "url", "head", "files", "conflicts")}, **r) for p, r in rows]})
+    print(text)
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--repo", default="simplefoc/Arduino-FOC")
-    ap.add_argument("--max", type=int, default=20, help="most PRs tested in one run")
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", default=library.DEFAULT_REPO)
+    ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456")
+    ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores)")
+    ap.add_argument("--again", action="store_true", help="test again what did not change since the last time")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "prs"))
-    ap.add_argument("--state", default=None, help="tested head commits (default <out>/state.json)")
-    ap.add_argument("--summary", default=None, help="markdown summary file (default <out>/summary.md)")
+    ap.add_argument("--state", default=None, help="results kept from one time to the next (default <out>/state.json)")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--plan", action="store_true", help="only list and share the work: plan.json")
+    g.add_argument("--test", type=int, metavar="N", help="only play the examples and targeted suites of this one")
+    g.add_argument("--report", type=int, metavar="N", help="only write the report of this one")
+    g.add_argument("--table", action="store_true", help="only write the table")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
-    state_path = args.state or os.path.join(args.out, "state.json")
-    state = json.load(open(state_path)) if os.path.exists(state_path) else {}
-    spec = path_filter.load()
-
-    rows, tested = [], 0
-    for pr in sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"]):
-        n, sha = pr["number"], pr["head"]["sha"]
-        files = [f["filename"] for f in paged("repos/%s/pulls/%d/files" % (args.repo, n))]
-        rel, stm32 = path_filter.relevant(files, spec), path_filter.stm32(files, spec)
-        title = pr["title"].replace("|", "/")[:70]
-        if not rel and not stm32:
-            rows.append((n, title, sha[:8], "skipped: no change to the code the suite compiles"))
-            continue
-        old = state.get(str(n))
-        if old and old["sha"] == sha:
-            rows.append((n, title, sha[:8], "%s (tested %s, unchanged since)" % (old["result"], old["date"])))
-            continue
-        if tested >= args.max:
-            rows.append((n, title, sha[:8], "not tested in this run (--max %d)" % args.max))
-            continue
-        tested += 1
-        out = os.path.join(args.out, "pr-%d" % n)
-        print("PR #%d %s (%s): %d relevant files" % (n, title, sha[:8], len(rel) + len(stm32)), flush=True)
-        lib = "%s@pull/%d" % (args.repo, n)
-        results = []
-        if rel:
-            results.append(play([os.path.join(ROOT, "suite", "run_suite.py"), "--lib", lib, "--series", "quick",
-                                 "--plots", "fail", "--out", out], " scenarios, "))
-        if stm32:
-            results.append(play([os.path.join(ROOT, "suite", "targeted.py"), "--lib", lib, "--filter", "stm32_*",
-                                 "--out", os.path.join(out, "stm32")], " cases: ", "STM32 "))
-        result = "; ".join(sorted(results, key=lambda x: ("ERROR" not in x, "FAIL" not in x)))
-        state[str(n)] = {"sha": sha, "result": result,
-                         "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}
-        rows.append((n, title, sha[:8], result))
-    with open(state_path, "w") as f:
-        json.dump(state, f, indent=1, sort_keys=True)
-    lines = ["# Quick series on the open pull requests of %s" % args.repo, "",
-             "Reference: tests/reference/dev.json. Reports of tested PRs: artifact, folder pr-<number>/.", "",
-             "| PR | Title | Head | Result |", "|---|---|---|---|"]
-    lines += ["| [#%d](https://github.com/%s/pull/%d) | %s | `%s` | %s |" % (n, args.repo, n, t, s, res)
-              for n, t, s, res in rows]
-    with open(args.summary or os.path.join(args.out, "summary.md"), "w") as f:
-        f.write("\n".join(lines) + "\n")
-    print("\n".join(lines))
-    return 1 if any(res.startswith(("FAIL", "ERROR", "STM32 FAIL", "STM32 ERROR")) for _, _, _, res in rows) else 0
+    args.state = args.state or os.path.join(args.out, "state.json")
+    one = args.test if args.test is not None else args.report
+    if one is None and not args.table:
+        plan(args)
+        if args.plan:
+            return 0
+    the_plan = read(os.path.join(args.out, "plan.json"))
+    prs = {p["pr"]: p for p in the_plan["prs"]}
+    if args.test is not None:
+        test(args, prs[one])
+    elif args.report is not None:
+        make_report(args, prs[one], the_plan["dev"])
+    else:
+        for n in [] if args.table else the_plan["reports"]:
+            test(args, prs[n])
+            if "phased" in prs[n]["suites"]:
+                subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", prs[n]["lib"],
+                                "--out", os.path.join(folder(args, n), "phased")])
+            make_report(args, prs[n], the_plan["dev"])
+        make_table(args, the_plan)
+    return 0
 
 
 if __name__ == "__main__":

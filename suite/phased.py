@@ -486,6 +486,13 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             measure("angle", None, "P4 move %s" % num(d), delta=d)
             wait(step)
         if sensor == "openloop":
+            # down to a negative angle, from a start within 0..2 pi (velocity_openloop keeps its angle there): _sin of a
+            # negative angle is 0 on an ARM processor (simplefoc/Arduino-FOC PR 524), not on a PC
+            d = -(math.ceil(20 * math.pi) / 10 + 1)
+            cmds.append((t[0], "%move " + num(d)))
+            travel = round(abs(d / vslow), 3)
+            measure("angle", None, "P4 below zero %s" % num(d), delta=d, settle_from=t[0] + travel)
+            wait(travel + step)
             say("lim v 1000")
     if want("5 ff") and c["angle"] == "cascade_ff" and sensor not in ("observer", "openloop"):
         begin("5 ff")
@@ -1282,7 +1289,8 @@ COLUMN_HELP = {
         "step": "From 0 to the target", "reverse": "To a negative target", "slow": "Low speed target", "stop": "Back to 0", "faster": "Sensorless: 1.5 x the speed",
         "back": "Sensorless: back to the first speed"}),
     "angle": ("Position mode: the rotor moves by the distance asked", {
-        "hold": "Stays still", "move": "Forward move", "back": "Backward move"}),
+        "hold": "Stays still", "move": "Forward move", "back": "Backward move",
+        "negative": "Open loop: move to a negative angle"}),
     "ff": ("Moving position target with velocity feed-forward", {
         "hold": "Stays still before the ramp", "ramp": "Mean speed = speed of the target",
         "end": "Settles after the ramp", "dist": "Total move = move of the target"}),
@@ -1321,7 +1329,7 @@ def step_name(s, name, phase):
             next((n for n, v in enumerate(seq) if v == value), -1)
         return names[k] if 0 <= k < len(names) else "speed"
     if phase == "4 angle":
-        return "hold" if "hold" in words else "back" if value is not None and value < 0 else "move"
+        return "hold" if "hold" in words else "negative" if "below zero" in words else "back" if value is not None and value < 0 else "move"
     if phase == "5 ff":
         return "hold" if "before" in words else "end" if "end" in words else "ramp" if "speed" in words else "dist"
     if phase == "6 limits":
@@ -1415,7 +1423,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
-                 lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
+                 lib.get("repo", "?"), rs.library.short(lib.get("sha", "?")), len(cs), len(scen)), "",
              "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
              "known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}

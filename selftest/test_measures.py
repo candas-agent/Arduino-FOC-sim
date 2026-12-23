@@ -158,6 +158,9 @@ class StoppingPhase(unittest.TestCase):
         self.assertEqual(steps("4 angle", "p11 P4 move -3 angle delta_error", "p10 P4 move 3 angle ripple_pp",
                                "!p9 P4 hold angle ripple_pp", "!monitor overcurrent"),
                          "hold:fail move:pass back:pass overcurrent:fail")
+        s["phases"].append({"label": "P4 below zero -7.3"})
+        self.assertEqual(steps("4 angle", "!p12 P4 below zero -7.3 angle delta_error", "p11 P4 move -3 angle delta_error"),
+                         "back:pass negative:fail")
         self.assertEqual(steps("6 limits", "6 limits true current", "6 limits mean speed 3"),
                          "current:pass speed:pass")
 

@@ -24,6 +24,9 @@
 #define _writeDutyCycle6PWM stm32_writeDutyCycle6PWM
 #if __has_include("drivers/hardware_specific/stm32/stm32_searchtimers.cpp")
 #define HAVE_STM32
+#ifndef ARDUINO_ARCH_STM32
+#define ARDUINO_ARCH_STM32  // as the STM32 core: some versions of the library look at this name
+#endif
 #include "drivers/hardware_specific/stm32/stm32_timerutils.cpp"
 #include "drivers/hardware_specific/stm32/stm32_searchtimers.cpp"
 #include "drivers/hardware_specific/stm32/stm32_mcu.cpp"

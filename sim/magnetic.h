@@ -60,6 +60,7 @@ static struct {
   std::vector<uint8_t> tx;
   std::deque<uint8_t> rx;
   long lost = 0;                 // the next readings are not acknowledged
+  bool losing = false;           // one of them has started: refused at the register, a driver may stop there
   bool stuck = false;
   long sda_low = -1;             // clock pulses needed to free SDA (-1: read i2c_sda_low first)
 } g_i2c;
@@ -83,7 +84,8 @@ void sim_i2c_begin(uint8_t address) { g_i2c.to = address; g_i2c.tx.clear(); }
 void sim_i2c_write(uint8_t x) { g_i2c.tx.push_back(x); }
 uint8_t sim_i2c_end(bool stop) {
   if (i2cBlocked()) return 4;
-  if (!i2cAnswers(g_i2c.to)) { i2cClocks(11); return 2; }
+  if (g_i2c.losing) { g_i2c.losing = false; if (g_i2c.lost > 0) g_i2c.lost--; }  // the last one was given up
+  if (!i2cAnswers(g_i2c.to)) { g_i2c.losing = g_i2c.lost > 0; i2cClocks(11); return 2; }
   i2cClocks(1 + 9 * (1 + (int)g_i2c.tx.size()) + stop);
   if (!g_i2c.tx.empty()) g_i2c.pointer = g_i2c.tx[0];
   return 0;
@@ -104,6 +106,7 @@ uint8_t sim_i2c_request(uint8_t address, uint8_t n, bool stop) {
   if (i2cBlocked()) return 0;
   if (!i2cAnswers(address)) {
     if (g_i2c.lost > 0) g_i2c.lost--;
+    g_i2c.losing = false;
     i2cClocks(11);
     return 0;
   }
@@ -209,7 +212,7 @@ static unsigned long magPulseIn(int state, unsigned long timeout) {
 //   pwm_late=us    the next interrupt of the PWM pin is served this much later
 bool sim_magnetic_fault(const char* key, double v) {
   const std::string k = key;
-  if (k == "i2c_lost") g_i2c.lost = (long)v;
+  if (k == "i2c_lost") { g_i2c.lost = (long)v; g_i2c.losing = false; }
   else if (k == "i2c_stuck") g_i2c.stuck = v != 0;
   else if (k == "pwm_lost") g_mp.lost = (long)v;
   else if (k == "pwm_late") g_mp.late = v * 1e-6;

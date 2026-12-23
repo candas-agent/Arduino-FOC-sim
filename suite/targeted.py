@@ -231,10 +231,10 @@ def anchor(section, name):
     return section + "-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def doc_help():
-    """{anchor: short text} from the tables of docs/targeted.md: the second cell of the row that holds the anchor."""
+def doc_help(page="targeted.md"):
+    """{anchor: short text} from the tables of docs/<page>: the second cell of the row that holds the anchor."""
     res = {}
-    with open(os.path.join(ROOT, "docs", "targeted.md"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "docs", page), encoding="utf-8") as f:
         for line in f:
             names = re.findall(r'<a name="([^"]+)"></a>', line)
             cells = line.split(" | ")
@@ -243,13 +243,13 @@ def doc_help():
     return res
 
 
-def doc_link(target, name, helps):
+def doc_link(target, name, helps, page="targeted.md"):
     """A title of the report: a link to its explanation, which starts under the mouse. Without one: the name alone."""
     if target not in helps:
         return name
-    url = "%s/%s/blob/%s/docs/targeted.md" % tuple(os.environ.get(k) or d for k, d in (
+    url = "%s/%s/blob/%s/docs/%s" % (*(os.environ.get(k) or d for k, d in (
         ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev")))
+        ("GITHUB_SHA", "dev"))), page)
     tip = ' title="%s"' % html.escape(helps[target]).replace("|", "&#124;") if helps[target] else ""
     return '<a href="%s#%s"%s>%s</a>' % (url, target, tip, name)
 
@@ -388,7 +388,7 @@ def report(cases, spec, lib, wall, ref=None):
     if n["fixed"]:
         head += ", %d fixed" % n["fixed"]
     out = ["# Targeted tests", "", "Library %s (`%s`)%s, %.0f s." % (
-        lib["label"], lib["sha"][:10], ", compared with %s (`%s`)" % (ref["label"], ref["sha"][:10]) if ref else "", wall), "", "**%s**" % head]
+        lib["label"], library.short(lib["sha"]), ", compared with %s (`%s`)" % (ref["label"], library.short(ref["sha"])) if ref else "", wall), "", "**%s**" % head]
     out += rep.legend(ref and ref["label"])
     for fam, f in spec["families"].items():
         cs = [c for c in cases if c["family"] == fam]
@@ -476,7 +476,8 @@ def main():
     with open(os.path.join(a.out, "report.md"), "w") as f:
         f.write(text)
     with open(os.path.join(a.out, "results.json"), "w") as f:
-        json.dump({"library": lib, "cases": [{k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")}
+        json.dump({"library": lib, "cases": [dict({k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")},
+                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok])
                                              for c in cases]}, f, indent=1)
     for c in cases:
         if a.v:
