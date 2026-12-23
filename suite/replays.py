@@ -235,6 +235,9 @@ def make_page(a):
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, str(a.pr)))
     shutil.copy(os.path.join(ROOT, "replay", "index.html"), d)
+    # written by hand, for this commit only (docs/pr-causes.yaml), and the report when it is on the site
+    r["cause"] = upstream_prs.cause({"pr": a.pr, "head": r["sha"]})
+    r["report"] = os.path.exists(os.path.join(a.site, "reports", str(a.pr), "index.html"))
     call(os.path.join(d, "index.js"), "replays", [r])
     for k, t in enumerate(r["tests"]):
         if "still" not in t:

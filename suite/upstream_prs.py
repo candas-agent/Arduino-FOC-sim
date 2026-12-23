@@ -43,6 +43,7 @@ JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 NO_BUILD = "does not compile"  # the group of the tests that could not run
+REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
 
@@ -127,6 +128,29 @@ def checks_text(c, others):
     return "pass" if not c["fail"] else "%d fail, but not only here: %s" % (len(c["fail"]), ", ".join(c["fail"][:3]))
 
 
+@functools.lru_cache(None)
+def notes():
+    """docs/pr-causes.yaml: the causes that were looked for, and the checks that fail whatever the pull request."""
+    with open(os.path.join(ROOT, "docs", "pr-causes.yaml"), encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+def cause(p):
+    """The likely cause of what this pull request breaks, None if nobody looked at this commit."""
+    c = (notes()["causes"] or {}).get(p["pr"])
+    return c if c and p.get("head") and p["head"][:10] == c["head"][:10] else None
+
+
+@functools.lru_cache(None)
+def replays():
+    """{pull request: page} where the tests of a pull request are played again, dev beside it (branch replays)."""
+    try:
+        there = api("repos/%s/contents/pr?ref=replays" % REPLAYS)
+    except (urllib.error.URLError, OSError):
+        return {}
+    return {int(x["name"]): "%s/pr/%s/" % (SITE, x["name"]) for x in there if x["name"].isdigit()}
+
+
 def tests_id():
     """Identifies the tests: a new version of them makes the old results useless. This file only presents them."""
     r = subprocess.run(["git", "ls-tree", "-r", "HEAD", "suite", "sim", "sketches", "tests"], cwd=ROOT, capture_output=True, text=True)
@@ -173,7 +197,7 @@ def plan(args):
     for p in todo:
         for name in (p["checks"] or {}).get("fail", []):
             count[name] = count.get(name, 0) + 1
-    others = set((checks_of(args.repo, dev) or {}).get("fail", [])) | {n for n, k in count.items() if k >= MANY}
+    others = set(notes()["known_checks"]) | set((checks_of(args.repo, dev) or {}).get("fail", [])) | {n for n, k in count.items() if k >= MANY}
     for p in todo:
         p["checks"] = checks_text(p["checks"], others)
         print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
@@ -193,7 +217,7 @@ def plan(args):
                         str(max(1, min(SHARES_MAX, JOBS_MAX // len(long)))), "--plan-out", f], check=True)
         shares = read(f)["machines"]
     write(os.path.join(args.out, "plan.json"), {
-        "repo": args.repo, "dev": dev, "prs": todo,
+        "repo": args.repo, "dev": dev, "all": args.prs == "open", "prs": todo,
         # shares of .github/workflows/arm-shares.yml
         "tests": [{"suite": "examples", "name": str(p["pr"]), "lib": p["lib"], "series": "full", "filter": "*"}
                   for p in play if "examples" in p["suites"]],
@@ -410,7 +434,7 @@ def overview(p, dev, res):
     ex = res.get("examples")
     if ex:
         L += ["%d of the %d simulations of the examples give exactly the same numbers as dev." % (ex["n"] - ex["changed"], ex["n"]), ""]
-    for kind, title in () if not res else (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change"),
+    for kind, title in () if not res else (("breaks", BREAKS[3:]), ("fixes", "What fails on dev and passes with this change"),
                         ("differs", "What fails on dev too, in another way")):
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
         if not rows and kind == "differs":
@@ -430,6 +454,23 @@ def overview(p, dev, res):
     return "\n".join(L + [""])
 
 
+BREAKS = "## What passes on dev and fails with this change"
+
+
+def with_notes(text, p, links):
+    """The report with what does not come from the tests of this run: the replay and the likely cause, the cause apart
+    from the results and said to be written by an AI."""
+    if p["pr"] in links:
+        text = re.sub(r"^By .*$", lambda m: "%s\n\n▶ [Watch the replay](%s): some of these tests, dev and this change side by side." % (
+            m.group(0), links[p["pr"]]), text, count=1, flags=re.M)
+    c = cause(p)
+    if c:
+        part = "\n\n".join(["## Likely cause", "*Written by an AI (Claude) after reading the code. Not a result of the simulator.*",
+                            *c["text"], "Checked: " + c["checked"]])
+        text = text.replace(BREAKS, part + "\n\n" + BREAKS, 1) if BREAKS in text else text + "\n" + part + "\n"
+    return text
+
+
 def make_report(args, p, dev):
     """overview.md, one page per suite (cut to what GitHub accepts) and result.json."""
     d = folder(args, p["pr"])
@@ -440,6 +481,7 @@ def make_report(args, p, dev):
     text = overview(p, dev, res)
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)
+    text = with_notes(text, p, replays())
     print(text)
     os.makedirs(os.path.join(d, "pages"), exist_ok=True)
     write(os.path.join(d, "pages", "overview.md"), text)
@@ -476,21 +518,26 @@ def numbers(res, kind):
     return "<br>".join("%d %s" % (n, name[:-1] if name == "examples" and n == 1 else name) for n, name in count if n)
 
 
+def position(r):
+    """Order of the table: dev, what breaks first, then the newest."""
+    return r["pr"] != 0, list(RESULT).index(r["verdict"]), -r["pr"]
+
+
 def narrow(title):
     """Lets a phone cut the long names of a title (limit_voltage_vector, tuneCurrentController): the table fits its screen.
     Zero-width spaces: GitHub removes <wbr>."""
     return re.sub(r"(?<=[a-z]{2})(?=[A-Z(])|(?<=_)(?=[A-Za-z]{2})", "\u200b", title)
 
 
-def table_text(repo, dev, rows):
-    """The table: one short line for each pull request. rows: [(pull request, result)], in order."""
+def table_text(repo, dev, rows, links=None):
+    """The table: one short line for each pull request. rows: [(pull request, result)], in order; links: replays()."""
     count = [r["verdict"] for p, r in rows if p["pr"]]
     L = ["# Open pull requests of %s" % repo, "",
          "%d pull requests, each merged into dev `%s` and compared with it on the simulator: %s." % (
              len(count), dev[:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
          "*Breaks*: tests that pass on dev and fail with the change; *fixes*: the opposite. One cause can fail hundreds of tests. "
          "Click a result for the details, the name of a suite for its tests.", ""]
-    L += ["| Pull request | Result | Breaks | Fixes |", "|---|---|---|---|"]
+    L += ["| Pull request | Result | Breaks | Fixes | Likely cause (written by an AI) |", "|---|---|---|---|---|"]
     keys = {"example": "examples", **{v: k for k, v in SUITES.items()}}
     for p, r in rows:
         name = RESULT[r["verdict"]]
@@ -498,9 +545,10 @@ def table_text(repo, dev, rows):
         broken, fixed = ("<br>".join("**%s** [%s](%s)" % (n, x, page(ABOUT[keys[x]])) for n, x in re.findall(r"(\d+) (examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
-        L.append("| [%s](%s) %s%s | %s | %s | %s |" % (
+        replay = "<br>[▶ replay](%s)" % links[p["pr"]] if p["pr"] in (links or {}) else ""
+        L.append("| [%s](%s) %s%s | %s | %s | %s | %s |" % (
             "#%d" % p["pr"] if p["pr"] else "dev", p["url"], narrow(cell(p["title"])), " (draft)" if p["draft"] else "",
-            "[%s](%s)" % (name, r["report"]) if r["report"] else name, broken, fixed))
+            ("[%s](%s)" % (name, r["report"]) if r["report"] else name) + replay, broken, fixed, (cause(p) or {}).get("short", "")))
     return "\n".join(L + [""])
 
 
@@ -524,13 +572,12 @@ def make_table(args, the_plan):
                 state[str(n)] = row
         rows.append((p, row))
     write(args.state, state)
-    order = list(RESULT)
-    rows.sort(key=lambda x: (x[0]["pr"] != 0, order.index(x[1]["verdict"]), -x[0]["pr"]))
+    rows.sort(key=lambda x: position(dict(x[1], pr=x[0]["pr"])))
     count = [r["verdict"] for p, r in rows if p["pr"]]
-    text = table_text(the_plan["repo"], the_plan["dev"], rows)
+    text = table_text(the_plan["repo"], the_plan["dev"], rows, replays())
     write(os.path.join(args.out, "summary.md"), text)
     write(os.path.join(args.out, "summary.json"), {"repo": the_plan["repo"], "dev": the_plan["dev"], "rows": [
-        dict({k: p[k] for k in ("pr", "title", "author", "url", "head", "files", "conflicts")}, **r) for p, r in rows]})
+        dict({k: p[k] for k in ("pr", "title", "author", "draft", "url", "head", "files", "conflicts")}, **r) for p, r in rows]})
     print(text)
 
 

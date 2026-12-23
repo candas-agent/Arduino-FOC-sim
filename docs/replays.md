@@ -33,6 +33,8 @@ python3 suite/replays.py 123                        # the page: out/site/pr/123/
 - The step in progress: what the library says it is doing during the start-up, then the commands of the scenario, with the
   phase for an end-to-end test. Choose one to go there.
 - 100 values per second: the mean speed and the highest current of each 10 ms. A shorter effect does not show.
+- The likely cause, when [pr-causes.yaml](pr-causes.yaml) has one for this commit: written by an AI, not a result of the
+  simulator. A cause added later shows after a new run. And a link to the results, when they are on the site.
 - Tests without a motor (a calculation, a reading) are not listed. When no other test changes, no page is made.
 
 ## How it works

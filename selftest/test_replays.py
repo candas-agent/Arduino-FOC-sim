@@ -46,9 +46,18 @@ def main():
     r["build"], r["tests"][1]["still"] = "stm32", True
     replays.call(os.path.join(a.out, "index.js"), "replays", [r])
     replays.call(os.path.join(a.out, "7", "0.js"), "replay", {"rate": 100, "dev": None, "pr": None})
+    up.notes = lambda: {"causes": {7: {"head": "b" * 10, "short": "s", "text": ["t"], "checked": "c"}}}
+    page = os.path.join(a.site, "pr", "7", "index.js")
     replays.make_page(a)
+    r = replays.called(page)[0]
+    check(r["cause"]["short"] == "s" and not r["report"], "the likely cause of this commit, no link to results that are not there")
+    up.notes = lambda: {"causes": {7: {"head": "c" * 10, "short": "s", "text": ["t"], "checked": "c"}}}
+    up.write(os.path.join(a.site, "reports", "7", "index.html"), "x")
+    replays.make_page(a)
+    r = replays.called(page)[0]
+    check(r["cause"] is None and r["report"], "nothing when the cause is about another commit; the results")
     title = replays.called(os.path.join(a.site, "pr", "7", "index.js"))[0]["title"]
-    check(title == "A <b> / title" and os.listdir(a.site) == ["pr"], "the page has its title and stays in its folder")
+    check(title == "A <b> / title" and sorted(os.listdir(a.site)) == ["pr", "reports"], "the page has its title and stays in its folder")
     check(sorted(os.listdir(os.path.join(a.site, "pr", "7"))) == ["7", "index.html", "index.js"], "the page")
     with open(os.path.join(a.out, "7", "0.js"), "w") as f:
         f.write('replay({"rate": 1});alert(1);replay({})\n')

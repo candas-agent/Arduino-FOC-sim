@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
 main{max-width:980px;margin:auto;padding:12px 14px 190px;display:grid;gap:10px}
-h1{font-size:20px;line-height:1.15;margin:0}p{margin:0}a{color:inherit}.mute{color:var(--mute);font-size:13px}
+h1{font-size:20px;line-height:1.15;margin:0}p{margin:0}a{color:inherit}summary{cursor:pointer;min-height:32px}details p{margin-top:8px}code{font-size:.9em;overflow-wrap:anywhere}.mute{color:var(--mute);font-size:13px}
 select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:6px 10px}
 select{width:100%;text-overflow:ellipsis}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--dev);outline-offset:2px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -35,6 +35,8 @@ canvas{display:block;width:100%;height:120px;touch-action:pan-y;cursor:crosshair
 <body>
 <main>
   <div><h1 id="title">Loading</h1><p id="what" hidden><a target="_blank" rel="noopener"></a></p><p class="mute">Recorded runs of the test suite: same program and same simulated board, only the library changes. <span id="versions"></span></p></div>
+  <details id="cause" class="card" hidden><summary></summary><div></div><p class="mute"></p></details>
+  <p id="report" hidden><a href="">All the results of this pull request</a></p>
   <select id="pr" aria-label="Pull request"></select>
   <select id="test" aria-label="Test"></select>
   <p id="why" class="mute"></p>
@@ -62,6 +64,7 @@ sides.forEach(s => s.querySelector('.rotor').innerHTML = ROTOR)
 let list = [], cur = null, run = null, t = 0, end = 1, playing = false, last = 0, steps = [], shown = []
 const opt = (v, x) => { const o = document.createElement('option'); o.value = v; o.textContent = x; return o }
 const fmt = (x, d = 1) => x == null ? 'not a number' : Math.abs(x) >= 1e5 ? x.toExponential(1) : x.toFixed(d).replace(/^-(0\.?0*)$/, '$1')
+const marked = x => x.split('`').map((s, i) => { if (!(i % 2)) return s; const e = document.createElement('code'); e.textContent = s; return e })
 function script(src) { const s = document.createElement('script'); s.src = src; s.onload = () => s.remove(); s.onerror = () => fail('This run could not be loaded.'); document.head.append(s) }
 function fail(x) { $('#none').textContent = x; $('#none').hidden = false; $('#view').hidden = true; $('#view').style.display = 'none'; $('#bar').hidden = true }
 
@@ -79,6 +82,13 @@ function openPr() {
   $('#pr').hidden = one; $('#what').hidden = !one; a.textContent = cur.title; a.href = 'https://github.com/simplefoc/Arduino-FOC/pull/' + cur.pr
   $('#versions').textContent = 'PR at ' + cur.sha.slice(0, 8) + ', merged into dev at ' + cur.dev.slice(0, 8) + (cur.build == 'stm32' ? ', compiled as for an STM32 and run on a 32-bit ARM machine.' : '.')
   if (one) document.title = 'SimpleFOC PR ' + cur.pr + ' against dev, replayed'
+  const c = cur.cause; $('#cause').hidden = !c
+  if (c) {   // written for this commit in docs/pr-causes.yaml
+    $('#cause summary').replaceChildren('Likely cause, written by an AI: ', ...marked(c.short))
+    $('#cause div').replaceChildren(...[...c.text, 'Checked: ' + c.checked].map(x => { const e = document.createElement('p'); e.append(...marked(x)); return e }))
+    $('#cause .mute').textContent = 'Written by an AI (Claude) after reading the code. Not a result of the simulator.'
+  }
+  $('#report').hidden = !cur.report; $('#report a').href = '../../reports/' + cur.pr + '/'
   $('#test').replaceChildren(...['breaks', 'fixes'].flatMap(k => {
     const own = cur.tests.map((x, i) => [x, i]).filter(([x]) => x.kind == k && !x.still)
     if (!own.length) return []
