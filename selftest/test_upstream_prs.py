@@ -91,7 +91,7 @@ def main():
     kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
     check("**148** [examples](" in up.table_text("a/b", "a" * 40, kept) and "velocity_encoder" not in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
     page += up.overview(prs[0], "a" * 40, {"examples": r})
-    check("| Failed tests | Example |" in page and "| Fixed tests | Example |" in page, "a number says what it counts")
+    check("| Failed tests | Sample test |" in page and "| Fixed tests | Sample test |" in page, "a number says what it counts")
     check("| Pull request | Result | Breaks | Fixes |" in page and "docs/phased.md)" in page, "a suite links to its description")
     groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("phased", "start-up, index (encoder)")]
     with open(os.path.join(up.ROOT, "tests", "phased.yaml")) as f:  # what is fixed is grouped by sensor
