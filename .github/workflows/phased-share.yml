@@ -1,6 +1,6 @@
 # One share of the end-to-end suite, called by phased-shares.yml. Some of the GitHub ARM machines run 64-bit programs only
-# and nothing lets us choose: such a machine gives up after a few seconds and the next try gets another one. About one in five
-# refuses, so ten tries are never enough about once in ten million shares; the job "none" is then red and the share counts as failed.
+# and nothing lets us choose: such a machine gives up after a few seconds and the next try gets another one. About one in four
+# refuses, so ten refusals in a row are about one in a million; the job "none" is then red and the share counts as failed.
 name: End-to-end share
 on:
   workflow_call:
