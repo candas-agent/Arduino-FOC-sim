@@ -16,8 +16,6 @@ on:
 permissions:
   contents: read
 
-concurrency: replays   # one at a time: they write on the same branch
-
 jobs:
   report:
     name: Its report
@@ -61,6 +59,7 @@ jobs:
   page:
     name: Page
     needs: record
+    concurrency: replays   # one at a time writes on this branch
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # branch "replays"
@@ -80,7 +79,7 @@ jobs:
           path: out/replay
       - name: Make the page
         run: |
-          if git fetch -q --depth=1 origin replays; then git worktree add -q -B replays site FETCH_HEAD
+          if git fetch -q origin replays; then git worktree add -q -B replays site FETCH_HEAD
           else git worktree add -q --orphan -b replays site; fi
           touch site/.nojekyll
           python3 suite/replays.py "$PR" --page --site site
@@ -89,9 +88,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           git -C site add -A
-          git -C site -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Replay of pull request $PR" || echo "same page as before"
-          git -C site push -q origin replays
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C site commit -q -m "Replay of pull request $PR" || echo "same page as before"
+          # the table of the pull requests is on the same branch: it may have changed since
+          git -C site push -q origin replays || { git -C site pull -q --rebase origin replays && git -C site push -q origin replays; }
           url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/$PR/"
           # a push made by a workflow does not start the publication by itself
           gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent ||

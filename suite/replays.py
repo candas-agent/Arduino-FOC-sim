@@ -241,7 +241,7 @@ def called(path):
 
 
 def make_page(a):
-    """<site>/pr/<number>/, and the list of the pages of the site."""
+    """<site>/pr/<number>/: nothing else of the site changes."""
     r = called(os.path.join(a.out, "index.js"))[0]
     if r["pr"] != a.pr:
         sys.exit("%s holds pull request %s" % (a.out, r["pr"]))
@@ -253,12 +253,6 @@ def make_page(a):
     for k, t in enumerate(r["tests"]):
         if "still" not in t:
             call(os.path.join(d, str(a.pr), "%d.js" % k), "replay", called(os.path.join(a.out, str(a.pr), "%d.js" % k)))
-    pages = sorted((called(f)[0] for f in glob.glob(os.path.join(a.site, "pr", "*", "index.js"))), key=lambda x: -x["pr"])
-    with open(os.path.join(ROOT, "replay", "list.html"), encoding="utf-8") as f:
-        text = f.read()
-    rows = ['<li><a href="pr/%d/">#%d %s</a></li>' % (x["pr"], x["pr"], html.escape(x["title"])) for x in pages]
-    with open(os.path.join(a.site, "index.html"), "w", encoding="utf-8") as f:
-        f.write(text.replace("<!-- pages -->", "\n".join(rows)))
     print("page: %s" % os.path.join(d, "index.html"))
 
 

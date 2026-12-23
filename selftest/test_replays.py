@@ -47,8 +47,8 @@ def main():
     replays.call(os.path.join(a.out, "index.js"), "replays", [r])
     replays.call(os.path.join(a.out, "7", "0.js"), "replay", {"rate": 100, "dev": None, "pr": None})
     replays.make_page(a)
-    text = open(os.path.join(a.site, "index.html"), encoding="utf-8").read()
-    check('<a href="pr/7/">#7 A &lt;b&gt;' in text, "the list of the pages")
+    title = replays.called(os.path.join(a.site, "pr", "7", "index.js"))[0]["title"]
+    check(title == "A <b> / title" and os.listdir(a.site) == ["pr"], "the page has its title and stays in its folder")
     check(sorted(os.listdir(os.path.join(a.site, "pr", "7"))) == ["7", "index.html", "index.js"], "the page")
     with open(os.path.join(a.out, "7", "0.js"), "w") as f:
         f.write('replay({"rate": 1});alert(1);replay({})\n')

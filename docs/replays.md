@@ -38,8 +38,8 @@ python3 suite/replays.py 123                        # the page: out/site/pr/123/
 ## How it works
 
 `.github/workflows/replay.yml` takes the last report, plays its tests on a 32-bit ARM machine, compiled as for an STM32 like
-the suites ([phased.md](phased.md)), then writes the page on the branch `replays`, which holds nothing else. To remove a
-page, delete its folder `pr/<number>` there, and its line in `index.html`.
+the suites ([phased.md](phased.md)), then writes the page in the folder `pr/<number>` of the branch `replays`, and
+nothing else there. To remove a page, delete its folder.
 
 The machine that plays runs the code of the pull request: it has no write access, and the next one reads what it recorded
 as data only. The page itself is [replay/index.html](../replay/index.html).
