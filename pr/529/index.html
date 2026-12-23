@@ -77,7 +77,7 @@ function openPr() {
   $('#title').textContent = 'PR ' + cur.pr + ' against dev'; $('#prname').textContent = 'PR ' + cur.pr
   const one = list.length == 1, a = $('#what a')   // a page made for one pull request: no choice, its title and address
   $('#pr').hidden = one; $('#what').hidden = !one; a.textContent = cur.title; a.href = 'https://github.com/simplefoc/Arduino-FOC/pull/' + cur.pr
-  $('#versions').textContent = 'PR at ' + cur.sha.slice(0, 8) + ', merged into dev' + (/^[0-9a-f]{8,}$/.test(cur.dev) ? ' at ' + cur.dev.slice(0, 8) : '') + '.'
+  $('#versions').textContent = 'PR at ' + cur.sha.slice(0, 8) + ', merged into dev at ' + cur.dev.slice(0, 8) + (cur.build == 'stm32' ? ', compiled as for an STM32 and run on a 32-bit ARM machine.' : '.')
   if (one) document.title = 'SimpleFOC PR ' + cur.pr + ' against dev, replayed'
   $('#test').replaceChildren(...['breaks', 'fixes'].flatMap(k => {
     const own = cur.tests.map((x, i) => [x, i]).filter(([x]) => x.kind == k && !x.still)
@@ -91,7 +91,7 @@ function openPr() {
 }
 function openTest() {
   const x = cur.tests[$('#test').value]; pause()
-  $('#why').textContent = (x.kind == 'breaks' ? 'With the PR: ' : 'On dev: ') + x.why
+  $('#why').textContent = x.kind == 'breaks' ? 'With the PR: ' + x.why : x.why == 'failed on dev' ? 'Fails on dev.' : 'On dev: ' + x.why
   script(BASE + cur.pr + '/' + $('#test').value + '.js')
 }
 function replay(x) {
