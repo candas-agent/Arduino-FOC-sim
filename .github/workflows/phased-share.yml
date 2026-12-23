@@ -1,0 +1,100 @@
+# One share of the end-to-end suite, called by phased-shares.yml. Some of the GitHub ARM machines run 64-bit programs only
+# and nothing lets us choose: such a machine gives up after a few seconds and the next try gets another one. About one in five
+# refuses, so ten tries are never enough about once in ten million shares; the job "none" is then red and the share counts as failed.
+name: End-to-end share
+on:
+  workflow_call:
+    inputs:
+      name: {type: string, required: true}
+      lib: {type: string, required: true}
+      filter: {type: string, required: true}
+      pairs: {type: string, required: true}
+
+permissions:
+  contents: read
+
+jobs:
+  try1:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: &steps
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: share
+        uses: ./.github/actions/phased-share
+        with:
+          name: ${{ inputs.name }}
+          lib: ${{ inputs.lib }}
+          filter: ${{ inputs.filter }}
+          pairs: ${{ inputs.pairs }}
+  try2:
+    needs: try1
+    if: needs.try1.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try3:
+    needs: try2
+    if: needs.try2.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try4:
+    needs: try3
+    if: needs.try3.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try5:
+    needs: try4
+    if: needs.try4.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try6:
+    needs: try5
+    if: needs.try5.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try7:
+    needs: try6
+    if: needs.try6.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try8:
+    needs: try7
+    if: needs.try7.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try9:
+    needs: try8
+    if: needs.try8.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  try10:
+    needs: try9
+    if: needs.try9.outputs.played == 'no'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    outputs: {played: "${{ steps.share.outputs.played }}"}
+    steps: *steps
+  none:
+    needs: try10
+    if: needs.try10.outputs.played == 'no'
+    runs-on: ubuntu-24.04
+    steps:
+      - run: echo "::error::no 32-bit ARM machine in 10 tries, share not played" && exit 1

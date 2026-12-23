@@ -1,6 +1,6 @@
 # The end-to-end suite (docs/phased.md) on several machines, called by tests.yml and upstream-prs.yml: plays every share and
 # stores its results as the artifact phased-<name>. The library is compiled as for an STM32 and the programs run directly
-# on ARM machines. Some of these machines accept 64-bit programs only: their shares are played again on another one.
+# on ARM machines that accept 32-bit programs (phased-share.yml).
 name: End-to-end shares
 on:
   workflow_call:
@@ -10,7 +10,7 @@ on:
         type: string
         required: true
       parallel:
-        description: "machines at the same time"
+        description: "shares at the same time"
         type: number
         default: 18
 
@@ -20,81 +20,14 @@ permissions:
 jobs:
   play:
     name: "share ${{ matrix.share.name }}"
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: ${{ inputs.parallel }}
       matrix:
         share: ${{ fromJson(inputs.shares) }}
-    steps:
-      - name: Does this machine run 32-bit programs?
-        id: cpu
-        env:
-          SHARE: ${{ toJson(matrix.share) }}
-        run: |
-          if lscpu | grep -q '32-bit, 64-bit'; then echo "arm32=yes" >> "$GITHUB_OUTPUT"
-          else mkdir refused; echo "$SHARE" > "refused/share.json"; echo "::notice::64-bit only: this share goes to another machine"; fi
-      - uses: actions/upload-artifact@v4
-        if: steps.cpu.outputs.arm32 != 'yes'
-        with:
-          name: refused-${{ matrix.share.name }}
-          path: refused/
-      - uses: actions/checkout@v4
-        if: steps.cpu.outputs.arm32 == 'yes'
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/phased-share
-        if: steps.cpu.outputs.arm32 == 'yes'
-        with:
-          name: ${{ matrix.share.name }}
-          lib: ${{ matrix.share.lib }}
-          filter: ${{ matrix.share.filter }}
-          pairs: ${{ matrix.share.pairs }}
-          build: stm32
-
-  refused:
-    name: shares to play again
-    needs: play
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
-    outputs:
-      shares: ${{ steps.list.outputs.shares }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: refused-*
-          path: refused
-      - id: list
-        run: |
-          mkdir -p refused
-          echo "shares=$(find refused -name share.json -exec cat {} + | jq -sc .)" >> "$GITHUB_OUTPUT"
-
-  # the last try: on a 64-bit only machine again, the share is played as 64-bit ARM code. The results are the same, except
-  # for what depends on the size of a long
-  again:
-    name: "again, share ${{ matrix.share.name }}"
-    needs: refused
-    if: ${{ !cancelled() && needs.refused.result == 'success' && needs.refused.outputs.shares != '[]' }}
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ inputs.parallel }}
-      matrix:
-        share: ${{ fromJson(needs.refused.outputs.shares) }}
-    steps:
-      - id: cpu
-        run: |
-          if lscpu | grep -q '32-bit, 64-bit'; then echo "build=stm32" >> "$GITHUB_OUTPUT"
-          else echo "build=computer" >> "$GITHUB_OUTPUT"; echo "::notice::64-bit only again: played as 64-bit ARM code"; fi
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/phased-share
-        with:
-          name: ${{ matrix.share.name }}
-          lib: ${{ matrix.share.lib }}
-          filter: ${{ matrix.share.filter }}
-          pairs: ${{ matrix.share.pairs }}
-          build: ${{ steps.cpu.outputs.build }}
+    uses: ./.github/workflows/phased-share.yml
+    with:
+      name: ${{ matrix.share.name }}
+      lib: ${{ matrix.share.lib }}
+      filter: ${{ matrix.share.filter }}
+      pairs: ${{ matrix.share.pairs }}
