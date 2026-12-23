@@ -1,0 +1,31 @@
+# Trial, not for merge: the reports of the runs trial-arm and trial-arm32, compressed in the log
+name: trial-compare
+on:
+  push:
+    branches: [claude/trial-compare]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reports:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: "report-*", path: r, run-id: 51345337628, github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        with: {pattern: "report-*", path: r, run-id: 51349207941, github-token: "${{ github.token }}"}
+      - run: |
+          python3 - <<'P'
+          import base64, glob, json, lzma, os
+          out = {}
+          for d in sorted(glob.glob("r/*")):
+              x = {"summary": json.load(open(d + "/summary.json")), "report": open(d + "/report.md").read(), "sha": {}}
+              for line in open(d + "/sha.txt"):
+                  h, f = line.split()
+                  x["sha"][f] = h[:8]
+              print(d, os.listdir(d), len(x["summary"]), len(x["sha"]))
+              out[os.path.basename(d)] = x
+          b = base64.b64encode(lzma.compress(json.dumps(out).encode(), preset=9)).decode()
+          for i in range(0, len(b), 4000):
+              print("REP", b[i:i + 4000])
+          P
