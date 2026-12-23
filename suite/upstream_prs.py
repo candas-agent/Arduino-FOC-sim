@@ -244,12 +244,15 @@ def result_targeted(d):
         return {"n": 0, "breaks": {}, "fixes": {}, "errors": [build.build_error(text.split("```")[1], "")["line"]]}
     with open(os.path.join(ROOT, "tests", "targeted.yaml")) as f:
         titles = {k: x.get("title", k) for k, x in yaml.safe_load(f)["families"].items()}
-    r = {"n": len(res["cases"]), "breaks": {}, "fixes": {}, "errors": []}
+    r = {"n": len(res["cases"]), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
     for c in res["cases"]:
         if c["status"] == "fail":
             why = next("%s: %s" % (name, detail) for ok, name, detail in c["checks"] if not ok)
             built = not why.startswith("compiles: ")
-            r["breaks"][c["id"]] = {"group": titles[c["id"].split("/")[0]] if built else NO_BUILD, "why": why[:200]}
+            kind = "differs" if c.get("dev_failed") else "breaks"  # a test that dev fails too, on another check
+            if kind == "differs":
+                why += " (dev: %s)" % ", ".join(c["dev_failed"][:2])
+            r[kind][c["id"]] = {"group": titles[c["id"].split("/")[0]] if built else NO_BUILD, "why": why[:200]}
         elif c["status"] == "fixed":
             r["fixes"][c["id"]] = {"group": titles[c["id"].split("/")[0]], "why": c["known"]}
     return r
@@ -262,7 +265,7 @@ def result_phased(d):
     runs = {i: v for i, v in res.items() if "~from" not in i}  # a continuation is the same run, played further
     if any(v["phases"] and set(v["phases"].values()) == {"not played"} for v in runs.values()):
         return None  # a machine stopped before the end (split.load_parts): no result, rather than failures that are not
-    r = {"n": len(runs), "breaks": {}, "fixes": {}, "errors": []}
+    r = {"n": len(runs), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
     for i, v in runs.items():
         sensor, was = i.split("/")[1].split("-")[1], (ref.get(i) or {}).get("_status", "pass")
         if v["status"] == "fail":
@@ -271,7 +274,10 @@ def result_phased(d):
                 at = "start-up, " + next((k for k, x in (v.get("init") or {}).items() if x == "fail"), "init")
             at = re.sub(r"^\d ", "", at)
             built = "no build" not in v["phases"].values()
-            r["breaks"][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
+            # on dev nothing worked after the start-up either: this change only fails sooner
+            before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
+            kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
+            r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
         elif v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
     return r
@@ -288,15 +294,22 @@ def without_dev(res, base):
 
 
 def verdict(p, res):
-    """breaks, fixes, same, not testable, conflict or error."""
+    """breaks, differs, fixes, same, not testable, conflict or error."""
     if p["merge"] == "conflict":
         return "conflict"
     if not p["suites"]:
         return "not testable"
     if any(res.get(s) is None for s in p["suites"]):
         return "error"
+    if test_only(res):
+        return "not testable"
     return "breaks" if any(r["breaks"] or r["errors"] for r in res.values()) else \
-        "fixes" if any(r["fixes"] for r in res.values()) else "same"
+        "fixes" if any(r["fixes"] for r in res.values()) else "differs" if any(r.get("differs") for r in res.values()) else "same"
+
+
+def test_only(res):
+    """Nothing could be played because a test sketch uses names that the change removes: it says nothing on the change."""
+    return bool(res) and all(r and not r["n"] and r["errors"] and all(e.startswith("sketches/") for e in r["errors"]) for r in res.values())
 
 
 def grouped(items):
@@ -326,13 +339,17 @@ def overview(p, dev, res):
     L.append("")
     errors = sorted({e for r in res.values() if r for e in r["errors"]})
     if errors:
-        L += ["## Does not compile", ""] + ["- %s" % report.code(e) for e in errors] + [""]
+        L += ["## A test of the simulator does not compile with it (it uses names that this change removes): not played"
+              if test_only(res) else "## Does not compile", ""] + ["- %s" % report.code(e) for e in errors] + [""]
     ex = res.get("examples")
     if ex:
         L += ["%d of the %d simulations of the examples give exactly the same numbers as dev." % (ex["n"] - ex["changed"], ex["n"]), ""]
-    for kind, title in (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change")):
+    for kind, title in (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change"),
+                        ("differs", "What fails on dev too, in another way")):
         L += ["## " + title, ""]
-        rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s][kind])]
+        rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
+        if not rows and kind == "differs":
+            continue
         if not rows:
             L += ["Nothing.", ""]
             continue
@@ -371,7 +388,7 @@ def make_report(args, p, dev):
 
 
 # ------------------------------------------------------------------------------------------------ the table
-RESULT = {"breaks": "❌ breaks", "fixes": "✅ fixes", "same": "✅ same as dev", "not testable": "➖ not testable here",
+RESULT = {"breaks": "❌ breaks", "fixes": "✅ fixes", "differs": "🔸 fails differently", "same": "✅ same as dev", "not testable": "➖ not testable here",
           "conflict": "⚠️ conflict", "error": "⚠️ no result"}
 
 
@@ -391,7 +408,7 @@ def causes(res, kind):
     out = []
     for s in SUITES:
         r = res.get(s)
-        if r and r[kind]:
+        if r and r.get(kind):
             g = grouped(r[kind])
             out.append("**%d %s**: %s%s" % (len(r[kind]), SUITES[s], ", ".join("%s %d" % (cell(k), n) for k, n, _, _ in g[:3]),
                                           ", ..." if len(g) > 3 else ""))
@@ -410,6 +427,7 @@ def make_table(args, the_plan):
             res = read(os.path.join(folder(args, n), "result.json"), {})
             res = {s: without_dev(r, base.get(s)) if r and n else r for s, r in res.items()}
             row = {"key": p["key"], "title": p["title"], "verdict": verdict(p, res), "breaks": causes(res, "breaks"),
+                   "differs": causes(res, "differs"), "test_only": test_only(res),
                    "fixes": causes(res, "fixes"), "date": today, "checks": p["checks"], "merge": p["merge"],
                    "errors": sorted({e for r in res.values() if r for e in r["errors"]}),
                    "report": links.get(n) or ("pr-%d/overview.md" % n if res else None),
@@ -426,17 +444,18 @@ def make_table(args, the_plan):
              len(count), the_plan["dev"][:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
          "| PR | Change | Result | Breaks | Fixes | Compiles | Merge with dev | Tested |", "|---|---|---|---|---|---|---|---|"]
     for p, r in rows:
-        ok = "**no**: " + report.code(r["errors"][0]) if r["errors"] else "yes" if r["played"] else "not compiled here"
+        ok = "a test does not: " + report.code(r["errors"][0]) if r.get("test_only") else "**no**: " + report.code(r["errors"][0]) if r["errors"] else "yes" if r["played"] else "not compiled here"
         if r["checks"] not in ("?", "none"):
             ok += "<br>boards: " + r["checks"].replace("|", "/")
         name = RESULT[r["verdict"]]
         L.append("| %s | %s%s | %s | %s | %s | %s | %s | %s |" % (
             "[%s](%s)" % ("#%d" % p["pr"] if p["pr"] else "dev", p["url"]), cell(p["title"]), " (draft)" if p["draft"] else "",
-            "[%s](%s)" % (name, r["report"]) if r["report"] else name, r["breaks"], r["fixes"], ok,
+            "[%s](%s)" % (name, r["report"]) if r["report"] else name,
+            "<br>".join(x for x in (r["breaks"], r.get("differs") and "fails differently: " + r["differs"]) if x), r["fixes"], ok,
             {"clean": "yes", "partial": "conflict in files not used here", "conflict": "**conflict**: " + cell(", ".join(p["conflicts"]))}[p["merge"]],
             r["date"]))
     L += ["", "The result links to the report of the pull request. *Breaks*: passes on dev, fails with the change; *fixes*: the "
-          "opposite; the numbers are tests, one cause can fail many of them. *Same as dev*: no test changes its result. *Not testable here*: only changes code the simulator does not "
+          "opposite; the numbers are tests, one cause can fail many of them. *Fails differently*: fails on dev too, on another check. *Same as dev*: no test changes its result. *Not testable here*: only changes code the simulator does not "
           "compile (a microcontroller family, documentation...). *Boards*: the library's own checks on GitHub, which compile it for each family of boards. "
           "How it works: [docs/pull-requests.md](%s)." % report.file_link(args.out, "docs/pull-requests.md"), ""]
     text = "\n".join(L)

@@ -476,7 +476,8 @@ def main():
     with open(os.path.join(a.out, "report.md"), "w") as f:
         f.write(text)
     with open(os.path.join(a.out, "results.json"), "w") as f:
-        json.dump({"library": lib, "cases": [{k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")}
+        json.dump({"library": lib, "cases": [dict({k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")},
+                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok])
                                              for c in cases]}, f, indent=1)
     for c in cases:
         if a.v:

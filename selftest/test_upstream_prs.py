@@ -51,6 +51,25 @@ def main():
         runs[1]: {"status": "pass", "phases": {}}, runs[1] + "~from3": {"status": "fail", "phases": {}}})
     p = up.result_phased(os.path.join(d, "pr-1"))
     check(p["n"] == 2 and [x["group"][:15] for x in p["breaks"].values()] == ["start-up, index"], "end-to-end: named after the step that fails")
+    dead = next(i for i, v in ref["phased"].items() if "~from" not in i and v["_status"] == "known bug" and
+                "pass" not in [x for k, x in v["_phases"].items() if k != "prologue"])
+    up.write(os.path.join(d, "pr-6", "phased", "summary.json"), {
+        dead: {"status": "fail", "phases": {}, "stopped_by": "prologue", "first_fail": "prologue", "init": {"current": "fail"}}})
+    q = up.result_phased(os.path.join(d, "pr-6"))
+    check(list(q["differs"]) == [dead] and not q["breaks"], "end-to-end: a run where nothing worked on dev is not broken by the change")
+
+    case = {"known": None, "messages": [], "t": 1}
+    no = [[False, "initFOC", "returned 0"]]
+    up.write(os.path.join(d, "pr-6", "targeted", "results.json"), {"cases": [
+        dict(case, id="read_i2c/AS5600", status="fail", checks=no, dev_failed=[]),
+        dict(case, id="read_i2c/MT6701", status="fail", checks=no, dev_failed=["angle"])]})
+    t = up.result_targeted(os.path.join(d, "pr-6"))
+    check(list(t["breaks"]) == ["read_i2c/AS5600"] and list(t["differs"]) == ["read_i2c/MT6701"], "targeted: what dev fails too is apart")
+    check(up.verdict(pr(6, ["src/BLDCMotor.cpp"]), {"targeted": dict(t, breaks={}), "examples": t, "phased": q}) == "breaks" and
+          up.verdict(dict(pr(6, []), suites=["targeted"]), {"targeted": dict(t, breaks={})}) == "differs", "verdict: fails differently")
+    names = {"targeted": {"n": 0, "breaks": {}, "fixes": {}, "errors": ["sketches/targeted_stm32/targeted_stm32.ino:83: error: x"]}}
+    check(up.verdict(dict(pr(6, []), suites=["targeted"]), names) == "not testable", "a test that uses removed names says nothing on the change")
+
     base = {"breaks": {ok[1]: {}}, "fixes": {}}
     check(not up.without_dev(dict(r), base)["breaks"], "what dev breaks by itself is not counted")
 
