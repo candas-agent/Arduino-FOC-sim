@@ -36,6 +36,7 @@ DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
           "8 endurance"]
+INERTIA = 1.0  # --inertia: factor on the inertia of every motor
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
@@ -457,6 +458,13 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             else:
                 measure("speed", val, "P3 v %s" % num(val))
             wait(dur)
+    if start_phase > PHASES.index("3 velocity") and sensor not in ("openloop", "observer"):
+        # continuation: the velocity gains of phase 3 and the angle control of phase 4 are still set
+        say("pid vp %s" % num(gt["VEL_P"]))
+        say("pid vi %s" % num(gt["VEL_I"]))
+        if want("5 ff") and not want("4 angle") and c["angle"] == "cascade_ff":
+            say("ctrl %d" % CTRL["angle"])
+            say("pid ap %s" % num(gt["ANGLE_P"]))
     if want("4 angle") and sensor != "observer":
         begin("4 angle")
         if sensor == "openloop":
@@ -646,6 +654,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     for k, f in v.get("scale", {}).items():
         if k in cfg or k == "L":
             cfg[k] = cfg.get(k, 2e-3) * f
+    cfg["J"] *= INERTIA
     for k, val in v.get("settings", {}).items():
         s[k] = val
         cfg[k] = val
@@ -1036,6 +1045,8 @@ def main():
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
+    ap.add_argument("--inertia", type=float, default=1.0, metavar="FACTOR",
+                    help="factor on the inertia of every motor, e.g. 1.001: how much a result depends on nothing in particular")
     ap.add_argument("--faults", action="store_true",
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
@@ -1065,8 +1076,8 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE
-    ENDURANCE = args.endurance
+    global ENDURANCE, INERTIA
+    ENDURANCE, INERTIA = args.endurance, args.inertia
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
