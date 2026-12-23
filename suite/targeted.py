@@ -31,7 +31,7 @@ ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
            "analog": 5, "PWM": 6, "PWM_pulseIn": 7}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
-          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "integers": 20,
+          "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "accuracy": 14, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66}
@@ -239,9 +239,44 @@ def step_rows(cases, columns):
 
 
 KINDS = ["usual", "0", "one 0", "negative", "small", "large", "very large", "sector limit", "several turns", "infinite",
-         "NaN", "after NaN",
+         "NaN", "after NaN", "accuracy",
          "slow", "standstill", "long standstill", "reversal", "vibration", "high speed", "zero crossing", "many turns",
          "negative turns", "clock overflow", "fast loop", "slow loop"]  # order of the columns
+
+
+def accuracy_values(checks):
+    """{function: {largest error, mean error: (number, unit, rest of the text)}} (Accuracy in sketches/targeted_limits)."""
+    res = {}
+    for _, n, d in checks:
+        m = re.match(r"(.*): (largest error|mean error) \[accuracy\]$", n)
+        v = re.match(r"(\S+) (\S+?),? (.*)$", d)
+        if m and v:
+            res.setdefault(m.group(1), {})[m.group(2)] = v.groups()
+    return res
+
+
+def accuracy_text(now, dev, which):
+    """One error for the report: 0.016 %, or dev -> this version when they differ."""
+    unit = {"deg": "°"}.get(now[which][1], " " + now[which][1])
+    a, b = (dev or now)[which][0], now[which][0]
+    return "%s%s" % (b if a == b else "%s → %s" % (a, b), unit)
+
+
+def accuracy_notes(cases):
+    """Lines under the table: what the column "accuracy" shows, and for each function the mean error and the worst input."""
+    now = accuracy_values([x for c in cases for x in c["checks"]])
+    dev = accuracy_values([x for c in cases for x in c.get("dev") or []])
+    if not now:
+        return []
+    out = ["", "Accuracy: largest difference with the true mathematical function over the whole range of use%s." % (
+        " (dev → this version when they differ)" if dev else ""), "",
+        "<details><summary>Accuracy: mean error, and where the largest one is</summary>", ""]
+    for f, v in now.items():
+        line = "- %s: mean %s; largest %s, %s" % (f, accuracy_text(v, dev.get(f), "mean error"),
+                                                  accuracy_text(v, dev.get(f), "largest error"), v["largest error"][2])
+        before = dev.get(f, v)["largest error"]
+        out.append(line + ("; on dev %s" % before[2].split(" (")[0] if before != v["largest error"] else ""))
+    return out + ["", "</details>"]
 
 
 def math_rows(cases):
@@ -254,8 +289,12 @@ def math_rows(cases):
                 key = (m.group(1), m.group(2)) if m else (c["id"], KINDS[0])
                 res[key] = "fail" if not ok or res.get(key) == "fail" else "pass"
     kinds = [k for k in KINDS if any(k == x for _, x in now)] + sorted({k for _, k in now} - set(KINDS))
-    return kinds, [(f, [rep.cell(now[f, k], dev.get((f, k))) if (f, k) in now else "" for k in kinds])
-                   for f in dict.fromkeys(f for f, _ in now)]
+    err, err_dev = (accuracy_values([x for c in cases for x in c.get(w) or []]) for w in ("checks", "dev"))
+
+    def text(f, k):
+        mark = rep.cell(now[f, k], dev.get((f, k)))
+        return accuracy_text(err[f], err_dev.get(f), "largest error") + " " + mark if k == "accuracy" and f in err else mark
+    return kinds, [(f, [text(f, k) if (f, k) in now else "" for k in kinds]) for f in dict.fromkeys(f for f, _ in now)]
 
 
 def block(fam, f, cases, spec):
@@ -286,7 +325,7 @@ def block(fam, f, cases, spec):
     icon = "❌" if n["fail"] else "✅"
     out = ["<details%s><summary>%s <b>%s</b>: %s, %s</summary>" % (
         " open" if n["fail"] else "", icon, f.get("title", fam), what, ", ".join(about) or "all passed"), "", f["about"] + " (`%s`)" % fam, ""]
-    out += table
+    out += table + ([] if f.get("columns") else accuracy_notes(cases))
     for c in cases:
         for known in [c["known"]] if c["status"] in ("known bug", "fixed") else []:
             line = "- %s: %s" % (c["status"], known)
