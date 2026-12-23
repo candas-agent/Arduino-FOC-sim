@@ -151,7 +151,7 @@ The same by hand: `--plan 3`, then `--only <pairs> --part parts/<n>.json` for ea
 
 ### Compiled as for a board
 
-On GitHub this suite and the [targeted tests](targeted.md) are played with `--build stm32` ([suite/build.py](../suite/build.py)): the library and the sketch are
+On GitHub this suite, the examples suite (`run_tests.sh`) and the [targeted tests](targeted.md) are played with `--build stm32` ([suite/build.py](../suite/build.py)): the library and the sketch are
 compiled to 32-bit ARM code with the options of the STM32 Arduino core for a Cortex-M4 (STM32G4, F4), and the machines,
 which have ARM processors, run it directly. Bugs that a PC hides then show: a float converted to an unsigned integer
 gives 0 for a negative number on ARM, not on a PC, so `_sin()` of a negative angle is 0 (pull request 524 of the library;

@@ -11,8 +11,8 @@ the same tests keeps its result (state.json), unless --again.
     python3 suite/upstream_prs.py --prs 123,456 --phased
 Reports: out/prs/summary.md (the table), out/prs/pr-<N>/overview.md and the report of each suite next to it.
 
-On GitHub, one machine per step (.github/workflows/upstream-prs.yml): --plan, then --test N and the shares of
-phased.py, then --report N, then --table.
+On GitHub, one machine per step (.github/workflows/upstream-prs.yml): --plan, then the shares of the
+three suites on ARM machines, then --report N, then --table.
 A GITHUB_TOKEN in the environment adds the result of the library's own checks (it compiles for the boards).
 """
 import argparse
@@ -193,8 +193,10 @@ def plan(args):
                         str(max(1, min(SHARES_MAX, JOBS_MAX // len(long)))), "--plan-out", f], check=True)
         shares = read(f)["machines"]
     write(os.path.join(args.out, "plan.json"), {
-        "repo": args.repo, "dev": dev, "prs": todo, "tests": [p["pr"] for p in play if "examples" in p["suites"]],
+        "repo": args.repo, "dev": dev, "prs": todo,
         # shares of .github/workflows/arm-shares.yml
+        "tests": [{"suite": "examples", "name": str(p["pr"]), "lib": p["lib"], "series": "full", "filter": "*"}
+                  for p in play if "examples" in p["suites"]],
         "targeted": [{"suite": "targeted", "name": str(p["pr"]), "lib": p["lib"], "against": p["lib"].split("+")[0],
                       "filter": targeted_filter(p)} for p in play if "targeted" in p["suites"]],
         "phased": [{"suite": "phased", "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": s}
@@ -212,13 +214,13 @@ def targeted_filter(p):
     return "*" if path_filter.relevant(p["files"]) else "stm32_*"
 
 
-def test(args, p, suites=("examples", "targeted")):
+def test(args, p):
     """The examples suite and the targeted tests of one pull request."""
     d = folder(args, p["pr"])
     cmds = []
     if "examples" in p["suites"]:
         cmds.append(["run_suite.py", "--lib", p["lib"], "--series", "full", "--plots", "fail", "--out", os.path.join(d, "examples")])
-    if "targeted" in p["suites"] and "targeted" in suites:
+    if "targeted" in p["suites"]:
         cmds.append(["targeted.py", "--lib", p["lib"], "--against", p["lib"].split("+")[0], "--out", os.path.join(d, "targeted"),
                      "--filter", targeted_filter(p)])
     for c in cmds:
@@ -542,23 +544,19 @@ def main():
     ap.add_argument("--state", default=None, help="results kept from one time to the next (default <out>/state.json)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--plan", action="store_true", help="only list and share the work: plan.json")
-    g.add_argument("--test", type=int, metavar="N", help="only play the examples suite of this one (on GitHub the others run on ARM machines)")
     g.add_argument("--report", type=int, metavar="N", help="only write the report of this one")
     g.add_argument("--table", action="store_true", help="only write the table")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     args.state = args.state or os.path.join(args.out, "state.json")
-    one = args.test if args.test is not None else args.report
-    if one is None and not args.table:
+    if args.report is None and not args.table:
         plan(args)
         if args.plan:
             return 0
     the_plan = read(os.path.join(args.out, "plan.json"))
     prs = {p["pr"]: p for p in the_plan["prs"]}
-    if args.test is not None:
-        test(args, prs[one], ("examples",))
-    elif args.report is not None:
-        make_report(args, prs[one], the_plan["dev"])
+    if args.report is not None:
+        make_report(args, prs[args.report], the_plan["dev"])
     else:
         for n in [] if args.table else the_plan["reports"]:
             test(args, prs[n])

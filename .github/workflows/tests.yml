@@ -44,48 +44,15 @@ jobs:
         [{"suite": "targeted", "name": "all", "report": "yes", "lib": ${{ toJson(inputs.library || 'dev') }},
         "filter": ${{ toJson(inputs.filter || '*') }}}]
 
+  # examples of the library and features (run_tests.sh), the same way
   suite:
     if: inputs.suite != 'targeted' && inputs.suite != 'phased'
-    runs-on: ubuntu-24.04
-    env:
-      CXX: g++-13            # pinned compiler: the stored reference was made with it
-    steps:
-      - uses: actions/checkout@v4
-      - name: 32-bit compiler support (examples built with arch 32)
-        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Run the suite
-        env:
-          LIB: ${{ inputs.library || 'dev' }}
-          SERIES: ${{ inputs.series || 'quick' }}
-          AGAINST: ${{ inputs.against }}
-          FILTER: ${{ inputs.filter || '*' }}
-        shell: bash
-        run: |
-          args=(--lib "$LIB" --series "$SERIES" --filter "$FILTER")
-          if [ -n "$AGAINST" ]; then args+=(--against "$AGAINST"); fi
-          set +e
-          ./run_tests.sh "${args[@]}"
-          rc=$?
-          set -e
-          if [ -f out/summary.md ]; then cat out/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
-          exit $rc
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: report
-          path: |
-            out/report.md
-            out/summary.md
-            out/results.json
-            out/plots/
-            out/lib/runs/
-            out/against/runs/
-          if-no-files-found: ignore
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: >-
+        [{"suite": "examples", "name": "all", "report": "yes", "lib": ${{ toJson(inputs.library || 'dev') }},
+        "series": ${{ toJson(inputs.series || 'quick') }}, "against": ${{ toJson(inputs.against || '') }},
+        "filter": ${{ toJson(inputs.filter || '*') }}}]
 
   # phased suite (docs/phased.md) on several machines: the shares (phased-plan), the runs (phased), one report (phased-report)
   phased-plan:
