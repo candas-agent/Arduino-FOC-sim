@@ -453,7 +453,7 @@ def table_text(repo, dev, rows):
     for p, r in rows:
         name = RESULT[r["verdict"]]
         # a result kept from an older version also lists the tests
-        broken, fixed = ("<br>".join(re.findall(r"\d+ (?:examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
+        broken, fixed = ("<br>".join("**%s** %s" % x for x in re.findall(r"(\d+) (examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
         L.append("| [%s](%s) %s%s | %s | %s | %s |" % (
