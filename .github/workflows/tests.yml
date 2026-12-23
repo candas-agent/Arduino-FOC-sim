@@ -35,37 +35,14 @@ permissions:
   contents: read
 
 jobs:
-  # short cases, one calibration or calculation each (docs/targeted.md), about 2 minutes
+  # short cases, one calibration or calculation each (docs/targeted.md), on an ARM machine, the library compiled as for an STM32
   targeted:
     if: github.event_name != 'workflow_dispatch' || inputs.suite == 'targeted'
-    runs-on: ubuntu-24.04
-    env:
-      CXX: g++-13
-    steps:
-      - uses: actions/checkout@v4
-      - name: 32-bit compiler support (cases built with arch 32)
-        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Run the targeted tests
-        env:
-          LIB: ${{ inputs.library || 'dev' }}
-          FILTER: ${{ inputs.filter || '*' }}
-        run: python3 suite/targeted.py --lib "$LIB" --filter "$FILTER"
-      - name: Report on the run page
-        if: always()
-        run: if [ -f out/targeted/report.md ]; then cat out/targeted/report.md >> "$GITHUB_STEP_SUMMARY"; fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: report-targeted
-          path: |
-            out/targeted/report.md
-            out/targeted/results.json
-          if-no-files-found: ignore
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: >-
+        [{"suite": "targeted", "name": "all", "report": "yes", "lib": ${{ toJson(inputs.library || 'dev') }},
+        "filter": ${{ toJson(inputs.filter || '*') }}}]
 
   suite:
     if: inputs.suite != 'targeted' && inputs.suite != 'phased'
@@ -131,11 +108,11 @@ jobs:
         run: |
           python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --plan 18
           echo "shares=$(jq -c --arg filter "$FILTER" '.library as $lib | [.machines | to_entries[] |
-            {name: "\(.key)", lib: $lib, filter: $filter, pairs: .value}]' plan.json)" >> "$GITHUB_OUTPUT"
+            {suite: "phased", name: "\(.key)", lib: $lib, filter: $filter, pairs: .value}]' plan.json)" >> "$GITHUB_OUTPUT"
 
   phased:   # on ARM machines, the library compiled as for an STM32
     needs: phased-plan
-    uses: ./.github/workflows/phased-shares.yml
+    uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.phased-plan.outputs.shares }}
 

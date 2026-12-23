@@ -18,7 +18,7 @@
 #   instead, both taken from the names of the checks. title: short name in the report
 # known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
 #   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
-#   failed check in the same case is a failure. Patterns as in the shell.
+#   failed check in the same case is a failure. processor: arm: only where the program runs as ARM code. Patterns as in the shell.
 settings:
   # pwm, model_div, sim_h: coarser steps than the scenarios, 3 to 4 times faster, same verdicts
   model: {pwm: 10000, model_div: 12, sim_h: 0.0001, setup_max: 12, rec_dt: 0.002, mon_i_t: 0.002, cs_zero_a: 0.03, cs_zero_b: -0.05, cs_zero_c: 0.08}
@@ -364,6 +364,12 @@ known_bugs:
       (simplefoc/Arduino-FOC#505, fixed for negative angles by simplefoc/Arduino-FOC PR 524)
     cases: [extremes/angles, extremes/extreme_modulation]
     check: "[_S]*[[]negative]"   # not the trapezoidal modulation
+  - about: >-
+      _sin and _cos of a negative angle are 0 on an ARM processor (see above): wrong currents and voltages when the angle given to
+      the Park transform or to setPhaseVoltage() is negative
+    processor: arm
+    cases: [math/park, math/modulation]
+    check: "[PSg]*[[]negative angle]"   # not the trapezoidal modulation
   - about: >-
       _sin and _cos beyond 411 000 rad: the angle does not fit in the unsigned integer it is converted to
     cases: [extremes/angles]

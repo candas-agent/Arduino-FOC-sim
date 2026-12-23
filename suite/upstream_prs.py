@@ -193,9 +193,11 @@ def plan(args):
                         str(max(1, min(SHARES_MAX, JOBS_MAX // len(long)))), "--plan-out", f], check=True)
         shares = read(f)["machines"]
     write(os.path.join(args.out, "plan.json"), {
-        "repo": args.repo, "dev": dev, "prs": todo, "tests": [p["pr"] for p in play if set(p["suites"]) - {"phased"}],
-        # .github/workflows/phased-shares.yml
-        "phased": [{"name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": s}
+        "repo": args.repo, "dev": dev, "prs": todo, "tests": [p["pr"] for p in play if "examples" in p["suites"]],
+        # shares of .github/workflows/arm-shares.yml
+        "targeted": [{"suite": "targeted", "name": str(p["pr"]), "lib": p["lib"], "against": p["lib"].split("+")[0],
+                      "filter": targeted_filter(p)} for p in play if "targeted" in p["suites"]],
+        "phased": [{"suite": "phased", "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": s}
                    for p in long for k, s in enumerate(shares)],
         "reports": [p["pr"] for p in todo if "kept" not in p]})
 
@@ -205,15 +207,20 @@ def folder(args, n):
     return os.path.join(args.out, "pr-%d" % n)
 
 
-def test(args, p):
+def targeted_filter(p):
+    """The targeted tests that a pull request can change."""
+    return "*" if path_filter.relevant(p["files"]) else "stm32_*"
+
+
+def test(args, p, suites=("examples", "targeted")):
     """The examples suite and the targeted tests of one pull request."""
     d = folder(args, p["pr"])
     cmds = []
     if "examples" in p["suites"]:
         cmds.append(["run_suite.py", "--lib", p["lib"], "--series", "full", "--plots", "fail", "--out", os.path.join(d, "examples")])
-    if "targeted" in p["suites"]:
-        only = [] if path_filter.relevant(p["files"]) else ["--filter", "stm32_*"]
-        cmds.append(["targeted.py", "--lib", p["lib"], "--against", p["lib"].split("+")[0], "--out", os.path.join(d, "targeted")] + only)
+    if "targeted" in p["suites"] and "targeted" in suites:
+        cmds.append(["targeted.py", "--lib", p["lib"], "--against", p["lib"].split("+")[0], "--out", os.path.join(d, "targeted"),
+                     "--filter", targeted_filter(p)])
     for c in cmds:
         print("+ " + " ".join(c), flush=True)
         subprocess.run([sys.executable, os.path.join(ROOT, "suite", c[0])] + c[1:])  # what it found is in its files
@@ -284,7 +291,8 @@ def result_phased(d):
             # on dev nothing worked after the start-up either: this change only fails sooner
             before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
             kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
-            r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
+            r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD,
+                          "why": (v.get("why") or "fails in: " + at)[:200] if built else ""}
         elif v["status"] == "fixed" or v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
     return r
@@ -534,7 +542,7 @@ def main():
     ap.add_argument("--state", default=None, help="results kept from one time to the next (default <out>/state.json)")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--plan", action="store_true", help="only list and share the work: plan.json")
-    g.add_argument("--test", type=int, metavar="N", help="only play the examples and targeted suites of this one")
+    g.add_argument("--test", type=int, metavar="N", help="only play the examples suite of this one (on GitHub the others run on ARM machines)")
     g.add_argument("--report", type=int, metavar="N", help="only write the report of this one")
     g.add_argument("--table", action="store_true", help="only write the table")
     args = ap.parse_args()
@@ -548,7 +556,7 @@ def main():
     the_plan = read(os.path.join(args.out, "plan.json"))
     prs = {p["pr"]: p for p in the_plan["prs"]}
     if args.test is not None:
-        test(args, prs[one])
+        test(args, prs[one], ("examples",))
     elif args.report is not None:
         make_report(args, prs[one], the_plan["dev"])
     else:

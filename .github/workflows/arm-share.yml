@@ -1,14 +1,11 @@
-# One share of the end-to-end suite, called by phased-shares.yml. Some of the GitHub ARM machines run 64-bit programs only
+# One share of a suite, called by arm-shares.yml. Some of the GitHub ARM machines run 64-bit programs only
 # and nothing lets us choose: such a machine gives up after a few seconds and the next try gets another one. About one in four
 # refuses, so ten refusals in a row are about one in a million; the job "none" is then red and the share counts as failed.
-name: End-to-end share
+name: ARM share
 on:
   workflow_call:
     inputs:
-      name: {type: string, required: true}
-      lib: {type: string, required: true}
-      filter: {type: string, required: true}
-      pairs: {type: string, required: true}
+      share: {type: string, required: true}   # JSON, see .github/actions/arm-share
 
 permissions:
   contents: read
@@ -23,12 +20,9 @@ jobs:
         with:
           persist-credentials: false
       - id: share
-        uses: ./.github/actions/phased-share
+        uses: ./.github/actions/arm-share
         with:
-          name: ${{ inputs.name }}
-          lib: ${{ inputs.lib }}
-          filter: ${{ inputs.filter }}
-          pairs: ${{ inputs.pairs }}
+          share: ${{ inputs.share }}
   try2:
     needs: try1
     if: needs.try1.outputs.played == 'no'

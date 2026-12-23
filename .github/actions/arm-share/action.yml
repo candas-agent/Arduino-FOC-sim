@@ -1,0 +1,73 @@
+name: Play one share of a suite on an ARM machine
+description: Runs suite/phased.py or suite/targeted.py, compiled as for an STM32, and stores the results (arm-share.yml)
+inputs:
+  share:
+    description: 'JSON {"suite": "phased" or "targeted", "name", "lib", "filter", "pairs" (phased), "against" (targeted), "report" (targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
+    required: true
+outputs:
+  played:
+    description: "no: this machine runs 64-bit programs only, nothing was played"
+    value: ${{ steps.cpu.outputs.arm32 }}
+runs:
+  using: composite
+  steps:
+    - name: Does this machine run 32-bit programs?
+      id: cpu
+      shell: bash
+      run: |
+        if lscpu | grep -q '32-bit, 64-bit'; then echo "arm32=yes" >> "$GITHUB_OUTPUT"
+        else echo "arm32=no" >> "$GITHUB_OUTPUT"; echo "::notice::64-bit only: this share goes to another machine"; fi
+    - name: Compiler for 32-bit ARM
+      if: steps.cpu.outputs.arm32 == 'yes'
+      shell: bash
+      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf
+    - uses: actions/setup-python@v5
+      if: steps.cpu.outputs.arm32 == 'yes'
+      with:
+        python-version: "3.12"
+        cache: pip
+    - name: Python packages
+      if: steps.cpu.outputs.arm32 == 'yes'
+      shell: bash
+      run: pip install -r requirements.txt
+    - name: Run this share
+      id: run
+      if: steps.cpu.outputs.arm32 == 'yes'
+      shell: bash
+      env:
+        SUITE: ${{ fromJson(inputs.share).suite }}
+        NAME: ${{ fromJson(inputs.share).name }}
+        LIB: ${{ fromJson(inputs.share).lib }}
+        FILTER: ${{ fromJson(inputs.share).filter }}
+        PAIRS: ${{ fromJson(inputs.share).pairs }}
+        AGAINST: ${{ fromJson(inputs.share).against || 'dev' }}
+      run: |
+        set +e
+        if [ "$SUITE" = phased ]; then
+          python3 suite/phased.py --build stm32 --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "results/$NAME.json"
+          rc=$?
+          [ -f "results/$NAME.json" ] && rc=0   # its failures are in the report of the whole suite
+        else
+          python3 suite/targeted.py --build stm32 --lib "$LIB" --filter "$FILTER" --against "$AGAINST"
+          rc=$?
+          mkdir -p results
+          cp out/targeted/report.md out/targeted/results.json results/
+        fi
+        echo "rc=$rc" >> "$GITHUB_OUTPUT"
+    - uses: actions/upload-artifact@v4
+      if: steps.cpu.outputs.arm32 == 'yes'
+      with:
+        name: ${{ fromJson(inputs.share).suite }}-${{ fromJson(inputs.share).name }}
+        path: results/
+        if-no-files-found: ignore
+    - name: Report and result
+      if: steps.cpu.outputs.arm32 == 'yes'
+      shell: bash
+      env:
+        SUITE: ${{ fromJson(inputs.share).suite }}
+        REPORT: ${{ fromJson(inputs.share).report }}
+        RC: ${{ steps.run.outputs.rc }}
+      run: |
+        if [ "$SUITE" = phased ]; then exit "$RC"; fi
+        if [ "$REPORT" = yes ]; then cat results/report.md >> "$GITHUB_STEP_SUMMARY"; exit "$RC"; fi
+        test -f results/report.md

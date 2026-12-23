@@ -17,7 +17,6 @@ import itertools
 import json
 import math
 import os
-import platform
 import random
 import re
 import sys
@@ -687,7 +686,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["marks"] = marks
     s["step_s"] = step
     s["extra"] = extra
-    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or on_arm()]
+    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or build.on_arm(ARCH)]
     s["phase_list"] = [p for p in PHASES if p in marks or p == "prologue"]
     return s
 
@@ -915,11 +914,6 @@ def stopping_phase(s, per, status, was):
         if per[p] == "fail" and p in blocking(s) and (was.get(p) != "fail" if was else status == "fail"):
             return p
     return None
-
-
-def on_arm():
-    """The runs are played by ARM code: a build for STM32, or an ARM computer."""
-    return ARCH == "stm32" or platform.machine() in ("aarch64", "arm64")
 
 
 def known_checks(s, failed, was, dev):
@@ -1517,9 +1511,17 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by"),
-                      "init": results[s["id"]][1].get("init"), "marks": s["marks"]} for s in scen}
+                      "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1]),
+                      "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
+
+
+def why(v):
+    """What was measured by the first failed check of the phase that failed first ("" if nothing failed)."""
+    at = v.get("stopped_by") or v.get("first_fail")
+    bad = [c for c in v["checks"] if not c["ok"]]
+    return report.short_reason({"checks": [c for c in bad if c.get("phase") == at] or bad})
 
 
 def rs_describe(c):

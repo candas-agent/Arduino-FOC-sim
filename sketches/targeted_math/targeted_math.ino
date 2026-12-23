@@ -19,8 +19,8 @@ static void check(bool ok, const char* name, const char* fmt, ...) {
   Serial.println(line);
 }
 // kind of value of a point; a point that is of several kinds counts for the first of this list
-enum Kind { LARGE, ZERO, LIMIT, TURNS, NEGATIVE, SMALL, USUAL, KINDS };
-static const char* const kind_name[KINDS] = {"large", "0", "sector limit", "several turns", "negative", "small", "usual"};
+enum Kind { BACK, LARGE, ZERO, LIMIT, TURNS, NEGATIVE, SMALL, USUAL, KINDS };
+static const char* const kind_name[KINDS] = {"negative angle", "large", "0", "sector limit", "several turns", "negative", "small", "usual"};
 
 // worst error over a grid, and where it is; a NaN is the worst of all
 struct Worst1 {
@@ -73,11 +73,13 @@ template <class F> static void angles(F f) {
   for (int k = -96; k <= 96; k++) for (int s = -1; s <= 1; s++) f(k * M_PI / 24 + s * 1e-4);
 }
 
-// kind of an electrical angle: exactly 0, on or next to a multiple of 30 degrees, beyond one turn, negative
+// kind of an electrical angle: negative (apart: _sin() of the library is wrong there on an ARM processor), exactly 0, on or
+// next to a multiple of 30 degrees, beyond one turn
 static Kind angle_kind(double th) {
+  if (th < 0) return BACK;
   if (th == 0) return ZERO;
   if (fabs(remainder(th, M_PI / 6)) < 2e-4) return LIMIT;
-  return fabs(th) > 2 * M_PI ? TURNS : th < 0 ? NEGATIVE : USUAL;
+  return fabs(th) > 2 * M_PI ? TURNS : USUAL;
 }
 
 // two or three sensors, initialised by the library, so that it knows which phases are measured
@@ -210,11 +212,12 @@ static void modulation() {
     center.report(name, 1e-3, mo.centered ? "middle of the phases from limit / 2 [V]" : "lowest duty cycle from 0");
     for (double f : {1.05, 1.5, 3.0, 100.0}) for (int s = -1; s <= 1; s += 2) angles([&](double th) {
       const double uq = s * f * umax;
+      const Kind kind = th < 0 ? BACK : LARGE;
       const Out o = apply(m, d, uq, 0, th);
       const double top = d.voltage_limit / d.voltage_power_supply;
-      range.add(LARGE, std::isnan(o.lo + o.hi) ? NAN : max(0.0, max(-o.lo, o.hi - top)), "Uq %.1f V, %.4f rad", uq, th);
-      dir.add(LARGE, remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %.1f V, %.4f rad", uq, th);
-      low.add(LARGE, max(0.0, 1 - hypot(o.al, o.be) / umax), "Uq %.1f V, %.4f rad", uq, th);
+      range.add(kind, std::isnan(o.lo + o.hi) ? NAN : max(0.0, max(-o.lo, o.hi - top)), "Uq %.1f V, %.4f rad", uq, th);
+      dir.add(kind, remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %.1f V, %.4f rad", uq, th);
+      low.add(kind, max(0.0, 1 - hypot(o.al, o.be) / umax), "Uq %.1f V, %.4f rad", uq, th);
     });
     snprintf(name, sizeof name, "%s: duty cycles within 0 and the limit", mo.name);
     range.report(name, 1e-6, "outside by");
