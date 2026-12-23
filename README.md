@@ -125,6 +125,7 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 
 ## Documentation
 
+- [What each test does](docs/tests/README.md): every test in simple words
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign

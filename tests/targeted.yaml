@@ -190,7 +190,7 @@ families:
       group: [angles, basic, extreme_modulation, bad_input, accuracy]
   integer_macros:
     title: Macros with integers
-    about: _sign, _constrain and _round with integers
+    about: _sign and _constrain with integers
     sketch: targeted_integers
     motors: [gimbal]
     axes:
