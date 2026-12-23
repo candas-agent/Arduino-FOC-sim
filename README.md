@@ -120,8 +120,8 @@ Any branch, pull request, commit, fork or local checkout can be tested: see [doc
 suite, series, comparison); the report is on the page of the run. The quick series and the targeted tests run on every
 push to `main` and `dev`; the full series (long scenarios included) and the phased suite (shared between up to 18
 machines, about 8 min) are run by hand from time to time and before a release. The
-*Upstream pull requests* workflow runs the quick series on each open pull request of simplefoc/Arduino-FOC whose
-changes can affect the suite (changes to `hardware_specific/` only are skipped, except the STM32 drivers: targeted tests `stm32_*`).
+*Upstream pull requests* workflow makes one table of all the open pull requests of simplefoc/Arduino-FOC: what each one
+breaks and fixes compared with `dev`, with a report per pull request: [docs/pull-requests.md](docs/pull-requests.md).
 
 ## Documentation
 
@@ -130,6 +130,7 @@ changes can affect the suite (changes to `hardware_specific/` only are skipped, 
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
+- [All the open pull requests](docs/pull-requests.md): one table of what they break and fix, on GitHub or on a computer
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
 

@@ -6,6 +6,8 @@
 |---|---|
 | a branch or a tag | `--lib dev`, `--lib master` |
 | a pull request | `--lib pull/123` |
+| a pull request merged into today's dev (an old one: without the changes made in dev since) | `--lib dev+pull/123` |
+| all the open pull requests, in one table | [pull-requests.md](pull-requests.md) |
 | a commit, a fork | `--lib simplefoc/Arduino-FOC@<full sha>`, `--lib someone/Arduino-FOC@my-branch` |
 | a local checkout (uncommitted changes included) | `--lib ../Arduino-FOC` |
 | compare with a live run of another version | `--against dev` (default: the stored dev reference) |

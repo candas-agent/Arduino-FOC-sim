@@ -33,6 +33,9 @@ jobs:
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 selftest/run_selftests.py --lib "$LIB"
+      - name: Self-tests of the table of pull requests
+        if: always()
+        run: python3 selftest/test_upstream_prs.py
       - name: Self-tests of the targeted tests
         if: always()
         env:

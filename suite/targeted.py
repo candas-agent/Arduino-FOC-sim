@@ -388,7 +388,7 @@ def report(cases, spec, lib, wall, ref=None):
     if n["fixed"]:
         head += ", %d fixed" % n["fixed"]
     out = ["# Targeted tests", "", "Library %s (`%s`)%s, %.0f s." % (
-        lib["label"], lib["sha"][:10], ", compared with %s (`%s`)" % (ref["label"], ref["sha"][:10]) if ref else "", wall), "", "**%s**" % head]
+        lib["label"], library.short(lib["sha"]), ", compared with %s (`%s`)" % (ref["label"], library.short(ref["sha"])) if ref else "", wall), "", "**%s**" % head]
     out += rep.legend(ref and ref["label"])
     for fam, f in spec["families"].items():
         cs = [c for c in cases if c["family"] == fam]
@@ -476,7 +476,8 @@ def main():
     with open(os.path.join(a.out, "report.md"), "w") as f:
         f.write(text)
     with open(os.path.join(a.out, "results.json"), "w") as f:
-        json.dump({"library": lib, "cases": [{k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")}
+        json.dump({"library": lib, "cases": [dict({k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")},
+                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok])
                                              for c in cases]}, f, indent=1)
     for c in cases:
         if a.v:
