@@ -34,8 +34,15 @@ axes:
 # (perfect), plus all triples of values of every axis (variants included); generator deterministic (seed)
 # values added to an axis after the reference was made: they get a covering set of their own, and the combinations of the
 # other values (and their reference) stay the same
+# cover: pairs = only the pairs of values that no combination above has yet, instead of the full product and all triples
+# <driver>_cs: current sensors on phases A and B; _cs_ac, _cs_bc, _cs_abc: on the phases named
 added_values:
-  driver: [4pwm]     # stepper on a 4PWM driver without current sense
+  - driver: [4pwm]     # stepper on a 4PWM driver without current sense
+  - driver: [hybrid, hybrid_cs, hybrid_cs_ac, hybrid_cs_bc, hybrid_cs_abc]  # stepper on a 3PWM driver (HybridStepperMotor)
+  - driver: [3pwm_cs_ac, 3pwm_cs_bc, 3pwm_cs_abc]
+    cover: pairs
+  - sensor: [magnetic_i2c, magnetic_analog, magnetic_pwm]  # AS5600; the analog and PWM outputs of a sensor
+    cover: pairs
 full_product: [motor, sensor, driver, torque, angle, modulation]
 strength: 3
 seed: 1
@@ -63,6 +70,16 @@ known_bugs:
       estimated_current adds the back-emf with the sign of the velocity (U = I R + bemf): at a negative speed the
       voltage drops or flips and the rotor stalls (hub motor: no motion at -1 rad/s), at a positive speed it is
       too high (hub: 3.1 A for a 2 A limit)
+  - match: "phased/*-hybrid_cs_bc-*-sense_errors-*"
+    about: >-
+      not reported yet: hybrid stepper, current sensors on legs B and C: the alignment compares phase A (not measured)
+      with C in place of B with C (alignHybridDriver) and exchanges A and B. Only with noise (sense_errors): without it
+      phase B reads exactly 0 with a voltage on A, and the alignment skips the comparison
+  - match: "phased/*-hybrid_cs-dc_current-*"
+    about: >-
+      not reported yet: hybrid stepper, current sensors on legs A and B: getABCurrents takes a phase that reads exactly 0
+      for one that is not measured, the magnitude is then sqrt(2) too high (rotor held on the axis of coil B, no noise).
+      And getDCCurrent, as below
   - match: "phased/*-dc_current-*"
     about: >-
       not reported yet: getDCCurrent() takes the sign of iq and the magnitude of the whole vector (id included):

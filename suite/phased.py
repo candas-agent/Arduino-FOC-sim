@@ -42,7 +42,10 @@ TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 
 FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
 CTRL = {"torque": 0, "velocity": 1, "angle": 2, "velocity_openloop": 3, "angle_openloop": 4, "angle_nocascade": 5}
 HALLS = ("hall", "hall_smooth")  # hall_smooth: the same hall sensor behind the SmoothingSensor (Arduino-FOC-drivers)
+ALIGNED = HALLS + ("encoder", "magnetic", "magnetic_i2c", "magnetic_analog", "magnetic_pwm")  # sensors initFOC() aligns
 SENSOR_DEFINE = {"hall": ("SENSOR_HALL", 1), "hall_smooth": ("SENSOR_HALL", 1), "encoder": ("SENSOR_ENCODER", 2048), "magnetic": ("SENSOR_MAGNETIC", 1),
+                 "magnetic_i2c": ("SENSOR_MAGNETIC_I2C", 1), "magnetic_analog": ("SENSOR_MAGNETIC_ANALOG", 1),
+                 "magnetic_pwm": ("SENSOR_MAGNETIC_PWM", 1),
                  "observer": ("SENSOR_OBSERVER", 1), "openloop": ("SENSOR_NONE", 1)}
 
 
@@ -66,15 +69,26 @@ def is_stepper(motors, m):
     return bool(motors[m]["model"].get("stepper"))
 
 
+def cs_phases(c):
+    """The phases with a current sensor: "" (none), "ab" (<driver>_cs), or the end of <driver>_cs_ac, _cs_bc, _cs_abc."""
+    _, cs, phases = c["driver"].partition("_cs")
+    return (phases.strip("_") or "ab") if cs else ""
+
+
 def has_cs(c):
-    return c["driver"].endswith("_cs")
+    return bool(cs_phases(c))
+
+
+def is_hybrid(c):
+    """Stepper with its two coils on the three legs of a 3PWM driver (HybridStepperMotor)."""
+    return c.get("driver", "").startswith("hybrid")
 
 
 def valid(c, motors, variants, cfgv):
     """Constraints between the values of a (partial) combination."""
     g = c.get
     if g("motor") and g("driver"):
-        if is_stepper(motors, g("motor")) != (g("driver") in ("2pwm", "4pwm", "4pwm_cs")):
+        if is_stepper(motors, g("motor")) != (g("driver") in ("2pwm", "4pwm", "4pwm_cs") or is_hybrid(c)):
             return False
     if g("motor") and g("sensor") and is_stepper(motors, g("motor")) and g("sensor") in HALLS + ("observer",):
         return False
@@ -82,8 +96,9 @@ def valid(c, motors, variants, cfgv):
         return False
     if g("torque") in ("dc_current", "foc_current") and g("driver") and not has_cs(c):
         return False
-    if g("modulation") and g("modulation") != "sine" and g("motor") and is_stepper(motors, g("motor")):
-        return False  # a stepper has no modulation choice
+    if g("modulation") and g("modulation") != "sine" and g("motor") and is_stepper(motors, g("motor")) and \
+            not is_hybrid(c):
+        return False  # a stepper has no modulation choice, except on a 3PWM driver
     if g("sensor") == "observer" and g("variant") == "motor_values":
         return False  # the observer with wrong motor values: a user error, not a library test
     if g("torque") == "estimated_current" and g("variant") in ("motor_values", "dead_time"):
@@ -255,6 +270,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         defines["MOTOR_STEPPER"] = 1
     if cs:
         defines["CS_MV_PER_A"] = mp["cs_mv_per_a"]
+        if cs_phases(c) != "ab":
+            defines["CS_PHASES_" + cs_phases(c).upper()] = 1
     wiring = {"pin_en_a": 8, "pin_en_b": 7, "pin_en_c": 12}  # one enable per phase (Trapezoid_120 floats one)
     if c["driver"] == "2pwm":
         wiring = {"pin_en": 17, "pin_en2": 18, "pin_dir_a": 4, "pin_dir_b": 12}
@@ -264,7 +281,14 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         wiring.update(pin_enc_a=2, pin_enc_b=3, pin_enc_i=15)
         model["ppr"] = 2048
     if cs:
-        wiring.update(pin_cs_a=14, pin_cs_b=16, cs_gain=mp["cs_mv_per_a"] / 1000.0)
+        wiring.update({"pin_cs_" + p: {"a": 14, "b": 16, "c": 17}[p] for p in cs_phases(c)})
+        wiring["cs_gain"] = mp["cs_mv_per_a"] / 1000.0
+    if sensor == "magnetic_i2c":
+        wiring["i2c_chip"] = 1  # AS5600
+    if sensor == "magnetic_analog":
+        wiring["pin_mag_analog"] = 15
+    if sensor == "magnetic_pwm":
+        wiring.update(pin_mag_pwm=2, mp_freq=919.5)  # 4351 clocks: as in tests/examples.yaml
 
     cmds, phases = [], []   # (t, line); measured phases (run_suite format)
     extra = []              # checks of this suite: (kind, phase, t0, t1, params)
@@ -625,7 +649,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     for k, val in v.get("settings", {}).items():
         s[k] = val
         cfg[k] = val
-    if start_phase > 0 and sensor in HALLS + ("encoder", "magnetic"):
+    if start_phase > 0 and sensor in ALIGNED:
         tr = rs.alignment_truth(cfg)
         cfg.update(start_phase=start_phase, true_dir=1 if tr["direction"] == "CW" else -1, true_zero=tr["zero"])
     s["tsim"] = t[0] + 0.5
@@ -633,7 +657,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["cfg"] = cfg
     s["commands"] = sorted(cmds, key=lambda x: x[0])
     s["expects"] = []
-    s["aligns"] = [(None, "setup")] if start_phase == 0 and sensor in HALLS + ("encoder", "magnetic") else []
+    s["aligns"] = [(None, "setup")] if start_phase == 0 and sensor in ALIGNED else []
     s["phases"] = sorted(phases, key=lambda p: p["t"])
     s["ino"] = [SKETCH]
     s["ino_root"] = "suite"
@@ -679,8 +703,9 @@ def combos(spec, motors, variants, faults=False, trapezoid=False, strength=None)
         return found + pairwise(axes, ok, seed, t, done=found)
 
     out = cover(base)
-    for axis, values in (spec.get("added_values") or {}).items():
-        out += cover(dict(base, **{axis: values}))  # a set of their own: the combinations above stay the same
+    for added in spec.get("added_values") or []:  # sets of their own: the combinations above stay the same
+        axes = dict(base, **{k: v for k, v in added.items() if k != "cover"})
+        out += pairwise(axes, ok, seed, 2, done=out) if added.get("cover") == "pairs" else cover(axes)
     if trapezoid:
         out += pairwise(dict(base, modulation=[m for m in full["modulation"] if m.startswith("trap")]), ok, seed, t)
     if faults:
@@ -888,7 +913,7 @@ def init_steps(s):
     """The steps of the start-up phase this run has, in the order of initFOC(): index search, direction (with the pole
     pair check), zero angle, current sense alignment; sensorless: the open-loop spin-up."""
     sensor = s["combo"]["sensor"]
-    align = sensor in HALLS + ("encoder", "magnetic") and not s["start_phase"]  # continuations: stored alignment
+    align = sensor in ALIGNED and not s["start_phase"]  # continuations: stored alignment
     has = {"index": sensor == "encoder", "dir": align, "zero": align, "current": has_cs(s["combo"]),
            "spin-up": sensor == "observer"}
     return [n for n in INIT_STEPS if has.get(n)]

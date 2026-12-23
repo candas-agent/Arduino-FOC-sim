@@ -14,8 +14,10 @@ RUN_KEYS = ("id", "combo", "drive", "phase_list", "phases", "start_phase", "pare
 
 # ------------------------------------------------------------------------------------------------ share of each machine
 def unit(s):
-    """Runs that stay together: same motor and sensor (a Commander run is compared with its code run)."""
-    return "%s-%s" % (s["combo"]["motor"], s["combo"]["sensor"])
+    """Runs that stay together: same motor and sensor (a Commander run is compared with its code run). The hybrid
+    steppers are apart: with them the steppers with an encoder would be twice as long as the next group."""
+    c = s["combo"]
+    return "%s-%s%s" % (c["motor"], c["sensor"], "-hybrid" if c["driver"].startswith("hybrid") else "")
 
 
 def plan(scen, machines):
