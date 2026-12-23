@@ -22,7 +22,7 @@ def main():
     d = tempfile.mkdtemp()
     p = {"pr": 7, "title": "A <b> | title", "author": "x", "draft": False, "head": "b" * 40, "url": "https://x/pull/7", "conflicts": [],
          "merge": "clean", "files": ["src/BLDCMotor.cpp"], "suites": ["examples", "phased"], "checks": "?"}
-    none = {"n": 5, "breaks": {}, "fixes": {}, "errors": [], "changed": 0}
+    none = {"n": 5, "breaks": {}, "fixes": {}, "errors": [], "changed": 0, "compared": 5}
     res = {"examples": dict(none, breaks={"velocity_encoder/a": {"group": "velocity_encoder", "why": "w | 1"},
                                           "velocity_encoder/b": {"group": "velocity_encoder", "why": "w"}}),
            "phased": dict(none, fixes={"phased/hub-hall-x": {"group": "hall", "why": "failed on dev"}},
