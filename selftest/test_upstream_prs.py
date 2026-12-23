@@ -30,6 +30,9 @@ def main():
     check(up.suites_for(["src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["targeted"], "STM32 driver: targeted")
     check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
 
+    check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
+          "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")
+
     d = tempfile.mkdtemp()
     ref = {f: up.reference(f + ".json")["scenarios"] for f in ("dev", "phased")}
     ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]

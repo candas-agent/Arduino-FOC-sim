@@ -50,4 +50,5 @@ A pull request already tested keeps its result until its commit, `dev` or the te
 - *Breaks* is a difference with `dev` on a simulated board, not a judgement: a change can move a result on purpose. The
   report of each suite shows what was measured.
 - *Boards* in the column *Compiles* is the result of the library's own checks on GitHub, which compile it for each family of
-  boards; the simulator compiles the common code only.
+  boards; the simulator compiles the common code only. A check that fails on `dev` or on several pull requests is
+  marked *not only here*.

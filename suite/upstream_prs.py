@@ -40,6 +40,7 @@ CACHE = os.path.join(ROOT, ".cache", "lib")
 SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end"}  # name in the reports
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
+MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
@@ -95,20 +96,30 @@ def suites_for(files, phased):
     return ["targeted"] if path_filter.stm32(files) else []
 
 
-def checks_of(repo, sha, dev_fails=()):
-    """The library's own checks on GitHub (it compiles for each family of boards): (summary, names of those that fail).
-    dev_fails: those that fail on dev too."""
+def checks_of(repo, sha):
+    """The library's own checks on GitHub (it compiles for each family of boards): {"n": how many ended, "fail": names},
+    None if unknown."""
     if not os.environ.get("GITHUB_TOKEN"):
-        return "?", []
+        return None
     try:
         done = [(c["name"], c["conclusion"]) for c in paged("repos/%s/commits/%s/check-runs" % (repo, sha), "check_runs")
                 if c["status"] == "completed" and c["conclusion"] not in ("skipped", "neutral", "cancelled", "action_required")]
     except urllib.error.URLError:
-        return "?", []
-    bad = sorted({n for n, c in done if c != "success"})
-    new = [n for n in bad if n not in dev_fails]
-    return "none" if not done else "**%d of %d fail**: %s" % (len(new), len(done), ", ".join(new[:3]) + (", ..." if len(new) > 3 else "")) if new else \
-        "%d fail, as on dev" % len(bad) if bad else "pass", bad
+        return None
+    return {"n": len(done), "fail": sorted({n for n, c in done if c != "success"})}
+
+
+def checks_text(c, others):
+    """The checks in one cell. others: those that fail on dev, or on many pull requests (a board package that changed
+    since): not the fault of this one."""
+    if c is None:
+        return "?"
+    if not c["n"]:
+        return "none"
+    own = [n for n in c["fail"] if n not in others]
+    if own:
+        return "**%d of %d fail**: %s" % (len(own), c["n"], ", ".join(own[:3]) + (", ..." if len(own) > 3 else ""))
+    return "pass" if not c["fail"] else "%d fail, but not only here: %s" % (len(c["fail"]), ", ".join(c["fail"][:3]))
 
 
 def tests_id():
@@ -117,11 +128,11 @@ def tests_id():
     return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith("suite/upstream_prs.py")).encode()).hexdigest()
 
 
-def examine(repo, pr, dev, phased, dev_fails):
+def examine(repo, pr, dev, phased):
     """What is known of a pull request before playing it."""
     n, head = pr["number"], pr["head"]["sha"]
     p = {"pr": n, "title": pr["title"], "author": pr["user"]["login"], "draft": bool(pr.get("draft")), "head": head,
-         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head, dev_fails)[0]}
+         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head)}
     try:
         m = library.merge(repo, dev, "pull/%d" % n, CACHE, ignore=library.not_compiled)
         p["merge"], p["conflicts"] = "partial" if m["conflicts"] else "clean", m["conflicts"]
@@ -143,18 +154,24 @@ def plan(args):
         missing = wanted - {p["number"] for p in prs}
         prs = [p for p in prs if p["number"] in wanted] + [api("repos/%s/pulls/%d" % (args.repo, n)) for n in sorted(missing)]
     state, tests = read(args.state, {}), tests_id()
-    dev_checks, dev_fails = checks_of(args.repo, dev)
-    print("the library's own checks on dev: %s" % dev_checks)
     todo = []
     for pr in prs:
-        p = examine(args.repo, pr, dev, args.phased, dev_fails)
+        p = examine(args.repo, pr, dev, args.phased)
         p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"], tests, p["suites"])).encode()).hexdigest()
         old = state.get(str(p["pr"]))
         if old and old["key"] == p["key"] and not args.again:
             p["kept"] = old
         todo.append(p)
         print("#%d %s: %s, %s" % (p["pr"], p["title"], p["merge"], "already tested" if "kept" in p else
-                                  ", ".join(p["suites"]) or "nothing to play") + "; boards: " + p["checks"], flush=True)
+                                  ", ".join(p["suites"]) or "nothing to play"), flush=True)
+    count = {}
+    for p in todo:
+        for name in (p["checks"] or {}).get("fail", []):
+            count[name] = count.get(name, 0) + 1
+    others = set((checks_of(args.repo, dev) or {}).get("fail", [])) | {n for n, k in count.items() if k >= MANY}
+    for p in todo:
+        p["checks"] = checks_text(p["checks"], others)
+        print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
     refs = {reference(f)["library"]["sha"] for f in ("dev.json", "phased.json")}
     play = [p for p in todo if p["suites"] and p["merge"] != "conflict" and "kept" not in p]
     if play and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
