@@ -55,7 +55,8 @@ jobs:
     needs: report
     uses: ./.github/workflows/arm-share.yml
     with:
-      share: '{"suite": "replay", "name": "${{ inputs.pr || '529' }}"}'
+      share: >-
+        {"suite": "replay", "name": "${{ inputs.pr || '529' }}"}
 
   page:
     name: Page
