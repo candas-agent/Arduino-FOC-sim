@@ -97,10 +97,10 @@ It is **not** made for:
 - **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
   code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
-  [commander_params](tests/scenarios.yaml#L180)
+  [commander_params](tests/scenarios.yaml#L184)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
 - **Long runs**: 16 simulated minutes of turning, `micros()` wrap-around in a 32-bit build:
-  [long_run](tests/scenarios.yaml#L270), [micros_wrap](tests/scenarios.yaml#L295)
+  [long_run](tests/scenarios.yaml#L274), [micros_wrap](tests/scenarios.yaml#L299)
 - **Board and motor variants**: each generated test again with cogging, back-EMF harmonics, wrong motor values, hall
   errors, dead time, a slow MCU, current sense errors, 10 or 16-bit ADC: [tests/variants.yaml](tests/variants.yaml)
 
