@@ -153,13 +153,7 @@ jobs:
           LIB: ${{ fromJson(needs.phased-plan.outputs.plan).library }}
           FILTER: ${{ inputs.filter }}
           PAIRS: ${{ matrix.pairs }}
-        run: |
-          mkdir -p parts; echo '{}' > parts/x.json
-          for k in 1 0.999 1.001 0.997 1.003 1.002 0.9985; do
-            python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --no-reference --inertia $k --save-reference r.json --out o$k > /dev/null || true
-            echo "REF $k $(xz -9c r.json | base64 -w 0 | fold -w 3000 | sed 's/^/B64 /')"
-            rm -rf o$k r.json
-          done
+        run: python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$PAIRS.json"
       - uses: actions/upload-artifact@v4
         with:
           name: phased-part-${{ strategy.job-index }}
