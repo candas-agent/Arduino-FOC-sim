@@ -10,6 +10,7 @@ Exit code: 0 no unexpected failure, 1 at least one, 2 nothing could be run (buil
 import argparse
 import csv
 import fnmatch
+import html
 import itertools
 import json
 import math
@@ -225,6 +226,34 @@ def steps(checks, columns):
     return res
 
 
+def anchor(section, name):
+    """Anchor of a column of the report in docs/targeted.md: position, "angle at rest" -> position-angle-at-rest."""
+    return section + "-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def doc_help():
+    """{anchor: short text} from the tables of docs/targeted.md: the second cell of the row that holds the anchor."""
+    res = {}
+    with open(os.path.join(ROOT, "docs", "targeted.md"), encoding="utf-8") as f:
+        for line in f:
+            names = re.findall(r'<a name="([^"]+)"></a>', line)
+            cells = line.split(" | ")
+            text = re.sub(r"\[([^]]*)\]\([^)]*\)|[`*]", r"\1", cells[1]).strip(" |\n") if len(cells) > 1 else ""
+            res.update((n, text) for n in names)
+    return res
+
+
+def doc_link(target, name, helps):
+    """A title of the report: a link to its explanation, which starts under the mouse. Without one: the name alone."""
+    if target not in helps:
+        return name
+    url = "%s/%s/blob/%s/docs/targeted.md" % tuple(os.environ.get(k) or d for k, d in (
+        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
+        ("GITHUB_SHA", "dev")))
+    tip = ' title="%s"' % html.escape(helps[target]).replace("|", "&#124;") if helps[target] else ""
+    return '<a href="%s#%s"%s>%s</a>' % (url, target, tip, name)
+
+
 def step_rows(cases, columns):
     """Table rows of one family: (case, motors, cells). Motors with the same results share a row."""
     rows = {}
@@ -300,6 +329,11 @@ def math_rows(cases):
 def block(fam, f, cases, spec):
     """One foldable part of the report: open when a case fails unexpectedly."""
     n = {s: sum(c["status"] == s for c in cases) for s in ("pass", "fail", "known bug", "fixed")}
+    helps = doc_help()
+    section = f.get("columns") or fam
+
+    def titles(names, where=section):
+        return [doc_link(anchor(where, x), x, helps) for x in names]
     about = ["%d %s" % (n[s], label) for s, label in (("fail", "failed"), ("known bug", "known bugs"), ("fixed", "fixed")) if n[s]]
     if f.get("columns"):
         what = "%d cases" % len(cases)
@@ -307,7 +341,8 @@ def block(fam, f, cases, spec):
         rows = step_rows(cases, columns)
         same = [r for r in rows if all(x in ("✅", "") for x in r[2])]
         axes = [spec["labels"].get(x, x) for x in f["axes"]]
-        table = ["| " + " | ".join(axes + ["motor"] + list(columns)) + " |", "|---|" + "---|" * (len(axes) + len(columns))]
+        table = ["| " + " | ".join(titles(axes + ["motor"], "case") + titles(columns)) + " |",
+                 "|---|" + "---|" * (len(axes) + len(columns))]
         if len(same) < len(rows):   # the cases without any failure: one row
             rows = [r for r in rows if r not in same]
         else:
@@ -320,11 +355,12 @@ def block(fam, f, cases, spec):
         what = "%d functions" % len(rows)
         bad = sum(any("❌" == x[-1:] for x in cells) for _, cells in rows)
         about = ["%d with a %s" % (bad, "failure" if n["fail"] else "known bug")] if bad else []
-        table = ["| function | " + " | ".join(kinds) + " |", "|---|" + "---|" * len(kinds)]
+        table = ["| function | " + " | ".join(titles(kinds)) + " |", "|---|" + "---|" * len(kinds)]
         table += ["| %s | %s |" % (name, " | ".join(cells)) for name, cells in rows]
     icon = "❌" if n["fail"] else "✅"
     out = ["<details%s><summary>%s <b>%s</b>: %s, %s</summary>" % (
-        " open" if n["fail"] else "", icon, f.get("title", fam), what, ", ".join(about) or "all passed"), "", f["about"] + " (`%s`)" % fam, ""]
+        " open" if n["fail"] else "", icon, f.get("title", fam), what, ", ".join(about) or "all passed"), "",
+        "%s (%s)" % (f["about"], doc_link(section, "<code>%s</code>" % fam, helps)), ""]
     out += table + ([] if f.get("columns") else accuracy_notes(cases))
     for c in cases:
         for known in [c["known"]] if c["status"] in ("known bug", "fixed") else []:

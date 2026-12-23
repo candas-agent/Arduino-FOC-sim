@@ -7,6 +7,7 @@ a failure on each deliberately broken copy of mutants_targeted.yaml.
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "suite"))
 import library  # noqa: E402
+import targeted  # noqa: E402
 
 
 def play(lib, out, pattern="*", against="none"):
@@ -46,6 +48,14 @@ def main():
 
     one, two = os.path.join(a.out, "one"), os.path.join(a.out, "two")
     check(play(lib, one) == 0, "no unexpected failure on %s" % a.lib)
+    # each column title of the report has its explanation in docs/targeted.md, and nothing there is left over
+    with open(os.path.join(one, "report.md")) as f:
+        lines = f.read().splitlines()
+    titles = [x for line, below in zip(lines, lines[1:]) if below.startswith("|---") for x in line.strip("| ").split(" | ")]
+    check(not [x for x in titles if x != "function" and "<a href=" not in x], "every column title explained in docs/targeted.md")
+    linked = set(re.findall(r'docs/targeted\.md#([^"]+)"', "\n".join(lines)))
+    left = sorted(x for x in targeted.doc_help() if "-" in x and x not in linked)
+    check(not left, "every explained column in the report %s" % (left or ""))
     some = "*/gimbal/*,math/*"
     play(lib, two, some)
     again = results(two)
