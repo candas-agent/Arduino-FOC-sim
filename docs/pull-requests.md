@@ -51,8 +51,7 @@ The column titles link to these lines:
 
 | Column | Meaning |
 |---|---|
-| <a name="pr"></a>PR | the pull request on GitHub: discussion and code |
-| <a name="title"></a>Title | its title on GitHub |
+| <a name="pull-request"></a>Pull request | its title; the number opens it on GitHub: discussion and code |
 | <a name="result"></a>Result | breaks, fixes, fails differently, same as dev, not testable here (see below); the link opens the report |
 | <a name="breaks"></a>Breaks | how many tests pass on dev and fail with the change, for each suite |
 | <a name="fixes"></a>Fixes | how many tests fail on dev and pass with the change, for each suite |

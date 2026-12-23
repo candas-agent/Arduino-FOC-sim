@@ -436,6 +436,11 @@ def numbers(res, kind):
     return "<br>".join("%d %s" % (n, name[:-1] if name == "examples" and n == 1 else name) for n, name in count if n)
 
 
+def narrow(title):
+    """Lets a phone cut the long names of a title (limit_voltage_vector, tuneCurrentController): the table fits its screen."""
+    return re.sub(r"(?<=[a-z]{2})(?=[A-Z(])|(?<=_)(?=[A-Za-z]{2})", "<wbr>", title)
+
+
 def table_text(repo, dev, rows):
     """The table: one short line for each pull request. rows: [(pull request, result)], in order."""
     count = [r["verdict"] for p, r in rows if p["pr"]]
@@ -443,15 +448,15 @@ def table_text(repo, dev, rows):
          "%d pull requests, each merged into dev `%s` and compared with it on the simulator: %s." % (
              len(count), dev[:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
          "Click a result for the details, a column title for its meaning. The numbers are tests: one cause can fail hundreds of them.", ""]
-    L += titles("PR", "Title", "Result", "Breaks", "Fixes")
+    L += titles("Pull request", "Result", "Breaks", "Fixes")
     for p, r in rows:
         name = RESULT[r["verdict"]]
         # a result kept from an older version also lists the tests
         broken, fixed = ("<br>".join(re.findall(r"\d+ (?:examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
-        L.append("| [%s](%s) | %s%s | %s | %s | %s |" % (
-            "#%d" % p["pr"] if p["pr"] else "dev", p["url"], cell(p["title"]), " (draft)" if p["draft"] else "",
+        L.append("| [%s](%s) %s%s | %s | %s | %s |" % (
+            "#%d" % p["pr"] if p["pr"] else "dev", p["url"], narrow(cell(p["title"])), " (draft)" if p["draft"] else "",
             "[%s](%s)" % (name, r["report"]) if r["report"] else name, broken, fixed))
     return "\n".join(L + [""])
 
