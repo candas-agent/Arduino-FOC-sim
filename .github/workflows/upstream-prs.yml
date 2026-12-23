@@ -107,36 +107,13 @@ jobs:
 
   # end-to-end suite (docs/phased.md), each pull request shared between several machines
   phased:
+    name: End-to-end
     needs: plan
     if: needs.plan.outputs.phased != '[]'
-    name: "End-to-end #${{ matrix.run.pr }}, share ${{ matrix.run.share }}"
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      max-parallel: 14
-      matrix:
-        run: ${{ fromJson(needs.plan.outputs.phased) }}
-    env:
-      CXX: g++-13
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Run this share
-        env:
-          LIB: ${{ matrix.run.lib }}
-          PAIRS: ${{ matrix.run.pairs }}
-        run: python3 suite/phased.py --lib "$LIB" --only "$PAIRS" --part "parts/${{ matrix.run.share }}.json" || test -f "parts/${{ matrix.run.share }}.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: phased-${{ matrix.run.pr }}-${{ matrix.run.share }}
-          path: parts/
+    uses: ./.github/workflows/phased-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.phased }}
+      parallel: 14
 
   # the report of each pull request, on the page of the run
   reports:

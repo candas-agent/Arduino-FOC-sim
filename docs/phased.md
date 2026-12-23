@@ -143,14 +143,37 @@ Run workflow (Actions tab, "Simulation suite") with `suite: phased` shares the r
 1. `phased-plan`: the list of combinations and the share of each machine. The runs of a motor and a sensor stay
    together; the shares have about the same length (simulated time x PWM frequency). The library is resolved to a commit
    here, so every machine tests the same one.
-2. `phased`: each machine plays its share and stores its results. It is red only if it stopped before the end.
+2. `phased` ([phased-shares.yml](../.github/workflows/phased-shares.yml)): each machine plays its share and stores its
+   results. It is red only if it stopped before the end. These are ARM machines, see below.
 3. `phased-report`: the report, red if a run failed. A run without result (its machine stopped) is a failure.
 
 The same by hand: `--plan 3`, then `--only <pairs> --part parts/<n>.json` for each share, then `--merge parts`.
 
+### Compiled as for a board
+
+On GitHub this suite is played with `--build stm32` ([suite/build.py](../suite/build.py)): the library and the sketch are
+compiled to 32-bit ARM code with the options of the STM32 Arduino core for a Cortex-M4 (STM32G4, F4), and the machines,
+which have ARM processors, run it directly. Bugs that a PC hides then show: a float converted to an unsigned integer
+gives 0 for a negative number on ARM, not on a PC, so `_sin()` of a negative angle is 0 (pull request 524 of the library;
+column `negative` of the open loop).
+
+- Same reference as on a PC. On `dev` the rest of the suite has the same results on both; the last digits can differ,
+  the simulated motor uses the `sin()` of the computer.
+- One option differs from the board: the core lets the compiler fuse a multiplication and an addition, with one rounding
+  instead of two. This changes the last digits everywhere and would need its own reference.
+- `processor: arm` in `known_bugs:` ([tests/phased.yaml](../tests/phased.yaml)) is a bug that only shows on ARM; with `phase:` and
+  `check:` it excuses these checks only.
+- Some of the GitHub ARM machines accept 64-bit programs only. Their share goes to another machine; if that one refuses too, it
+  is played as 64-bit ARM code.
+- Registers, timers, interrupts and the time a calculation takes are still not tested: only the generic code of the library
+  runs.
+
+On a computer the default is a normal build. `--build stm32` needs `g++-13-arm-linux-gnueabihf` and an ARM machine that runs 32-bit
+programs, or `qemu-user-static` (about 25 times slower).
+
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
-`--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+`--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes), `--inertia <factor>` (e.g. 1.0007: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.

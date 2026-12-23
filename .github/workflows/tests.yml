@@ -115,7 +115,7 @@ jobs:
     if: inputs.suite == 'phased'
     runs-on: ubuntu-24.04
     outputs:
-      plan: ${{ steps.plan.outputs.plan }}
+      shares: ${{ steps.plan.outputs.shares }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -130,34 +130,14 @@ jobs:
           FILTER: ${{ inputs.filter }}
         run: |
           python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --plan 18
-          echo "plan=$(cat plan.json)" >> "$GITHUB_OUTPUT"
+          echo "shares=$(jq -c --arg filter "$FILTER" '.library as $lib | [.machines | to_entries[] |
+            {name: "\(.key)", lib: $lib, filter: $filter, pairs: .value}]' plan.json)" >> "$GITHUB_OUTPUT"
 
-  phased:
+  phased:   # on ARM machines, the library compiled as for an STM32
     needs: phased-plan
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        pairs: ${{ fromJson(needs.phased-plan.outputs.plan).machines }}
-    env:
-      CXX: g++-13            # pinned compiler: the stored reference was made with it
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Run this share
-        env:
-          LIB: ${{ fromJson(needs.phased-plan.outputs.plan).library }}
-          FILTER: ${{ inputs.filter }}
-          PAIRS: ${{ matrix.pairs }}
-        run: python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$PAIRS.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: phased-part-${{ strategy.job-index }}
-          path: parts/
+    uses: ./.github/workflows/phased-shares.yml
+    with:
+      shares: ${{ needs.phased-plan.outputs.shares }}
 
   phased-report:
     needs: [phased-plan, phased]
@@ -172,7 +152,7 @@ jobs:
       - run: pip install -r requirements.txt
       - uses: actions/download-artifact@v4
         with:
-          pattern: phased-part-*
+          pattern: phased-*
           path: parts
       - name: Report of the whole suite
         env:

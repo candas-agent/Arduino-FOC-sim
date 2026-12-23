@@ -67,6 +67,8 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 
 - Results are bit-identical for the same compiler and flags (`suite/build.py`): the stored reference was made with
   `g++-13`; another compiler can shift values slightly.
+- An x86 PC hides what an ARM processor does (a negative float converted to unsigned gives 0): on GitHub the phased suite is
+  compiled as for an STM32 (`--build stm32`, [docs/phased.md](docs/phased.md)).
 - `micros()` costs 1 us of simulated time per call: without it, loops that wait on `micros()` never end.
 - Examples marked `arch: 32` are built as 32-bit code (needs `g++-multilib`).
 - Library versions before v2.3 have another hardware API (`SIM_HWAPI_V22`, detected in `suite/build.py`).
