@@ -1511,7 +1511,8 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     summ = {s["id"]: {"status": results[s["id"]][1]["status"], "phases": results[s["id"]][1]["phases"],
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by"),
-                      "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1])} for s in scen}
+                      "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1]),
+                      "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
 

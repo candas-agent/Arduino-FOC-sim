@@ -714,7 +714,7 @@ def main():
     ap.add_argument("--drivers", default=DEFAULT_DRIVERS,
                     help="Arduino-FOC-drivers version for the sketches that use it (default: pinned dev commit)")
     ap.add_argument("--series", default="quick", choices=["quick", "full"], help="quick (default) or full")
-    ap.add_argument("--filter", default="*", help="only scenario ids matching this glob, e.g. 'velocity_hall/*'")
+    ap.add_argument("--filter", default="*", help="only scenario ids matching this glob, e.g. 'velocity_hall/*'; several separated by commas")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--against", help="reference = a live run of this library (e.g. dev) instead of the stored file")
     g.add_argument("--reference", default=DEFAULT_REFERENCE, help="reference file (default tests/reference/dev.json)")
@@ -748,7 +748,7 @@ def main():
     spec["scenarios"].update(feat.get("scenarios") or {})
     variants = load_yaml("variants.yaml")["variants"]
     scen = [s for s in apply_variants(expand(examples, motors, spec), variants)
-            if (args.series == "full" or s["series"] == "quick") and fnmatch.fnmatch(s["id"], args.filter)]
+            if (args.series == "full" or s["series"] == "quick") and any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     for s in scen:  # the bugs that only show in ARM code; the stored reference is made on a PC, where these runs pass
         s["known_checks"] = [k for k in spec["known_bugs"] if fnmatch.fnmatch(s["id"], k["match"]) and
                              (k.get("processor") != "arm" or build.on_arm(args.build))]

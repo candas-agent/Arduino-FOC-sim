@@ -1,0 +1,98 @@
+# A page that shows the tests a library pull request breaks or fixes, dev beside the change (docs/replays.md), on the
+# GitHub Pages of this repository: https://<owner>.github.io/<repository>/pr/<number>/ (branch "replays").
+#   Run workflow (Actions tab), with the number of the pull request. Its report comes from the last run of "Upstream pull
+#   requests" that tested it. Needs write access. The page is public.
+name: Replay a pull request
+run-name: "Replay #${{ inputs.pr }}"
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Number of the pull request (tested before by Upstream pull requests)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Its report
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read     # the report is in another run
+    steps:
+      - name: Last report of this pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::a number is expected, without #"; exit 1; }
+          # only the runs of this repository: a fork can store an artifact with the same name
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=report-$PR&per_page=100" --jq '[.artifacts[]
+            | select(.expired | not) | select(.workflow_run.head_repository_id == .workflow_run.repository_id)]
+            | sort_by(.created_at) | last | .id // empty')
+          [ -n "$id" ] || { echo "::error::pull request $PR was not tested: first run \"Upstream pull requests\" with prs = $PR"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > report.zip
+          mkdir -p "report/pr-$PR"
+          page="report/pr-$PR/overview.md"
+          unzip -p report.zip "pr-$PR/overview.md" > "$page"
+          # whole commits: the machine that plays has no access to the API of GitHub
+          for c in $(grep -oP '(Commit|Merges into dev) `\K[0-9a-f]+' "$page"); do
+            sed -i "s/\`$c\`/\`$(gh api "repos/simplefoc/Arduino-FOC/commits/$c" --jq .sha)\`/" "$page"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: replay-report
+          path: report
+
+  record:
+    name: Record
+    needs: report
+    uses: ./.github/workflows/arm-share.yml
+    with:
+      share: >-
+        {"suite": "replay", "name": "${{ inputs.pr }}"}
+
+  page:
+    name: Page
+    needs: record
+    concurrency: replays   # one at a time writes on this branch
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write   # branch "replays"
+      pages: write      # asks GitHub to publish it
+    env:
+      PR: ${{ inputs.pr }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: replay-${{ inputs.pr }}
+          path: out/replay
+      - name: Make the page
+        run: |
+          if git fetch -q origin replays; then git worktree add -q -B replays site FETCH_HEAD
+          else git worktree add -q --orphan -b replays site; fi
+          touch site/.nojekyll
+          python3 suite/replays.py "$PR" --page --site site
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -C site add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C site commit -q -m "Replay of pull request $PR" || echo "same page as before"
+          # the table of the pull requests is on the same branch: it may have changed since
+          git -C site push -q origin replays || { git -C site pull -q --rebase origin replays && git -C site push -q origin replays; }
+          url="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/pr/$PR/"
+          # a push made by a workflow does not start the publication by itself
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent ||
+            echo "::warning::GitHub Pages is off: Settings > Pages, Deploy from a branch, branch replays"
+          echo "[$url]($url) (ready in a minute or two)" >> "$GITHUB_STEP_SUMMARY"

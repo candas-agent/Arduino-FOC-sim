@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimpleFOC pull requests, replayed</title>
+<style>
+/* Same ground and ink as the virtual bench. Blue = dev, orange = dev with the pull request, everywhere. */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--panel:light-dark(#fff3ef,#261c18);--ink:light-dark(#1a1817,#f3e9e4);--mute:light-dark(#6d5f5a,#b3a39c);--rule:light-dark(#e8c3b8,#433229);
+--dev:light-dark(#2a78d6,#3987e5);--pr:light-dark(#d95926,#eb6834)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
+main{max-width:980px;margin:auto;padding:12px 14px 190px;display:grid;gap:10px}
+h1{font-size:20px;line-height:1.15;margin:0}p{margin:0}a{color:inherit}summary{cursor:pointer;min-height:32px}details p{margin-top:8px}code{font-size:.9em;overflow-wrap:anywhere}.mute{color:var(--mute);font-size:13px}
+select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:6px 10px}
+select{width:100%;text-overflow:ellipsis}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--dev);outline-offset:2px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px}
+.side h2{font-size:15px;margin:0 0 6px;display:flex;gap:6px;align-items:center}.side h2::before{content:"";width:12px;height:12px;border-radius:3px;background:var(--c)}
+.d{--c:var(--dev)}.p{--c:var(--pr)}
+.side svg{display:block;width:min(100%,190px);margin:auto}
+.doing{min-height:2.8em;font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.val{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}.val b{color:var(--ink);font-variant-numeric:tabular-nums}
+.bad{min-height:1.4em;font-size:13px;font-weight:600}
+pre{margin:6px 0 0;height:8.6em;overflow:auto;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border-top:1px solid var(--rule);padding-top:6px}pre i{color:var(--mute);font-style:normal}
+.chart h3{margin:0;font-size:13px;font-weight:600;display:flex;justify-content:space-between}.key{display:flex;gap:10px;font-weight:400;color:var(--mute)}.key span::before{content:"";display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle;background:var(--c)}
+canvas{display:block;width:100%;height:120px;touch-action:pan-y;cursor:crosshair}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--rule);padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+#bar>div{max-width:952px;margin:auto}.ctl{display:grid;grid-template-columns:48px 56px 48px 1fr;gap:8px;align-items:center}
+.ctl button{font-size:18px;padding:0}#play{background:var(--ink);color:var(--bg)}#time{text-align:right;font-variant-numeric:tabular-nums;font-size:14px}
+#seek{width:100%;height:32px;margin:0;accent-color:var(--ink)}#step{margin-bottom:6px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <div><h1 id="title">Loading</h1><p id="what" hidden><a target="_blank" rel="noopener"></a></p><p class="mute">Recorded runs of the test suite: same program and same simulated board, only the library changes. <span id="versions"></span></p></div>
+  <details id="cause" class="card" hidden><summary></summary><div></div><p class="mute"></p></details>
+  <p id="report" hidden><a href="">All the results of this pull request</a></p>
+  <select id="pr" aria-label="Pull request"></select>
+  <select id="test" aria-label="Test"></select>
+  <p id="why" class="mute"></p>
+  <p id="none" class="card" hidden></p>
+  <div id="view" style="display:contents">
+    <div class="two">
+      <section class="card side d"><h2>dev</h2><div class="rotor"></div><p class="doing"></p><div class="val"><span>speed</span><b></b></div><div class="val"><span>current</span><b></b></div><div class="val"><span>turns</span><b></b></div><p class="bad"></p><pre aria-label="What dev prints"></pre></section>
+      <section class="card side p"><h2 id="prname">PR</h2><div class="rotor"></div><p class="doing"></p><div class="val"><span>speed</span><b></b></div><div class="val"><span>current</span><b></b></div><div class="val"><span>turns</span><b></b></div><p class="bad"></p><pre aria-label="What the pull request prints"></pre></section>
+    </div>
+    <div class="card chart"><h3>Speed (rad/s)<span class="key"><span class="d">dev</span><span class="p">PR</span></span></h3><canvas id="cw"></canvas></div>
+    <div class="card chart"><h3>Current (A)<span class="key"><span class="d">dev</span><span class="p">PR</span></span></h3><canvas id="ci"></canvas></div>
+  </div>
+</main>
+<div id="bar"><div>
+  <select id="step" aria-label="Step of the test: choose one to go there"></select>
+  <div class="ctl"><button id="prev" aria-label="Previous step">⏮</button><button id="play" aria-label="Play">▶</button><button id="next" aria-label="Next step">⏭</button><span id="time"></span></div>
+  <input id="seek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Time">
+</div></div>
+<script>
+'use strict'
+const $ = q => document.querySelector(q), sides = [...document.querySelectorAll('.side')]
+const BASE = document.documentElement.dataset.base || ''   // where index.js and the runs are
+const ROTOR = '<svg viewBox="-50 -50 100 100" role="img" aria-label="Rotor"><circle r="46" fill="none" stroke="var(--rule)" stroke-width="6"/><g><circle r="38" fill="var(--c)" opacity=".18"/><path d="M0-38V0" stroke="var(--c)" stroke-width="6" stroke-linecap="round"/><circle cy="-31" r="5" fill="var(--ink)"/></g><circle r="5" fill="var(--ink)"/></svg>'
+sides.forEach(s => s.querySelector('.rotor').innerHTML = ROTOR)
+let list = [], cur = null, run = null, t = 0, end = 1, playing = false, last = 0, steps = [], shown = []
+const opt = (v, x) => { const o = document.createElement('option'); o.value = v; o.textContent = x; return o }
+const fmt = (x, d = 1) => x == null ? 'not a number' : Math.abs(x) >= 1e5 ? x.toExponential(1) : x.toFixed(d).replace(/^-(0\.?0*)$/, '$1')
+const marked = x => x.split('`').map((s, i) => { if (!(i % 2)) return s; const e = document.createElement('code'); e.textContent = s; return e })
+function script(src) { const s = document.createElement('script'); s.src = src; s.onload = () => s.remove(); s.onerror = () => fail('This run could not be loaded.'); document.head.append(s) }
+function fail(x) { $('#none').textContent = x; $('#none').hidden = false; $('#view').hidden = true; $('#view').style.display = 'none'; $('#bar').hidden = true }
+
+function replays(x) {
+  list = x
+  $('#pr').replaceChildren(...list.map(r => opt(r.pr, '#' + r.pr + ' ' + r.title)))
+  const m = location.pathname.match(/\/pr\/(\d+)/), want = m && list.find(r => r.pr == m[1])
+  $('#pr').value = (want || list[0]).pr
+  openPr()
+}
+function openPr() {
+  cur = list.find(r => r.pr == $('#pr').value)
+  $('#title').textContent = 'PR ' + cur.pr + ' against dev'; $('#prname').textContent = 'PR ' + cur.pr
+  const one = list.length == 1, a = $('#what a')   // a page made for one pull request: no choice, its title and address
+  $('#pr').hidden = one; $('#what').hidden = !one; a.textContent = cur.title; a.href = 'https://github.com/simplefoc/Arduino-FOC/pull/' + cur.pr
+  $('#versions').textContent = 'PR at ' + cur.sha.slice(0, 8) + ', merged into dev at ' + cur.dev.slice(0, 8) + (cur.build == 'stm32' ? ', compiled as for an STM32 and run on a 32-bit ARM machine.' : '.')
+  if (one) document.title = 'SimpleFOC PR ' + cur.pr + ' against dev, replayed'
+  const c = cur.cause; $('#cause').hidden = !c
+  if (c) {   // written for this commit in docs/pr-causes.yaml
+    $('#cause summary').replaceChildren('Likely cause, written by an AI: ', ...marked(c.short))
+    $('#cause div').replaceChildren(...[...c.text, 'Checked: ' + c.checked].map(x => { const e = document.createElement('p'); e.append(...marked(x)); return e }))
+    $('#cause .mute').textContent = 'Written by an AI (Claude) after reading the code. Not a result of the simulator.'
+  }
+  $('#report').hidden = !cur.report; $('#report a').href = '../../reports/' + cur.pr + '/'
+  $('#test').replaceChildren(...['breaks', 'fixes'].flatMap(k => {
+    const own = cur.tests.map((x, i) => [x, i]).filter(([x]) => x.kind == k && !x.still)
+    if (!own.length) return []
+    const g = document.createElement('optgroup'); g.label = k == 'breaks' ? 'Passes on dev, fails with the PR' : 'Fails on dev, passes with the PR'
+    g.append(...own.map(([x, i]) => opt(i, x.id + (x.count > 1 ? ' (1 of ' + x.count + ')' : ''))))
+    return [g]
+  }))
+  const some = cur.tests.some(x => !x.still); $('#test').hidden = !some
+  if (some) openTest(); else { $('#why').textContent = ''; fail('No test with a motor movement to replay.') }
+}
+function openTest() {
+  const x = cur.tests[$('#test').value]; pause()
+  $('#why').textContent = x.kind == 'breaks' ? 'With the PR: ' + x.why : x.why == 'failed on dev' ? 'Fails on dev.' : 'On dev: ' + x.why
+  script(BASE + cur.pr + '/' + $('#test').value + '.js')
+}
+function replay(x) {
+  run = [x.dev, x.pr]; run.rate = x.rate
+  $('#none').hidden = true; $('#view').hidden = false; $('#view').style.display = 'contents'; $('#bar').hidden = false
+  end = Math.max(...run.map(r => r ? r.w.length / x.rate : 0))
+  // the steps of the version that goes furthest in the test; each side also shows its own
+  const a = run[0]?.steps || [], b = run[1]?.steps || []; steps = b.length > a.length ? b : a
+  $('#step').replaceChildren(...steps.map((s, i) => opt(i, (i + 1) + '/' + steps.length + '  ' + s[1])))
+  $('#seek').max = end; t = 0; shown = [-1, -1]
+  run.forEach((r, i) => sides[i].querySelector('pre').replaceChildren()); play()
+}
+const at = (s, time) => { let k = 0; while (k + 1 < s.length && s[k + 1][0] <= time + 1e-6) k++; return k }
+
+function draw() {
+  $('#seek').value = t; $('#time').textContent = t.toFixed(1) + ' / ' + end.toFixed(1) + ' s'
+  const st = at(steps, t); if ($('#step').value != st) $('#step').value = st
+  run.forEach((r, i) => {
+    const s = sides[i], v = s.querySelectorAll('.val b'), doing = s.querySelector('.doing'), bad = s.querySelector('.bad')
+    if (!r) { doing.textContent = 'No run'; v.forEach(e => e.textContent = ''); return }
+    const n = r.w.length, k = Math.min(n - 1, Math.floor(t * run.rate)), over = t >= n / run.rate
+    if (r.a[k] != null) s.querySelector('g').setAttribute('transform', 'rotate(' + (-r.a[k] * 180 / Math.PI % 360) + ')')
+    doing.textContent = over && t < end ? 'end of the run' : r.steps[at(r.steps, t)][1]
+    v[0].textContent = fmt(r.w[k]) + ' rad/s'; v[1].textContent = fmt(r.i[k], 2) + ' A'; v[2].textContent = fmt((r.a[k] - r.a[0]) / 2 / Math.PI, 2)
+    const e = r.events.filter(e => e[0] <= t + .02); bad.textContent = e.length ? '⚠ ' + e.map(e => e[1].replace(/_/g, ' ')).join(', ') : ''
+    let c = 0; while (c < r.log.length && r.log[c][0] <= t) c++
+    if (c != shown[i]) {
+      shown[i] = c; const p = s.querySelector('pre')
+      p.replaceChildren(...r.log.slice(0, c).flatMap(l => { const x = document.createElement(l[2] ? 'i' : 'span'); x.textContent = (l[2] ? '> ' : '') + l[1] + '\n'; return [x] }))
+      p.scrollTop = p.scrollHeight
+    }
+  })
+  chart($('#cw'), 'w'); chart($('#ci'), 'i')
+}
+function chart(c, q) {
+  const W = c.clientWidth, H = c.clientHeight, D = devicePixelRatio || 1, css = getComputedStyle(document.documentElement), X = c.getContext('2d')
+  if (!W) return
+  const probe = n => { const e = $(n); return getComputedStyle(e, '::before').backgroundColor }
+  const L = 42, x = s => L + s / end * (W - L - 4), key = W + '|' + D + '|' + probe('.key .d')
+  if (c.of != run || c.key != key) {   // the curves are drawn once, then only the cursor moves
+    c.of = run; c.key = key; c.width = W * D; c.height = H * D
+    const b = c.back = document.createElement('canvas'); b.width = c.width; b.height = c.height
+    const g = b.getContext('2d'); g.scale(D, D); const st = getComputedStyle(c.parentElement)
+    let lo = 0, hi = 0; for (const r of run) if (r) for (const v of r[q]) if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v }
+    if (hi - lo < 1e-3) hi = lo + 1
+    const y = v => 8 + (hi - v) / (hi - lo) * (H - 26)
+    g.font = '11px system-ui'; g.textBaseline = 'middle'; g.lineWidth = 1
+    for (const v of new Set([lo, 0, hi])) { if (v && Math.abs(y(v) - y(0)) < 12) continue; g.strokeStyle = st.borderTopColor; g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W, y(v)); g.stroke(); g.fillStyle = st.color; g.textAlign = 'right'; g.fillText(fmt(v, hi - lo < 10 ? 1 : 0), L - 5, y(v)) }
+    g.textAlign = 'left'; g.fillText('0 s', L, H - 7); g.textAlign = 'right'; g.fillText(end.toFixed(0) + ' s', W - 2, H - 7)
+    run.forEach((r, i) => { if (!r) return
+      g.strokeStyle = probe(i ? '.key .p' : '.key .d'); g.lineWidth = i ? 1.5 : 2.5; g.lineJoin = 'round'; g.beginPath(); let pen = false
+      r[q].forEach((v, k) => { if (v == null) { pen = false; return } g[pen ? 'lineTo' : 'moveTo'](x(k / run.rate), y(v)); pen = true }); g.stroke() })
+    c.ink = st.color
+  }
+  X.setTransform(1, 0, 0, 1, 0, 0); X.clearRect(0, 0, c.width, c.height); X.drawImage(c.back, 0, 0)
+  X.scale(D, D); X.fillStyle = c.ink; X.fillRect(x(t) - .75, 4, 1.5, H - 20)
+}
+function tick(now) { if (!playing) return; t += Math.min(.1, (now - last) / 1000); last = now; if (t >= end) { t = end; pause() } draw(); if (playing) requestAnimationFrame(tick) }
+function play() { if (t >= end) t = 0; playing = true; last = performance.now(); $('#play').textContent = '⏸'; $('#play').setAttribute('aria-label', 'Pause'); requestAnimationFrame(tick) }
+function pause() { playing = false; $('#play').textContent = '▶'; $('#play').setAttribute('aria-label', 'Play') }
+function go(x) { t = Math.max(0, Math.min(end, x)); draw() }
+$('#pr').onchange = openPr; $('#test').onchange = openTest
+$('#play').onclick = () => playing ? pause() : play()
+$('#step').onchange = e => go(steps[e.target.value][0])
+$('#next').onclick = () => { const k = at(steps, t) + 1; go(k < steps.length ? steps[k][0] : end) }
+$('#prev').onclick = () => { const k = at(steps, t); go(t - steps[k][0] > 1 || !k ? steps[k][0] : steps[k - 1][0]) }  // like a music player
+$('#seek').oninput = e => { pause(); go(+e.target.value) }
+document.querySelectorAll('canvas').forEach(c => c.onpointerdown = e => { const r = c.getBoundingClientRect(); go((e.clientX - r.left - 42) / (r.width - 46) * end) })
+addEventListener('resize', () => run && draw())
+script(BASE + 'index.js')
+</script>
+</body>
+</html>
