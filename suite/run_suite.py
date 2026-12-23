@@ -565,6 +565,10 @@ def judge(s, a, ref):
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
         # counted as a regression
         return {"status": "dev fails too", "checks": checks}
+    for k in s.get("known_checks", []):  # a reported bug of some checks only: another failure stays a failure
+        if all(fnmatch.fnmatch(c["name"], k["check"]) for c in failed):
+            return {"status": "known bug" if failed else "pass", "checks": checks,
+                    "note": k["about"] if failed else "known bug not reproduced: fixed?"}
     if s.get("known_bug"):  # reported bug: shown, does not fail the suite; passing means it may be fixed
         return {"status": "known bug" if failed else "pass", "checks": checks,
                 "note": None if failed else "known bug not reproduced: fixed?"}
@@ -745,6 +749,9 @@ def main():
     variants = load_yaml("variants.yaml")["variants"]
     scen = [s for s in apply_variants(expand(examples, motors, spec), variants)
             if (args.series == "full" or s["series"] == "quick") and any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
+    for s in scen:  # the bugs that only show in ARM code; the stored reference is made on a PC, where these runs pass
+        s["known_checks"] = [k for k in spec["known_bugs"] if fnmatch.fnmatch(s["id"], k["match"]) and
+                             (k.get("processor") != "arm" or build.on_arm(args.build))]
     if args.list:
         for s in scen:
             print("%-45s %-6s %s" % (s["id"], s["series"], " ".join("@%g %s" % c for c in s["commands"])))
@@ -781,7 +788,7 @@ def main():
             r = {}
         verdicts[s["id"]] = judge(s, results[s["id"]], r if ref is not None else None)
 
-    meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter,
+    meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
             "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
             "flags": " ".join(build.FLAGS + (build.ARCH_FLAGS["stm32"] if args.build == "stm32" else []))}
     if args.save_reference and lib.get("build_errors"):

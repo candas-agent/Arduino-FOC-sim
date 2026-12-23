@@ -49,6 +49,13 @@ def main():
     r = up.result_examples(os.path.join(d, "pr-1"))
     check(list(r["breaks"]) == [ok[1]] and list(r["fixes"]) == [known], "examples: one broken, one fixed")
     check(r["changed"] == 2, "examples: the numbers equal to those of dev are recognised")
+    arm, other = "angle_openloop/gimbal/half", "mxlemming_hub/velocity@sense_errors"  # both pass in the reference
+    gone = {"status": "pass", "checks": [], "note": "known bug not reproduced: fixed?"}
+    up.write(os.path.join(d, "pr-7", "examples", "results.json"), {
+        "meta": {"library": {}, "build": "stm32"}, "verdicts": {arm: gone, other: gone},
+        "results": {arm: {"measures": {}}, other: {"measures": {}}}})
+    r7 = up.result_examples(os.path.join(d, "pr-7"))
+    check(list(r7["fixes"]) == [arm] and r7["compared"] == 1, "examples: a bug that only shows on ARM is seen as fixed")
     runs = [i for i, v in ref["phased"].items() if v["_status"] == "pass"][:2]
     up.write(os.path.join(d, "pr-1", "phased", "summary.json"), {
         runs[0]: {"status": "fail", "phases": {}, "stopped_by": "prologue", "first_fail": "prologue", "init": {"index": "fail"}},

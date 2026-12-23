@@ -18,6 +18,13 @@ causes:
       - "The new `parse_user_command()` takes every character that is not a digit, a sign, a dot, a comma or a space as part of the command letters. In `MI1.5e-05` (set the inductance), the `e` counts as a letter, so the value starts after it and is read as `-5` instead of `0.000015`."
       - "The current controller is then tuned with a wrong inductance and the current runs away. On dev the whole number goes to `atof()`, which accepts an exponent."
     checked: "with `e` accepted inside a number, the failing test passes."
+  597:
+    head: 188fe0ab7a
+    short: "the first time step counts from power-up, without a limit"
+    text:
+      - "The filters and the PID controllers now receive the time step from `move()` and `loopFOC()`. The first one is the time since power-up: several seconds after the alignment. Their own code replaced a step above 0.3 s (filters) or 0.5 s (PID), but the new versions with `dt` do not."
+      - "The integral part of the PID can then jump to its limit on the first loop: a jolt at start-up, up to an over-current on the drone motor."
+    checked: "with dev's limits put back in the two functions that take `dt`, the 619 targeted tests give the same results as dev, and the 24 `velocity_magnetic` tests on the gimbal motor pass (none without it), as do the 3 end-to-end runs played again. 6 of the 66 position tests played again still fail, all with Hall sensors: another cause, not looked for."
   581:
     head: 482ba92920
     short: "in reverse, the back-EMF gets a sign but the current does not"
@@ -25,6 +32,20 @@ causes:
       - "In open-loop position the speed is now negative in reverse, as it should be, but the current setpoint stays positive (`current_limit`). With estimated current, the voltage is `current * R + back-EMF`: in reverse the back-EMF is now subtracted instead of added. The motor gets less voltage as it turns faster, and stalls."
       - "Open-loop velocity already does this on dev."
     checked: "with the absolute value of the speed in the back-EMF of open-loop position, the 12 open-loop runs with estimated current all pass."
+  577:
+    head: e2990da046
+    short: "the start angle moves by one electrical turn: probably intended"
+    text:
+      - "On dev, `HallSensor::init()` counts one electrical turn too many or too few for 2 of the 6 positions of the rotor at power-up. This change removes it, as its title says. The rotor of these tests starts in such a position, so its start angle is now different: the motor goes to another place for the same target and stops elsewhere."
+      - "The tests compare with the numbers of dev, which include the extra turn. Most of these failures are therefore a difference, not a sign that the change is wrong."
+    checked: "with dev's `updateState()` put back in `init()`, none of the 232 examples with Hall sensors and of the 32 end-to-end runs played again fails any more. With it, but without the extra turn, they fail again (14 of 14 tried)."
+  575:
+    head: 1fbe78879f
+    short: "a check that never worked on dev now stops the alignment"
+    text:
+      - "With sensors on phases B and C of a hybrid stepper, the voltage on A gives a current in C and almost none in B. The corrected check compares B with C, finds them different and stops with `Err B-C currents not equal!`."
+      - "On dev the check looks at A, which is not measured, so it never stops: the alignment goes on and swaps A and B by mistake. These runs only got further on dev; they already have a known bug there."
+    checked: "the message is in the log of the failing runs, and dev plays the same runs with a wrong current."
   536:
     head: 406dc48b1c
     short: "the voltage limit of BLDC motors is now capped too"
@@ -44,6 +65,13 @@ causes:
     text:
       - "`InlineCurrentSense` now calls `_startADC3PinConversionInline()` on every board, but only the ESP32 files define it. Anything that uses inline current sensing no longer links on the other boards."
     checked: "with an empty default version of this function, the 48 tests of current sensing with 3 sensors on the gimbal motor give the same results as dev."
+  469:
+    head: 248f9fea2c
+    short: "probably a false alarm: the loop is 1 µs shorter"
+    text:
+      - "Once the speed is too old, `getVelocity()` now returns 0 without calling `micros()`. The values it returns are the same as on dev in these tests, but on the simulator each call of `micros()` takes 1 µs, so the control loop runs at slightly different moments."
+      - "Almost all these tests have badly placed Hall sensors or a small margin, and this is enough to move them over or under the limit. What this change fixes may be due to the same thing."
+    checked: "with one call of `micros()` put back in this case, none of the 232 examples with Hall sensors fails any more, nor the 2 end-to-end runs played again (of 3)."
 
 # Checks of the library that fail on GitHub whatever the pull request: not counted against it.
 known_checks:

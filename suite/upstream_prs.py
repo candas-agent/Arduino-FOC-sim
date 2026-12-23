@@ -21,6 +21,7 @@ import functools
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -253,12 +254,28 @@ def test(args, p):
 
 
 # ------------------------------------------------------------------------------------------------ results of one
+def same_numbers(a, b):
+    """The same measures; the last digits can differ between processors (sine of the simulated motor)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return a.keys() == b.keys() and all(same_numbers(a[k], b[k]) for k in a)
+    if isinstance(a, float) and isinstance(b, float):
+        return a == b or math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12) or a != a and b != b
+    return a == b
+
+
+def not_as_on_a_pc():
+    """The groups of examples with a bug that only shows on ARM: their numbers are never those of the reference."""
+    with open(os.path.join(ROOT, "tests", "scenarios.yaml")) as f:
+        return {k["match"].split("/")[0] for k in yaml.safe_load(f)["known_bugs"] if k.get("processor") == "arm"}
+
+
 def result_examples(d):
     res, ref = read(os.path.join(d, "examples", "results.json")), reference("dev.json")["scenarios"]
     if not res:
         return None
-    r = {"n": len(res["verdicts"]), "breaks": {}, "fixes": {}, "changed": 0,
+    r = {"n": len(res["verdicts"]), "breaks": {}, "fixes": {}, "changed": 0, "compared": 0,
          "errors": sorted({e["line"] for e in (res["meta"]["library"].get("build_errors") or {}).values()})}
+    skip = not_as_on_a_pc() if "stm32" in res["meta"].get("build", "") else set()
     for sid, v in res["verdicts"].items():
         was, group = ref.get(sid) or {}, sid.split("/")[0]
         if v.get("no_build") and v["status"] == "fail":
@@ -266,11 +283,14 @@ def result_examples(d):
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
             r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
-        elif v["status"] == "pass" and was.get("_status", "pass") != "pass":
+        elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" or group in skip and v.get("note")):  # a known bug of ARM is gone
             r["fixes"][sid] = {"group": group, "why": "failed on dev"}
+        if group in skip:
+            continue
+        r["compared"] += 1
         now = {k: x["values"] for k, x in res["results"][sid]["measures"].items()}
-        r["changed"] += bool(v.get("no_build")) or json.dumps(now, sort_keys=True) != json.dumps(
-            {k: x for k, x in was.items() if not k.startswith("_")}, sort_keys=True)
+        r["changed"] += bool(v.get("no_build")) or not same_numbers(
+            now, {k: x for k, x in was.items() if not k.startswith("_")})
     return r
 
 
@@ -433,7 +453,7 @@ def overview(p, dev, res):
               if test_only(res) else "## Does not compile", ""] + ["- %s" % report.code(e) for e in errors] + [""]
     ex = res.get("examples")
     if ex:
-        L += ["%d of the %d simulations of the examples give exactly the same numbers as dev." % (ex["n"] - ex["changed"], ex["n"]), ""]
+        L += ["%d of the %d simulations of the examples compared give the same numbers as dev." % (ex["compared"] - ex["changed"], ex["compared"]), ""]
     for kind, title in () if not res else (("breaks", BREAKS[3:]), ("fixes", "What fails on dev and passes with this change"),
                         ("differs", "What fails on dev too, in another way")):
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
