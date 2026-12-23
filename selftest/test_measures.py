@@ -9,7 +9,9 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "suite"))
 import measures  # noqa: E402
 import phased  # noqa: E402
+import run_suite as rs  # noqa: E402
 import split  # noqa: E402
+import spread  # noqa: E402
 
 DT = 1e-3
 
@@ -200,6 +202,53 @@ class StoppingPhase(unittest.TestCase):
         self.assertIsNone(self.stop(["3 velocity", "6 limits"], was=["3 velocity"]))
         self.assertEqual(self.stop(["3 velocity", "4 angle"], was=["3 velocity"], sensor="openloop"), "4 angle")
         self.assertIsNone(self.stop(["3 velocity"], status="known bug"))
+
+
+class Spread(unittest.TestCase):
+    """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
+    S = {"limits": {}, "reference": {"rel": 0.1, "abs": {"speed": 0.0}}}
+
+    @staticmethod
+    def run_(ripple, mean=5.0, phases=None, **more):
+        return dict({"p1 P3 v 5 speed": {"ripple_pp": ripple, "mean": mean}}, _status="pass",
+                    _phases=phases or {"3 velocity": "pass"}, **more)
+
+    def reference(self, *ripples):
+        return spread.add_spread({"a": self.run_(ripples[0])}, [{"a": self.run_(x)} for x in ripples[1:]])["a"]
+
+    def judge(self, ref, ripple, mean=5.0):
+        a = {"health": [], "measures": {"p1 P3 v 5 speed": {"quantity": "speed", "values": {"ripple_pp": ripple, "mean": mean}}}}
+        return rs.judge(self.S, a, ref)["status"]
+
+    def test_range(self):
+        ref = self.reference(1.0, 1.5, 0.8)
+        self.assertEqual(ref["_range"], {"p1 P3 v 5 speed": {"ripple_pp": [0.8, 1.5]}})
+        self.assertEqual(self.judge(ref, 1.6), "pass")
+        self.assertEqual(self.judge(ref, 1.7), "fail")   # 10 % above what dev covers
+        self.assertEqual(self.judge(self.reference(1.0, 1.0), 1.6), "fail")
+        self.assertEqual(self.judge(ref, 1.0, mean=4.0), "fail")
+
+    def test_unstable_and_optional(self):
+        ref = spread.add_spread({"a": self.run_(1.0)}, [{"a": {"_status": "fail", "_phases": {"3 velocity": "fail"}}}])["a"]
+        self.assertEqual((ref["_unstable"], ref["_optional"]), (["3 velocity"], ["p1 P3 v 5 speed"]))
+        self.assertEqual(rs.judge(self.S, {"health": [], "measures": {}}, ref)["status"], "pass")
+        self.assertEqual(rs.judge(self.S, {"health": [], "measures": {}}, self.reference(1.0))["status"], "fail")
+
+    def test_only_comparisons_are_played_again(self):
+        def check(phase, kind, ok=False):
+            return {"phase": phase, "kind": kind, "ok": ok}
+        v = {"checks": [check("2 torque", "reference"), check("3 velocity", "reference"), check("3 velocity", "limit"),
+                        check("4 angle", "reference"), check("5 ff", "reference"), check("6 limits", "reference", ok=True)]}
+        v["phases"] = dict.fromkeys(["2 torque", "3 velocity", "4 angle", "5 ff", "6 limits"])
+        was = {"2 torque": "pass", "3 velocity": "pass", "4 angle": "fail"}
+        self.assertEqual(spread.to_confirm(v, was), {"2 torque", "5 ff"})
+        self.assertEqual(spread.to_confirm(v, was, ["2 torque", "3 velocity"]), {"2 torque"})  # 3 stops the run
+
+    def test_other_inertia(self):
+        s = {"cfg": {"J": 2.0, "R": 1.0}}
+        self.assertEqual(spread.with_inertia(s, 1.001)["cfg"], {"J": 2.002, "R": 1.0})
+        self.assertEqual(s["cfg"]["J"], 2.0)
+        self.assertFalse(set(spread.CONFIRM_INERTIA) & set(spread.REFERENCE_INERTIA))
 
 
 class Combinations(unittest.TestCase):

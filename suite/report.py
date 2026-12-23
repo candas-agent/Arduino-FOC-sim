@@ -25,6 +25,8 @@ def describe(c):
     if c.get("kind") == "reference":
         if c.get("ref") is None:
             return s + " (%s)" % c.get("detail", "no reference")
+        if c.get("range"):
+            s += ", dev from %s to %s" % tuple(fmt(x) for x in c["range"])
         if c.get("lower_is_better"):
             return s + ", reference %s, allowed <= %s" % (fmt(c["ref"]), fmt(c["limit"]))
         return s + ", reference %s, allowed +- %s" % (fmt(c["ref"]), fmt(c["limit"]))

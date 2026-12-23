@@ -29,6 +29,7 @@ import measures  # noqa: E402
 import report  # noqa: E402
 import run_suite as rs  # noqa: E402
 import split  # noqa: E402
+import spread  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -457,6 +458,13 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             else:
                 measure("speed", val, "P3 v %s" % num(val))
             wait(dur)
+    if start_phase > PHASES.index("3 velocity") and sensor not in ("openloop", "observer"):
+        # continuation: the velocity gains of phase 3 and the angle control of phase 4 are still set
+        say("pid vp %s" % num(gt["VEL_P"]))
+        say("pid vi %s" % num(gt["VEL_I"]))
+        if want("5 ff") and not want("4 angle") and c["angle"] == "cascade_ff":
+            say("ctrl %d" % CTRL["angle"])
+            say("pid ap %s" % num(gt["ANGLE_P"]))
     if want("4 angle") and sensor != "observer":
         begin("4 angle")
         if sensor == "openloop":
@@ -969,7 +977,10 @@ def split_init(s, per, checks, serial, stopped=True):
     return out
 
 
-def verdict(s, a, ref, was=None, keep_going=False):
+def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
+    """`unstable`: the phases that pass or fail on dev depending on the inertia: a result there is never a difference
+    with dev. `unsure`: the phases that passed when the run was played again with another inertia (suite/spread.py):
+    their comparisons with the reference do not count."""
     v = rs.judge(s, a, ref)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
         return dict(v, checks=tag_phases(s, v["checks"]), phases={p: "no build" for p in s["phase_list"]},
@@ -986,11 +997,17 @@ def verdict(s, a, ref, was=None, keep_going=False):
         done = dict(s, extra=[x for x in s["extra"] if (PHASES.index(x[1]) < at if x[3] is None else x[3] <= stop)])
         checks = tag_phases(s, [dict(c, phase=phase_of(s, stop)) if c["name"] == "run" else c
                                 for c in v["checks"]] + extra_checks(done, a))
+    for c in checks:
+        if not c["ok"] and c["phase"] in unsure and c.get("kind") == "reference":
+            c.update(ok=True, unsure=True)
     failed = [c for c in checks if not c["ok"]]
     per = {}
     for p in s["phase_list"]:
         per[p] = "fail" if any(c["phase"] == p for c in failed) else \
             "pass" if a.get("trace") and (stop is None or s["marks"].get(p, 0) <= stop) else None
+    dev = (ref or {}).get("_phases")
+    was, dev = [d and {p: per[p] if p in unstable and per.get(p) in ("pass", "fail") else x for p, x in d.items()}
+                for d in (was, dev)]
     first = next((p for p in s["phase_list"] if per[p] == "fail"), None)
     status = "fail" if failed else "pass"
     kb = next((k for k in s.get("known_bugs", []) if fnmatch.fnmatch(s["id"], k["match"])), None)
@@ -999,14 +1016,14 @@ def verdict(s, a, ref, was=None, keep_going=False):
     elif failed and s["combo"].get("modulation", "").startswith("trap"):
         # trapezoid modulations: a poor commutation, what fails on dev too is shown only; a phase that
         # passed in the reference (dev) and fails now is a regression
-        was = (ref or {}).get("_phases", {})
-        regress = [p for p in s["phase_list"] if per[p] == "fail" and was.get(p) == "pass"]
+        regress = [p for p in s["phase_list"] if per[p] == "fail" and (dev or {}).get(p) == "pass"]
         status = "fail" if regress else "informative"
-    if failed and not kb and ref is not None and ref.get("_status") in ("fail", "dev fails too"):
+    if failed and not kb and ref is not None and (ref.get("_status") in ("fail", "dev fails too")
+                                                  or any(per.get(p) == "fail" for p in unstable)):
         status = "dev fails too"
     if status in ("known bug", "dev fails too") and not s["start_phase"] and new_failures(per, was):
         status = "fail"  # fails in a phase that dev passes: not (only) what dev already has
-    elif status == "pass" and not s["start_phase"] and "fail" in ((ref or {}).get("_phases") or {}).values():
+    elif status == "pass" and not s["start_phase"] and "fail" in (dev or {}).values():
         status = "fixed"  # nothing fails any more
     stopped_by = None if keep_going else stopping_phase(s, per, status, was)
     if stopped_by:
@@ -1016,7 +1033,8 @@ def verdict(s, a, ref, was=None, keep_going=False):
         checks = [c for c in checks if PHASES.index(c["phase"]) <= at]
     init = split_init(s, per, checks, a["serial"], bool(stopped_by))
     return {"status": status, "checks": checks, "phases": per, "first_fail": first, "stopped_by": stopped_by, "init": init,
-            "known_bug": kb["about"] if kb else None, "dev": (ref or {}).get("_phases")}
+            "known_bug": kb["about"] if kb else None, "dev": dev,
+            "unsure": [p for p in s["phase_list"] if any(c.get("unsure") and c["phase"] == p for c in checks)]}
 
 
 # ------------------------------------------------------------------------------------------------ main
@@ -1036,6 +1054,8 @@ def main():
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
+    ap.add_argument("--inertia", type=float, default=1.0, metavar="FACTOR",
+                    help="factor on the inertia of every motor, e.g. 1.001: how much a result depends on nothing in particular")
     ap.add_argument("--faults", action="store_true",
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
@@ -1085,6 +1105,7 @@ def main():
             json.dump({"library": args.lib if lib["repo"] == "local" else "%s@%s" % (lib["repo"], lib["sha"]),
                        "machines": [",".join(m) for m in split.plan(scen, args.plan)]}, f)
         return 0
+    scen = [spread.with_inertia(s, args.inertia) for s in scen]
     if args.list:
         for s in scen:
             print(s["id"])
@@ -1105,18 +1126,50 @@ def main():
     keep = {s["id"] for s in scen if s["drive"] == "commander"}
     keep |= {k.replace("@commander", "") for k in keep}
 
-    def play(batch, sub):
+    def judged(s, a, keep_going=False, unsure=()):
+        r = (ref.get(s["id"]) or {}) if ref is not None else None
+        # a continuation that is not in the reference: the phases of the run it continues
+        base = r or (ref or {}).get(s["id"].split("~from")[0]) or {}
+        return verdict(s, a, r, base.get("_phases"), keep_going or args.keep_going or bool(args.save_reference),
+                       base.get("_unstable", ()), unsure), base.get("_phases")
+
+    def play(batch, sub, keep_going=False):
         def post(s, a):
-            r = (ref.get(s["id"]) or {}) if ref is not None else None
-            # a continuation that is not in the reference: the phases of the run it continues
-            was = (r or (ref or {}).get(s["id"].split("~from")[0]) or {}).get("_phases")
-            v = verdict(s, a, r, was, args.keep_going or bool(args.save_reference))
+            v, _ = judged(s, a, keep_going)
             if s["id"] not in keep:
                 a.pop("trace", None)
             return a, v
         return rs.run_library(args.lib, batch, args, os.path.join(args.out, sub), post)
 
+    def confirm(batch, sub):
+        """Plays the runs that fail only by comparison with the reference again with other inertias: the phases that
+        pass at least once are not a regression (suite/spread.py)."""
+        left, passed = {}, {}
+        for s in batch:
+            a, v = results[s["id"]]
+            if ref is None or v["status"] != "fail" or v.get("no_build") or not a.get("dir"):
+                continue
+            full = dict(rs.analyse(s, a["dir"]), dir=a["dir"])  # every phase, also after the one that stops the run
+            v, was = judged(s, full, keep_going=True)
+            todo = spread.to_confirm(v, was, blocking(s))
+            if todo:
+                left[s["id"]], passed[s["id"]] = (s, todo), set()
+        for k, factor in enumerate(spread.CONFIRM_INERTIA):
+            again = [spread.with_inertia(s, factor) for s, todo in left.values() if todo]
+            if not again:
+                break
+            _, more = play(again, "%s-inertia%d" % (sub, k), keep_going=True)
+            for i, (_, v) in more.items():
+                ok = {p for p in left[i][1] if v["phases"].get(p) == "pass"}
+                left[i][1].difference_update(ok)
+                passed[i] |= ok
+        for i, ok in passed.items():
+            if ok:
+                s, a = left[i][0], results[i][0]
+                results[i] = a, judged(s, dict(rs.analyse(s, a["dir"]), dir=a["dir"]), unsure=ok)[0]
+
     lib, results = play(scen, "lib")
+    confirm(scen, "lib")
     # runs that failed in a phase that does not stop them: again from the next phase (up to 3 times)
     allscen = list(scen)
 
@@ -1144,6 +1197,7 @@ def main():
             break
         _, more = play(nxt, "cont%d" % rnd)
         results.update(more)
+        confirm(nxt, "cont%d" % rnd)
         allscen += nxt
         pending = again(nxt)
 
@@ -1172,14 +1226,18 @@ def main():
     if args.save_reference and lib.get("build_errors"):
         print("reference not written: the library does not compile")
     elif args.save_reference:
-        refd = {sid: dict({k: ph["values"] for k, ph in a["measures"].items()},
-                          _status="no build" if v.get("no_build") else v["status"],
-                          _phases=v["phases"])
-                for sid, (a, v) in results.items()}
-        with open(args.save_reference, "w") as f:
-            json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
-                       "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
-                       "scenarios": refd}, f, indent=1, sort_keys=True)
+        def stored(res):
+            return {sid: dict({k: ph["values"] for k, ph in a["measures"].items()},
+                              _status="no build" if v.get("no_build") else v["status"],
+                              _phases=v["phases"])
+                    for sid, (a, v) in res.items()}
+        # the same runs with other inertias: what this version covers by itself
+        refd = spread.add_spread(stored(results), [
+            stored(play([spread.with_inertia(s, f) for s in allscen], "inertia%d" % k)[1])
+            for k, f in enumerate(spread.REFERENCE_INERTIA)])
+        spread.save(args.save_reference, {
+            "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
+            "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "scenarios": refd})
         print("reference written: %s" % args.save_reference)
     return summary(args, lib, scen, allscen, results)
 
@@ -1407,6 +1465,12 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
         if len(bad) > 12:
             lines.append("- ... %d more" % (len(bad) - 12))
         lines.append("")
+    unsure = [(s["id"], c) for s in scen for c in results[s["id"]][1]["checks"] if c.get("unsure")]
+    if unsure:
+        lines += ["## Different from dev, but not every time", "",
+                  "Not counted as failures: these runs depend on details (the phase passes when the run is played again with the inertia "
+                  "changed by 0.05 to 0.15 %).", ""]
+        lines += ["- %s [%s] %s: %s" % (i, c.get("step") or c["phase"], c["name"], rs_describe(c)) for i, c in unsure] + [""]
     # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
     text = "\n".join(top + [shown(x) for x in lines]) + "\n"
     if len(text.encode()) > SUMMARY_MAX and with_steps:  # too long: one column per phase
