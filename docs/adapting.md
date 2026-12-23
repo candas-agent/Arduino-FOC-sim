@@ -25,6 +25,9 @@ runs unchanged; code that needs MCU registers or another library needs a stub in
 declared with `derive: i2c` or `derive: analog`, wired with `i2c_chip` or `pin_mag_analog`; a `MagneticSensorPWM` needs
 `pin_mag_pwm` (values: [faults.md](faults.md)).
 
+**A 6PWM driver** (`BLDCDriver6PWM`): `pin_ah`, `pin_al`, `pin_bh`, `pin_bl`, `pin_ch`, `pin_cl` are the pins of the high
+and low side of each leg, `pin_en` is optional. Example: `SIX_PWM_PINS` in [suite/targeted.py](../suite/targeted.py), used by the sketch `targeted_six_pwm`.
+
 **A stepper motor** (`StepperMotor` with `StepperDriver4PWM` or `StepperDriver2PWM`): an example that carries the
 stepper lines commented out under the BLDC ones is declared with `derive: stepper` (built with those lines used,
 nothing else changed); other sketches go in `sketches/`. The motor is one with `stepper: 1` in
