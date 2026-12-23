@@ -153,7 +153,7 @@ jobs:
           LIB: ${{ fromJson(needs.phased-plan.outputs.plan).library }}
           FILTER: ${{ inputs.filter }}
           PAIRS: ${{ matrix.pairs }}
-        run: python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "parts/$PAIRS.json"
+        run: python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --inertia 1.0007 --part "parts/$PAIRS.json"
       - uses: actions/upload-artifact@v4
         with:
           name: phased-part-${{ strategy.job-index }}
