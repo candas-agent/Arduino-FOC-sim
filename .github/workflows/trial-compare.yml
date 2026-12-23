@@ -14,6 +14,8 @@ jobs:
         with: {pattern: "report-ubuntu-24.04", path: r, merge-multiple: false, run-id: 51345337628, github-token: "${{ github.token }}"}
       - uses: actions/download-artifact@v4
         with: {pattern: "report-*", path: r, run-id: 51349207941, github-token: "${{ github.token }}"}
+      - uses: actions/download-artifact@v4
+        with: {name: report-m4, path: r/report-nofma, run-id: 51359820571, github-token: "${{ github.token }}"}
       - run: |
           python3 - <<'P'
           import base64, glob, json, lzma, os
