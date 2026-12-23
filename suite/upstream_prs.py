@@ -40,6 +40,7 @@ CACHE = os.path.join(ROOT, ".cache", "lib")
 SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end"}  # name in the reports
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
+NO_BUILD = "does not compile"  # the group of the tests that could not run
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
 
@@ -199,13 +200,14 @@ def result_examples(d):
     for sid, v in res["verdicts"].items():
         was, group = ref.get(sid) or {}, sid.split("/")[0]
         if v.get("no_build") and v["status"] == "fail":
+            group = NO_BUILD
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
             r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
         elif v["status"] == "pass" and was.get("_status", "pass") != "pass":
             r["fixes"][sid] = {"group": group, "why": "failed on dev"}
         now = {k: x["values"] for k, x in res["results"][sid]["measures"].items()}
-        r["changed"] += json.dumps(now, sort_keys=True) != json.dumps(
+        r["changed"] += bool(v.get("no_build")) or json.dumps(now, sort_keys=True) != json.dumps(
             {k: x for k, x in was.items() if not k.startswith("_")}, sort_keys=True)
     return r
 
@@ -224,7 +226,8 @@ def result_targeted(d):
     for c in res["cases"]:
         if c["status"] == "fail":
             why = next("%s: %s" % (name, detail) for ok, name, detail in c["checks"] if not ok)
-            r["breaks"][c["id"]] = {"group": titles[c["id"].split("/")[0]], "why": why[:200]}
+            built = not why.startswith("compiles: ")
+            r["breaks"][c["id"]] = {"group": titles[c["id"].split("/")[0]] if built else NO_BUILD, "why": why[:200]}
         elif c["status"] == "fixed":
             r["fixes"][c["id"]] = {"group": titles[c["id"].split("/")[0]], "why": c["known"]}
     return r
@@ -245,7 +248,8 @@ def result_phased(d):
             if at == "prologue":
                 at = "start-up, " + next((k for k, x in (v.get("init") or {}).items() if x == "fail"), "init")
             at = re.sub(r"^\d ", "", at)
-            r["breaks"][i] = {"group": "%s (%s)" % (at, sensor), "why": "fails in: " + at}
+            built = "no build" not in v["phases"].values()
+            r["breaks"][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD, "why": "fails in: " + at if built else ""}
         elif v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
     return r
