@@ -61,11 +61,15 @@ def play(test, lib, work, cache):
              "targeted": ["targeted.py", "--against", "none"],
              "end-to-end": ["phased.py", "--no-reference", "--no-continue", "--cache", cache]}[test["suite"]]
     find = lambda: next(iter(glob.glob(os.path.join(out, "**", "serial_timed.log"), recursive=True)), None)
-    if not find():
+    for _ in range(3):
+        if find():
+            break
         with open(out + ".log", "w") as log:
             subprocess.run([sys.executable, os.path.join(ROOT, "suite", suite[0]), *suite[1:], "--lib", lib, "--jobs", "1",
                             "--filter", test["id"], "--out", out], stdout=log, stderr=log,
                            env=dict(os.environ, SIM_TIMED_SERIAL="1"))
+        if "cannot fetch" not in open(out + ".log").read():  # several runs fetching at once disturb each other
+            break
     return os.path.dirname(find()) if find() else None
 
 
@@ -176,12 +180,17 @@ def main():
     ap.add_argument("--work", default=os.path.join(ROOT, "out", "replays"), help="runs, kept: a second call only plays what is new")
     ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
     ap.add_argument("--dev", default="dev", help="the version the reports compare with")
+    ap.add_argument("--no-end-to-end", action="store_true", help="leave the end-to-end tests out (their results only count "
+                    "on a 32-bit ARM machine)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("prs", nargs="*", type=int)
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     rows = [read_report(p) for p in glob.glob(os.path.join(a.reports, "pr-*.md"))]
     rows = sorted((r for r in rows if not a.prs or r["pr"] in a.prs), key=lambda r: -r["pr"])
+    for r in rows:
+        r["dev"] = a.dev
+        r["tests"] = [t for t in r["tests"] if not (a.no_end_to_end and t["suite"] == "end-to-end")]
     todo = {}
     for r in rows:
         for t in r["tests"]:

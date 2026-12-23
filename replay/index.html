@@ -12,7 +12,7 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Libre Franklin",system-ui,sans-serif;overflow-x:clip}
 main{max-width:980px;margin:auto;padding:12px 14px 190px;display:grid;gap:10px}
-h1{font-size:20px;line-height:1.15;margin:0}p{margin:0}.mute{color:var(--mute);font-size:13px}
+h1{font-size:20px;line-height:1.15;margin:0}p{margin:0}a{color:inherit}.mute{color:var(--mute);font-size:13px}
 select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:6px 10px}
 select{width:100%;text-overflow:ellipsis}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--dev);outline-offset:2px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -34,7 +34,7 @@ canvas{display:block;width:100%;height:120px;touch-action:pan-y;cursor:crosshair
 </head>
 <body>
 <main>
-  <div><h1 id="title">Loading</h1><p class="mute">Recorded runs of the test suite: same program and same simulated board, only the library changes.</p></div>
+  <div><h1 id="title">Loading</h1><p id="what" hidden><a target="_blank" rel="noopener"></a></p><p class="mute">Recorded runs of the test suite: same program and same simulated board, only the library changes. <span id="versions"></span></p></div>
   <select id="pr" aria-label="Pull request"></select>
   <select id="test" aria-label="Test"></select>
   <p id="why" class="mute"></p>
@@ -75,20 +75,23 @@ function replays(x) {
 function openPr() {
   cur = list.find(r => r.pr == $('#pr').value)
   $('#title').textContent = 'PR ' + cur.pr + ' against dev'; $('#prname').textContent = 'PR ' + cur.pr
+  const one = list.length == 1, a = $('#what a')   // a page made for one pull request: no choice, its title and address
+  $('#pr').hidden = one; $('#what').hidden = !one; a.textContent = cur.title; a.href = 'https://github.com/simplefoc/Arduino-FOC/pull/' + cur.pr
+  $('#versions').textContent = 'PR at ' + cur.sha.slice(0, 8) + ', merged into dev' + (/^[0-9a-f]{8,}$/.test(cur.dev) ? ' at ' + cur.dev.slice(0, 8) : '') + '.'
+  if (one) document.title = 'SimpleFOC PR ' + cur.pr + ' against dev, replayed'
   $('#test').replaceChildren(...['breaks', 'fixes'].flatMap(k => {
-    const own = cur.tests.map((x, i) => [x, i]).filter(([x]) => x.kind == k)
+    const own = cur.tests.map((x, i) => [x, i]).filter(([x]) => x.kind == k && !x.still)
     if (!own.length) return []
     const g = document.createElement('optgroup'); g.label = k == 'breaks' ? 'Passes on dev, fails with the PR' : 'Fails on dev, passes with the PR'
     g.append(...own.map(([x, i]) => opt(i, x.id + (x.count > 1 ? ' (1 of ' + x.count + ')' : ''))))
     return [g]
   }))
-  $('#test').hidden = !cur.tests.length
-  if (cur.tests.length) openTest(); else { $('#why').textContent = ''; fail('Same results as dev in every test: nothing to replay.') }
+  const some = cur.tests.some(x => !x.still); $('#test').hidden = !some
+  if (some) openTest(); else { $('#why').textContent = ''; fail('No test with a motor movement to replay.') }
 }
 function openTest() {
   const x = cur.tests[$('#test').value]; pause()
   $('#why').textContent = (x.kind == 'breaks' ? 'With the PR: ' : 'On dev: ') + x.why
-  if (x.still) return fail('This test has no motor movement to replay.')
   script(BASE + cur.pr + '/' + $('#test').value + '.js')
 }
 function replay(x) {
