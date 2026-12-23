@@ -346,10 +346,10 @@ def overview(p, dev, res):
         L += ["%d of the %d simulations of the examples give exactly the same numbers as dev." % (ex["n"] - ex["changed"], ex["n"]), ""]
     for kind, title in (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change"),
                         ("differs", "What fails on dev too, in another way")):
-        L += ["## " + title, ""]
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
         if not rows and kind == "differs":
             continue
+        L += ["## " + title, ""]
         if not rows:
             L += ["Nothing.", ""]
             continue
