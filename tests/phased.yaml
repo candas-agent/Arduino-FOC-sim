@@ -57,6 +57,14 @@ known_bugs:
       known limit (not a library bug): estimated_current on the low-resistance hub motor computes the voltage mostly
       from the back-emf estimate (about 6 x I R) with the hall speed estimate, which lags: angle moves keep a
       +-0.6 rad limit cycle. Encoder, magnetic sensor and foc_current settle
+  - match: "phased/drone-magnetic_*-estimated_current-*"
+    about: &late_speed >-
+      known limit (not a library bug): estimated_current on a low-resistance motor (hub, drone) computes the voltage
+      mostly from the back-emf estimate, so it needs a good speed: an angle read late (I2C at 100 kHz, PWM output at
+      920 Hz) or in coarse steps (analog, 1006 a turn) gives up to 2.7 times the current limit. A magnetic sensor on
+      SPI passes, and the I2C one too on a fast bus
+  - match: "phased/hub-magnetic_*-estimated_current-*"
+    about: *late_speed
   - match: "phased/nema17-encoder-*-voltage-*"
     about: &enc_bias >-
       known limit (possible library improvement): the bare stepper's speed ripples strongly (detent torque) and

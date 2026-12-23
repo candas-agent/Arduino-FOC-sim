@@ -8,8 +8,11 @@ judge them.
 ## Combinations
 
 Axes ([tests/phased.yaml](../tests/phased.yaml)): motor, sensor (hall, hall behind the SmoothingSensor of
-Arduino-FOC-drivers (`hall_smooth`), encoder, magnetic, MXLEMMING observer, open
-loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with or without current sense), torque mode
+Arduino-FOC-drivers (`hall_smooth`), encoder, magnetic on SPI, I2C, analog or PWM (`magnetic`, `magnetic_i2c`,
+`magnetic_analog`, `magnetic_pwm`), MXLEMMING observer, open
+loop), driver (3PWM with or without inline current sense, stepper 2PWM, stepper 4PWM with or without current sense,
+`hybrid`: stepper on a 3PWM driver, `HybridStepperMotor`; `_cs`: current sensors on phases A and B, `_cs_ac`, `_cs_bc`,
+`_cs_abc`: on the phases named), torque mode
 (voltage, dc_current, foc_current, estimated_current), angle mode (cascade, no cascade, cascade with velocity
 feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `--trapezoid`), board / motor variant
 ([tests/variants.yaml](../tests/variants.yaml)) and injected fault (`--faults`). The combinations are:
@@ -19,9 +22,14 @@ feed-forward), modulation (SinePWM, SpaceVectorPWM; Trapezoid_120 / _150 with `-
 - plus all **triples** of values of every axis, variants included (`strength: 3`; a greedy covering generator with a
   fixed seed): every board / motor variant meets every pair of values of two other axes at least once. `--strength 2`
   plays all pairs instead.
-- `added_values` in the yaml: a value added to an axis after the reference was made gets the same two sets on its own
-  (stepper on a 4PWM driver without current sense: 44 combinations). The other combinations, and their reference, do
-  not change; only the runs of the new value are added to `phased.json`.
+- `added_values` in the yaml: values added to an axis after the reference was made get the same two sets on their own
+  (stepper on a 4PWM driver without current sense: 44 combinations; hybrid stepper, without current sense and with
+  sensors on A B, A C, B C and A B C: about 590), or with `cover: pairs` only the pairs of values not played yet
+  (three-phase motors with sensors on A C, B C and A B C; magnetic sensors on I2C, analog and PWM: about 55). The other
+  combinations, and their reference, do not change; only the runs of the new values are added to `phased.json`.
+
+The current sensors are always given to the library as they are wired: every other order and sign is in the
+[targeted tests](targeted.md).
 
 Impossible combinations are excluded (`valid()` in
 [suite/phased.py](../suite/phased.py)): a stepper has no hall sensor, a current mode needs current sense, voltage open
