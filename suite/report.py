@@ -5,6 +5,8 @@ import json
 import os
 import re
 
+import library
+
 UNITS = {"speed": "rad/s", "iq": "A", "angle": "rad", "id": "A"}
 
 
@@ -198,7 +200,7 @@ def write_short(out, meta, scen, results, verdicts, variants_order):
     L = ["# SimpleFOC simulation suite: %s" % ("FAILED, the library does not compile" if lib.get("build_errors") else
                                               "FAILED" if nfail else "passed"), ""]
     L.append("`%s` at `%s`: **%d passed, %d failed%s%s%s** of %d. Reference: %s. Series %s.%s" % (
-        lib["label"], lib["sha"][:10], npass, nfail, build_count(lib, verdicts.values()), ", %d known bugs" % nknown if nknown else "",
+        lib["label"], library.short(lib["sha"]), npass, nfail, build_count(lib, verdicts.values()), ", %d known bugs" % nknown if nknown else "",
         ", %d fail on the reference too (*ref fails*)" % ndev if ndev else "", len(scen),
         ("`%s` at `%s`" % (meta["reference"]["library"]["label"], meta["reference"]["library"]["sha"][:10]))
         if meta["reference"] else "none", meta["series"], (" [Workflow run](%s)." % run) if run else ""))

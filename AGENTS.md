@@ -54,8 +54,10 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 ./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
 ./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
 python3 suite/targeted.py                        # targeted tests (~1 min on 4 cores)
+python3 suite/upstream_prs.py --prs 123          # a pull request merged into dev, report and table (docs/pull-requests.md)
 python3 selftest/run_selftests.py                # tests of the tool
 python3 selftest/test_targeted.py                # tests of the targeted tests
+python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
 ```
 
 Report: `out/report.md` (one line per test, summary at the end), `out/details.md` (measures, plots). See

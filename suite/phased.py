@@ -1415,7 +1415,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
     lines = ["# Phased suite", "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
-                 lib.get("repo", "?"), lib.get("sha", "?")[:10], len(cs), len(scen)), "",
+                 lib.get("repo", "?"), rs.library.short(lib.get("sha", "?")), len(cs), len(scen)), "",
              "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
              "known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}

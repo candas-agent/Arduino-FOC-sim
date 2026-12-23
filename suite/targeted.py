@@ -388,7 +388,7 @@ def report(cases, spec, lib, wall, ref=None):
     if n["fixed"]:
         head += ", %d fixed" % n["fixed"]
     out = ["# Targeted tests", "", "Library %s (`%s`)%s, %.0f s." % (
-        lib["label"], lib["sha"][:10], ", compared with %s (`%s`)" % (ref["label"], ref["sha"][:10]) if ref else "", wall), "", "**%s**" % head]
+        lib["label"], library.short(lib["sha"]), ", compared with %s (`%s`)" % (ref["label"], library.short(ref["sha"])) if ref else "", wall), "", "**%s**" % head]
     out += rep.legend(ref and ref["label"])
     for fam, f in spec["families"].items():
         cs = [c for c in cases if c["family"] == fam]
