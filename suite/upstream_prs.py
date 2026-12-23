@@ -34,6 +34,7 @@ import build  # noqa: E402
 import library  # noqa: E402
 import path_filter  # noqa: E402
 import report  # noqa: E402
+import targeted  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
@@ -42,6 +43,7 @@ JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 NO_BUILD = "does not compile"  # the group of the tests that could not run
+DOC = "pull-requests.md"  # explains the column titles
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
 
 
@@ -70,6 +72,10 @@ def read(path, default=None):
         return default
     with open(path) as f:
         return json.load(f)
+
+
+def today():
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
 def write(path, data):
@@ -190,7 +196,7 @@ def plan(args):
     write(os.path.join(args.out, "plan.json"), {
         "repo": args.repo, "dev": dev, "prs": todo, "tests": [p["pr"] for p in play if set(p["suites"]) - {"phased"}],
         "phased": [{"pr": p["pr"], "lib": p["lib"], "pairs": s, "share": k} for p in long for k, s in enumerate(shares)],
-        "reports": [p["pr"] for p in play]})
+        "reports": [p["pr"] for p in todo if "kept" not in p]})
 
 
 # ------------------------------------------------------------------------------------------------ playing one
@@ -324,15 +330,35 @@ def cell(s):
     return " ".join(str(s).replace("|", "/").replace("<", "&lt;").split())
 
 
+def titles(*columns):
+    """Header of a table: each title links to its explanation in the documentation."""
+    helps = targeted.doc_help(DOC)
+    return ["| %s |" % " | ".join(targeted.doc_link(re.sub(r"\W+", "-", c.lower()), c, helps, DOC) for c in columns), "|---" * len(columns) + "|"]
+
+
+def compiles(p, errors, only_a_test, played):
+    """Whether it compiles: in the simulator, then for the boards (the library's own checks)."""
+    text = "not compiled in the simulator" if not played else "yes" if not errors else \
+        "a test of the simulator does not" if only_a_test else "**no**"
+    return text if p["checks"] in ("?", "none") else "%s; boards: %s" % (text, cell(p["checks"]))
+
+
 def overview(p, dev, res):
     """First page of the report of one pull request."""
     L = ["# [#%d](%s) %s" % (p["pr"], p["url"], cell(p["title"])), "",
-         "By %s%s. Merged into dev `%s`: %s. Commit `%s`." % (
-             p["author"] or "simplefoc", ", draft" if p["draft"] else "", dev[:10],
+         "By %s%s. Commit `%s`, tested on %s." % (p["author"] or "simplefoc", ", draft" if p["draft"] else "", p["head"][:10], today()), "",
+         "- %s with dev `%s`: %s" % (
+             targeted.doc_link("merge", "Merge", targeted.doc_help(DOC), DOC), dev[:10],
              {"clean": "no conflict", "partial": "conflict only in files the simulator does not compile (%s)" % ", ".join(p["conflicts"]),
-              "conflict": "**conflict** in " + ", ".join(p["conflicts"])}[p["merge"]], p["head"][:10]), "",
-         "| Suite | Played | Broken by this change | Fixed by this change |", "|---|---|---|---|"]
-    for s in p["suites"]:
+              "conflict": "**conflict** in " + ", ".join(p["conflicts"])}[p["merge"]]),
+         "- %s: %s" % (targeted.doc_link("compiles", "Compiles", targeted.doc_help(DOC), DOC), compiles(
+             p, [e for r in res.values() if r for e in r["errors"]], test_only(res), any(res.values()))), ""]
+    if not res:
+        L += ["Not played: %s." % ("it has to be merged with dev first" if p["merge"] == "conflict" else
+                                   "the simulator does not compile the files it changes"), ""]
+    else:
+        L += titles("Suite", "Played", "Breaks", "Fixes")
+    for s in res:
         r = res.get(s)
         L.append("| %s | %s |" % (SUITES[s], "%d | %d | %d" % (r["n"], len(r["breaks"]), len(r["fixes"])) if r else
                                   "no result: did not run to the end | |"))
@@ -344,7 +370,7 @@ def overview(p, dev, res):
     ex = res.get("examples")
     if ex:
         L += ["%d of the %d simulations of the examples give exactly the same numbers as dev." % (ex["n"] - ex["changed"], ex["n"]), ""]
-    for kind, title in (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change"),
+    for kind, title in () if not res else (("breaks", "What passes on dev and fails with this change"), ("fixes", "What fails on dev and passes with this change"),
                         ("differs", "What fails on dev too, in another way")):
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
         if not rows and kind == "differs":
@@ -358,9 +384,10 @@ def overview(p, dev, res):
     L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
     if len(p["files"]) > 40:
         L.append("- ... %d more" % (len(p["files"]) - 40))
-    L += ["", "Played again on a computer: `python3 suite/upstream_prs.py --prs %d%s`" % (
-        p["pr"], " --phased" if "phased" in p["suites"] else ""), ""]
-    return "\n".join(L)
+    if res:
+        L += ["", "Played again on a computer: `python3 suite/upstream_prs.py --prs %d%s`" % (
+            p["pr"], " --phased" if "phased" in p["suites"] else "")]
+    return "\n".join(L + [""])
 
 
 def make_report(args, p, dev):
@@ -369,7 +396,7 @@ def make_report(args, p, dev):
     parts = os.path.join(d, "parts")
     if "phased" in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
         subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, "phased")])
-    res = {s: RESULTS[s](d) for s in p["suites"]}
+    res = {s: RESULTS[s](d) for s in p["suites"]} if p["merge"] != "conflict" else {}
     text = overview(p, dev, res)
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)
@@ -403,21 +430,34 @@ def report_links():
         os.environ.get("GITHUB_SERVER_URL", "https://github.com"), repo, run, i) for m, i in names if m}
 
 
-def causes(res, kind):
-    """The groups of tests for the table: the largest ones of each suite."""
-    out = []
-    for s in SUITES:
-        r = res.get(s)
-        if r and r.get(kind):
-            g = grouped(r[kind])
-            out.append("**%d %s**: %s%s" % (len(r[kind]), SUITES[s], ", ".join("%s %d" % (cell(k), n) for k, n, _, _ in g[:3]),
-                                          ", ..." if len(g) > 3 else ""))
-    return "<br>".join(out)
+def numbers(res, kind):
+    """How many tests, for each suite: the list of them is in the report of the pull request."""
+    count = [(len((res.get(s) or {}).get(kind, {})), name) for s, name in SUITES.items()]
+    return "<br>".join("%d %s" % (n, name[:-1] if name == "examples" and n == 1 else name) for n, name in count if n)
+
+
+def table_text(repo, dev, rows):
+    """The table: one short line for each pull request. rows: [(pull request, result)], in order."""
+    count = [r["verdict"] for p, r in rows if p["pr"]]
+    L = ["# Open pull requests of %s" % repo, "",
+         "%d pull requests, each merged into dev `%s` and compared with it on the simulator: %s." % (
+             len(count), dev[:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
+         "Click a result for the details, a column title for its meaning. The numbers are tests: one cause can fail hundreds of them.", ""]
+    L += titles("PR", "Title", "Result", "Breaks", "Fixes")
+    for p, r in rows:
+        name = RESULT[r["verdict"]]
+        # a result kept from an older version also lists the tests
+        broken, fixed = ("<br>".join(re.findall(r"\d+ (?:examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
+        if r["errors"] and not r.get("test_only"):
+            broken = "**does not compile**" + ("<br>" + broken if broken else "")
+        L.append("| [%s](%s) | %s%s | %s | %s | %s |" % (
+            "#%d" % p["pr"] if p["pr"] else "dev", p["url"], cell(p["title"]), " (draft)" if p["draft"] else "",
+            "[%s](%s)" % (name, r["report"]) if r["report"] else name, broken, fixed))
+    return "\n".join(L + [""])
 
 
 def make_table(args, the_plan):
     links, state, rows = report_links(), read(args.state, {}), []
-    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
     base = read(os.path.join(folder(args, 0), "result.json"), {})
     for p in the_plan["prs"]:
         n = p["pr"]
@@ -426,11 +466,11 @@ def make_table(args, the_plan):
         else:
             res = read(os.path.join(folder(args, n), "result.json"), {})
             res = {s: without_dev(r, base.get(s)) if r and n else r for s, r in res.items()}
-            row = {"key": p["key"], "title": p["title"], "verdict": verdict(p, res), "breaks": causes(res, "breaks"),
-                   "differs": causes(res, "differs"), "test_only": test_only(res),
-                   "fixes": causes(res, "fixes"), "date": today, "checks": p["checks"], "merge": p["merge"],
+            row = {"key": p["key"], "title": p["title"], "verdict": verdict(p, res), "breaks": numbers(res, "breaks"),
+                   "differs": numbers(res, "differs"), "test_only": test_only(res),
+                   "fixes": numbers(res, "fixes"), "date": today(), "checks": p["checks"], "merge": p["merge"],
                    "errors": sorted({e for r in res.values() if r for e in r["errors"]}),
-                   "report": links.get(n) or ("pr-%d/overview.md" % n if res else None),
+                   "report": links.get(n) or ("pr-%d/overview.md" % n if os.path.exists(os.path.join(folder(args, n), "overview.md")) else None),
                    "played": [s for s in p["suites"] if res.get(s)]}
             if n and row["verdict"] != "error":  # without a result: played again next time
                 state[str(n)] = row
@@ -439,26 +479,7 @@ def make_table(args, the_plan):
     order = list(RESULT)
     rows.sort(key=lambda x: (x[0]["pr"] != 0, order.index(x[1]["verdict"]), -x[0]["pr"]))
     count = [r["verdict"] for p, r in rows if p["pr"]]
-    L = ["# Open pull requests of %s" % the_plan["repo"], "",
-         "%d pull requests, each merged into dev `%s` and compared with it: %s." % (
-             len(count), the_plan["dev"][:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
-         "| PR | Change | Result | Breaks | Fixes | Compiles | Merge with dev | Tested |", "|---|---|---|---|---|---|---|---|"]
-    for p, r in rows:
-        ok = "a test does not: " + report.code(r["errors"][0]) if r.get("test_only") else "**no**: " + report.code(r["errors"][0]) if r["errors"] else "yes" if r["played"] else "not compiled here"
-        if r["checks"] not in ("?", "none"):
-            ok += "<br>boards: " + r["checks"].replace("|", "/")
-        name = RESULT[r["verdict"]]
-        L.append("| %s | %s%s | %s | %s | %s | %s | %s | %s |" % (
-            "[%s](%s)" % ("#%d" % p["pr"] if p["pr"] else "dev", p["url"]), cell(p["title"]), " (draft)" if p["draft"] else "",
-            "[%s](%s)" % (name, r["report"]) if r["report"] else name,
-            "<br>".join(x for x in (r["breaks"], r.get("differs") and "fails differently: " + r["differs"]) if x), r["fixes"], ok,
-            {"clean": "yes", "partial": "conflict in files not used here", "conflict": "**conflict**: " + cell(", ".join(p["conflicts"]))}[p["merge"]],
-            r["date"]))
-    L += ["", "The result links to the report of the pull request. *Breaks*: passes on dev, fails with the change; *fixes*: the "
-          "opposite; the numbers are tests, one cause can fail many of them. *Fails differently*: fails on dev too, on another check. *Same as dev*: no test changes its result. *Not testable here*: only changes code the simulator does not "
-          "compile (a microcontroller family, documentation...). *Boards*: the library's own checks on GitHub, which compile it for each family of boards. "
-          "How it works: [docs/pull-requests.md](%s)." % report.file_link(args.out, "docs/pull-requests.md"), ""]
-    text = "\n".join(L)
+    text = table_text(the_plan["repo"], the_plan["dev"], rows)
     write(os.path.join(args.out, "summary.md"), text)
     write(os.path.join(args.out, "summary.json"), {"repo": the_plan["repo"], "dev": the_plan["dev"], "rows": [
         dict({k: p[k] for k in ("pr", "title", "author", "url", "head", "files", "conflicts")}, **r) for p, r in rows]})

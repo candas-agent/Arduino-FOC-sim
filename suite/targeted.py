@@ -231,10 +231,10 @@ def anchor(section, name):
     return section + "-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def doc_help():
-    """{anchor: short text} from the tables of docs/targeted.md: the second cell of the row that holds the anchor."""
+def doc_help(page="targeted.md"):
+    """{anchor: short text} from the tables of docs/<page>: the second cell of the row that holds the anchor."""
     res = {}
-    with open(os.path.join(ROOT, "docs", "targeted.md"), encoding="utf-8") as f:
+    with open(os.path.join(ROOT, "docs", page), encoding="utf-8") as f:
         for line in f:
             names = re.findall(r'<a name="([^"]+)"></a>', line)
             cells = line.split(" | ")
@@ -243,13 +243,13 @@ def doc_help():
     return res
 
 
-def doc_link(target, name, helps):
+def doc_link(target, name, helps, page="targeted.md"):
     """A title of the report: a link to its explanation, which starts under the mouse. Without one: the name alone."""
     if target not in helps:
         return name
-    url = "%s/%s/blob/%s/docs/targeted.md" % tuple(os.environ.get(k) or d for k, d in (
+    url = "%s/%s/blob/%s/docs/%s" % (*(os.environ.get(k) or d for k, d in (
         ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev")))
+        ("GITHUB_SHA", "dev"))), page)
     tip = ' title="%s"' % html.escape(helps[target]).replace("|", "&#124;") if helps[target] else ""
     return '<a href="%s#%s"%s>%s</a>' % (url, target, tip, name)
 

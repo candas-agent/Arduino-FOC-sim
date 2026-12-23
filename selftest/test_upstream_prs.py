@@ -84,6 +84,14 @@ def main():
     check(set(up.read(args.state)) == {"1", "2", "3"}, "one without a result is played again next time")
     rows = [x for x in open(os.path.join(d, "summary.md")).read().splitlines() if x.startswith("| [#")]
     check(len({x.count("|") for x in rows}) == 1, "a title with | keeps the table in one piece")
+    check("| 1 example<br>1 end-to-end | 1 example |" in rows[0], "the table has the numbers only")
+    page = open(os.path.join(d, "summary.md")).read()
+    kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
+    check("| 148 examples<br>126 targeted |" in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
+    page += up.overview(prs[0], "a" * 40, {"examples": r})
+    check(all(">%s</a>" % c in page for c in ("PR", "Title", "Result", "Breaks", "Fixes", "Suite", "Played", "Merge", "Compiles")),
+          "every column title links to its explanation")
+    check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
     print("pull request table: %s" % ("FAILED" if bad else "all passed"))
     return 1 if bad else 0
 
