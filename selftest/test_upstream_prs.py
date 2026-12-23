@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
 import phased  # noqa: E402
+import pr_site  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 os.environ.pop("GITHUB_RUN_ID", None)  # no request to GitHub from here: refused at random without a token (rate limit)
@@ -92,14 +93,39 @@ def main():
                                                       "errors": [], "report": "old", "played": ["examples"], "merge": "clean"}))
     up.write(os.path.join(d, "pr-1", "result.json"), {"examples": r, "phased": p, "targeted": {"n": 1, "breaks": {}, "fixes": {}, "errors": []}})
     args = SimpleNamespace(out=d, state=os.path.join(d, "state.json"))
+    up.replays = lambda: {1: "https://x/pr/1/"}
+    up.notes = lambda: {"causes": {1: {"head": "b" * 10, "short": "a sign", "text": ["The sign is lost."], "checked": "yes."},
+                                   4: {"head": "c" * 10, "short": "old cause", "text": ["Old."], "checked": "yes."}}, "known_checks": {}}
     up.make_table(args, {"repo": "a/b", "dev": "a" * 40, "prs": prs})
     got = {x["pr"]: x["verdict"] for x in up.read(os.path.join(d, "summary.json"))["rows"]}
     check(got == {1: "breaks", 2: "not testable", 3: "conflict", 4: "error", 5: "same"}, "one result per pull request: %s" % got)
     check(set(up.read(args.state)) == {"1", "2", "3"}, "one without a result is played again next time")
     rows = [x for x in open(os.path.join(d, "summary.md")).read().splitlines() if x.startswith("| [#")]
     check(len({x.count("|") for x in rows}) == 1, "a title with | keeps the table in one piece")
-    check(re.sub(r"\]\(\S+?\)|\[", "", rows[0]).endswith("| **1** example<br>**1** end-to-end | **1** example |"), "the table has the numbers only")
+    check(re.sub(r"\]\(\S+?\)|\[", "", rows[0]).endswith("| **1** example<br>**1** end-to-end | **1** example | a sign |"), "the table has the numbers only")
     page = open(os.path.join(d, "summary.md")).read()
+    check("| a sign |" in rows[0] and "old cause" not in page and page.count("▶ replay") == 1, "a cause only for the commit it was written for, a replay only if there is one")
+    text = up.overview(prs[0], "a" * 40, {"examples": r})
+    noted = up.with_notes(text, prs[0], up.replays())
+    check(noted.index("## Likely cause") < noted.index(up.BREAKS) and "Written by an AI" in noted and "pr/1/" in noted
+          and up.with_notes(text, dict(prs[0], head="d" * 40), {}) == text, "report: cause and replay added apart from the results")
+
+    site = os.path.join(d, "site")
+    up.write(os.path.join(d, "pr-1", "overview.md"), up.overview(dict(prs[0], title="[x](javascript:1) <b>"), "a" * 40, {"examples": r}))
+    up.write(os.path.join(d, "plan.json"), {"all": True})
+    pr_site.update(d, site, up.replays())
+    web = open(os.path.join(site, "index.html")).read()
+    one = open(os.path.join(site, "reports", "1", "index.html")).read()
+    check('href="reports/1/"' in web and "a sign" in web and "Likely cause" in one and "javascript:" not in one and "<b>" not in one, "web pages: table and report")
+    summ = up.read(os.path.join(d, "summary.json"))
+    up.write(os.path.join(d, "summary.json"), dict(summ, rows=[dict(x, head="d" * 40) for x in summ["rows"] if x["pr"] == 1]))
+    up.write(os.path.join(d, "plan.json"), {"all": False})
+    left = pr_site.update(d, site, {})["rows"]
+    web = open(os.path.join(site, "index.html")).read()
+    check(len(left) == 5 and "a sign" not in web and "Likely cause</h2>" not in open(os.path.join(site, "reports", "1", "index.html")).read(),
+          "web pages: a run on one pull request keeps the others, a cause goes when the commit changes")
+    up.write(os.path.join(d, "plan.json"), {"all": True})
+    check(len(pr_site.update(d, site, {})["rows"]) == 1, "web pages: closed pull requests are removed")
     kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
     check("**148** [examples](" in up.table_text("a/b", "a" * 40, kept) and "velocity_encoder" not in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
     page += up.overview(prs[0], "a" * 40, {"examples": r})

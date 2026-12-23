@@ -18,8 +18,6 @@ on:
         description: "Test again those that did not change since the last time"
         type: boolean
         default: false
-  schedule:
-    - cron: "41 4 * * *"
 
 permissions:
   contents: read
@@ -53,7 +51,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PRS: ${{ inputs.prs || 'open' }}
-          PHASED: ${{ (github.event_name != 'workflow_dispatch' || inputs.end_to_end) && '--phased' || '' }}
+          PHASED: ${{ inputs.end_to_end && '--phased' || '' }}
           AGAIN: ${{ inputs.again && '--again' || '' }}
         run: |
           python3 suite/upstream_prs.py --plan --prs "$PRS" $PHASED $AGAIN
@@ -186,3 +184,48 @@ jobs:
           path: |
             out/prs/summary.md
             out/prs/summary.json
+
+  # the same as web pages, next to the replays (branch replays, GitHub Pages); a fork without this branch has no site
+  site:
+    needs: table
+    if: ${{ !cancelled() && needs.table.result == 'success' }}
+    name: Web pages
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pages: write
+    concurrency: replays     # as replay.yml: one push at a time
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: plan
+          path: out/prs
+      - uses: actions/download-artifact@v4
+        with:
+          name: table
+          path: out/prs
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: report-*
+          path: out/prs
+          merge-multiple: true
+      - name: Write and publish them
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git ls-remote --exit-code origin refs/heads/replays || { echo "no branch replays: no site"; exit 0; }
+          git fetch --depth 1 origin replays
+          git worktree add -B replays out/site FETCH_HEAD
+          python3 suite/pr_site.py --from out/prs --site out/site
+          cd out/site
+          git add index.html reports
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Table of the pull requests, run $GITHUB_RUN_ID"
+          git push origin HEAD:replays
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"   # a push of a workflow does not publish by itself
