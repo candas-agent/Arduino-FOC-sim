@@ -39,7 +39,10 @@ defaults:
     zero_error_hall: 0.6  # same with hall sensors: half a sector (30 deg) + 4 deg
   reference:
     rel: 0.10
-    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, settling_time: 0.02, zero_error: 0.01}
+    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, zero_error: 0.01}
+    # settling time of a speed or an angle: the margin is the range that dev covers (suite/spread.py), at least so many
+    # samples of the trace
+    trace_samples: 2
     # steps of the current: the margin is the range that dev covers (suite/spread.py), at least this resolution
     abs_iq: {abs_mean_error: 0.001, ripple_pp: 0.001, ripple_rms: 0.0005, overshoot_pct: 0.5, mean: 0.001}
     iq_loops: 2           # ... and for its rise and settling times, so many control loops

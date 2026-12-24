@@ -591,6 +591,8 @@ def judge(s, a, ref, by_phase=False, unsure=()):
                 ab = max(rc["abs_iq"].get(name, 0), hi - lo)
                 if name in ("settling_time", "rise_time"):
                     ab = max(ab, rc["iq_loops"] * s["loop_us"] * 1e-6)
+            elif name == "settling_time" and "trace_samples" in rc:  # what dev moves by, at least the trace's resolution
+                ab = max(hi - lo, rc["trace_samples"] * s["rec_dt"])
             if name in LOWER_IS_BETTER:
                 bound = hi * (1 + rc["rel"]) + ab
                 ok = val <= bound
