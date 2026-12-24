@@ -128,6 +128,18 @@ jobs:
         with:
           pattern: phased-${{ matrix.pr }}-*
           path: out/prs/pr-${{ matrix.pr }}/parts
+      # dev itself, when it is newer than the stored reference (no such artifact otherwise)
+      - uses: actions/download-artifact@v4
+        if: matrix.pr != 0
+        with:
+          pattern: examples-0
+          path: out/prs/pr-0/examples
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        if: matrix.pr != 0
+        with:
+          pattern: phased-0-*
+          path: out/prs/pr-0/parts
       - run: python3 suite/upstream_prs.py --report ${{ matrix.pr }}
       # one step per page: GitHub limits the size of the summary of a step
       - name: What it breaks and fixes
@@ -145,6 +157,7 @@ jobs:
             out/prs/pr-*/
             !out/prs/pr-*/parts/
             !out/prs/pr-*/pages/
+            ${{ matrix.pr != 0 && '!out/prs/pr-0/**' || '' }}
 
   table:
     needs: [plan, reports]

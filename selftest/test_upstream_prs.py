@@ -2,6 +2,7 @@
 """Tests of the table of the pull requests (suite/upstream_prs.py) on made-up results: no network, no simulation."""
 import os
 import re
+import shutil
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
 import phased  # noqa: E402
 import pr_site  # noqa: E402
+import targeted  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 os.environ.pop("GITHUB_RUN_ID", None)  # no request to GitHub from here: refused at random without a token (rate limit)
@@ -85,6 +87,35 @@ def main():
     names = {"targeted": {"n": 0, "breaks": {}, "fixes": {}, "errors": ["sketches/targeted_stm32/targeted_stm32.ino:83: error: x"]}}
     check(up.verdict(dict(pr(6, []), suites=["targeted"]), names) == "not testable", "a test sketch that does not compile says nothing on the change")
 
+    up.write(os.path.join(d, "pr-8", "targeted", "results.json"), {"cases": [
+        dict(case, id="extremes/angles", status="known bug", checks=no, dev_failed=["_atan2", "initFOC"], broken=[], repaired=["_atan2"]),
+        dict(case, id="math/park", status="fail", checks=no + [[False, "q", "2"]], dev_failed=["initFOC"], broken=["q"], repaired=[])]})
+    t = up.result_targeted(os.path.join(d, "pr-8"))
+    check(list(t["fixes"]) == ["extremes/angles"] and t["breaks"]["math/park"]["why"].startswith("q: 2"),
+          "targeted: one of several bugs fixed, a new failure in a group that already fails on dev")
+    c = {"dev": [[True, "a", ""], [False, "b", ""]], "checks": [[False, "a", ""], [True, "b", ""], [False, "c", ""]]}
+    check(targeted.changed_checks(c, {}) == {"broken": ["a"], "repaired": ["b"]} and
+          targeted.changed_checks(c, {"columns": "current"})["broken"] == [], "targeted: the checks that change")
+    up.write(os.path.join(d, "pr-8", "phased", "summary.json"), {
+        dead: {"status": "known bug", "phases": {}, "repaired": ["4 angle"]}, runs[0]: {"status": "pass", "phases": {}, "repaired": []}})
+    check(up.result_phased(os.path.join(d, "pr-8"))["fixes"][dead]["why"] == "a part of it: angle", "end-to-end: one of two bugs fixed")
+    check(up.suites_for(["examples/motion_control/x.ino", "src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["examples", "targeted"],
+          "an example and an STM32 driver: both suites")
+
+    # dev is newer than the stored reference: what it breaks by itself is not in the report of a pull request
+    p9 = dict(pr(9, ["src/BLDCMotor.cpp"]), suites=["examples"])
+    for n in (0, 9):
+        up.write(os.path.join(d, "pr-%d" % n, "examples", "results.json"), {
+            "meta": {"library": {}}, "verdicts": {ok[0]: {"status": "pass", "checks": []}, ok[1]: fail},
+            "results": {ok[0]: {"measures": {"p": {"values": {"x": 1.0}}}}, ok[1]: {"measures": {}}}})
+    up.write(os.path.join(d, "plan.json"), {"prs": [dict(p9, pr=0), p9]})
+    up.replays = lambda: {}
+    up.make_report(SimpleNamespace(out=d), p9, "a" * 40)
+    r9 = up.read(os.path.join(d, "pr-9", "result.json"))["examples"]
+    check(not r9["breaks"] and r9["changed"] == 0, "report: what dev breaks by itself is not counted")
+    for n in (0, 9):
+        shutil.rmtree(os.path.join(d, "pr-%d" % n))
+
     base = {"breaks": {ok[1]: {}}, "fixes": {}}
     check(not up.without_dev(dict(r), base)["breaks"], "what dev breaks by itself is not counted")
 
@@ -126,6 +157,13 @@ def main():
           "web pages: a run on one pull request keeps the others, a cause goes when the commit changes")
     up.write(os.path.join(d, "plan.json"), {"all": True})
     check(len(pr_site.update(d, site, {})["rows"]) == 1, "web pages: closed pull requests are removed")
+    before = open(os.path.join(site, "reports", "1", "report.md")).read()
+    up.write(os.path.join(d, "summary.json"), dict(summ, rows=[dict(x, verdict="error") for x in summ["rows"] if x["pr"] == 1]))
+    up.write(os.path.join(d, "pr-1", "overview.md"), "# no result")
+    left = pr_site.update(d, site, {})["rows"]
+    check(left[0]["verdict"] == "breaks" and open(os.path.join(site, "reports", "1", "report.md")).read() == before,
+          "web pages: a run without result keeps the last result and its report")
+    check("<img" not in pr_site.web("![x](https://x/y.png)", "t", "report"), "web pages: no picture in a title")
     kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
     check("**148** [examples](" in up.table_text("a/b", "a" * 40, kept) and "velocity_encoder" not in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
     page += up.overview(prs[0], "a" * 40, {"examples": r})

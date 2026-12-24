@@ -194,3 +194,39 @@ mutants:
     old: "0x5f375a86"
     new: "0x5f380000"
     filter: "extremes/accuracy"
+  - name: monitor_order
+    about: monitor() shows the d voltage in place of the q voltage
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "monitor_port->print(voltage.q,monitor_decimals);"
+    new: "monitor_port->print(voltage.d,monitor_decimals);"
+    filter: "serial/monitor"
+  - name: monitor_filters_voltage
+    about: monitor() changes the voltage that the motor receives
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "  monitor_cnt = 0;"
+    new: "  monitor_cnt = 0; current_sp *= 0.999f;"
+    filter: "serial/monitor_effect"
+  - name: commander_angle_limit
+    about: Commander, the velocity limit given with an angle target is not taken
+    file: src/communication/Commander.cpp
+    old: "    case MotionControlType::angle: // setting angle target + torque, velocity limit"
+    new: "    case MotionControlType::angle: motor->target = atof(user_cmd); break;"
+    filter: "serial/target_limits"
+  - name: commander_long_line
+    about: Commander, a line that is too long is executed in part
+    file: src/communication/Commander.cpp
+    old: "    if (rec_cnt>=MAX_COMMAND_LENGTH) { // prevent buffer overrun if message is too long"
+    new: "    if (rec_cnt>=MAX_COMMAND_LENGTH) { run(received_chars);"
+    filter: "serial/command_lines"
+  - name: feed_forward_voltage_d
+    about: foc_current, the feed-forward of the d voltage is not added
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "      voltage.d += feed_forward_voltage.d;"
+    new: ""
+    filter: "torque_loop/*"
+  - name: spi_wrong_register
+    about: the read command of the SPI sensor asks for another register
+    file: src/sensors/MagneticSensorSPI.cpp
+    old: "spi->transfer16(command);"
+    new: "spi->transfer16(command ^ 1);"
+    filter: "read_spi/two0"

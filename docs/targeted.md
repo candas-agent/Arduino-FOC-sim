@@ -119,6 +119,18 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   the number of turns or the speed is wrong, or when one lost reading moves the angle. The time of one reading is under
   *Noted*. Limits, not judged: the delay itself, and with PWM a speed up to 1.4 times too high for one reading (pulse in whole us).
 
+- *Monitoring and commands* ([sketches/targeted_control](../sketches/targeted_control/targeted_control.ino)): the test holds
+  the other end of the serial port. Every choice of the seven variables of `monitor()` with two sets of separators, and one
+  line every `monitor_downsample` calls. Two motors with the same readings, one of them monitored: the voltage must be the
+  same. `Commander`: `T<target> <limit> <limit>` in the six motion modes, with a voltage and with a current limit; list of the
+  commands, decimals, echo, machine readable and silent modes; a line longer than `MAX_COMMAND_LENGTH` changes nothing and
+  the next one is read. The other parameters of the Commander are in the scenario `commander_params`.
+
+- *Feed-forward of the torque control* (same sketch): the readings do not change and the gains are proportional, so the voltage
+  is known exactly. `feed_forward_voltage` and `feed_forward_current` in the four torque modes, with one and with ten
+  `loopFOC()` for each `move()`: the voltage must be the same. In open loop, `shaft_angle` and `shaft_velocity` must be those of
+  the speed asked for, in both directions.
+
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
 
@@ -264,6 +276,27 @@ exact; direction of the voltage 0.01 rad (`SinePWM`, `SpaceVectorPWM`) or 30° (
 | <a name="integer_macros-negative"></a>negative | the value -7 |
 | <a name="integer_macros-large"></a>large | `_sign` of 2 000 000 000, close to the largest 32 bit integer |
 
+<a name="serial"></a>
+### Monitoring and commands (`serial`)
+
+What `monitor()` writes, and what the `Commander` does with a line it receives. One row per function.
+
+| column | what the test does |
+|---|---|
+| <a name="serial-usual"></a>usual | normal lines. `monitor()`: 256 lines, 1 line every 1 and 10 calls, the voltage of the motor with and without it. `Commander`: targets with one to three values in the six motion modes, list, decimals, echo, output modes; values of the motor, monitoring, down-sampling and modulation read and set; a mode number that does not exist must be refused |
+| <a name="serial-0"></a>0 | `monitor_downsample` at 0: nothing is written |
+| <a name="serial-large"></a>large | long lines. 16 characters: taken. 28 characters, more than `MAX_COMMAND_LENGTH`: target and limits stay as they were |
+
+<a name="torque_loop"></a>
+### Feed-forward and open loop (`torque_loop`)
+
+The voltage for readings that do not change. One row per kind of feed-forward, with one or several `loopFOC()` for each `move()`.
+
+| column | what the test does |
+|---|---|
+| <a name="torque_loop-usual"></a>usual | target 1 V or 1 A, feed-forward of 0.2 on q and 0.4 on d, in the four torque modes. Open loop: 0.2 s at 10 rad/s, then the stop at the target |
+| <a name="torque_loop-negative"></a>negative | the same with a negative feed-forward, or turning backward |
+
 <a name="sensors"></a>
 ### Position and speed of the sensors (`sensors`)
 
@@ -309,6 +342,8 @@ The test moves the magnet, the simulated chip answers. Compared with the true an
 
 | column | what the test does |
 |---|---|
+| <a name="read_spi"></a><a name="read_spi-usual"></a>`read_spi`: usual | magnet at rest then turning at 10 turns/s both ways, with the settings of the library for this chip, then with the same values given by hand |
+| <a name="read_spi-two-resolutions"></a>`read_spi`: two resolutions | the same with two sensors in one program, the first read with 12 bits, the second with 14 |
 | <a name="read_i2c"></a><a name="read_i2c-usual"></a>`read_i2c`: usual | bus at 400 kHz, magnet at rest then turning at 10 turns/s both ways, with the settings of the library for this chip, then with the same values given by hand; the error code must be 0 |
 | <a name="read_i2c-slow-bus"></a>`read_i2c`: slow bus | the same turning magnet with the bus at 100 kHz |
 | <a name="read_i2c_faults"></a><a name="read_i2c_faults-one-reading-not-answered"></a>`read_i2c_faults`: one reading not answered | the chip does not answer one reading, at 140 places of the turn. The angle must not jump, no turn may be gained or lost, and `currWireError` must report it for that reading only |
@@ -338,9 +373,9 @@ only excuses the checks that fail on dev too.
 `columns` says which checks each step of the report holds. A new check goes in
 [sketches/targeted](../sketches/targeted/targeted.ino) or
 [sketches/targeted_math](../sketches/targeted_math/targeted_math.ino) (6PWM: `sketches/targeted_six_pwm`, STM32 timers:
-`sketches/targeted_stm32`). A bug of the library that is already known is
+`sketches/targeted_stm32`, control of a motor and serial port: `sketches/targeted_control`). A bug of the library that is already known is
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 32 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 38 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

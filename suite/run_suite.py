@@ -490,8 +490,18 @@ def unit_key(measure, quantity):
         ("iq" if measure == "iq_rms" else measure)
 
 
-def judge(s, a, ref):
-    """Checks of one scenario: health, absolute limits, reference. ref: {phase key: {measure: value}} or None."""
+FAILED_REF = ("fail", "dev fails too", "known bug")
+
+
+def not_compared(c):
+    """A failed comparison with a reference run that failed itself (a motor that did not turn has no ripple): it does not count."""
+    if not c["ok"] and c.get("kind") == "reference" and "value" in c:
+        c.update(ok=True, detail="not compared: the reference run failed")
+
+
+def judge(s, a, ref, by_phase=False):
+    """Checks of one scenario: health, absolute limits, reference. ref: {phase key: {measure: value}} or None.
+    by_phase: the caller knows which phases failed in the reference (phased.py)."""
     if a.get("build_error"):
         # nothing ran: the only check is the build. A failure even for a known bug or a scenario that fails on the
         # reference, unless the reference does not build it either
@@ -561,8 +571,13 @@ def judge(s, a, ref):
         v1, v0 = a["measures"][k1]["values"][c["measure"]], a["measures"][k0]["values"][c["measure"]]
         checks.append({"name": name, "kind": "limit", "value": v1, "limit": c["at_most"] * v0,
                        "ok": v1 <= c["at_most"] * v0})
+    if not by_phase and ref is not None and ref.get("_status") in FAILED_REF and \
+            all(c["ok"] or c.get("kind") == "reference" and "value" in c for c in checks):
+        # what failed in the reference works now: its numbers say nothing, the bug is gone
+        for c in checks:
+            not_compared(c)
     failed = [c for c in checks if not c["ok"]]
-    if failed and ref is not None and ref.get("_status") in ("fail", "dev fails too", "known bug") and not s.get("known_bug"):
+    if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug"):
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
         # counted as a regression
         return {"status": "dev fails too", "checks": checks}

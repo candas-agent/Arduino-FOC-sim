@@ -8,7 +8,7 @@ column per motor / board variant, and the reason of a failure in one sentence:
 | pass | same behaviour as the reference (within 10 %) |
 | **FAIL** | worse than the reference, or a health check failed: the version under test changed something |
 | **DOES NOT COMPILE** | this sketch, or a library file it needs, does not compile: nothing ran. Counted as failed, even for a known bug |
-| *known bug* | a reported library bug, still there ([tests/edge_cases.yaml](../tests/edge_cases.yaml)); does not fail the suite. "fixed?" when it passes |
+| *known bug* | a library bug already listed (`known_bug` and `known_bugs` in [tests/](../tests)), still there; does not fail the suite. "fixed?" when it passes |
 | *ref fails* | the reference version fails it too (e.g. under a variant it cannot handle): not a regression |
 
 **When something does not compile**, the report starts with the compiler errors, each one once (`file:line: error`), and
@@ -32,12 +32,14 @@ are generated: every example x motor x setpoint profile of a matrix entry, on th
 full series) and on each imperfect variant ([tests/variants.yaml](../tests/variants.yaml): cogging, back-EMF harmonics,
 motor values different from the sketch, hall errors, dead time, slow MCU, current sense errors; full series only).
 Each command opens a phase, measured on the true model state: settling time, overshoot, steady-state error, ripple,
-current ripple; in angle mode the move between two holds.
+current ripple; in angle mode the move between two holds (error of 0.15 rad at most, and of half the move at most: a small move that is not
+made is a failure).
 
 A scenario fails on: a monitor (over-current, over-speed, NaN), `setup()` not ready, the sketch printing "failed" or
 "error", a reply not matching its `expect`, a phase that never settles, an absolute limit, or a measure worse than
 the reference (`tests/reference/dev.json`, dev on the same scenario) by more than 10 % plus a small floor. No
-threshold is written by hand.
+threshold is written by hand. When the reference run failed itself, its measures are not a reference (a motor that did not turn has
+no ripple): only the monitors and the limits count, and a run that meets them is a pass.
 
 **Reproducible:** no random input (fixed seeds), the same compiler and flags give bit-identical results; the workflows
 pin `g++-13` on Ubuntu 24.04, the compiler of the stored reference.

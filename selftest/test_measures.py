@@ -1,5 +1,6 @@
 """Unit tests of suite/measures.py on signals whose answer is known, of the stop rule of suite/phased.py and of
 suite/split.py."""
+import json
 import math
 import os
 import sys
@@ -250,6 +251,26 @@ class KnownChecksOfAnExample(unittest.TestCase):
         self.assertEqual((v["status"], v["note"]), ("pass", "known bug not reproduced: fixed?"))
 
 
+class FailedReference(unittest.TestCase):
+    """The numbers of a reference run that failed are not a reference: a motor that did not turn has no ripple."""
+
+    @staticmethod
+    def judge(status, *failed, ripple=0.3):
+        s = {"limits": {"settling_time": 1.5}, "reference": {"rel": 0.1, "abs": {}}, "known_bug": "x"}
+        ph = {"quantity": "speed", "values": {"ripple_pp": ripple}}
+        return rs.judge(s, {"health": [{"name": n, "ok": False} for n in failed], "measures": {"p1 T5 speed": ph}},
+                        {"_status": status, "p1 T5 speed": {"ripple_pp": 0.0}})
+
+    def test_fixed(self):
+        self.assertEqual(self.judge("known bug")["status"], "pass")
+
+    def test_still_there(self):
+        self.assertEqual(self.judge("known bug", "exit")["status"], "known bug")
+
+    def test_good_reference_counts(self):
+        self.assertEqual(self.judge("pass")["status"], "known bug")
+
+
 class SmallMove(unittest.TestCase):
     """limits: delta_error_part of tests/scenarios.yaml: a small move that is not made is a failure."""
 
@@ -362,6 +383,23 @@ class Split(unittest.TestCase):
             part("3.json", [scen[2]], sha="other")
             with self.assertRaises(SystemExit):
                 split.load_parts(d, scen)
+
+    def test_report_of_merged_parts(self):
+        spec, variants = phased.load("phased.yaml"), phased.load("variants.yaml")["variants"]
+        motors = phased.load("motors.yaml")["motors"]
+        cs = phased.combos(spec, motors, variants)[:2]
+        scen = [phased.make(c, spec["config_variants"], motors, variants, spec) for c in cs]
+        ok = {"status": "pass", "checks": [], "phases": dict.fromkeys(scen[0]["phase_list"], "pass"), "first_fail": None,
+              "known_bug": None, "dev": None, "init": {}}
+        with tempfile.TemporaryDirectory() as d:
+            split.save_part(os.path.join(d, "parts", "1.json"), {"repo": "r", "sha": "abc", "label": "dev"}, "dev", scen[:1],
+                            {scen[0]["id"]: ({}, ok)})   # the second one was never played
+            lib, label, order, results = split.load_parts(os.path.join(d, "parts"), scen)
+            phased.write_report(d, lib, order, results, spec, cs, label)
+            with open(os.path.join(d, "summary.json")) as f:
+                summary = json.load(f)
+        self.assertEqual([summary[s["id"]]["marks"] for s in scen], [s["marks"] for s in scen])
+        self.assertEqual([summary[s["id"]]["status"] for s in scen], ["pass", "fail"])
 
 
 if __name__ == "__main__":

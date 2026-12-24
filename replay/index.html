@@ -65,7 +65,8 @@ let list = [], cur = null, run = null, t = 0, end = 1, playing = false, last = 0
 const opt = (v, x) => { const o = document.createElement('option'); o.value = v; o.textContent = x; return o }
 const fmt = (x, d = 1) => x == null ? 'not a number' : Math.abs(x) >= 1e5 ? x.toExponential(1) : x.toFixed(d).replace(/^-(0\.?0*)$/, '$1')
 const marked = x => x.split('`').map((s, i) => { if (!(i % 2)) return s; const e = document.createElement('code'); e.textContent = s; return e })
-function script(src) { const s = document.createElement('script'); s.src = src; s.onload = () => s.remove(); s.onerror = () => fail('This run could not be loaded.'); document.head.append(s) }
+let asked = 0   // the last file asked for: an earlier one that arrives later is dropped
+function script(src) { const s = document.createElement('script'), n = s.dataset.n = ++asked; s.src = src; s.onload = () => s.remove(); s.onerror = () => n == asked && fail('This run could not be loaded.'); document.head.append(s) }
 function fail(x) { $('#none').textContent = x; $('#none').hidden = false; $('#view').hidden = true; $('#view').style.display = 'none'; $('#bar').hidden = true }
 
 function replays(x) {
@@ -105,6 +106,7 @@ function openTest() {
   script(BASE + cur.pr + '/' + $('#test').value + '.js')
 }
 function replay(x) {
+  if (document.currentScript.dataset.n != asked) return
   run = [x.dev, x.pr]; run.rate = x.rate
   $('#none').hidden = true; $('#view').hidden = false; $('#view').style.display = 'contents'; $('#bar').hidden = false
   end = Math.max(...run.map(r => r ? r.w.length / x.rate : 0))

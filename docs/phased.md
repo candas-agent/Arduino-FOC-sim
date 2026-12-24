@@ -122,6 +122,7 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
   report. A run that freezes or is stopped fails in the phase it was in; the phases before keep their result, the next
   ones follow the rule above ([report.md](report.md)).
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
+  A phase that failed in the reference is not compared with its measures: only its limits count.
   Some runs are very sensitive: on dev, an inertia changed by 0.1 % moves a measure of one complete run in five beyond
   the 10 % allowed. So ([suite/spread.py](../suite/spread.py)):
   - the reference holds what dev covers by itself with six other inertias (0.997 to 1.003): the smallest and largest value
@@ -169,7 +170,8 @@ column `negative` of the open loop).
   runs.
 
 On a computer the default is a normal build. `--build stm32` needs `g++-13-arm-linux-gnueabihf` and an ARM machine that runs 32-bit
-programs, or `qemu-user-static` (about 25 times slower).
+programs, or `qemu-user-static` (about 25 times slower). On Ubuntu, `g++-multilib` (32-bit tests of a normal build) and the
+ARM compilers cannot be installed together.
 
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 

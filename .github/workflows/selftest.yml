@@ -8,9 +8,9 @@ on:
         default: dev
   push:
     branches: [main, dev]
-    paths-ignore: ["docs/**", "README.md", "AGENTS.md", "LICENSE"]   # documentation only: no run
+    paths-ignore: ["LICENSE"]   # the documentation is checked here too
   pull_request:
-    paths-ignore: ["docs/**", "README.md", "AGENTS.md", "LICENSE"]   # documentation only: no run
+    paths-ignore: ["LICENSE"]   # the documentation is checked here too
 
 permissions:
   contents: read
@@ -36,6 +36,9 @@ jobs:
       - name: Self-tests of the table of pull requests
         if: always()
         run: python3 selftest/test_upstream_prs.py
+      - name: Links of the documentation, a page for each test
+        if: always()
+        run: python3 selftest/test_docs.py
       - name: Self-tests of the replays
         if: always()
         run: python3 selftest/test_replays.py

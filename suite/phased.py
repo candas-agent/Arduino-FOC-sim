@@ -1002,7 +1002,7 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
     """`unstable`: the phases that pass or fail on dev depending on the inertia: a result there is never a difference
     with dev. `unsure`: the phases that passed when the run was played again with another inertia (suite/spread.py):
     their comparisons with the reference do not count."""
-    v = rs.judge(s, a, ref)
+    v = rs.judge(s, a, ref, by_phase=True)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
         return dict(v, checks=tag_phases(s, v["checks"]), phases={p: "no build" for p in s["phase_list"]},
                     first_fail=None, known_bug=None, dev=(ref or {}).get("_phases"))
@@ -1021,6 +1021,8 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
     for c in checks:
         if not c["ok"] and c["phase"] in unsure and c.get("kind") == "reference":
             c.update(ok=True, unsure=True)
+        elif ((ref or {}).get("_phases") or {}).get(c["phase"]) == "fail":  # the limits still count
+            rs.not_compared(c)
     failed = [c for c in checks if not c["ok"]]
     per = {}
     for p in s["phase_list"]:
@@ -1061,6 +1063,7 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
     init = split_init(s, per, checks, a["serial"], bool(stopped_by))
     return {"status": status, "checks": checks, "phases": per, "first_fail": first, "stopped_by": stopped_by, "init": init,
             "known_bug": kb["about"] if kb else None, "dev": dev,
+            "repaired": [p for p, x in per.items() if x == "pass" and (dev or {}).get(p) == "fail"],
             "unsure": [p for p in s["phase_list"] if any(c.get("unsure") and c["phase"] == p for c in checks)]}
 
 
@@ -1512,6 +1515,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by"),
                       "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1]),
+                      "repaired": results[s["id"]][1].get("repaired", []),  # phases that fail on dev and pass now
                       "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)

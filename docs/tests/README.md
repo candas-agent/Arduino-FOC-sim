@@ -100,10 +100,13 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Calculations](targeted_math.md)
 - [Extreme values and accuracy](targeted_extremes.md)
 - [Macros with integers](targeted_integer_macros.md)
+- [Monitoring and commands](targeted_serial.md)
+- [Feed-forward and open loop](targeted_torque_loop.md)
 
 ### Position sensors, without a motor
 
 - [Position and speed of the sensors](targeted_sensors.md)
+- [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)
 - [I2C bus check](targeted_read_i2c_bus.md)

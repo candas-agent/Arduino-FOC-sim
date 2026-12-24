@@ -60,6 +60,7 @@ python3 selftest/test_targeted.py                # tests of the targeted tests
 python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
 python3 suite/replays.py 123                     # page that replays what this pull request changes (docs/replays.md)
 python3 selftest/test_replays.py                 # tests of the replays
+python3 selftest/test_docs.py                    # links of the documentation, a page for each test
 ```
 
 Report: `out/report.md` (one line per test, summary at the end), `out/details.md` (measures, plots). See
@@ -80,5 +81,5 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 
 ## Before a pull request
 
-Run `python3 selftest/run_selftests.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
+Run `python3 selftest/run_selftests.py`, `python3 suite/targeted.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
 changed, and say so in the pull request.

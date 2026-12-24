@@ -35,7 +35,9 @@ GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "accuracy": 14, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
-          "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66}
+          "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
+          "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74,
+          "feed_forward": 80, "open_loop": 81}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 # axes whose values are names for several simulator values (sim/magnetic.h)
@@ -207,6 +209,15 @@ def compare(c, dev):
     elif not now and before:
         c["status"] = "fixed"
         c["known"] = c["known"] or "failed before: " + ", ".join(sorted(before))
+
+
+def changed_checks(c, family):
+    """The checks of a case that dev passes and that fail now, and the opposite: a case with several checks can fail on both
+    and still be better or worse. Not `broken` when the checks are steps that stop at the first wrong one: an error
+    reported sooner is not a new one."""
+    dev, now = ({n: all(ok for ok, m, _ in x if m == n) for _, n, _ in x} for x in (c.get("dev") or [], c["checks"]))
+    return {"broken": [] if family.get("columns") else [n for n, ok in now.items() if not ok and dev.get(n)],
+            "repaired": [n for n, ok in now.items() if ok and dev.get(n) is False]}
 
 
 def first_failure(c):
@@ -482,7 +493,8 @@ def main():
         f.write(text)
     with open(os.path.join(a.out, "results.json"), "w") as f:
         json.dump({"library": lib, "cases": [dict({k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")},
-                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok])
+                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok],
+                                                  **changed_checks(c, spec["families"][c["family"]]))
                                              for c in cases]}, f, indent=1)
     for c in cases:
         if a.v:

@@ -1,6 +1,6 @@
 # Writing a scenario
 
-Scenarios are YAML files in [tests/](../tests). Two series: `quick` (every push, under a minute) and `full` (by hand, before a release); each scenario says which with `series:`.
+Scenarios are YAML files in [tests/](../tests). Two series: `quick` (every push, about a minute) and `full` (by hand, before a release); each scenario says which with `series:`.
 
 A setpoint profile is picked up by every example of its matrix entries:
 

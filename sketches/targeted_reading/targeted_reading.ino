@@ -1,4 +1,4 @@
-// How the magnetic sensor classes read their chip (suite/targeted.py, docs/targeted.md): MagneticSensorI2C,
+// How the magnetic sensor classes read their chip (suite/targeted.py, docs/targeted.md): MagneticSensorSPI, MagneticSensorI2C,
 // MagneticSensorAnalog and MagneticSensorPWM against the simulated bus, ADC input and pulses of sim/magnetic.h. No
 // motor turns: the magnet is moved by sim_magnet(). The position and speed calculation of the base class Sensor has its
 // own cases (sketches/targeted_sensors). One group (sim_cfg "group") per run; output as in sketches/targeted_math:
@@ -301,6 +301,26 @@ static void pwmClock() {
   bothWays(r, "clock overflow", 5);
 }
 
+// ------------------------------------------------------------------------------------------ SPI
+// a chip of 14 bits (AS5147 and similar), described by the library, then with values given by hand; then a sensor of 12 bits and
+// one of 14 on the same board
+static void spi() {
+  const bool two = sim_cfg("two", 0) != 0;
+  auto play = [&](const char* name, MagneticSensorSPI* s, int bits) {
+    s->init();
+    Reading r{name, s, [s] { s->init(); }, 1.0 / (1 << bits), 20e-6};
+    allAround(r, two ? "two resolutions" : "usual");
+    bothWays(r, two ? "two resolutions" : "usual", 10);
+  };
+  if (two) {
+    play("SPI, first sensor (12 bits)", new MagneticSensorSPI(10, 12, 0x3FFF), 12);
+    play("SPI, second sensor (14 bits)", new MagneticSensorSPI(AS5147_SPI, 10), 14);
+  } else {
+    play("SPI, settings of the library", new MagneticSensorSPI(AS5147_SPI, 10), 14);
+    play("SPI, settings given by hand", new MagneticSensorSPI(10, 14, 0x3FFF), 14);
+  }
+}
+
 void setup() {
   switch ((int)sim_cfg("group", 60)) {
     case 60: i2c(); break;
@@ -310,6 +330,7 @@ void setup() {
     case 64: pwmReading(); break;
     case 65: pwmFaults(); break;
     case 66: pwmClock(); break;
+    case 67: spi(); break;
   }
   Serial.println("DONE");
   sim_end();

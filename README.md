@@ -26,10 +26,12 @@ setting, is still reported.
 
 ```
 $ ./run_tests.sh --lib pull/123 --series full
-library pull/123: 4c1d... built in 6 s, ran 459 scenarios in 7 min
+library pull/123: 4c1d...
+  built in 6.1 s
+  ran 877 scenarios in 780.2 s
   known bug                  edge_hub_hall/cs_pins_swapped
   ...
-459 scenarios, 437 passed, 0 failed, 15 known bugs, 7 fail on the reference too  ->  out/report.md
+877 scenarios, 839 passed, 0 failed, 25 known bugs, 13 fail on the reference too  ->  out/report.md
 ```
 
 ## What it finds, and what it does not
@@ -39,7 +41,9 @@ alignment or index search that no longer works, a target that is dropped, a NaN,
 that changed. Replayed on old versions, it catches past bugs of the library ([#192](https://github.com/simplefoc/Arduino-FOC/issues/192) NaN at a direction change, [#404](https://github.com/simplefoc/Arduino-FOC/issues/404)
 `motion_downsample` target, [#214](https://github.com/simplefoc/Arduino-FOC/issues/214) `Trapezoid_150`, [#118](https://github.com/simplefoc/Arduino-FOC/issues/118) `phase_resistance`, [#110](https://github.com/simplefoc/Arduino-FOC/issues/110) jump at start-up, [#121](https://github.com/simplefoc/Arduino-FOC/issues/121) sensor
 not initialised, [#83](https://github.com/simplefoc/Arduino-FOC/issues/83) motor stopping after many turns), and on `master`
-the encoder examples fail (index search, fixed in `dev`). On `dev` today it shows, among its known bugs: current
+the encoder examples fail (index search, fixed in `dev`). On `dev` today it shows, among its known bugs: the sine of a negative
+angle is 0 on an ARM processor such as an STM32, so an open loop move to a negative angle does not turn the motor (open PR
+[#524](https://github.com/simplefoc/Arduino-FOC/pull/524); right on a PC, seen since the suites are [compiled as for an STM32](docs/phased.md#compiled-as-for-a-board)); current
 sense pins A and B swapped are not fixed by the alignment, which then inverts phase A by mistake (open issue [#556](https://github.com/simplefoc/Arduino-FOC/issues/556));
 `characteriseMotor()` reading the resistance 39 % high and the inductance 22 % low on a perfect motor (library
 formula: R stored as 4/3 of the phase resistance, L about 0.77 x); `_atan2(0, 0)` returning NaN, which stops the sensorless MXLEMMING observer on a perfect current
@@ -65,7 +69,7 @@ It is **not** made for:
 ## What is tested
 
 - **Library examples**, compiled unmodified, on several motors and setpoint profiles (steps, ramps, reversals):
-  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml#L63)
+  [tests/examples.yaml](tests/examples.yaml), [matrix](tests/scenarios.yaml)
 - **Feature sketches** of this repository, one library feature each (motion_downsample, Trapezoid_150, encoder
   resolution, CalibratedSensor, SmoothingSensor, MXLEMMING, characteriseMotor, stored alignment...):
   [sketches/](sketches)
@@ -93,24 +97,24 @@ It is **not** made for:
 - **Targeted tests** (`python3 suite/targeted.py`, about 1 min): more than 600 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
   every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
-  computed by the sensors; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
+  computed by the sensors, `monitor()` and the Commander's lines, feed-forward; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
 - **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
   code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
-  [commander_params](tests/scenarios.yaml#L184)
+  [commander_params](tests/scenarios.yaml)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
 - **Long runs**: 16 simulated minutes of turning, `micros()` wrap-around in a 32-bit build:
-  [long_run](tests/scenarios.yaml#L274), [micros_wrap](tests/scenarios.yaml#L299)
+  [long_run](tests/scenarios.yaml), [micros_wrap](tests/scenarios.yaml)
 - **Board and motor variants**: each generated test again with cogging, back-EMF harmonics, wrong motor values, hall
   errors, dead time, a slow MCU, current sense errors, 10 or 16-bit ADC: [tests/variants.yaml](tests/variants.yaml)
 
 ## Quick start
 
-Linux, macOS or WSL with `g++` (C++17), `git` and Python 3:
+Linux or WSL on an x86 computer, with `g++` (C++17), `git` and Python 3 (a few 32-bit tests also need `g++-multilib`):
 
 ```
 pip install -r requirements.txt       # PyYAML, matplotlib
-./run_tests.sh                        # simplefoc/Arduino-FOC@dev, quick series (~20 s)
+./run_tests.sh                        # simplefoc/Arduino-FOC@dev, quick series (about 1 min)
 ./run_tests.sh --lib pull/123 --series full
 ```
 
@@ -143,7 +147,8 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 `python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
 hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
-`python3 selftest/test_targeted.py` does the same for the targeted tests.
+`python3 selftest/test_targeted.py` does the same for the targeted tests; `test_upstream_prs.py` and `test_replays.py` check the
+table of the pull requests and the replays on made-up results, `test_docs.py` the links of the documentation.
 
 ## Layout
 
@@ -154,6 +159,7 @@ sim/              simulated hardware (hal.cpp), Arduino API for the PC (arduino/
                   STM32 timer registers (stm32/)
 tests/            examples, motors, variants, scenarios, edge cases, random campaign, reference
 sketches/         feature, edge-case, phased, targeted and Arduino-FOC-drivers sketches of this repository
+replay/           the web page of a replay
 selftest/         tests of the tool
 docs/             documentation
 ```

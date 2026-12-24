@@ -178,6 +178,20 @@ families:
     motors: [gimbal]
     axes:
       group: [clarke, park, modulation, pid, filter]
+  serial:
+    title: Monitoring and commands
+    about: lines of monitor(), its effect on the control, Commander targets with limits and special lines
+    sketch: targeted_control
+    motors: [gimbal]
+    axes:
+      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands]
+  torque_loop:
+    title: Feed-forward and open loop
+    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop
+    sketch: targeted_control
+    motors: [gimbal]
+    axes:
+      group: [feed_forward, open_loop]
   extremes:
     title: Extreme values and accuracy
     about: >-
@@ -257,6 +271,15 @@ families:
     set: &reading {micros_us: 0, setup_max: 1000, rec_dt: 1, group: i2c}
     axes:
       chip: [AS5600, AS5048B, MT6701]
+  read_spi:
+    title: SPI sensor
+    about: angle read by MagneticSensorSPI, one sensor, then two sensors with different resolutions
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: spi}
+    axes:
+      two: [0, 1]
   read_i2c_faults:
     title: I2C sensor, faults
     about: MagneticSensorI2C, reading not answered, bus held low
@@ -355,6 +378,33 @@ known_bugs:
       measured: wrong currents for that reading, with two sensors one of which is on phase A
     cases: [math/clarke]
     check: "Hybrid stepper currents, sensors A ?: a measured phase [[]0]"
+  - about: >-
+      monitor() of the currents passes the measured values through LPF_current_q and LPF_current_d, the filters of the
+      torque control itself: with estimated_current or dc_current, showing the currents changes the voltage of the motor
+    cases: [serial/monitor_effect]
+    check: "monitor() of the currents, no effect on the control: *_current [[]usual]"
+  - about: >-
+      Commander, `MWT` with a number that is no modulation: it is taken, unlike a wrong motion mode (`MC`) or torque mode
+      (`MT`); setPhaseVoltage() then calculates nothing and the motor keeps the last voltage
+    cases: [serial/motor_commands]
+    check: "Commander, a mode that does not exist: modulation *"
+  - about: >-
+      loopFOC() adds feed_forward_current.q to the current set by move() and keeps the sum: with several loopFOC() for one
+      move() (motion_downsample, or a move() called less often) it is added again each time, up to current_limit plus the
+      feed-forward
+    cases: [torque_loop/feed_forward]
+    check: "feed_forward_current, several loopFOC() per move(): *"
+  - about: angleOpenloop() gives shaft_velocity the value of velocity_limit, also when the motor turns backward
+    cases: [torque_loop/open_loop]
+    check: "angle_openloop: speed [[]negative]"
+  - about: >-
+      MagneticSensorSPI::read() keeps the mask of the angle bits in a static variable, shared by all the sensors: after a
+      sensor of 12 bits, a sensor of 14 bits loses its two highest bits and gives a wrong angle
+    cases: [read_spi/two1]
+    check: "SPI, second sensor (14 bits): *"
+  - about: Commander, `MM#` without a number, which should only read the decimals of the monitoring, sets them to 0
+    cases: [serial/motor_commands]
+    check: "Commander, monitoring: decimals read *"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"
