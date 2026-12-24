@@ -693,7 +693,13 @@ int main(int argc, char** argv) {
 
   const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
   watch();
+  // start_us: the board starts a little later (suite/spread.py): the program runs at other instants of the PWM period
+  // and of the trace. Once more after setup(): a setup() that waits for a pulse of the sensor (MagneticSensorPWM) is
+  // back in step with it, whatever the time it started
+  const double start_s = C("start_us", 0) * 1e-6;
+  if (start_s > 0) advance(start_s);
   setup();
+  if (start_s > 0) advance(start_s);
   g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);
   size_t ci = 0;

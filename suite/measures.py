@@ -4,7 +4,7 @@ A run is cut into phases by the setpoint changes (events). In each phase:
   - the signal settles when it stays inside a band around the target for `hold` seconds; the settling time is
     counted from the change (no settling: the phase "never settled");
   - transient measures (overshoot, settling time) come from the change to the settling;
-  - steady-state measures (mean error, ripple) come from the settling to the end of the phase.
+  - steady-state measures (mean error, ripple) come from the end of the rise (rise_end) to the end of the phase.
 A phase with a free target (no setpoint for this quantity, e.g. the speed in torque mode) settles when the signal
 stays inside the band around its own final value.
 """
@@ -45,6 +45,17 @@ def settle_time(t, x, t0, t1, target, band, hold):
     return None
 
 
+def rise_end(t, x, ts, t1):
+    """End of the rise of a phase settled at ts: the first sample within the range that the signal covers during the
+    second half of what is left. At ts the signal has only just entered the settling band: the end of the rise would
+    count as ripple, or not, depending on which side of the band one sample falls."""
+    end = window(t, x, (ts + t1) / 2, t1)
+    if not end:
+        return ts
+    lo, hi = min(end), max(end)
+    return next(ti for ti, xi in zip(t, x) if ti >= ts and lo <= xi <= hi)
+
+
 def overshoot_pct(t, x, t0, t1, before, target):
     """Largest excursion beyond the target, in the direction of the step, in % of the step size (0 if none)."""
     step = target - before
@@ -76,13 +87,15 @@ def phase_measures(t, x, t0, t1, target, before, band_rel, band_abs, hold, min_s
         out.update(settled=False, reason="never settled within %.3g of %.4g" % (band, ref))
         return out
     s1 = t1 - end_guard
-    steady = window(t, x, ts, s1)
+    start = rise_end(t, x, ts, s1)
+    steady = window(t, x, start, s1)
     out["settled"] = True
     out["settling_time"] = ts - ts0
     if s1 - ts < min_steady or len(steady) < 2:
         out["short_steady"] = True
+        start = ts
         steady = window(t, x, ts, t1)
-    out["steady_from"] = ts
+    out["steady_from"] = start
     out["mean"] = mean(steady)
     out["ripple_pp"] = max(steady) - min(steady)
     out["ripple_rms"] = sd(steady)

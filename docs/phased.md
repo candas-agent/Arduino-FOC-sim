@@ -124,11 +124,13 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
 - Compared with `tests/reference/phased.json` (dev) like the main suite: lower-is-better measures may not get worse.
   A phase that failed in the reference is not compared with its measures: only its limits count.
   Some runs are very sensitive: on dev, an inertia changed by 0.1 % moves a measure of one complete run in five beyond
-  the 10 % allowed. So ([suite/spread.py](../suite/spread.py)):
-  - the reference holds what dev covers by itself with six other inertias (0.997 to 1.003): the smallest and largest value
+  the 10 % allowed. One more call to `micros()` in the library does the same: it takes 1 us, and everything after it
+  happens at another instant of the PWM period. So ([suite/spread.py](../suite/spread.py)):
+  - the reference holds what dev covers by itself when it is a little varied, six times (inertia x 0.997 to 1.003 and a
+    start 4 to 35 us later): the smallest and largest value
     of each measure (the 10 % come on top), the speeds that do not settle every time, and the phases that pass or fail
-    depending on the inertia (there, a result is never counted as a difference with dev);
-  - a phase that fails only by comparison with dev is played again with three more inertias (0.9995 to 1.0015). If it
+    depending on the variation (there, a result is never counted as a difference with dev);
+  - a phase that fails only by comparison with dev is played again with three more variations (0.9995 to 1.0015, 2 to 25 us). If it
     passes once, it is not a failure; it is listed under "Different from dev, but not every time" at the end of the
     report. A failed limit, a start-up error or a crash is never forgiven.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
@@ -177,5 +179,5 @@ The compiled programs are not kept: they are about 2 % of the time, and a new li
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
 `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
-analysis or report changes), `--inertia <factor>` (e.g. 1.0007: the same runs, none should fail).
+analysis or report changes), `--inertia <factor>` and `--start-us <us>` (e.g. 1.0007 and 7: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
