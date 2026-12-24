@@ -56,6 +56,26 @@ def rise_end(t, x, ts, t1):
     return next(ti for ti, xi in zip(t, x) if ti >= ts and lo <= xi <= hi)
 
 
+def rise_time(t, x, t0, target):
+    """Time from 10 to 90 % of the way from the value at t0 to the target (None: not reached, or no step)."""
+    seg = [(ti, xi) for ti, xi in zip(t, x) if ti >= t0]
+    if not seg or seg[0][1] == target:
+        return None
+    x0, at = seg[0][1], []
+    for part in (0.1, 0.9):
+        at.append(next((ti for ti, xi in seg if (xi - x0) / (target - x0) >= part), None))
+    return at[1] - at[0] if at[1] is not None else None
+
+
+def last_entry(t, x, t0, target, band):
+    """Time from t0 to the last entry in the band around the target (None: still out of it at the end)."""
+    seg = [(ti, xi) for ti, xi in zip(t, x) if ti >= t0]
+    out = [k for k, (_, xi) in enumerate(seg) if abs(xi - target) > band]
+    if not out:
+        return 0.0 if seg else None
+    return seg[out[-1] + 1][0] - t0 if out[-1] + 1 < len(seg) else None
+
+
 def overshoot_pct(t, x, t0, t1, before, target):
     """Largest excursion beyond the target, in the direction of the step, in % of the step size (0 if none)."""
     step = target - before

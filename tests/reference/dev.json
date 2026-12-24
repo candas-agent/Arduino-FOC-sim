@@ -1,6 +1,6 @@
 {
  "compiler": "g++-13 (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
- "created": "2026-12-24 16:47 UTC",
+ "created": "2026-12-24 19:08 UTC",
  "library": {
   "drivers": {
    "label": "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a4aee13b5c",
@@ -4686,7 +4686,8 @@
      "overshoot_pct": [0.0, 0.953],
      "ripple_pp": [0.000736, 0.006435],
      "ripple_rms": [0.000145947, 0.00178403],
-     "settling_time": [0.018958, 0.028998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.018928, 0.024248]
     }
    },
    "_status": "pass",
@@ -4704,7 +4705,8 @@
     "overshoot_pct": 0.13049999999999173,
     "ripple_pp": 0.0010969999999999869,
     "ripple_rms": 0.0002668358586774079,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.018928000000000722
    }
   },
   "current_encoder/alignment_reversed": {
@@ -4717,7 +4719,8 @@
      "overshoot_pct": [0.0, 1.0145],
      "ripple_pp": [0.000642, 0.006495],
      "ripple_rms": [0.000120558, 0.00178572],
-     "settling_time": [0.018958, 0.028998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.018928, 0.024]
     }
    },
    "_status": "pass",
@@ -4735,7 +4738,8 @@
     "overshoot_pct": 0.2244999999999886,
     "ripple_pp": 0.0011209999999999831,
     "ripple_rms": 0.0002494887762153562,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.018928000000000722
    }
   },
   "current_encoder/gimbal_load/small": {
@@ -4748,20 +4752,23 @@
      "overshoot_pct": [0.0, 0.6296],
      "ripple_pp": [2.18e-05, 3.33e-05],
      "ripple_rms": [3.42036e-06, 7.36469e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.000628, 0.000688]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [4.91971e-05, 0.00215991],
      "overshoot_pct": [0.0, 0.3151],
      "ripple_pp": [2.29e-05, 3.25e-05],
      "ripple_rms": [3.72189e-06, 7.43231e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.000832, 0.000912],
+     "settling_time": [0.000888, 0.000948]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.0017472, 0.00183822],
      "ripple_pp": [0.0, 4e-08],
      "ripple_rms": [0.0, 1.19045e-08],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.000932],
+     "settling_time": [0.000668, 0.000728]
     }
    },
    "_status": "pass",
@@ -4776,21 +4783,24 @@
     "overshoot_pct": 0.1295999999999936,
     "ripple_pp": 3.120000000000206e-05,
     "ripple_rms": 6.919754727628502e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0006479999999999819
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 4.91970991561147e-05,
     "overshoot_pct": 0.06439999999999918,
     "ripple_pp": 3.150000000000375e-05,
     "ripple_rms": 6.757968965502238e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.000880000000000436,
+    "settling_time": 0.0009280000000000399
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.00183181,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008999999999996788,
+    "settling_time": 0.000688000000000244
    }
   },
   "current_encoder/gimbal_load/small@adc_10bit": {
@@ -4803,20 +4813,23 @@
      "overshoot_pct": [2.1316, 7.4014],
      "ripple_pp": [7.3e-05, 0.0001105],
      "ripple_rms": [1.12151e-05, 2.26406e-05],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.000628, 0.000688]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.00103143, 0.00365299],
      "overshoot_pct": [1.0646, 3.7001],
      "ripple_pp": [6.4e-05, 0.0001335],
      "ripple_rms": [1.06751e-05, 2.26836e-05],
-     "settling_time": [0.000978, 0.001988]
+     "rise_time": [0.000932, 0.00106],
+     "settling_time": [0.000948, 0.001]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00759568, 0.00800361],
      "ripple_pp": [0.0, 0.00010037],
      "ripple_rms": [0.0, 8.69766e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.00104, 0.0014],
+     "settling_time": [0.000728, 0.000788]
     }
    },
    "_status": "pass",
@@ -4831,21 +4844,24 @@
     "overshoot_pct": 6.862999999999994,
     "ripple_pp": 0.00010790000000000105,
     "ripple_rms": 2.1050309772905007e-05,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0006479999999999819
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.003383920290665178,
     "overshoot_pct": 3.4352999999999954,
     "ripple_pp": 0.00011789999999999717,
     "ripple_rms": 2.1168376245005516e-05,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.001060000000000727,
+    "settling_time": 0.0009879999999995448
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.008003611167235495,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.00010037000000000067,
     "ripple_rms": 8.697656100408583e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.00140000000000029,
+    "settling_time": 0.0007679999999989917
    }
   },
   "current_encoder/gimbal_load/small@adc_16bit": {
@@ -4858,20 +4874,23 @@
      "overshoot_pct": [0.0, 0.5654],
      "ripple_pp": [2e-06, 2.4e-06],
      "ripple_rms": [3.23696e-07, 4.13722e-07],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.000628, 0.000688]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [3.00063e-05, 0.00217679],
      "overshoot_pct": [0.0, 0.2827],
      "ripple_pp": [1.9e-06, 2.2e-06],
      "ripple_rms": [3.03452e-07, 4.19302e-07],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.000832, 0.0009],
+     "settling_time": [0.000888, 0.000948]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000122134, 0.000128552],
      "ripple_pp": [0.0, 1.778e-06],
      "ripple_rms": [0.0, 1.331e-07],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.000932],
+     "settling_time": [0.000668, 0.000728]
     }
    },
    "_status": "pass",
@@ -4886,21 +4905,24 @@
     "overshoot_pct": 0.06199999999999262,
     "ripple_pp": 2.3999999999996247e-06,
     "ripple_rms": 3.8474622377399055e-07,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0006479999999999819
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 3.0006280991728973e-05,
     "overshoot_pct": 0.03099999999999631,
     "ripple_pp": 2.2000000000008124e-06,
     "ripple_rms": 4.0021233805782696e-07,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.000880000000000436,
+    "settling_time": 0.0009280000000000399
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000128552,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008999999999996788,
+    "settling_time": 0.000688000000000244
    }
   },
   "current_encoder/gimbal_load/small@bemf_harmonics": {
@@ -4913,20 +4935,23 @@
      "overshoot_pct": [0.0, 0.8166],
      "ripple_pp": [2.62e-05, 3.54e-05],
      "ripple_rms": [3.86317e-06, 6.83338e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.000628, 0.000688]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000142131, 0.00206688],
      "overshoot_pct": [0.0, 0.4944],
      "ripple_pp": [3.4e-05, 0.0001176],
      "ripple_rms": [5.8598e-06, 7.96104e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.000832, 0.000912],
+     "settling_time": [0.000888, 0.000948]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000664354, 0.000702172],
      "ripple_pp": [0.0, 2.3e-08],
      "ripple_rms": [0.0, 6.86716e-09],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.00096],
+     "settling_time": [0.000668, 0.000728]
     }
    },
    "_status": "pass",
@@ -4941,21 +4966,24 @@
     "overshoot_pct": 0.3151999999999877,
     "ripple_pp": 3.2299999999998996e-05,
     "ripple_rms": 6.494366419876543e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0006479999999999819
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0001421314935064963,
     "overshoot_pct": 0.2225999999999964,
     "ripple_pp": 9.769999999999918e-05,
     "ripple_rms": 7.721710239632741e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.000880000000000436,
+    "settling_time": 0.0009280000000000399
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000698529,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008999999999996788,
+    "settling_time": 0.000700000000000145
    }
   },
   "current_encoder/gimbal_load/small@cogging": {
@@ -4967,20 +4995,23 @@
      "abs_mean_error": [0.00101368, 0.00340774],
      "ripple_pp": [2.05e-05, 3.17e-05],
      "ripple_rms": [4.24677e-06, 4.86212e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.000628, 0.000688]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.00101383, 0.00340767],
      "ripple_pp": [2.19e-05, 3.07e-05],
      "ripple_rms": [4.29013e-06, 4.58453e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0008, 0.00086],
+     "settling_time": [0.000868, 0.000928]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00105768, 0.00110321],
      "overshoot_pct": [0.0, 1.50976],
      "ripple_pp": [0.0, 2.345e-05],
      "ripple_rms": [0.0, 2.2538e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.000732, 0.000832],
+     "settling_time": [0.000628, 0.000688]
     }
    },
    "_status": "pass",
@@ -4995,21 +5026,24 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 2.8500000000000747e-05,
     "ripple_rms": 4.681077889858835e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0006479999999999819
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0012588419624217154,
     "overshoot_pct": 0.0,
     "ripple_pp": 2.8800000000002435e-05,
     "ripple_rms": 4.446448127502514e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0008879999999997779
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.00110095,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0007999999999999119,
+    "settling_time": 0.0006679999999992248
    }
   },
   "current_encoder/gimbal_load/small@dead_time": {
@@ -5022,20 +5056,23 @@
      "overshoot_pct": [0.0, 1.999],
      "ripple_pp": [0.0004479, 0.0004883],
      "ripple_rms": [4.52415e-05, 4.83408e-05],
-     "settling_time": [0.000978, 0.001988]
+     "rise_time": [0.03774, 0.04758],
+     "settling_time": [0.000928, 0.001]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000314872, 0.00190426],
      "overshoot_pct": [0.0, 1.2942],
      "ripple_pp": [2.67e-05, 0.0007622],
      "ripple_rms": [4.63796e-06, 9.97735e-05],
-     "settling_time": [0.019938, 0.020998]
+     "rise_time": [0.03958, 0.0432],
+     "settling_time": [0.019728, 0.020588]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000790788, 0.000869908],
      "ripple_pp": [0.0, 1.3764e-05],
      "ripple_rms": [0.0, 1.10121e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.00082, 0.00096],
+     "settling_time": [0.000668, 0.000728]
     }
    },
    "_status": "pass",
@@ -5050,21 +5087,24 @@
     "overshoot_pct": 1.5075999999999978,
     "ripple_pp": 0.0004750000000000032,
     "ripple_rms": 4.78413617171954e-05,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.04335999999999984,
+    "settling_time": 0.0009479999999992827
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.00031487152209492414,
     "overshoot_pct": 1.0377999999999985,
     "ripple_pp": 0.0007588999999999999,
     "ripple_rms": 9.868079238280951e-05,
-    "settling_time": 0.019999999999999574
+    "rise_time": 0.04191999999999929,
+    "settling_time": 0.019728000000000634
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000825897,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0008999999999996788,
+    "settling_time": 0.000700000000000145
    }
   },
   "current_encoder/gimbal_load/small@motor_values": {
@@ -5077,20 +5117,23 @@
      "overshoot_pct": [0.0, 0.736],
      "ripple_pp": [1.82e-05, 2.36e-05],
      "ripple_rms": [3.01603e-06, 4.50588e-06],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.0389, 0.043372],
+     "settling_time": [0.000888, 0.000948]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000138297, 0.00178805],
      "overshoot_pct": [0.0, 0.4488],
      "ripple_pp": [1.82e-05, 0.0001022],
      "ripple_rms": [3.20161e-06, 6.92306e-06],
-     "settling_time": [0.016938, 0.017998]
+     "rise_time": [0.04104, 0.04432],
+     "settling_time": [0.0164, 0.017528]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000844299, 0.00088161],
      "ripple_pp": [0.0, 1.6e-08],
      "ripple_rms": [0.0, 4.88769e-09],
-     "settling_time": [0.000978, 0.002]
+     "rise_time": [0.041732, 0.0438],
+     "settling_time": [0.000968, 0.001068]
     }
    },
    "_status": "pass",
@@ -5105,21 +5148,24 @@
     "overshoot_pct": 0.29579999999999884,
     "ripple_pp": 2.3200000000000998e-05,
     "ripple_rms": 4.329964657776087e-06,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.04240000000000066,
+    "settling_time": 0.0008999999999996788
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.00013829658025371616,
     "overshoot_pct": 0.22789999999999616,
     "ripple_pp": 0.00010119999999999574,
     "ripple_rms": 6.923055113978371e-06,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.042460000000000164,
+    "settling_time": 0.01672800000000052
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000877429,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.002000000000000668
+    "rise_time": 0.043400000000000105,
+    "settling_time": 0.0010279999999998068
    }
   },
   "current_encoder/gimbal_load/small@sense_errors": {
@@ -5135,21 +5181,24 @@
      "overshoot_pct": [2.7166, 7.7396],
      "ripple_pp": [0.0131819, 0.0139493],
      "ripple_rms": [0.00174437, 0.0018361],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.00078, 0.0008],
+     "settling_time": [0.000628, 0.000688]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000903358, 0.00352963],
      "overshoot_pct": [0.6834, 3.1982],
      "ripple_pp": [0.0089693, 0.020925],
      "ripple_rms": [0.00146974, 0.00221695],
-     "settling_time": [0.000978, 0.001988]
+     "rise_time": [0.0009, 0.000988],
+     "settling_time": [0.000928, 0.001]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000461529, 0.000507828],
      "overshoot_pct": [9.36786, 9.68558],
      "ripple_pp": [0.0122793, 0.0132644],
      "ripple_rms": [0.00160123, 0.00169495],
-     "settling_time": [0.000938, 0.001]
+     "rise_time": [0.00084, 0.001],
+     "settling_time": [0.000668, 0.000728]
     }
    },
    "_status": "pass",
@@ -5164,21 +5213,24 @@
     "overshoot_pct": 7.256399999999996,
     "ripple_pp": 0.013869100000000002,
     "ripple_rms": 0.001825639983796286,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0007999999999999119,
+    "settling_time": 0.0006479999999999819
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0014034918918918934,
     "overshoot_pct": 2.9645999999999977,
     "ripple_pp": 0.020925,
     "ripple_rms": 0.002216947174234802,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0009599999999991837,
+    "settling_time": 0.000968000000000302
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000503686483671562,
     "overshoot_pct": 9.61314,
     "ripple_pp": 0.013129499999999999,
     "ripple_rms": 0.0016830349595046883,
-    "settling_time": 0.0009999999999994458
+    "rise_time": 0.0009599999999991837,
+    "settling_time": 0.000700000000000145
    }
   },
   "current_encoder/gimbal_load/small@slow_mcu": {
@@ -5191,20 +5243,23 @@
      "overshoot_pct": [0.0, 0.7102],
      "ripple_pp": [9.97e-05, 0.000396],
      "ripple_rms": [2.18539e-05, 0.000127176],
-     "settling_time": [0.001938, 0.002]
+     "rise_time": [0.0008, 0.00092],
+     "settling_time": [0.001128, 0.001168]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000191357, 0.00215856],
      "overshoot_pct": [0.0, 0.384],
      "ripple_pp": [9.95e-05, 0.0005131],
      "ripple_rms": [2.15297e-05, 0.00014304],
-     "settling_time": [0.001938, 0.002]
+     "rise_time": [0.00082, 0.0009],
+     "settling_time": [0.001388, 0.001428]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00171547, 0.00183742],
      "ripple_pp": [0.0, 0.00010224],
      "ripple_rms": [0.0, 8.69159e-06],
-     "settling_time": [0.001938, 0.002]
+     "rise_time": [0.0008, 0.00092],
+     "settling_time": [0.001168, 0.001228]
     }
    },
    "_status": "pass",
@@ -5219,21 +5274,24 @@
     "overshoot_pct": 0.691199999999989,
     "ripple_pp": 0.0003960000000000005,
     "ripple_rms": 0.00012717607181181109,
-    "settling_time": 0.002000000000000668
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.0011679999999998358
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0001913573986308606,
     "overshoot_pct": 0.38399999999999546,
     "ripple_pp": 0.0005130999999999955,
     "ripple_rms": 0.0001430397421613029,
-    "settling_time": 0.002000000000000668
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.001428000000000651
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.001837419553384508,
     "overshoot_pct": 0.0,
     "ripple_pp": 0.00010224000000000019,
     "ripple_rms": 8.691585615543805e-06,
-    "settling_time": 0.002000000000000668
+    "rise_time": 0.000880000000000436,
+    "settling_time": 0.0012279999999993407
    }
   },
   "current_encoder/gimbal_load/step": {
@@ -5246,20 +5304,23 @@
      "overshoot_pct": [0.0, 1.1365],
      "ripple_pp": [0.000681, 0.006629],
      "ripple_rms": [0.000136206, 0.00182561],
-     "settling_time": [0.018958, 0.028998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.018928, 0.024]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [8.45014e-05, 0.00914266],
      "overshoot_pct": [0.0, 0.541],
      "ripple_pp": [0.000656, 0.006204],
      "ripple_rms": [0.000117799, 0.00179538],
+     "rise_time": [0.00082, 0.0009],
      "settling_time": [0.048958, 0.052998]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00105837, 0.00227456],
      "ripple_pp": [0.0, 1.6e-07],
      "ripple_rms": [0.0, 1.62962e-08],
-     "settling_time": [0.027998, 0.039958]
+     "rise_time": [0.00078, 0.001012],
+     "settling_time": [0.0325, 0.0472]
     }
    },
    "_status": "pass",
@@ -5274,13 +5335,15 @@
     "overshoot_pct": 0.3014999999999962,
     "ripple_pp": 0.0009510000000000074,
     "ripple_rms": 0.00021590594516489225,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.018928000000000722
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 8.450144092220224e-05,
     "overshoot_pct": 0.12899999999999717,
     "ripple_pp": 0.0011089999999999989,
     "ripple_rms": 0.00026411727856674017,
+    "rise_time": 0.000880000000000436,
     "settling_time": 0.04899999999999949
    },
    "p3 T0 iq": {
@@ -5288,7 +5351,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 3.999999999997929e-08,
     "ripple_rms": 1.248227899418722e-08,
-    "settling_time": 0.038000000000000256
+    "rise_time": 0.000920000000000698,
+    "settling_time": 0.04084800000000044
    }
   },
   "current_encoder/gimbal_load/step@adc_10bit": {
@@ -5301,13 +5365,15 @@
      "overshoot_pct": [0.0, 1.4555],
      "ripple_pp": [0.001994, 0.008053],
      "ripple_rms": [0.000339486, 0.00191191],
-     "settling_time": [0.018958, 0.030998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.019228, 0.027348]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.000531512, 0.00935904],
      "overshoot_pct": [0.0, 0.71775],
      "ripple_pp": [0.001843, 0.007466],
      "ripple_rms": [0.000343049, 0.00187665],
+     "rise_time": [0.00082, 0.0009],
      "settling_time": [0.048938, 0.052998]
     },
     "p3 T0 iq": {
@@ -5315,7 +5381,8 @@
      "overshoot_pct": [0.0, 0.0862985],
      "ripple_pp": [0.0, 2e-07],
      "ripple_rms": [0.0, 2.27297e-08],
-     "settling_time": [0.027998, 0.040958]
+     "rise_time": [0.00078, 0.001012],
+     "settling_time": [0.0327, 0.044848]
     }
    },
    "_status": "pass",
@@ -5330,13 +5397,15 @@
     "overshoot_pct": 0.6764999999999965,
     "ripple_pp": 0.0019969999999999988,
     "ripple_rms": 0.00037032254935573497,
-    "settling_time": 0.019999999999999574
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.019228000000000023
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.0005315120192307676,
     "overshoot_pct": 0.33299999999999996,
     "ripple_pp": 0.0023930000000000062,
     "ripple_rms": 0.0004748722667489995,
+    "rise_time": 0.000880000000000436,
     "settling_time": 0.04899999999999949
    },
    "p3 T0 iq": {
@@ -5344,7 +5413,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 4.999999999970306e-08,
     "ripple_rms": 1.0033982842569036e-08,
-    "settling_time": 0.03999999999999915
+    "rise_time": 0.000932000000000599,
+    "settling_time": 0.04244800000000026
    }
   },
   "current_encoder/gimbal_load/step@adc_16bit": {
@@ -5357,20 +5427,23 @@
      "overshoot_pct": [0.0, 1.1065],
      "ripple_pp": [0.000506, 0.006496],
      "ripple_rms": [0.000109431, 0.0018295],
-     "settling_time": [0.018958, 0.028998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.019228, 0.024]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.000152985, 0.0091011],
      "overshoot_pct": [0.0, 0.538],
      "ripple_pp": [0.000469, 0.006133],
      "ripple_rms": [0.000118565, 0.00179201],
+     "rise_time": [0.00082, 0.0009],
      "settling_time": [0.048958, 0.051998]
     },
     "p3 T0 iq": {
      "abs_mean_error": [5.66815e-05, 0.000142562],
      "ripple_pp": [1.2759e-06, 2.14e-06],
      "ripple_rms": [8.90936e-08, 2.44837e-07],
-     "settling_time": [0.027998, 0.039958]
+     "rise_time": [0.00078, 0.001012],
+     "settling_time": [0.032548, 0.0471]
     }
    },
    "_status": "pass",
@@ -5385,13 +5458,15 @@
     "overshoot_pct": 0.2894999999999981,
     "ripple_pp": 0.0008039999999999992,
     "ripple_rms": 0.0001938121094399805,
-    "settling_time": 0.019999999999999574
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.019228000000000023
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.00015298467824309547,
     "overshoot_pct": 0.12474999999999986,
     "ripple_pp": 0.0009040000000000159,
     "ripple_rms": 0.0002464477700047628,
+    "rise_time": 0.000880000000000436,
     "settling_time": 0.04899999999999949
    },
    "p3 T0 iq": {
@@ -5399,7 +5474,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 1.8780999999999982e-06,
     "ripple_rms": 1.6541446525975705e-07,
-    "settling_time": 0.038000000000000256
+    "rise_time": 0.000920000000000698,
+    "settling_time": 0.04124799999999951
    }
   },
   "current_encoder/gimbal_load/step@bemf_harmonics": {
@@ -5412,13 +5488,15 @@
      "overshoot_pct": [0.0, 3.033],
      "ripple_pp": [0.007643, 0.010295],
      "ripple_rms": [0.00221467, 0.00278182],
-     "settling_time": [0.018958, 0.028998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.019128, 0.0239]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.000586836, 0.00950171],
      "overshoot_pct": [0.0, 1.48025],
      "ripple_pp": [0.007502, 0.011512],
      "ripple_rms": [0.00212228, 0.00295133],
+     "rise_time": [0.00082, 0.00098],
      "settling_time": [0.048, 0.055998]
     },
     "p3 T0 iq": {
@@ -5426,7 +5504,8 @@
      "overshoot_pct": [0.0, 0.505145],
      "ripple_pp": [0.0, 3e-08],
      "ripple_rms": [0.0, 7.33282e-09],
-     "settling_time": [0.030998, 0.040958]
+     "rise_time": [0.00076, 0.001],
+     "settling_time": [0.0322, 0.0495]
     }
    },
    "_status": "pass",
@@ -5441,13 +5520,15 @@
     "overshoot_pct": 2.141999999999991,
     "ripple_pp": 0.008185999999999999,
     "ripple_rms": 0.0024235451944543524,
-    "settling_time": 0.019999999999999574
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.019128000000000256
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.0005868361045130999,
     "overshoot_pct": 1.0687500000000003,
     "ripple_pp": 0.008286000000000016,
     "ripple_rms": 0.002360159807630899,
+    "rise_time": 0.000880000000000436,
     "settling_time": 0.04800000000000004
    },
    "p3 T0 iq": {
@@ -5455,7 +5536,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 2.168404344971009e-19,
-    "settling_time": 0.0389999999999997
+    "rise_time": 0.0009999999999994458,
+    "settling_time": 0.04589999999999961
    }
   },
   "current_encoder/gimbal_load/step@cogging": {
@@ -5468,20 +5550,23 @@
      "overshoot_pct": [0.0, 1.1135],
      "ripple_pp": [0.000683, 0.006593],
      "ripple_rms": [0.000134474, 0.00182398],
-     "settling_time": [0.018958, 0.028998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.018728, 0.024]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [6.76284e-05, 0.00914736],
      "overshoot_pct": [0.0, 0.537],
      "ripple_pp": [0.000682, 0.006143],
      "ripple_rms": [0.000144527, 0.00179289],
+     "rise_time": [0.00082, 0.0009],
      "settling_time": [0.048958, 0.052998]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000982448, 0.00226255],
      "ripple_pp": [0.0, 3e-08],
      "ripple_rms": [0.0, 7.85919e-09],
-     "settling_time": [0.027998, 0.039958]
+     "rise_time": [0.00078, 0.001012],
+     "settling_time": [0.032628, 0.0471]
     }
    },
    "_status": "pass",
@@ -5496,13 +5581,15 @@
     "overshoot_pct": 0.3419999999999951,
     "ripple_pp": 0.0009540000000000104,
     "ripple_rms": 0.00020655551255695245,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.018727999999999412
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 6.762835959220337e-05,
     "overshoot_pct": 0.14224999999999655,
     "ripple_pp": 0.0012079999999999869,
     "ripple_rms": 0.0002852764848694323,
+    "rise_time": 0.000880000000000436,
     "settling_time": 0.04899999999999949
    },
    "p3 T0 iq": {
@@ -5510,7 +5597,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.038000000000000256
+    "rise_time": 0.000920000000000698,
+    "settling_time": 0.04104799999999997
    }
   },
   "current_encoder/gimbal_load/step@dead_time": {
@@ -5523,20 +5611,23 @@
      "overshoot_pct": [0.0, 1.9985],
      "ripple_pp": [0.003929, 0.00674],
      "ripple_rms": [0.000851914, 0.00207368],
-     "settling_time": [0.023958, 0.031998]
+     "rise_time": [0.00126, 0.0018],
+     "settling_time": [0.023728, 0.027848]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.000125434, 0.00912527],
      "overshoot_pct": [0.0, 0.98875],
      "ripple_pp": [0.003924, 0.006264],
      "ripple_rms": [0.000884264, 0.00202777],
+     "rise_time": [0.001332, 0.040932],
      "settling_time": [0.050958, 0.055998]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00120405, 0.00137717],
      "ripple_pp": [0.0, 2.389e-05],
      "ripple_rms": [0.0, 1.97206e-06],
-     "settling_time": [0.027998, 0.041958]
+     "rise_time": [0.00076, 0.00098],
+     "settling_time": [0.034568, 0.041958]
     }
    },
    "_status": "pass",
@@ -5551,13 +5642,15 @@
     "overshoot_pct": 1.1594999999999938,
     "ripple_pp": 0.005062000000000011,
     "ripple_rms": 0.001086579467800137,
-    "settling_time": 0.023999999999999133
+    "rise_time": 0.001580000000000581,
+    "settling_time": 0.023728000000000193
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.00012543380462726184,
     "overshoot_pct": 0.5869999999999973,
     "ripple_pp": 0.005330000000000001,
     "ripple_rms": 0.001131965955442747,
+    "rise_time": 0.03891999999999918,
     "settling_time": 0.0519999999999996
    },
    "p3 T0 iq": {
@@ -5565,7 +5658,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 7.999999999995858e-08,
     "ripple_rms": 6.2945388161200806e-09,
-    "settling_time": 0.0389999999999997
+    "rise_time": 0.000980000000000203,
+    "settling_time": 0.039647999999999683
    }
   },
   "current_encoder/gimbal_load/step@motor_values": {
@@ -5578,7 +5672,8 @@
      "overshoot_pct": [0.0, 0.434],
      "ripple_pp": [0.000823, 0.006846],
      "ripple_rms": [0.000173973, 0.00171821],
-     "settling_time": [0.034958, 0.041998]
+     "rise_time": [0.04234, 0.048872],
+     "settling_time": [0.034628, 0.038768]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.000356224, 0.00715135],
@@ -5591,7 +5686,7 @@
      "abs_mean_error": [0.000724948, 0.00241648],
      "ripple_pp": [9e-08, 3.025e-05],
      "ripple_rms": [7.57346e-09, 3.0502e-06],
-     "settling_time": [0.044998, 0.055958]
+     "settling_time": [0.046938, 0.055958]
     }
    },
    "_status": "pass",
@@ -5606,7 +5701,8 @@
     "overshoot_pct": 0.017999999999990246,
     "ripple_pp": 0.0010369999999999824,
     "ripple_rms": 0.00024566548172464563,
-    "settling_time": 0.03500000000000014
+    "rise_time": 0.04766000000000048,
+    "settling_time": 0.03462799999999966
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.0006183323529411755,
@@ -5636,13 +5732,15 @@
      "overshoot_pct": [0.0, 1.887],
      "ripple_pp": [0.011456, 0.014262],
      "ripple_rms": [0.00165437, 0.00251018],
-     "settling_time": [0.028958, 0.040998]
+     "rise_time": [0.0008, 0.0009],
+     "settling_time": [0.031528, 0.034788]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.00228839, 0.0126727],
      "overshoot_pct": [0.0, 0.9425],
      "ripple_pp": [0.011745, 0.017909],
      "ripple_rms": [0.00185472, 0.00261869],
+     "rise_time": [0.00078, 0.00088],
      "settling_time": [0.049, 0.057998]
     },
     "p3 T0 iq": {
@@ -5650,7 +5748,8 @@
      "overshoot_pct": [1.78798, 2.4012],
      "ripple_pp": [0.0083395, 0.0123293],
      "ripple_rms": [0.00142103, 0.00244017],
-     "settling_time": [0.029978, 0.036958]
+     "rise_time": [0.00072, 0.00086],
+     "settling_time": [0.032828, 0.047968]
     }
    },
    "_status": "pass",
@@ -5665,13 +5764,15 @@
     "overshoot_pct": 1.4079999999999926,
     "ripple_pp": 0.013270000000000004,
     "ripple_rms": 0.0020042526953008835,
-    "settling_time": 0.03200000000000003
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.03152799999999978
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.003306906268306986,
     "overshoot_pct": 0.7372499999999949,
     "ripple_pp": 0.014081999999999983,
     "ripple_rms": 0.0019595634628284766,
+    "rise_time": 0.000880000000000436,
     "settling_time": 0.04899999999999949
    },
    "p3 T0 iq": {
@@ -5679,7 +5780,8 @@
     "overshoot_pct": 1.88044,
     "ripple_pp": 0.01064142,
     "ripple_rms": 0.002203487336979496,
-    "settling_time": 0.03500000000000014
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.041499999999999204
    }
   },
   "current_encoder/gimbal_load/step@slow_mcu": {
@@ -5692,20 +5794,23 @@
      "overshoot_pct": [0.0, 2.4315],
      "ripple_pp": [0.00123, 0.008408],
      "ripple_rms": [0.000213522, 0.00182134],
-     "settling_time": [0.016958, 0.028998]
+     "rise_time": [0.0008, 0.00094],
+     "settling_time": [0.018028, 0.024088]
     },
     "p2 T-0.2 iq": {
      "abs_mean_error": [0.000126282, 0.0093563],
      "overshoot_pct": [0.0, 1.24875],
      "ripple_pp": [0.001458, 0.009218],
      "ripple_rms": [0.000234861, 0.00191286],
+     "rise_time": [0.00082, 0.0009],
      "settling_time": [0.048958, 0.051998]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00103256, 0.00224237],
      "ripple_pp": [1e-08, 0.000108949],
      "ripple_rms": [4.18169e-09, 1.10146e-05],
-     "settling_time": [0.026998, 0.039958]
+     "rise_time": [0.00078, 0.00106],
+     "settling_time": [0.032648, 0.047308]
     }
    },
    "_status": "pass",
@@ -5720,13 +5825,15 @@
     "overshoot_pct": 2.431499999999989,
     "ripple_pp": 0.008407999999999999,
     "ripple_rms": 0.001786553057384911,
-    "settling_time": 0.01900799999999947
+    "rise_time": 0.0008599999999994168,
+    "settling_time": 0.018027999999999267
    },
    "p2 T-0.2 iq": {
     "abs_mean_error": 0.00012628199189343436,
     "overshoot_pct": 1.2487499999999998,
     "ripple_pp": 0.009218000000000004,
     "ripple_rms": 0.0019128570021402311,
+    "rise_time": 0.0008599999999994168,
     "settling_time": 0.04900800000000061
    },
    "p3 T0 iq": {
@@ -5734,7 +5841,8 @@
     "overshoot_pct": 0.0,
     "ripple_pp": 0.000108949,
     "ripple_rms": 1.1014618699414724e-05,
-    "settling_time": 0.038000000000000256
+    "rise_time": 0.000920000000000698,
+    "settling_time": 0.0408880000000007
    }
   },
   "custom_control/steps": {
@@ -6135,15 +6243,15 @@
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [2.63795e-260, 3.92364e-260],
-     "ripple_pp": [4.29354e-258, 6.38612e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.29354e-258, 6.38612e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00182233, 0.00354501],
      "overshoot_pct": [95.964, 124.91],
      "ripple_pp": [0.006561, 0.020073],
      "ripple_rms": [0.00104216, 0.00199956],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.0038]
     }
    },
    "_status": "pass",
@@ -6158,22 +6266,23 @@
     "overshoot_pct": 106.77533333333335,
     "ripple_pp": 0.020072999999999952,
     "ripple_rms": 0.001958376304694667,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0037880000000001246
    }
   },
   "edge_hub_hall/offsets_zero_current@adc_10bit": {
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [2.63795e-260, 3.92364e-260],
-     "ripple_pp": [4.29354e-258, 6.38612e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.29354e-258, 6.38612e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [4.44068e-05, 0.00121551],
      "overshoot_pct": [95.64, 129.409],
      "ripple_pp": [0.030376, 0.044111],
      "ripple_rms": [0.00544804, 0.00724309],
-     "settling_time": [0.002938, 0.004998]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003728, 0.003968]
     }
    },
    "_status": "pass",
@@ -6188,22 +6297,23 @@
     "overshoot_pct": 107.26466666666666,
     "ripple_pp": 0.03295500000000001,
     "ripple_rms": 0.006759476171855023,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0037880000000001246
    }
   },
   "edge_hub_hall/offsets_zero_current@adc_16bit": {
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [2.63795e-260, 3.92364e-260],
-     "ripple_pp": [4.29354e-258, 6.38612e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.29354e-258, 6.38612e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00145123, 0.00385826],
      "overshoot_pct": [96.1023, 124.721],
      "ripple_pp": [0.000485, 0.000738],
      "ripple_rms": [8.24119e-05, 0.000141055],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003648, 0.0038]
     }
    },
    "_status": "pass",
@@ -6218,22 +6328,23 @@
     "overshoot_pct": 107.13766666666666,
     "ripple_pp": 0.0006149999999999767,
     "ripple_rms": 0.00013549258404976937,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0037880000000001246
    }
   },
   "edge_hub_hall/offsets_zero_current@bemf_harmonics": {
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [1.91515e-260, 2.84856e-260],
-     "ripple_pp": [3.11711e-258, 4.63633e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [3.11711e-258, 4.63633e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00113713, 0.00286389],
      "overshoot_pct": [96.556, 125.565],
      "ripple_pp": [0.006737, 0.022425],
      "ripple_rms": [0.00107274, 0.00204801],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003688, 0.0038]
     }
    },
    "_status": "pass",
@@ -6248,22 +6359,23 @@
     "overshoot_pct": 106.957,
     "ripple_pp": 0.022424999999999973,
     "ripple_rms": 0.0019374502190369612,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0037479999999998626
    }
   },
   "edge_hub_hall/offsets_zero_current@cogging": {
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [2.64554e-260, 3.93493e-260],
-     "ripple_pp": [4.30589e-258, 6.4045e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.30589e-258, 6.4045e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00183091, 0.00355361],
      "overshoot_pct": [95.9603, 124.905],
      "ripple_pp": [0.006559, 0.019979],
      "ripple_rms": [0.00104182, 0.00199926],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.0038]
     }
    },
    "_status": "pass",
@@ -6278,20 +6390,19 @@
     "overshoot_pct": 106.33200000000001,
     "ripple_pp": 0.019979000000000025,
     "ripple_rms": 0.0019579456825489323,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0037679999999991054
    }
   },
   "edge_hub_hall/offsets_zero_current@dead_time": {
    "_range": {
-    "p1 M0 iq": {
-     "settling_time": [0.0, 0.000998]
-    },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00176892, 0.00393017],
      "overshoot_pct": [62.6547, 84.3657],
      "ripple_pp": [0.006127, 0.008367],
      "ripple_rms": [0.00130536, 0.00169841],
-     "settling_time": [0.005948, 0.007998]
+     "rise_time": [0.000132, 0.00014],
+     "settling_time": [0.005728, 0.007448]
     }
    },
    "_status": "pass",
@@ -6306,22 +6417,23 @@
     "overshoot_pct": 71.92733333333334,
     "ripple_pp": 0.006628999999999996,
     "ripple_rms": 0.001603028518950755,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000140000000000029,
+    "settling_time": 0.005787999999999016
    }
   },
   "edge_hub_hall/offsets_zero_current@hall_errors": {
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [2.63795e-260, 3.92364e-260],
-     "ripple_pp": [4.29354e-258, 6.38612e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.29354e-258, 6.38612e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00182233, 0.00354501],
      "overshoot_pct": [95.964, 124.91],
      "ripple_pp": [0.006561, 0.020073],
      "ripple_rms": [0.00104216, 0.00199956],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.0038]
     }
    },
    "_status": "pass",
@@ -6336,22 +6448,23 @@
     "overshoot_pct": 106.77533333333335,
     "ripple_pp": 0.020072999999999952,
     "ripple_rms": 0.001958376304694667,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0037880000000001246
    }
   },
   "edge_hub_hall/offsets_zero_current@motor_values": {
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [3.33771e-225, 4.70246e-225],
-     "ripple_pp": [4.81071e-223, 6.77775e-223],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.81071e-223, 6.77775e-223]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00193042, 0.00351429],
      "overshoot_pct": [81.5823, 90.891],
      "ripple_pp": [0.004655, 0.015542],
      "ripple_rms": [0.000861328, 0.00153158],
-     "settling_time": [0.002938, 0.003]
+     "rise_time": [0.00016, 0.00018],
+     "settling_time": [0.002588, 0.003248]
     }
    },
    "_status": "pass",
@@ -6366,7 +6479,8 @@
     "overshoot_pct": 89.08766666666666,
     "ripple_pp": 0.006284000000000012,
     "ripple_rms": 0.001373203052443706,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 0.00017999999999851468,
+    "settling_time": 0.0025999999999992696
    }
   },
   "edge_hub_hall/offsets_zero_current@sense_errors": {
@@ -6376,15 +6490,15 @@
    "_range": {
     "p1 M0 iq": {
      "abs_mean_error": [2.63715e-260, 3.91739e-260],
-     "ripple_pp": [4.29223e-258, 6.38418e-258],
-     "settling_time": [0.0, 0.000998]
+     "ripple_pp": [4.29223e-258, 6.38418e-258]
     },
     "p2 M0.3 iq": {
      "abs_mean_error": [0.00263292, 0.00513625],
      "overshoot_pct": [21.576, 29.555],
      "ripple_pp": [0.022365, 0.027184],
      "ripple_rms": [0.00375399, 0.00393555],
-     "settling_time": [0.004938, 0.007008]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.004308, 0.006208]
     }
    },
    "_status": "pass",
@@ -6399,7 +6513,8 @@
     "overshoot_pct": 29.555,
     "ripple_pp": 0.02718400000000004,
     "ripple_rms": 0.0038950022497753482,
-    "settling_time": 0.007007999999999015
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.006207999999999103
    }
   },
   "edge_hub_hall/torque_mode_change": {
@@ -8206,18 +8321,19 @@
      "abs_mean_error": [0.000137065, 0.000140616],
      "ripple_pp": [5.04e-05, 9.52e-05],
      "ripple_rms": [9.37345e-06, 1.66396e-05],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000529169, 0.000558705],
      "ripple_pp": [7.39e-05, 0.0044482],
      "ripple_rms": [1.12036e-05, 0.000242105],
-     "settling_time": [0.017978, 0.018988]
+     "rise_time": [0.00054, 0.00056]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00116271, 0.00120596],
      "ripple_pp": [0.0, 0.00015013],
-     "ripple_rms": [0.0, 2.48533e-05]
+     "ripple_rms": [0.0, 2.48533e-05],
+     "rise_time": [0.00054, 0.000548]
     }
    },
    "_status": "pass",
@@ -8232,21 +8348,24 @@
     "overshoot_pct": 116.232,
     "ripple_pp": 6.67999999999988e-05,
     "ripple_rms": 1.3902185584929218e-05,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005527999999999977
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0005565514728682261,
     "overshoot_pct": 110.51499999999999,
     "ripple_pp": 9.15000000000013e-05,
     "ripple_rms": 1.2781830881099786e-05,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.01798800000000078
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.0011978,
     "overshoot_pct": 106.8082,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005399999999990968,
+    "settling_time": 0.017848000000000752
    }
   },
   "hybrid_current_encoder/nema17_load/small@adc_10bit": {
@@ -8259,15 +8378,18 @@
     "p1 T0.05 iq": {
      "ripple_pp": [0.0003233, 0.0004649],
      "ripple_rms": [5.4272e-05, 6.4967e-05],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056],
+     "settling_time": [0.005488, 0.005548]
     },
     "p2 T-0.05 iq": {
      "ripple_pp": [0.0003459, 0.0004928],
-     "ripple_rms": [6.57157e-05, 8.73815e-05]
+     "ripple_rms": [6.57157e-05, 8.73815e-05],
+     "rise_time": [0.00056, 0.000588]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00468127, 0.00487849],
-     "overshoot_pct": [111.839, 113.408]
+     "overshoot_pct": [111.839, 113.408],
+     "rise_time": [0.00044, 0.00046]
     }
    },
    "_status": "pass",
@@ -8282,21 +8404,24 @@
     "overshoot_pct": 115.46999999999998,
     "ripple_pp": 0.00044249999999999845,
     "ripple_rms": 6.496702591098915e-05,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005499999999999616
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.008328812551652895,
     "overshoot_pct": 108.76399999999997,
     "ripple_pp": 0.00043620000000000464,
     "ripple_rms": 7.965384902022624e-05,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005799999999993588,
+    "settling_time": 0.017328000000000898
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.0047152,
     "overshoot_pct": 112.93159999999997,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0004399999999993298,
+    "settling_time": 0.017547999999999675
    }
   },
   "hybrid_current_encoder/nema17_load/small@adc_16bit": {
@@ -8309,19 +8434,19 @@
     "p1 T0.05 iq": {
      "ripple_pp": [3.7e-06, 6.8e-06],
      "ripple_rms": [5.77944e-07, 9.6806e-07],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [4.76113e-05, 4.84899e-05],
      "ripple_pp": [3.6e-06, 1.51e-05],
      "ripple_rms": [5.09198e-07, 9.2974e-07],
-     "settling_time": [0.017998, 0.019]
+     "rise_time": [0.00054, 0.00056]
     },
     "p3 T0 iq": {
      "abs_mean_error": [7.31465e-05, 7.56132e-05],
      "ripple_pp": [0.0, 1.02438e-05],
      "ripple_rms": [0.0, 1.24256e-06],
-     "settling_time": [0.017938, 0.018948]
+     "rise_time": [0.00054, 0.00056]
     }
    },
    "_status": "pass",
@@ -8336,21 +8461,24 @@
     "overshoot_pct": 116.27799999999999,
     "ripple_pp": 4.799999999999249e-06,
     "ripple_rms": 8.578223258454538e-07,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005527999999999977
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 4.771712793733701e-05,
     "overshoot_pct": 110.62699999999998,
     "ripple_pp": 4.600000000000437e-06,
     "ripple_rms": 8.547817285574584e-07,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.018028000000001043
    },
    "p3 T0 iq": {
     "abs_mean_error": 7.54328e-05,
     "overshoot_pct": 105.9092,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.017900000000000915
    }
   },
   "hybrid_current_encoder/nema17_load/small@detent_x1p5": {
@@ -8364,20 +8492,22 @@
      "abs_mean_error": [0.000162582, 0.00016673],
      "ripple_pp": [5.99e-05, 0.0018758],
      "ripple_rms": [9.71179e-06, 7.99735e-05],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000757583, 0.000911731],
      "ripple_pp": [5.3e-05, 0.0002554],
      "ripple_rms": [1.19522e-05, 4.89252e-05],
-     "settling_time": [0.015978, 0.017]
+     "rise_time": [0.00054, 0.00056],
+     "settling_time": [0.015988, 0.016428]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00118471, 0.00123653],
      "overshoot_pct": [97.3338, 101.374],
      "ripple_pp": [0.0, 1e-08],
      "ripple_rms": [0.0, 6.10843e-10],
-     "settling_time": [0.015938, 0.017]
+     "rise_time": [0.000548, 0.00056],
+     "settling_time": [0.015868, 0.016128]
     }
    },
    "_status": "pass",
@@ -8392,21 +8522,24 @@
     "overshoot_pct": 115.27599999999998,
     "ripple_pp": 0.0003014000000000003,
     "ripple_rms": 1.5451917120007235e-05,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005527999999999977
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0007580936377629549,
     "overshoot_pct": 107.66199999999999,
     "ripple_pp": 6.700000000000456e-05,
     "ripple_rms": 1.2021813616129858e-05,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.016348000000000695
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.0012241,
     "overshoot_pct": 98.07820000000001,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.016128000000000142
    }
   },
   "hybrid_current_encoder/nema17_load/small@motor_values": {
@@ -8419,16 +8552,19 @@
     "p1 T0.05 iq": {
      "abs_mean_error": [2.81117e-05, 2.96682e-05],
      "ripple_pp": [0.0001244, 0.0001546],
-     "ripple_rms": [1.76339e-05, 1.89372e-05]
+     "ripple_rms": [1.76339e-05, 1.89372e-05],
+     "rise_time": [0.00086, 0.00088]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.00105004, 0.00107594],
      "ripple_pp": [0.0001538, 0.0002082],
-     "ripple_rms": [2.92373e-05, 4.32597e-05]
+     "ripple_rms": [2.92373e-05, 4.32597e-05],
+     "rise_time": [0.00086, 0.00088]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000877648, 0.00109429],
-     "ripple_rms": [0.0, 1.0842e-19]
+     "ripple_rms": [0.0, 1.0842e-19],
+     "rise_time": [0.00084, 0.000868]
     }
    },
    "_status": "pass",
@@ -8443,21 +8579,24 @@
     "overshoot_pct": 89.64239999999998,
     "ripple_pp": 0.00014749999999999486,
     "ripple_rms": 1.871672012057511e-05,
-    "settling_time": 0.008000000000000895
+    "rise_time": 0.0008600000000011931,
+    "settling_time": 0.007288000000000849
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0010622305241521149,
     "overshoot_pct": 79.894,
     "ripple_pp": 0.00019149999999999723,
     "ripple_rms": 3.622355694193879e-05,
-    "settling_time": 0.008000000000000895
+    "rise_time": 0.0008600000000011931,
+    "settling_time": 0.007367999999999597
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000923864,
     "overshoot_pct": 79.2274,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.006999999999999673
+    "rise_time": 0.0008400000000001739,
+    "settling_time": 0.0063480000000009085
    }
   },
   "hybrid_current_encoder/nema17_load/small@sense_errors": {
@@ -8467,10 +8606,11 @@
     },
     "p1 T0.05 iq": {
      "ripple_pp": [0.0261217, 0.0264074],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.000568]
     },
     "p2 T-0.05 iq": {
-     "ripple_pp": [0.0146298, 0.0148002]
+     "ripple_pp": [0.0146298, 0.0148002],
+     "rise_time": [0.00052, 0.000548]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000511169, 0.000516991]
@@ -8488,21 +8628,24 @@
     "overshoot_pct": 114.71799999999999,
     "ripple_pp": 0.026387300000000002,
     "ripple_rms": 0.002497233798537913,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.0054280000000002104
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.000738525959595962,
     "overshoot_pct": 110.507,
     "ripple_pp": 0.014639300000000001,
     "ripple_rms": 0.0023079022131882515,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005399999999990968,
+    "settling_time": 0.01766800000000046
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.0005111685747070365,
     "overshoot_pct": 108.03259999999999,
     "ripple_pp": 0.014058000000000001,
     "ripple_rms": 0.00247263406539222,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.0004999999999988347,
+    "settling_time": 0.018200000000000216
    }
   },
   "hybrid_current_encoder/nema17_load/small@slow_mcu": {
@@ -8515,20 +8658,23 @@
     "p1 T0.05 iq": {
      "abs_mean_error": [0.000130327, 0.000133729],
      "ripple_pp": [0.0002076, 0.0002247],
-     "ripple_rms": [3.13331e-05, 3.96116e-05]
+     "ripple_rms": [3.13331e-05, 3.96116e-05],
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000500928, 0.004114],
      "overshoot_pct": [106.183, 107.363],
      "ripple_pp": [0.0002242, 0.0039394],
      "ripple_rms": [3.70095e-05, 0.000280375],
-     "settling_time": [0.017948, 0.019008]
+     "rise_time": [0.00054, 0.00056],
+     "settling_time": [0.017908, 0.018628]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00097137, 0.00121965],
      "overshoot_pct": [101.621, 106.173],
      "ripple_pp": [0.0, 0.00039884],
-     "ripple_rms": [0.0, 4.31664e-05]
+     "ripple_rms": [0.0, 4.31664e-05],
+     "rise_time": [0.0005, 0.00054]
     }
    },
    "_status": "pass",
@@ -8543,21 +8689,24 @@
     "overshoot_pct": 114.61199999999998,
     "ripple_pp": 0.0002247000000000013,
     "ripple_rms": 3.961163756741263e-05,
-    "settling_time": 0.007008000000000791
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.0060680000000008505
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0005009278397565958,
     "overshoot_pct": 106.90200000000002,
     "ripple_pp": 0.0024068000000000006,
     "ripple_rms": 0.0002354599082612068,
-    "settling_time": 0.01900799999999947
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.018627999999999645
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.0011689787709611452,
     "overshoot_pct": 102.2808,
     "ripple_pp": 0.0003988399999999999,
     "ripple_rms": 4.316643800739309e-05,
-    "settling_time": 0.01900799999999947
+    "rise_time": 0.0005399999999990968,
+    "settling_time": 0.018627999999999645
    }
   },
   "hybrid_openloop/nema17_load/ol_step": {
@@ -12580,7 +12729,8 @@
      "abs_mean_error": [0.018804, 0.0321426],
      "ripple_pp": [0.554839, 0.578636],
      "ripple_rms": [0.0846895, 0.0898853],
-     "settling_time": [0.002919, 0.003989]
+     "rise_time": [0.00012, 0.00014],
+     "settling_time": [0.002269, 0.003169]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0234235, 0.0709598],
@@ -12602,7 +12752,8 @@
     "abs_mean_error": 0.01880404816773018,
     "ripple_pp": 0.57045,
     "ripple_rms": 0.08643336152135166,
-    "settling_time": 0.0039890000000006864
+    "rise_time": 0.00012000000000078614,
+    "settling_time": 0.0031690000000015317
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.02653922115384688,
@@ -12622,7 +12773,8 @@
      "abs_mean_error": [0.018804, 0.0321426],
      "ripple_pp": [0.554839, 0.578636],
      "ripple_rms": [0.0846895, 0.0898853],
-     "settling_time": [0.002919, 0.003989]
+     "rise_time": [0.00012, 0.00014],
+     "settling_time": [0.002269, 0.003169]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0234235, 0.0709598],
@@ -12644,7 +12796,8 @@
     "abs_mean_error": 0.01880404816773018,
     "ripple_pp": 0.57045,
     "ripple_rms": 0.08643336152135166,
-    "settling_time": 0.0039890000000006864
+    "rise_time": 0.00012000000000078614,
+    "settling_time": 0.0031690000000015317
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.02653922115384688,
@@ -12664,7 +12817,8 @@
      "abs_mean_error": [0.018804, 0.0321426],
      "ripple_pp": [0.554839, 0.578636],
      "ripple_rms": [0.0846895, 0.0898853],
-     "settling_time": [0.002919, 0.003989]
+     "rise_time": [0.00012, 0.00014],
+     "settling_time": [0.002269, 0.003169]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0234235, 0.0709598],
@@ -12686,7 +12840,8 @@
     "abs_mean_error": 0.01880404816773018,
     "ripple_pp": 0.57045,
     "ripple_rms": 0.08643336152135166,
-    "settling_time": 0.0039890000000006864
+    "rise_time": 0.00012000000000078614,
+    "settling_time": 0.0031690000000015317
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.02653922115384688,
@@ -12706,7 +12861,8 @@
      "abs_mean_error": [0.018804, 0.0321426],
      "ripple_pp": [0.554839, 0.578636],
      "ripple_rms": [0.0846895, 0.0898853],
-     "settling_time": [0.002919, 0.003989]
+     "rise_time": [0.00012, 0.00014],
+     "settling_time": [0.002269, 0.003169]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0234235, 0.0709598],
@@ -12728,7 +12884,8 @@
     "abs_mean_error": 0.01880404816773018,
     "ripple_pp": 0.57045,
     "ripple_rms": 0.08643336152135166,
-    "settling_time": 0.0039890000000006864
+    "rise_time": 0.00012000000000078614,
+    "settling_time": 0.0031690000000015317
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.02653922115384688,
@@ -12748,7 +12905,7 @@
      "abs_mean_error": [0.00147518, 0.00840326],
      "ripple_pp": [0.007011, 0.010907],
      "ripple_rms": [0.00123312, 0.00184138],
-     "settling_time": [0.002911, 0.003971]
+     "settling_time": [0.002222, 0.003111]
     }
    },
    "_status": "pass",
@@ -12766,7 +12923,8 @@
     "abs_mean_error": 0.00147518370073485,
     "ripple_pp": 0.009828000000000003,
     "ripple_rms": 0.0013542085262075057,
-    "settling_time": 0.0029810000000010106
+    "rise_time": 0.000140000000000029,
+    "settling_time": 0.002291000000000487
    }
   },
   "startup_drone_magnetic/motor_j_xJ0p2": {
@@ -14579,7 +14737,8 @@
      "abs_mean_error": [0.0247386, 0.0352277],
      "ripple_pp": [0.347225, 0.367207],
      "ripple_rms": [0.0840876, 0.0876606],
-     "settling_time": [0.042939, 0.049979]
+     "rise_time": [0.04132, 0.04802],
+     "settling_time": [0.043229, 0.049979]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.000576809, 0.00566491],
@@ -14600,6 +14759,7 @@
     "abs_mean_error": 0.027546154450757532,
     "ripple_pp": 0.3629597,
     "ripple_rms": 0.0869974506191527,
+    "rise_time": 0.04617100000000107,
     "settling_time": 0.044989000000001056
    },
    "p2 M5 speed": {
@@ -14620,7 +14780,8 @@
      "abs_mean_error": [0.0247386, 0.0352277],
      "ripple_pp": [0.347225, 0.367207],
      "ripple_rms": [0.0840876, 0.0876606],
-     "settling_time": [0.042939, 0.049979]
+     "rise_time": [0.04132, 0.04802],
+     "settling_time": [0.043229, 0.049979]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.000576809, 0.00566491],
@@ -14641,6 +14802,7 @@
     "abs_mean_error": 0.027546154450757532,
     "ripple_pp": 0.3629597,
     "ripple_rms": 0.0869974506191527,
+    "rise_time": 0.04617100000000107,
     "settling_time": 0.044989000000001056
    },
    "p2 M5 speed": {
@@ -14661,7 +14823,8 @@
      "abs_mean_error": [0.0247386, 0.0352277],
      "ripple_pp": [0.347225, 0.367207],
      "ripple_rms": [0.0840876, 0.0876606],
-     "settling_time": [0.042939, 0.049979]
+     "rise_time": [0.04132, 0.04802],
+     "settling_time": [0.043229, 0.049979]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.000576809, 0.00566491],
@@ -14682,6 +14845,7 @@
     "abs_mean_error": 0.027546154450757532,
     "ripple_pp": 0.3629597,
     "ripple_rms": 0.0869974506191527,
+    "rise_time": 0.04617100000000107,
     "settling_time": 0.044989000000001056
    },
    "p2 M5 speed": {
@@ -14702,7 +14866,8 @@
      "abs_mean_error": [0.0247386, 0.0352277],
      "ripple_pp": [0.347225, 0.367207],
      "ripple_rms": [0.0840876, 0.0876606],
-     "settling_time": [0.042939, 0.049979]
+     "rise_time": [0.04132, 0.04802],
+     "settling_time": [0.043229, 0.049979]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.000576809, 0.00566491],
@@ -14723,6 +14888,7 @@
     "abs_mean_error": 0.027546154450757532,
     "ripple_pp": 0.3629597,
     "ripple_rms": 0.0869974506191527,
+    "rise_time": 0.04617100000000107,
     "settling_time": 0.044989000000001056
    },
    "p2 M5 speed": {
@@ -14743,7 +14909,8 @@
      "abs_mean_error": [9.95467e-05, 0.00621831],
      "ripple_pp": [0.000131, 0.000335],
      "ripple_rms": [2.46097e-05, 5.31079e-05],
-     "settling_time": [0.042981, 0.049981]
+     "rise_time": [0.04282, 0.0462],
+     "settling_time": [0.042851, 0.049981]
     }
    },
    "_status": "pass",
@@ -14761,7 +14928,8 @@
     "abs_mean_error": 0.004353728285077962,
     "ripple_pp": 0.0003309999999999702,
     "ripple_rms": 5.1026366623765095e-05,
-    "settling_time": 0.04298100000000016
+    "rise_time": 0.04299999999999926,
+    "settling_time": 0.04285100000000153
    }
   },
   "startup_hub_encoder/alignment": {
@@ -15326,7 +15494,8 @@
      "abs_mean_error": [0.0288116, 0.0303435],
      "ripple_pp": [0.598714, 0.68228],
      "ripple_rms": [0.085367, 0.0862463],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.003828]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0406583, 0.0508832],
@@ -15348,7 +15517,8 @@
     "abs_mean_error": 0.028986065558979035,
     "ripple_pp": 0.628147,
     "ripple_rms": 0.08595185574146533,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0038000000000000256
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.04369533333333386,
@@ -15367,7 +15537,8 @@
      "abs_mean_error": [0.0288116, 0.0303435],
      "ripple_pp": [0.598714, 0.68228],
      "ripple_rms": [0.085367, 0.0862463],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.003828]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0406583, 0.0508832],
@@ -15389,7 +15560,8 @@
     "abs_mean_error": 0.028986065558979035,
     "ripple_pp": 0.628147,
     "ripple_rms": 0.08595185574146533,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0038000000000000256
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.04369533333333386,
@@ -15408,7 +15580,8 @@
      "abs_mean_error": [0.0288116, 0.0303435],
      "ripple_pp": [0.598714, 0.68228],
      "ripple_rms": [0.085367, 0.0862463],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.003828]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0406583, 0.0508832],
@@ -15430,7 +15603,8 @@
     "abs_mean_error": 0.028986065558979035,
     "ripple_pp": 0.628147,
     "ripple_rms": 0.08595185574146533,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0038000000000000256
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.04369533333333386,
@@ -15449,7 +15623,8 @@
      "abs_mean_error": [0.0288116, 0.0303435],
      "ripple_pp": [0.598714, 0.68228],
      "ripple_rms": [0.085367, 0.0862463],
-     "settling_time": [0.002938, 0.003948]
+     "rise_time": [0.0001, 0.00012],
+     "settling_time": [0.003668, 0.003828]
     },
     "p2 M5 speed": {
      "abs_mean_error": [0.0406583, 0.0508832],
@@ -15471,7 +15646,8 @@
     "abs_mean_error": 0.028986065558979035,
     "ripple_pp": 0.628147,
     "ripple_rms": 0.08595185574146533,
-    "settling_time": 0.0030000000000001137
+    "rise_time": 9.999999999976694e-05,
+    "settling_time": 0.0038000000000000256
    },
    "p2 M5 speed": {
     "abs_mean_error": 0.04369533333333386,
@@ -15491,7 +15667,7 @@
      "abs_mean_error": [0.000712838, 0.00273296],
      "ripple_pp": [0.008195, 0.020493],
      "ripple_rms": [0.00165796, 0.00250182],
-     "settling_time": [0.002937, 0.003007]
+     "settling_time": [0.003509, 0.003697]
     }
    },
    "_status": "pass",
@@ -15509,7 +15685,8 @@
     "abs_mean_error": 0.002732964595858367,
     "ripple_pp": 0.015935000000000032,
     "ripple_rms": 0.0017571561490697068,
-    "settling_time": 0.0030069999999993158
+    "rise_time": 0.00011999999999900979,
+    "settling_time": 0.0035090000000002064
    }
   },
   "startup_hub_hall/start_angle_th00": {
@@ -17007,18 +17184,21 @@
     },
     "p1 T0.1 iq": {
      "ripple_pp": [5.76e-05, 6.41e-05],
-     "ripple_rms": [1.12037e-05, 1.21824e-05]
+     "ripple_rms": [1.12037e-05, 1.21824e-05],
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.1 iq": {
      "abs_mean_error": [0.00188616, 0.00198491],
      "overshoot_pct": [103.524, 104.594],
      "ripple_pp": [0.0288368, 0.0297981],
      "ripple_rms": [0.00425412, 0.00443811],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.167998, 0.183978]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000168054, 0.00121036],
      "overshoot_pct": [56.4698, 60.8803],
+     "rise_time": [0.00056, 0.0006],
      "settling_time": [0.172978, 0.192988]
     }
    },
@@ -17034,13 +17214,15 @@
     "overshoot_pct": 106.58599999999998,
     "ripple_pp": 5.760000000000487e-05,
     "ripple_rms": 1.1491337396559136e-05,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.01622799999999991
    },
    "p2 T-0.1 iq": {
     "abs_mean_error": 0.0019246236813186823,
     "overshoot_pct": 103.91699999999999,
     "ripple_pp": 0.028845600000000013,
     "ripple_rms": 0.0042984010458330104,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.17900000000000027
    },
    "p3 T0 iq": {
@@ -17048,6 +17230,7 @@
     "overshoot_pct": 60.6508,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
+    "rise_time": 0.000600000000000378,
     "settling_time": 0.17300000000000004
    }
   },
@@ -17060,18 +17243,21 @@
     },
     "p1 T0.1 iq": {
      "ripple_pp": [5.76e-05, 6.41e-05],
-     "ripple_rms": [1.12037e-05, 1.21824e-05]
+     "ripple_rms": [1.12037e-05, 1.21824e-05],
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.1 iq": {
      "abs_mean_error": [0.00188616, 0.00198491],
      "overshoot_pct": [103.524, 104.594],
      "ripple_pp": [0.0288368, 0.0297981],
      "ripple_rms": [0.00425412, 0.00443811],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.167998, 0.183978]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.000168054, 0.00121036],
      "overshoot_pct": [56.4698, 60.8803],
+     "rise_time": [0.00056, 0.0006],
      "settling_time": [0.172978, 0.192988]
     }
    },
@@ -17087,13 +17273,15 @@
     "overshoot_pct": 106.58599999999998,
     "ripple_pp": 5.760000000000487e-05,
     "ripple_rms": 1.1491337396559136e-05,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.01622799999999991
    },
    "p2 T-0.1 iq": {
     "abs_mean_error": 0.0019246236813186823,
     "overshoot_pct": 103.91699999999999,
     "ripple_pp": 0.028845600000000013,
     "ripple_rms": 0.0042984010458330104,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.17900000000000027
    },
    "p3 T0 iq": {
@@ -17101,6 +17289,7 @@
     "overshoot_pct": 60.6508,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
+    "rise_time": 0.000600000000000378,
     "settling_time": 0.17300000000000004
    }
   },
@@ -17131,17 +17320,17 @@
      "abs_mean_error": [0.000138067, 0.000140499],
      "ripple_pp": [5.7e-05, 9.91e-05],
      "ripple_rms": [9.43403e-06, 1.65658e-05],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000528261, 0.000555853],
      "ripple_pp": [6.04e-05, 0.0042261],
      "ripple_rms": [1.09075e-05, 0.000231044],
-     "settling_time": [0.017998, 0.019]
+     "rise_time": [0.00054, 0.00056]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00117448, 0.0012224],
-     "settling_time": [0.017938, 0.018948]
+     "rise_time": [0.00054, 0.00056]
     }
    },
    "_status": "pass",
@@ -17156,21 +17345,24 @@
     "overshoot_pct": 116.27199999999998,
     "ripple_pp": 6.440000000000612e-05,
     "ripple_rms": 1.335807381537648e-05,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005527999999999977
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0005299735085945445,
     "overshoot_pct": 110.67,
     "ripple_pp": 0.0042260999999999965,
     "ripple_rms": 0.00023022087004652712,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.018027999999999267
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.00117448,
     "overshoot_pct": 106.6802,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005400000000008731,
+    "settling_time": 0.0179279999999995
    }
   },
   "stepper_current_encoder/nema17_load/small@adc_10bit": {
@@ -17183,15 +17375,16 @@
     "p1 T0.05 iq": {
      "ripple_pp": [0.0002027, 0.0003334],
      "ripple_rms": [3.94205e-05, 5.60218e-05],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "ripple_pp": [0.0001971, 0.0002767],
      "ripple_rms": [4.18435e-05, 4.41297e-05],
-     "settling_time": [0.017958, 0.018948]
+     "rise_time": [0.00056, 0.000588]
     },
     "p3 T0 iq": {
-     "abs_mean_error": [0.00424807, 0.00452729]
+     "abs_mean_error": [0.00424807, 0.00452729],
+     "rise_time": [0.0005, 0.000528]
     }
    },
    "_status": "pass",
@@ -17206,21 +17399,24 @@
     "overshoot_pct": 115.822,
     "ripple_pp": 0.0002243999999999996,
     "ripple_rms": 5.0847283450250565e-05,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005499999999999616
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.00378676447776629,
     "overshoot_pct": 108.617,
     "ripple_pp": 0.00020239999999999841,
     "ripple_rms": 4.18658018166257e-05,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005800000000011352,
+    "settling_time": 0.017967999999999762
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.00427302,
     "overshoot_pct": 110.3366,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005000000000006111,
+    "settling_time": 0.017699999999999605
    }
   },
   "stepper_current_encoder/nema17_load/small@adc_16bit": {
@@ -17233,17 +17429,17 @@
     "p1 T0.05 iq": {
      "ripple_pp": [3.5e-06, 7e-06],
      "ripple_rms": [5.79769e-07, 9.13997e-07],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [4.75787e-05, 4.84202e-05],
      "ripple_pp": [3.9e-06, 1.48e-05],
      "ripple_rms": [6.15951e-07, 9.01041e-07],
-     "settling_time": [0.017998, 0.019]
+     "rise_time": [0.00054, 0.00056]
     },
     "p3 T0 iq": {
      "abs_mean_error": [7.36143e-05, 7.50797e-05],
-     "settling_time": [0.017938, 0.018948]
+     "rise_time": [0.00054, 0.00056]
     }
    },
    "_status": "pass",
@@ -17258,21 +17454,24 @@
     "overshoot_pct": 116.27799999999999,
     "ripple_pp": 6.700000000005313e-06,
     "ripple_rms": 7.871720674939122e-07,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005527999999999977
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 4.7674895615863744e-05,
     "overshoot_pct": 110.63099999999999,
     "ripple_pp": 3.900000000001125e-06,
     "ripple_rms": 8.625962410749439e-07,
-    "settling_time": 0.019000000000000128
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.018027999999999267
    },
    "p3 T0 iq": {
     "abs_mean_error": 7.37426e-05,
     "overshoot_pct": 105.9194,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.01789999999999914
    }
   },
   "stepper_current_encoder/nema17_load/small@detent_x1p5": {
@@ -17286,17 +17485,20 @@
      "abs_mean_error": [0.000164897, 0.000167475],
      "ripple_pp": [4.95e-05, 0.0003268],
      "ripple_rms": [9.62068e-06, 1.69186e-05],
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.00056],
+     "settling_time": [0.0055, 0.005568]
     },
     "p2 T-0.05 iq": {
      "ripple_pp": [6.18e-05, 7.95e-05],
-     "ripple_rms": [1.18488e-05, 1.23944e-05]
+     "ripple_rms": [1.18488e-05, 1.23944e-05],
+     "rise_time": [0.00054, 0.00056]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00118387, 0.00122842],
      "overshoot_pct": [97.3742, 98.6748],
      "ripple_pp": [0.0, 5.617e-05],
-     "ripple_rms": [0.0, 3.33056e-06]
+     "ripple_rms": [0.0, 3.33056e-06],
+     "rise_time": [0.00056, 0.00058]
     }
    },
    "_status": "pass",
@@ -17311,21 +17513,24 @@
     "overshoot_pct": 115.30399999999999,
     "ripple_pp": 8.369999999999905e-05,
     "ripple_rms": 1.4016586491478129e-05,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.005527999999999977
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0007585488694758433,
     "overshoot_pct": 107.74699999999999,
     "ripple_pp": 6.659999999999999e-05,
     "ripple_rms": 1.2033598103047856e-05,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.016399999999999082
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.00118387,
     "overshoot_pct": 97.98039999999999,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.0005800000000011352,
+    "settling_time": 0.01608799999999988
    }
   },
   "stepper_current_encoder/nema17_load/small@motor_values": {
@@ -17338,14 +17543,17 @@
     "p1 T0.05 iq": {
      "abs_mean_error": [1.82243e-07, 8.62519e-07],
      "ripple_pp": [5.94e-05, 0.0001503],
-     "ripple_rms": [8.9394e-06, 1.0927e-05]
+     "ripple_rms": [8.9394e-06, 1.0927e-05],
+     "rise_time": [0.00086, 0.00088]
     },
     "p2 T-0.05 iq": {
      "ripple_pp": [3.37e-05, 5.42e-05],
-     "ripple_rms": [8.0073e-06, 9.23477e-06]
+     "ripple_rms": [8.0073e-06, 9.23477e-06],
+     "rise_time": [0.00086, 0.00088]
     },
     "p3 T0 iq": {
-     "abs_mean_error": [0.000295039, 0.000349401]
+     "abs_mean_error": [0.000295039, 0.000349401],
+     "rise_time": [0.000872, 0.0009]
     }
    },
    "_status": "pass",
@@ -17360,30 +17568,37 @@
     "overshoot_pct": 89.39639999999999,
     "ripple_pp": 0.0001229999999999981,
     "ripple_rms": 1.0216495645372764e-05,
-    "settling_time": 0.007999999999999119
+    "rise_time": 0.0008600000000011931,
+    "settling_time": 0.007287999999999073
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0007575342945417077,
     "overshoot_pct": 79.94399999999999,
     "ripple_pp": 5.4200000000004245e-05,
     "ripple_rms": 8.127381089223999e-06,
-    "settling_time": 0.007999999999999119
+    "rise_time": 0.0008600000000011931,
+    "settling_time": 0.007367999999999597
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.000349401,
     "overshoot_pct": 77.46359999999999,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.006999999999999673
+    "rise_time": 0.0008720000000010941,
+    "settling_time": 0.006347999999999132
    }
   },
   "stepper_current_encoder/nema17_load/small@sense_errors": {
    "_range": {
     "p1 T0.05 iq": {
-     "settling_time": [0.005938, 0.006]
+     "rise_time": [0.00054, 0.000568]
+    },
+    "p2 T-0.05 iq": {
+     "rise_time": [0.00056, 0.000588]
     },
     "p3 T0 iq": {
-     "abs_mean_error": [0.000480512, 0.000485787]
+     "abs_mean_error": [0.000480512, 0.000485787],
+     "rise_time": [0.0005, 0.000528]
     }
    },
    "_status": "pass",
@@ -17398,21 +17613,24 @@
     "overshoot_pct": 117.03999999999999,
     "ripple_pp": 0.026395600000000005,
     "ripple_rms": 0.0024895888373684416,
-    "settling_time": 0.006000000000000227
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.0054680000000004725
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0007338273232323222,
     "overshoot_pct": 108.49499999999999,
     "ripple_pp": 0.0149672,
     "ripple_rms": 0.00230259575879706,
-    "settling_time": 0.018000000000000682
+    "rise_time": 0.0005800000000011352,
+    "settling_time": 0.017187999999999093
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.0004857866015810811,
     "overshoot_pct": 112.0174,
     "ripple_pp": 0.01433132,
     "ripple_rms": 0.002502501643471319,
-    "settling_time": 0.01699999999999946
+    "rise_time": 0.000512000000000512,
+    "settling_time": 0.016747999999999763
    }
   },
   "stepper_current_encoder/nema17_load/small@slow_mcu": {
@@ -17425,17 +17643,20 @@
     "p1 T0.05 iq": {
      "abs_mean_error": [0.000130755, 0.000134272],
      "ripple_pp": [0.0003002, 0.0018482],
-     "ripple_rms": [3.18769e-05, 8.39868e-05]
+     "ripple_rms": [3.18769e-05, 8.39868e-05],
+     "rise_time": [0.00054, 0.00056]
     },
     "p2 T-0.05 iq": {
      "abs_mean_error": [0.000499415, 0.000527703],
      "overshoot_pct": [106.299, 107.605],
      "ripple_pp": [0.0001525, 0.0022912],
-     "ripple_rms": [3.55369e-05, 0.000220669]
+     "ripple_rms": [3.55369e-05, 0.000220669],
+     "rise_time": [0.00054, 0.00056]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00106285, 0.00121969],
-     "overshoot_pct": [100.877, 102.373]
+     "overshoot_pct": [100.877, 102.373],
+     "rise_time": [0.00054, 0.00056]
     }
    },
    "_status": "pass",
@@ -17450,21 +17671,24 @@
     "overshoot_pct": 114.624,
     "ripple_pp": 0.0004682999999999979,
     "ripple_rms": 4.082016547006809e-05,
-    "settling_time": 0.007007999999999015
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.006067999999999074
    },
    "p2 T-0.05 iq": {
     "abs_mean_error": 0.0004994491379310337,
     "overshoot_pct": 107.202,
     "ripple_pp": 0.0022855999999999987,
     "ripple_rms": 0.00022004767972694513,
-    "settling_time": 0.01900799999999947
+    "rise_time": 0.000560000000000116,
+    "settling_time": 0.01868799999999915
    },
    "p3 T0 iq": {
     "abs_mean_error": 0.00107769,
     "overshoot_pct": 102.373,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 0.01900799999999947
+    "rise_time": 0.0005400000000008731,
+    "settling_time": 0.018727999999999412
    }
   },
   "stepper_current_encoder/nema17_load/step": {
@@ -17478,6 +17702,7 @@
      "abs_mean_error": [0.00155911, 0.00270443],
      "ripple_pp": [0.07318, 0.082484],
      "ripple_rms": [0.00536598, 0.00597302],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.319988, 0.450958]
     },
     "p2 T-0.2 iq": {
@@ -17506,6 +17731,7 @@
     "overshoot_pct": 100.9545,
     "ripple_pp": 0.082484,
     "ripple_rms": 0.005564665014378697,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.3200000000000003
    },
    "p2 T-0.2 iq": {
@@ -17535,6 +17761,7 @@
      "overshoot_pct": [100.54, 101.737],
      "ripple_pp": [0.074922, 0.0841],
      "ripple_rms": [0.00573883, 0.0073576],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.315988, 0.451]
     },
     "p2 T-0.2 iq": {
@@ -17562,6 +17789,7 @@
     "overshoot_pct": 100.79199999999999,
     "ripple_pp": 0.07492200000000002,
     "ripple_rms": 0.0057388320536701735,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.4510000000000005
    },
    "p2 T-0.2 iq": {
@@ -17591,6 +17819,7 @@
      "overshoot_pct": [100.565, 101.622],
      "ripple_pp": [0.068948, 0.082174],
      "ripple_rms": [0.00544374, 0.00603168],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.319958, 0.452978]
     },
     "p2 T-0.2 iq": {
@@ -17619,6 +17848,7 @@
     "overshoot_pct": 100.88649999999998,
     "ripple_pp": 0.07239799999999999,
     "ripple_rms": 0.005938228205347664,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.32099999999999973
    },
    "p2 T-0.2 iq": {
@@ -17648,6 +17878,7 @@
      "overshoot_pct": [100.513, 101.53],
      "ripple_pp": [0.071865, 0.081643],
      "ripple_rms": [0.0053357, 0.00622427],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.321, 0.450988]
     },
     "p2 T-0.2 iq": {
@@ -17676,6 +17907,7 @@
     "overshoot_pct": 100.88849999999998,
     "ripple_pp": 0.07186500000000001,
     "ripple_rms": 0.005806199277581626,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.32099999999999973
    },
    "p2 T-0.2 iq": {
@@ -17705,6 +17937,7 @@
      "overshoot_pct": [70.4025, 71.3815],
      "ripple_pp": [0.033831, 0.04165],
      "ripple_rms": [0.00337872, 0.00366982],
+     "rise_time": [0.00086, 0.00088],
      "settling_time": [0.218, 0.389938]
     },
     "p2 T-0.2 iq": {
@@ -17732,6 +17965,7 @@
     "overshoot_pct": 70.69749999999999,
     "ripple_pp": 0.038237999999999994,
     "ripple_rms": 0.003669818667269511,
+    "rise_time": 0.0008600000000011931,
     "settling_time": 0.21799999999999997
    },
    "p2 T-0.2 iq": {
@@ -17756,6 +17990,7 @@
      "overshoot_pct": [99.83, 100.986],
      "ripple_pp": [0.081602, 0.098804],
      "ripple_rms": [0.00901614, 0.0110324],
+     "rise_time": [0.00054, 0.000568],
      "settling_time": [0.331948, 0.417]
     },
     "p2 T-0.2 iq": {
@@ -17785,6 +18020,7 @@
     "overshoot_pct": 100.19649999999997,
     "ripple_pp": 0.09041099999999999,
     "ripple_rms": 0.009470967659242558,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.4169999999999998
    },
    "p2 T-0.2 iq": {
@@ -17814,6 +18050,7 @@
      "overshoot_pct": [96.9935, 98.408],
      "ripple_pp": [0.0485, 0.064927],
      "ripple_rms": [0.00936113, 0.0125359],
+     "rise_time": [0.00054, 0.00056],
      "settling_time": [0.597938, 0.993958]
     },
     "p2 T-0.2 iq": {
@@ -17821,12 +18058,14 @@
      "overshoot_pct": [4.7965, 6.7205],
      "ripple_pp": [0.046033, 0.057986],
      "ripple_rms": [0.00927636, 0.0109658],
+     "rise_time": [0.01236, 0.01312],
      "settling_time": [0.722, 0.851998]
     },
     "p3 T0 iq": {
      "abs_mean_error": [0.00109703, 0.00163272],
      "overshoot_pct": [8.5651, 14.8562],
      "ripple_rms": [0.0, 2.1684e-19],
+     "rise_time": [0.01318, 0.01516],
      "settling_time": [0.303978, 0.346988]
     }
    },
@@ -17842,6 +18081,7 @@
     "overshoot_pct": 98.408,
     "ripple_pp": 0.052414000000000016,
     "ripple_rms": 0.009798642933868612,
+    "rise_time": 0.000560000000000116,
     "settling_time": 0.6259999999999994
    },
    "p2 T-0.2 iq": {
@@ -17849,6 +18089,7 @@
     "overshoot_pct": 5.359499999999996,
     "ripple_pp": 0.05140899999999998,
     "ripple_rms": 0.009641999773818775,
+    "rise_time": 0.012719999999999843,
     "settling_time": 0.7219999999999995
    },
    "p3 T0 iq": {
@@ -17856,6 +18097,7 @@
     "overshoot_pct": 9.522199999999998,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
+    "rise_time": 0.014380000000000948,
     "settling_time": 0.3179999999999996
    }
   },

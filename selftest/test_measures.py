@@ -314,6 +314,45 @@ class RiseEnd(unittest.TestCase):
         self.assertAlmostEqual(measures.phase_measures(t, x, 0, 1, 0.2, 0.0, 0.0, 0.03, 0.2)["ripple_pp"], 0.01)
 
 
+class CurrentStep(unittest.TestCase):
+    """The current rises in a few ms: rise and settling time from its finer record (fine.csv)."""
+
+    TAU = 0.5e-3
+
+    def fine(self, target=1.0, before=0.0):
+        t = [k * rs.FINE["fine_dt"] for k in range(int(rs.FINE["fine_t"] / rs.FINE["fine_dt"]))]
+        return {"t": t, "iq": [target + (before - target) * math.exp(-u / self.TAU) for u in t]}
+
+    def test_first_order(self):
+        p = {"t": 0.0, "target": 1.0}
+        got = rs.current_step({"settling_time": 0.002, "band": 0.05}, self.fine(), p, 1.0)
+        self.assertAlmostEqual(got["rise_time"], self.TAU * math.log(9), delta=4e-5)
+        self.assertAlmostEqual(got["settling_time"], self.TAU * math.log(20), delta=4e-5)
+        down = rs.current_step({"settling_time": 0.002, "band": 0.02}, self.fine(0.0, 1.0), dict(p, target=0.0), 1.0)
+        self.assertAlmostEqual(down["rise_time"], self.TAU * math.log(9), delta=4e-5)
+
+    def test_nothing_to_time(self):
+        p = {"t": 0.0, "target": 1.0}
+        self.assertNotIn("rise_time", rs.current_step({"settling_time": 0.0, "band": 0.05}, self.fine(1.0, 1.0), p, 1.0))
+        slow = rs.current_step({"settling_time": 0.4, "band": 0.05}, self.fine(), p, 1.0)
+        self.assertNotIn("settling_time", slow)  # settles after the end of the record: from the trace
+        self.assertEqual(rs.current_step({"settling_time": 0.0, "band": 0.05}, self.fine(), dict(p, target=None), 1.0), {})
+
+    def test_margin_from_dev(self):
+        """The margin of a current step is what dev itself covers, or a small resolution."""
+        s = {"limits": {"overshoot_pct": 150, "settling_time": 1.5}, "loop_us": 100,
+             "reference": rs.load_yaml("scenarios.yaml")["defaults"]["reference"]}
+        key = "p0 T1 iq"
+
+        def status(value, rng=None):
+            ref = {"_status": "pass", key: {"settling_time": 0.002}}
+            if rng:
+                ref["_range"] = {key: {"settling_time": rng}}
+            return rs.judge(s, {"health": [], "measures": {key: {"quantity": "iq", "values": {"settling_time": value}}}}, ref)["status"]
+        self.assertEqual([status(0.0023), status(0.005)], ["pass", "fail"])  # 10 % and two loops of 100 us
+        self.assertEqual([status(0.005, [0.002, 0.004]), status(0.0065, [0.002, 0.004])], ["pass", "fail"])
+
+
 class Spread(unittest.TestCase):
     """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
     S = {"limits": {}, "reference": {"rel": 0.1, "abs": {"speed": 0.0}}}

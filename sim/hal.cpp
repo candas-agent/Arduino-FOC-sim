@@ -11,6 +11,7 @@
 // Scenario file: "key=value" lines (wiring, model, monitors, run length) and "@<s> <line>" lines (serial input sent
 // <s> seconds after setup() returned). Outputs in <output dir>:
 //   trace.csv   true model state every rec_dt seconds (time counted from power-up)
+//   fine.csv    current iq every fine_dt seconds during fine_t seconds after each command (only with fine_dt)
 //   events.csv  simulator monitors (over-current, over-speed, NaN...): first time, last time, count, peak
 //   serial.log  everything the sketch printed, with the commands it received
 //   serial_timed.log  what the sketch printed, each line with its simulated time (only with SIM_TIMED_SERIAL=1)
@@ -553,6 +554,13 @@ SimTruth sim_truth() {
 // ---------------------------------------------------------------- simulation and trace
 static FILE* g_trace = nullptr;
 static double g_next_rec = 0;
+static FILE* g_fine = nullptr;  // the current rises in a few ms: too fast for the trace
+static double g_fine_next = 0, g_fine_end = -1;
+static void fineFrom(double t) {
+  if (!g_fine) return;
+  if (t > g_fine_end) g_fine_next = t;
+  g_fine_end = t + C("fine_t", 0.05);
+}
 static void record() {
   double a, b, c;
   g_m->currents(a, b, c);
@@ -572,6 +580,10 @@ static void advance(double s) {
     while (g_m->time() >= magNext() - 1e-12) magEvent();
     monitor();
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
+    if (g_m->time() < g_fine_end && g_m->time() >= g_fine_next - 1e-12) {
+      fprintf(g_fine, "%.6f,%.6g\n", g_m->time(), g_m->iq());
+      g_fine_next += C("fine_dt", 0);
+    }
     if (g_t_setup < 0 && g_m->time() > C("setup_max", 30)) {
       event("setup_timeout", g_m->time(), "setup() did not return within setup_max seconds");
       finish(3);
@@ -599,6 +611,7 @@ static void finish(int code) {
           wall, code);
   fclose(f);
   fclose(g_trace);
+  if (g_fine) fclose(g_fine);
   fclose(g_serial);
   if (g_timed) fclose(g_timed);
   exit(code);
@@ -651,6 +664,11 @@ int main(int argc, char** argv) {
   if (getenv("SIM_TIMED_SERIAL")) g_timed = fopen((g_out_dir + "/serial_timed.log").c_str(), "w");
   if (!g_trace || !g_serial) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
   fprintf(g_trace, "t,w,angle,id,iq,ia,ib,ic,da,db,dc,en\n");
+  if (C("fine_dt", 0) > 0) {
+    g_fine = fopen((g_out_dir + "/fine.csv").c_str(), "w");
+    if (!g_fine) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
+    fprintf(g_fine, "t,iq\n");
+  }
 
   // perfect board: ideal bus, no dead time, no switching delay, no current sense error or noise
   PlantParams pp;
@@ -705,6 +723,7 @@ int main(int argc, char** argv) {
   size_t ci = 0;
   while (g_m->time() < g_t_setup + tsim) {
     while (ci < cmds.size() && g_t_setup + cmds[ci].t <= g_m->time()) {
+      fineFrom(g_m->time());
       if (!cmds[ci].line.empty() && cmds[ci].line[0] == '!') {
         fprintf(g_serial, "\n[sim %.3f s] simulator: %s\n", g_m->time() - g_t_setup, cmds[ci].line.c_str() + 1);
         applyFault(cmds[ci].line);
