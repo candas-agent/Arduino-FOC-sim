@@ -437,6 +437,12 @@ known_bugs:
       the filter has no reset() (see simplefoc/Arduino-FOC#446)
     cases: [extremes/bad_input]
     check: "*: one bad input [[]NaN]"
+  - about: >-
+      a new low-pass filter starts from 0 instead of its first input (simplefoc/Arduino-FOC#433, fixed by
+      simplefoc/Arduino-FOC PR 608). Hidden in a running motor: with a measured sampling time, a filter not called for
+      0.3 s starts again from its input, and the start of the motor takes longer; not with a fixed sampling time
+    cases: [math/filter]
+    check: "low-pass, *: first output [[]usual]"
   - about: one infinite input stays in the low-pass filter
     cases: [extremes/bad_input]
     check: "low-pass: one bad input [[]infinite]"

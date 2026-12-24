@@ -159,12 +159,11 @@ static void trapezoidal() {
       n++;
       floating += noff > 0;
       if (off >= 0) seen |= 1 << off;
-      // 120: always one phase, the smallest sine; 150: the same one, only in the first half of each of the six steps
-      // (the voltage then leads by 0 to 30 degrees, see sketches/targeted_math)
+      // 120: always one phase, the smallest sine; 150: the same one, at half of the angles. Where its steps start is a
+      // choice of the library: on the angle (within 15 degrees), or up to 30 degrees ahead or behind
       int small = 0;
       for (int k = 1; k < 3; k++) if (fabs(s[k]) < fabs(s[small])) small = k;
-      const bool want = m == 0 || (deg + 30) % 60 < 30;
-      if (noff != (want ? 1 : 0) || (want && off != small)) { bad_off++; if (std::isnan(first_off)) first_off = deg; }
+      if (noff > 1 || (m == 0 && noff != 1) || (noff && off != small)) { bad_off++; if (std::isnan(first_off)) first_off = deg; }
       if (off >= 0) v[off] = 0;
       double mean = 0;
       for (int k = 0; k < 3; k++) if (k != off) mean += v[k] / (3 - noff);
@@ -172,11 +171,11 @@ static void trapezoidal() {
       const double al = (2 * v[0] - v[1] - v[2]) / 3, be = (v[1] - v[2]) / sqrt(3.0);
       const double err = remainder(atan2(be, al) - (th + M_PI / 2), 2 * M_PI) * 180 / M_PI;
       if (fabs(err) > fabs(worst)) worst = err;
-      if (!(err >= (m ? -0.1 : -30.1) && err <= 30.1)) { bad_dir++; if (std::isnan(first_dir)) first_dir = deg; }
+      if (!(fabs(err) <= 30.1)) { bad_dir++; if (std::isnan(first_dir)) first_dir = deg; }
     }
     char name[80];
     snprintf(name, sizeof name, "%s: the right phase floats", mod);
-    check(!bad_off && seen == 7, name, "wrong at %d of %d angles (first %.0f degrees); a phase floats at %d", bad_off, n, first_off, floating);
+    check(!bad_off && seen == 7 && floating == (m ? n / 2 : n), name, "wrong at %d of %d angles (first %.0f degrees); a phase floats at %d", bad_off, n, first_off, floating);
     snprintf(name, sizeof name, "%s: direction of the voltage", mod);
     check(!bad_dir, name, "wrong at %d of %d angles (first %.0f degrees), worst error %.1f degrees", bad_dir, n, first_dir, worst);
   }
