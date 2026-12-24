@@ -29,19 +29,19 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>1</td>
 <td>2</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/targeted.md">targeted</a></td>
 <td>628</td>
-<td>2</td>
-<td>2</td>
+<td>0</td>
+<td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
@@ -49,6 +49,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </tbody>
 </table></div>
 <p>832 of the 846 simulations of the examples compared give the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p><code>SinePWM</code> and <code>SpaceVectorPWM</code> never switch the phases on again after a trapezoidal modulation. The alignment ends with a voltage of 0 at the angle 0: on dev the three phases are on there in <code>Trapezoid_150</code>, with the new offset one of them is off. A sketch that aligns in <code>Trapezoid_150</code> and then changes to one of the two other modulations keeps a phase off: the hub motor does not turn, the gimbal motor does.</p>
+<p>The defect itself is on dev too: the same change after an alignment in <code>Trapezoid_120</code> stops the hub motor there.</p>
+<p>The alignment is now right (it was about 30 electrical degrees off on dev), which is what this change is for.</p>
+<p>The example <code>slow@hall_errors</code> is a false alarm: the last instants of the braking fall just inside the measured window. In steady speed the current is 11 to 15 % lower than on dev and the speed ripple smaller. The gain is larger with a back-EMF that is not a sine: at 10 rad/s the speed ripple goes from 2.1 to 0.04 rad/s and the current from 0.38 to 0.20 A.</p>
+<p>The zero angle found with <code>Trapezoid_150</code> changes: a value saved in a sketch must be measured again.</p>
+<p>Checked: with the three phases switched on again in <code>SinePWM</code> and <code>SpaceVectorPWM</code>, both alignment tests pass (they change to <code>SinePWM</code>). On dev, with a larger tolerance on the angle, the hub motor turns after the change from <code>Trapezoid_150</code> and not from <code>Trapezoid_120</code>. The example was played again with 7 inertias (within 2 %): in each, the motor stands still less than 0.3 s after the stop, on dev and with this change.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>
@@ -63,17 +71,10 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
 <td>1</td>
 <td><code>trapezoid_150/gimbal_load/slow@hall_errors</code></td>
 <td>p3 T0 speed ripple_pp 0.4538 (dev 0.2994) +1 more</td>
-</tr>
-<tr>
-<td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_six_pwm_driver.md">6PWM driver outputs</a></td>
-<td>2</td>
-<td><code>six_pwm_driver/hardware_trapezoidal</code></td>
-<td>Trapezoid_150: the right phase floats: wrong at 36 of 72 angles (first 2 degrees); a phase floats at 36</td>
 </tr>
 </tbody>
 </table></div>
@@ -91,21 +92,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
 <td>2</td>
 <td><code>trapezoid_150/gimbal_load/slow@bemf_harmonics</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_extremes.md">Extreme values and accuracy</a></td>
-<td>1</td>
-<td><code>extremes/extreme_modulation</code></td>
-<td>a part of it: Trapezoid_150, extreme angle [negative]</td>
-</tr>
-<tr>
-<td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
 <td>1</td>
 <td><code>trapezoidal_alignment/gimbal/Trapezoid_150</code></td>
 <td>sensor alignment with a trapezoidal modulation: the alignment angle (3/2 pi) is on the limit of two sectors, the field is about 30 electrical degrees away from it and the zero angle is wrong by as much</td>
@@ -126,7 +120,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
 <td>1</td>
 <td><code>trapezoidal_alignment/hub/Trapezoid_150</code></td>
 <td>speed forward: true mean 0.00 rad/s, target 4.00 (dev: electrical angle at rest)</td>

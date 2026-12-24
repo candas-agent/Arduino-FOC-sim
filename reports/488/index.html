@@ -29,19 +29,19 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/targeted.md">targeted</a></td>
 <td>628</td>
 <td>1</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
@@ -49,6 +49,11 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </tbody>
 </table></div>
 <p>844 of the 846 simulations of the examples compared give the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>Between two readings, dev counts a full turn when the angle changes by more than 0.8 turn, this change by more than half a turn: the shortest way is taken. The failing test moves the magnet at once from 0.79 to 0 turn between two of its parts. That jump is now counted as a turn, and the mean speed that follows is a little too high (4.68 turns per second instead of 4.60).</p>
+<p>A real motor does not move by more than half a turn between two readings. This failure is a consequence of the change, not a sign that it is wrong.</p>
+<p>Checked: with dev's limit of 0.8 turn put back, the test gives the same numbers as dev. That jump is the only one of the test between 0.5 and 0.8 turn.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>
@@ -63,7 +68,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_read_pwm.md">PWM sensor</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/targeted_read_pwm.md">PWM sensor</a></td>
 <td>1</td>
 <td><code>read_pwm/interrupts1_mp_freq920</code></td>
 <td>PWM, constructor with the frequency: speed turning forward [920 Hz]: mean 4.6761 turn/s, largest 5.39, true 4.6000</td>
@@ -84,7 +89,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_read_i2c_faults.md">I2C sensor, faults</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/targeted_read_i2c_faults.md">I2C sensor, faults</a></td>
 <td>1</td>
 <td><code>read_i2c_faults/i2c_faults</code></td>
 <td>a part of it: I2C: angle afterwards [one reading not answered]</td>

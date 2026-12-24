@@ -4,7 +4,7 @@
  "rows": [
   {
    "author": "eps82-pitt",
-   "breaks": "1 example<br>2 targeted",
+   "breaks": "1 example",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-24",
@@ -14,9 +14,9 @@
    "files": [
     "src/BLDCMotor.cpp"
    ],
-   "fixes": "2 examples<br>2 targeted",
+   "fixes": "2 examples<br>1 targeted",
    "head": "84502170b7496a56809b52a74c9674b6eab3788b",
-   "key": "d09f5fc63b70964d42a37a7bdece18f5800161d8",
+   "key": "14a5839324a599845beaf25dfdc73ba16f1fde1d",
    "merge": "clean",
    "played": [
     "examples",
@@ -24,7 +24,7 @@
     "phased"
    ],
    "pr": 609,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/51479532079#summary-159191458569",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/51514681405#summary-159217625572",
    "test_only": false,
    "title": "Align Trapezoid_150 with the other modulation modes",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/609",
@@ -278,7 +278,7 @@
    ],
    "fixes": "1 targeted",
    "head": "3a4728f0e75b13c34bc455c0d40775d0216f3e6a",
-   "key": "eb53dfcce859ba693a8a9148613cd43d62ffc5fe",
+   "key": "4681e26e4422858d58fe6f420fa011e4acff3ef1",
    "merge": "clean",
    "played": [
     "examples",
@@ -286,7 +286,7 @@
     "phased"
    ],
    "pr": 488,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/51479532079#summary-159191458756",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/51514681405#summary-159217625569",
    "test_only": false,
    "title": "Fix issue with angle wrap-around",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/488",
@@ -356,6 +356,35 @@
    "title": "[WIP] Esp32 I2S-based current sense (adc) driver",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/400",
    "verdict": "breaks"
+  },
+  {
+   "author": "eps82-pitt",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-24",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/lowpass_filter.cpp",
+    "src/common/lowpass_filter.h"
+   ],
+   "fixes": "1 targeted",
+   "head": "6d3342ae4f6d88f2fe5a8043f1e48c3ea2f3d848",
+   "key": "bdb541fdf75a7ec1b17e5e7c64e37997d3a963de",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 608,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/51514681405#summary-159217625614",
+   "test_only": false,
+   "title": "Start LowPassFilter from the first sample instead of from zero",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/608",
+   "verdict": "fixes"
   },
   {
    "author": "candas-agent",
@@ -665,35 +694,6 @@
    "title": "Fix stepper motor low side current sensing",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/472",
    "verdict": "fixes"
-  },
-  {
-   "author": "eps82-pitt",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-24",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/lowpass_filter.cpp",
-    "src/common/lowpass_filter.h"
-   ],
-   "fixes": "",
-   "head": "6d3342ae4f6d88f2fe5a8043f1e48c3ea2f3d848",
-   "key": "db409fcb1db902e046d0257e14e6e7810ca745cd",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 608,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/51479532079#summary-159191458585",
-   "test_only": false,
-   "title": "Start LowPassFilter from the first sample instead of from zero",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/608",
-   "verdict": "same"
   },
   {
    "author": "Candas1",
