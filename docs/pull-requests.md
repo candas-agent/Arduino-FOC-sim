@@ -58,6 +58,13 @@ request does not change, and hides it afterwards. A run does not look for new ca
 The same file lists the checks of the library that fail on GitHub whatever the pull request: they are not counted
 against it.
 
+## Known bugs of the library
+
+[known-bugs.yaml](known-bugs.yaml) lists the bugs of `dev`, by severity: what happens on the motor, the tests that show it, and the issue or
+the pull request at SimpleFOC. The site shows it at <https://candas-agent.github.io/Arduino-FOC-sim/bugs/>. The page is
+written again with the table: a bug goes to *Fixed in dev* when its pull request is merged. The severity, the issues and
+the new bugs are kept up to date by hand in the file.
+
 ## Reading it
 
 The table has one short line for each pull request; its result links to the report, with the tests that change and why.

@@ -231,13 +231,14 @@ jobs:
       - name: Write and publish them
         env:
           GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git ls-remote --exit-code origin refs/heads/replays || { echo "no branch replays: no site"; exit 0; }
           git fetch --depth 1 origin replays
           git worktree add -B replays out/site FETCH_HEAD
           python3 suite/pr_site.py --from out/prs --site out/site
           cd out/site
-          git add index.html reports
+          git add index.html reports bugs
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Table of the pull requests, run $GITHUB_RUN_ID"
           git push origin HEAD:replays

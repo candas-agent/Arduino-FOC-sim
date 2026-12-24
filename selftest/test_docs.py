@@ -9,6 +9,7 @@ import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "suite"))
+import pr_site  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 
@@ -53,6 +54,10 @@ def main():
     bad += ["%s: no page in docs/tests" % g for s, g in groups if not up.described(s, g)]
     bad += ["pr-causes.yaml, %s: %s is missing" % (n, k) for n, c in up.notes()["causes"].items()
             for k in ("head", "short", "text", "checked") if not c.get(k)]
+    bad += ["known-bugs.yaml, %s: %s" % (b.get("title"), what) for b in pr_site.bugs()["bugs"] for what, wrong in (
+        ("no title or description", not b.get("title") or not b.get("what")), ("unknown severity", b.get("severity") not in pr_site.SEVERITY),
+        ("nothing says where it was seen", not b.get("tests") and not b.get("seen")),
+        ("a page of docs/tests is missing", not all(os.path.exists(os.path.join(ROOT, "docs", "tests", t + ".md")) for t in b.get("tests", [])))) if wrong]
     print("\n".join("FAIL  " + x for x in bad) or "documentation: %d pages, %d tests, all passed" % (len(pages), len(groups)))
     return 1 if bad else 0
 
