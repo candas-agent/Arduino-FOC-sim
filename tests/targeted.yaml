@@ -180,11 +180,14 @@ families:
       group: [clarke, park, modulation, pid, filter]
   serial:
     title: Monitoring and commands
-    about: lines of monitor(), its effect on the control, Commander targets with limits and special lines
+    about: >-
+      lines of monitor(), its effect on the control, Commander targets with limits, special lines, limits that make no sense,
+      measurement of the resistance
     sketch: targeted_control
     motors: [gimbal]
+    set: {setup_max: 120}   # measure: long pauses
     axes:
-      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands]
+      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure]
   torque_loop:
     title: Feed-forward and open loop
     about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop
@@ -405,6 +408,32 @@ known_bugs:
   - about: Commander, `MM#` without a number, which should only read the decimals of the monitoring, sets them to 0
     cases: [serial/motor_commands]
     check: "Commander, monitoring: decimals read *"
+  - about: >-
+      Commander, `MLC` and `MLU` (current and voltage limit) take a negative value: the controllers then give their limit
+      whatever the error, a motor asked to stand still gets a torque. `nan` is taken too: there is no limit any more
+    cases: [serial/bad_limits]
+    check: "Commander, * limit: *[[]NaN]"
+  - about: >-
+      Commander, `MLC` and `MLU` (current and voltage limit) take a negative value: the controllers then give their limit
+      whatever the error, a motor asked to stand still gets a torque. `nan` is taken too: there is no limit any more
+    cases: [serial/bad_limits]
+    check: "Commander, * limit: *[[]negative]"
+  - about: >-
+      Commander, `MFP` calls characteriseMotor() with the factor 1.5 of a BLDC motor for every motor: a stepper motor, whose own
+      function uses 1, gets a resistance a third too low
+    cases: [serial/measure]
+    check: "Commander, resistance measured as by characteriseMotor(): stepper *"
+  - about: >-
+      trapezoidal modulation with modulation_centered = 0 and a negative voltage: the phases are moved by Uq, which is
+      negative, all of them end at 0 V and the motor gets nothing (fixed by simplefoc/Arduino-FOC PR 580)
+    cases: [math/modulation]
+    check: "Trapezoid_1?0 pulled to 0: *"
+  - about: >-
+      PIDController::reset() does not reset the time of the last call: when the sampling time is measured, the first step after
+      it integrates over the whole pause (up to 0.5 s). enable() resets the controllers: a motor disabled for 0.4 s starts with a
+      peak of current far above its limit
+    cases: [math/pid]
+    check: "PID, first output after * and reset() [[]usual]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"
@@ -482,6 +511,17 @@ known_bugs:
       mechanical angle by one pole pair
     cases: [sensors/hall]
     check: "Hall: position [[]invalid state]"
+  - about: >-
+      HallSensor: each interrupt reads its own pin only. After an interrupt that is not served, the state of that pin stays
+      wrong until it changes again, three steps later: the angle is up to 5 steps off, although the interrupts in between
+      could read the three pins
+    cases: [sensors/hall]
+    check: "Hall: position [[]missed interrupt]"
+  - about: >-
+      HallSensor::init() compares the first state with the position 0: for 2 of the 6 positions of the rotor it counts an
+      electrical turn that was not made, the angle starts one electrical turn too low (fixed by simplefoc/Arduino-FOC PR 577)
+    cases: [sensors/hall]
+    check: "Hall: position [[]power-up]"
   - about: >-
       MagneticSensorI2C constructor with lsb_right_aligned = false (MT6701 written with its own values): the mask of the
       low byte is not moved to the bits it should keep, 2 of the 6 low bits are lost (simplefoc/Arduino-FOC#402). The

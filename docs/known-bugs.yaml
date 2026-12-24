@@ -26,7 +26,8 @@ bugs:
     what: >-
       `MLC-0.3` (current) or `MLU-0.5` (voltage) turns the limits upside down: the target is ignored. On a board, the motor
       speeded up alone with a target of 0. Disabling it works, enabling it again brings the problem back. `nan` removes the limit.
-    seen: on a real board (STM32F103); no test yet
+    tests: [targeted_serial]
+    seen: on a real board (STM32F103)
   - severity: severe
     title: "STM32, 6PWM: the three low side transistors are on after `init()`"
     what: >-
@@ -80,6 +81,13 @@ bugs:
     prs: [594]
   # ---- medium
   - severity: medium
+    title: A current peak when a motor is enabled again after a short stop
+    what: >-
+      Enabling the motor resets its controllers, but not the time of their last call. The first step then counts the whole time the
+      motor was off, up to half a second: 13.6 A for a limit of 2 A in the hub motor, off for 0.4 s, 1.9 A with the time reset.
+    tests: [targeted_math]
+    seen: the current peak, on a simulated motor outside these suites
+  - severity: medium
     title: "`feed_forward_current` is added again and again"
     what: >-
       When `loopFOC()` runs several times for one `move()` (with `motion_downsample`, for example), the extra current is added each
@@ -117,7 +125,8 @@ bugs:
     what: >-
       Each interrupt reads its own pin only. If one is missed, the library keeps an old state until this pin changes again: at
       low speed, the motor stops at its current limit. Rare on an STM32.
-    seen: on a simulated motor, outside these suites
+    tests: [targeted_sensors]
+    seen: the motor that stays blocked, on a simulated motor outside these suites
   - severity: medium
     title: "Hall sensors: an impossible state (000 or 111) counts as a movement"
     what: A pulse of noise makes the angle jump. If it lasts until the next position, the angle stays wrong by one electrical turn.
@@ -198,7 +207,8 @@ bugs:
   - severity: medium
     title: "Trapezoidal modulation, not centred: nothing in reverse"
     what: With `modulation_centered = 0` and a negative voltage, the three phases get 0 V.
-    seen: in the calculations of a real board (STM32F103); no test yet
+    tests: [targeted_math]
+    seen: in the calculations of a real board (STM32F103)
     prs: [580]
   # ---- minor
   - severity: minor
@@ -227,7 +237,8 @@ bugs:
   - severity: minor
     title: "Commander: a stepper motor is measured with the factor of a BLDC motor"
     what: The command that measures resistance and inductance always uses the factor 1.5. The function of the stepper motor uses 1.
-    seen: in the code only, not tested
+      The resistance is a third too low.
+    tests: [targeted_serial]
   - severity: minor
     title: "`dc_current`: up to 3.4 % of error on the current"
     what: It comes from the approximate square root. 0.512 A was measured for 0.5 A.
@@ -256,7 +267,7 @@ bugs:
   - severity: minor
     title: "Hall sensors: the angle can start one electrical turn off"
     what: For 2 of the 6 positions of the rotor at power-up, a turn is counted that was not made.
-    seen: in the results of the pull request
+    tests: [targeted_sensors]
     prs: [577]
   - severity: minor
     title: "`angle_openloop`: positive speed when the motor turns backward"
