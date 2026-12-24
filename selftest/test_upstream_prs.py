@@ -163,6 +163,15 @@ def main():
     left = pr_site.update(d, site, {})["rows"]
     check(left[0]["verdict"] == "breaks" and open(os.path.join(site, "reports", "1", "report.md")).read() == before,
           "web pages: a run without result keeps the last result and its report")
+    check('href="bugs/"' in web and os.path.exists(os.path.join(site, "bugs", "index.html")), "web pages: the known bugs, linked from the table")
+    one = {"severity": "minor", "what": "w", "seen": "here"}
+    api, up.api = up.api, lambda path: {"merged_at": "x" if path.endswith("/8") else None, "state": "closed"}
+    text = pr_site.bugs_text({"checked": "today", "bugs": [dict(one, title="A"), dict(one, title="B", prs=[7]), dict(one, title="C", prs=[8]),
+                                                          dict(one, title="D", prs=["drivers#9"]), dict(one, title="E", prs=[8], part="p")]}, "a/b", {7})
+    up.api = api
+    check("**2 not reported**" not in text and "**1 not reported**" in text and "1 with a fix" in text and "](../reports/7/)" in text
+          and text.index("### C") > text.index("Fixed in dev (1)") > text.index("### E") and "a/b-drivers/pull/9" in text,
+          "known bugs: not reported, fix proposed, fixed when the pull request is merged")
     check("<img" not in pr_site.web("![x](https://x/y.png)", "t", "report"), "web pages: no picture in a title")
     kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
     check("**148** [examples](" in up.table_text("a/b", "a" * 40, kept) and "velocity_encoder" not in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")

@@ -138,6 +138,7 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
 - [All the open pull requests](docs/pull-requests.md): one table of what they break and fix, on GitHub or on a computer
+- [Known bugs of the library](https://candas-agent.github.io/Arduino-FOC-sim/bugs/), by severity: reported or not, fixed or not ([docs/known-bugs.yaml](docs/known-bugs.yaml))
 - [Replay of a pull request](docs/replays.md): a web page that shows the tests it changes, dev beside the change
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
