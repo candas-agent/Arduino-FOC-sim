@@ -428,6 +428,12 @@ known_bugs:
       negative, all of them end at 0 V and the motor gets nothing (fixed by simplefoc/Arduino-FOC PR 580)
     cases: [math/modulation]
     check: "Trapezoid_1?0 pulled to 0: *"
+  - about: >-
+      PIDController::reset() does not reset the time of the last call: when the sampling time is measured, the first step after
+      it integrates over the whole pause (up to 0.5 s). enable() resets the controllers: a motor disabled for 0.4 s starts with a
+      peak of current far above its limit
+    cases: [math/pid]
+    check: "PID, first output after * and reset() [[]usual]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"

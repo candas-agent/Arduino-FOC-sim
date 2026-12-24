@@ -232,7 +232,7 @@ double precision. Limits, the same in every column of the table:
 
 | column | what the test does | detail by function |
 |---|---|---|
-| <a name="math-usual"></a>usual | normal values | Clarke: 1 A at 579 angles, with 3 sensors, and with 2 sensors on any two phases. Park, modulation: positive angles within a turn, away from the sector limits. PID: each term alone, limit, ramp, reset, sampling time. Filter: a step, the first call of a new filter, and the first call after a pause |
+| <a name="math-usual"></a>usual | normal values | Clarke: 1 A at 579 angles, with 3 sensors, and with 2 sensors on any two phases. Park, modulation: positive angles within a turn, away from the sector limits. PID: each term alone, limit, ramp, reset, sampling time, first output after a pause of 0.4 s and `reset()`: the pause must not count (0.02 for an integral gain of 10). Filter: a step, the first call of a new filter, and the first call after a pause |
 | <a name="math-0"></a>0 | an input that is exactly 0 | Clarke: a measured phase reads exactly 0 A while 1 A flows in the two others. Park, modulation: electrical angle of exactly 0. PID: no error |
 | <a name="math-negative"></a>negative | negative values | Park, modulation: negative q current or voltage. PID: negative error, ramp downwards |
 | <a name="math-negative-angle"></a>negative angle | electrical angle down to -2 turns | Park, modulation: `_sin()` of the library is 0 there on an ARM processor (known bug), not on a PC |

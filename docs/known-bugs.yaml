@@ -81,6 +81,13 @@ bugs:
     prs: [594]
   # ---- medium
   - severity: medium
+    title: A current peak when a motor is enabled again after a short stop
+    what: >-
+      Enabling the motor resets its controllers, but not the time of their last call. The first step then counts the whole time the
+      motor was off, up to half a second: 13.6 A for a limit of 2 A in the hub motor, off for 0.4 s, 1.9 A with the time reset.
+    tests: [targeted_math]
+    seen: the current peak, on a simulated motor outside these suites
+  - severity: medium
     title: "`feed_forward_current` is added again and again"
     what: >-
       When `loopFOC()` runs several times for one `move()` (with `motion_downsample`, for example), the extra current is added each

@@ -294,6 +294,15 @@ static void pid() {
     const double want = 10 * (sim_truth().t - t0);
     check(fabs(o - want) < 0.01 * want, "PID, measured sampling time [usual]", "integral %.4f, %.4f expected from the elapsed time", o, want);
   }
+  {  // enable() of a motor resets its controllers: the time it was disabled must not count
+    PIDController p(0, 10, 0, 0, 100);
+    p(0);
+    delay(400);
+    p.reset();
+    delayMicroseconds(100);
+    const double o = p(1);
+    check(fabs(o) < 0.02, "PID, first output after 0.4 s without a call and reset() [usual]", "integral %.4f, 0.0005 expected: 100 us since reset()", o);
+  }
 }
 
 static void filter() {
