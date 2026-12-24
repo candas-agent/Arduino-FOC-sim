@@ -287,6 +287,31 @@ class SmallMove(unittest.TestCase):
         self.assertEqual((self.judge(3.14, 0.14), self.judge(3.14, 0.16)), ("pass", "fail"))
 
 
+class SteadyStart(unittest.TestCase):
+    """The end of the rise is not ripple, whichever side of the settling band a sample falls."""
+
+    def ripple(self, first):
+        t = [k * 1e-3 for k in range(1000)]
+        x = [0.0, first] + [0.2] * 998
+        return measures.phase_measures(t, x, 0, 1, 0.2, 0.0, 0.0, 0.03, 0.2)
+
+    def test_first_sample(self):
+        self.assertEqual((self.ripple(0.1698)["ripple_pp"], self.ripple(0.1707)["ripple_pp"]), (0, 0))
+        self.assertEqual((self.ripple(0.1698)["settling_time"], self.ripple(0.1707)["settling_time"]), (0.002, 0.001))
+
+    def test_start(self):
+        self.assertAlmostEqual(measures.steady_start(1.0, 1.1, 3.0, 0.2), 1.2)    # as long again
+        self.assertAlmostEqual(measures.steady_start(1.0, 1.0, 3.0, 0.2), 1.01)   # 10 ms at least
+        self.assertAlmostEqual(measures.steady_start(1.0, 2.5, 3.0, 0.2), 2.75)   # half of what is left stays
+        self.assertAlmostEqual(measures.steady_start(1.0, 2.7, 3.0, 0.2), 2.8)    # 0.2 s stay
+        self.assertAlmostEqual(measures.steady_start(1.0, 2.9, 3.0, 0.2), 2.9)
+
+    def test_later_ripple_counts(self):
+        t = [k * 1e-3 for k in range(1000)]
+        x = [0.0] * 5 + [0.2] * 495 + [0.21] + [0.2] * 499
+        self.assertAlmostEqual(measures.phase_measures(t, x, 0, 1, 0.2, 0.0, 0.0, 0.03, 0.2)["ripple_pp"], 0.01)
+
+
 class Spread(unittest.TestCase):
     """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
     S = {"limits": {}, "reference": {"rel": 0.1, "abs": {"speed": 0.0}}}
@@ -327,11 +352,43 @@ class Spread(unittest.TestCase):
         self.assertEqual(spread.to_confirm(v, was), {"2 torque", "5 ff"})
         self.assertEqual(spread.to_confirm(v, was, ["2 torque", "3 velocity"]), {"2 torque"})  # 3 stops the run
 
-    def test_other_inertia(self):
+    def test_varied(self):
         s = {"cfg": {"J": 2.0, "R": 1.0}}
-        self.assertEqual(spread.with_inertia(s, 1.001)["cfg"], {"J": 2.002, "R": 1.0})
-        self.assertEqual(s["cfg"]["J"], 2.0)
-        self.assertFalse(set(spread.CONFIRM_INERTIA) & set(spread.REFERENCE_INERTIA))
+        self.assertEqual(spread.varied(s, (1.001, 4))["cfg"], {"J": 2.002, "R": 1.0, "start_us": 4})
+        self.assertEqual(spread.varied(s, (1, 0)), s)
+        self.assertEqual(s["cfg"], {"J": 2.0, "R": 1.0})
+        for k in (0, 1):
+            self.assertFalse({c[k] for c in spread.CONFIRM} & {c[k] for c in spread.REFERENCE})
+
+    def test_checks_that_dev_fails_now_and_then(self):
+        def ref(*failed):
+            return {"a": {"p1 T5 speed": {"ripple_pp": 1.0}, "_status": "pass", "_failed": list(failed)}}
+        got = spread.add_spread(ref(), [ref("p2 T0 speed"), ref()])["a"]
+        self.assertEqual(got["_unstable"], ["p2 T0 speed"])
+        self.assertNotIn("_failed", got)
+        self.assertNotIn("_unstable", spread.add_spread(ref("x"), [ref("x")])["a"])
+
+    def confirmed(self, replays, first=None, unstable=()):
+        """Status of a scenario of the examples suite with these replays; a run: speed ripple, or the name of a failed check."""
+        def run_(x):
+            if isinstance(x, str):
+                return {"health": [{"name": x, "ok": False}], "measures": {}}
+            return {"health": [], "measures": {"p1 T5 speed": {"quantity": "speed", "values": {"ripple_pp": x}}}}
+        s = dict(self.S, id="a", cfg={"J": 1.0})
+        ref = {"a": {"_status": "pass", "_optional": ["p1 T5 speed"], "_unstable": list(unstable), "p1 T5 speed": {"ripple_pp": 1.0}}}
+        results = {"a": run_(first)}
+        verdicts = {"a": rs.judge(s, results["a"], ref["a"])}
+        todo = iter(replays)
+        rs.confirm([s], ref, results, verdicts, lambda batch, sub: {"a": run_(next(todo))})
+        return verdicts["a"]["status"], len(list(todo))
+
+    def test_played_again(self):
+        self.assertEqual(self.confirmed([2.0, 1.0, 2.0], first=2.0), ("pass", 1))  # passes once: no third replay
+        self.assertEqual(self.confirmed([2.0, 2.0, 2.0], first=2.0), ("fail", 0))
+        self.assertEqual(self.confirmed(["run", "run", "run"], first=2.0), ("fail", 0))  # a crash proves nothing
+        self.assertEqual(self.confirmed([1.0] * 3, first="monitor overcurrent"), ("fail", 3))  # never forgiven
+        self.assertEqual(self.confirmed([1.0] * 3, first="p2 T0 speed", unstable=["p2 T0 speed"]), ("pass", 2))
+        self.assertEqual(self.confirmed(["p2 T0 speed"] * 3, first="p2 T0 speed", unstable=["p2 T0 speed"]), ("fail", 0))
 
 
 class Combinations(unittest.TestCase):

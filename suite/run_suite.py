@@ -29,6 +29,7 @@ import library  # noqa: E402
 import measures  # noqa: E402
 import fuzz  # noqa: E402
 import report  # noqa: E402
+import spread  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -499,9 +500,22 @@ def not_compared(c):
         c.update(ok=True, detail="not compared: the reference run failed")
 
 
-def judge(s, a, ref, by_phase=False):
+def step_of(c):
+    """The part of a scenario a check is about: its measured phase, or the check itself."""
+    return c.get("of") or c["name"]
+
+
+def to_confirm(checks, ref):
+    """The steps of a failed scenario that may depend on details (suite/spread.py). None if another check fails."""
+    may = (ref or {}).get("_unstable", ())
+    bad = [c for c in checks if not c["ok"]]
+    return {step_of(c) for c in bad} if all(c.get("kind") == "reference" or c["name"] in may for c in bad) else set()
+
+
+def judge(s, a, ref, by_phase=False, unsure=()):
     """Checks of one scenario: health, absolute limits, reference. ref: {phase key: {measure: value}} or None.
-    by_phase: the caller knows which phases failed in the reference (phased.py)."""
+    by_phase: the caller knows which phases failed in the reference (phased.py).
+    unsure: the steps that passed when the scenario was played again a little varied: they do not fail it."""
     if a.get("build_error"):
         # nothing ran: the only check is the build. A failure even for a known bug or a scenario that fails on the
         # reference, unless the reference does not build it either
@@ -547,7 +561,7 @@ def judge(s, a, ref, by_phase=False):
             else:
                 bound = rc["rel"] * abs(r) + ab
                 ok = lo - rc["rel"] * abs(lo) - ab <= val <= hi + rc["rel"] * abs(hi) + ab
-            checks.append({"name": "%s %s" % (key, name), "kind": "reference", "value": val, "ref": r,
+            checks.append({"name": "%s %s" % (key, name), "of": key, "kind": "reference", "value": val, "ref": r,
                            "limit": bound, "ok": ok, "lower_is_better": name in LOWER_IS_BETTER})
             if name in rng:
                 checks[-1]["range"] = [lo, hi]
@@ -571,6 +585,9 @@ def judge(s, a, ref, by_phase=False):
         v1, v0 = a["measures"][k1]["values"][c["measure"]], a["measures"][k0]["values"][c["measure"]]
         checks.append({"name": name, "kind": "limit", "value": v1, "limit": c["at_most"] * v0,
                        "ok": v1 <= c["at_most"] * v0})
+    for c in checks:
+        if not c["ok"] and step_of(c) in unsure:
+            c.update(ok=True, unsure=True)
     if not by_phase and ref is not None and ref.get("_status") in FAILED_REF and \
             all(c["ok"] or c.get("kind") == "reference" and "value" in c for c in checks):
         # what failed in the reference works now: its numbers say nothing, the bug is gone
@@ -716,12 +733,42 @@ def run_library(spec, scen, args, out_dir, post=None):
     return lib, results
 
 
-def reference_of(results, verdicts=None):
-    """Measures per scenario; "_status": the verdict of the reference run itself (health and limits only)."""
+def reference_of(results, verdicts=None, failed=False):
+    """Measures per scenario; "_status": the verdict of the reference run itself (health and limits only); "_failed":
+    its failed checks, for spread.add_spread."""
     ref = {sid: {k: ph["values"] for k, ph in a["measures"].items()} for sid, a in results.items()}
     for sid, v in (verdicts or {}).items():
         ref[sid]["_status"] = "no build" if v.get("no_build") else v["status"]
+        if failed:
+            ref[sid]["_failed"] = [c["name"] for c in v["checks"] if not c["ok"]]
     return ref
+
+
+def confirm(scen, ref, results, verdicts, play):
+    """Plays the scenarios that fail only by comparison with the reference again, a little varied: a step that passes at
+    least once is not a regression (suite/spread.py)."""
+    left = {}
+    for s in scen:
+        if verdicts[s["id"]]["status"] == "fail" and not verdicts[s["id"]].get("no_build"):
+            todo = to_confirm(verdicts[s["id"]]["checks"], ref.get(s["id"]))
+            if todo:
+                left[s["id"]] = (s, todo, set())
+    for k, change in enumerate(spread.CONFIRM):
+        again = [spread.varied(s, change) for s, todo, _ in left.values() if todo]
+        if not again:
+            break
+        for sid, a in play(again, "varied%d" % k).items():
+            s, todo, passed = left[sid]
+            bad = {step_of(c) for c in judge(s, a, ref.get(sid) or {})["checks"] if not c["ok"]}
+            if "run" in bad:  # stopped before the end: nothing is known of the steps after
+                continue
+            passed |= todo - bad
+            todo &= bad
+    for sid, (s, _, passed) in left.items():
+        if passed:
+            verdicts[sid] = judge(s, results[sid], ref.get(sid) or {}, unsure=passed)
+            if verdicts[sid]["status"] == "pass":
+                verdicts[sid]["note"] = "differs from dev, but not every time: " + ", ".join(sorted(passed))
 
 
 def main():
@@ -804,6 +851,11 @@ def main():
             r = {}
         verdicts[s["id"]] = judge(s, results[s["id"]], r if ref is not None else None)
 
+    def again(batch, sub):
+        return run_library(args.lib, batch, args, os.path.join(args.out, sub))[1]
+    if ref is not None:
+        confirm(scen, ref, results, verdicts, again)
+
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
             "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
             "flags": " ".join(build.FLAGS + (build.ARCH_FLAGS["stm32"] if args.build == "stm32" else []))}
@@ -811,10 +863,15 @@ def main():
         print("reference not written: the library does not compile")
     elif args.save_reference:
         os.makedirs(os.path.dirname(os.path.abspath(args.save_reference)), exist_ok=True)
-        with open(args.save_reference, "w") as f:
-            json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
-                       "scenarios": reference_of(results, {s["id"]: judge(s, results[s["id"]], None) for s in scen})},
-                      f, indent=1, sort_keys=True)
+
+        def stored(res):
+            return reference_of(res, {s["id"]: judge(s, res[s["id"]], None) for s in scen}, failed=True)
+        # the same runs a little varied: what this version covers by itself
+        refd = spread.add_spread(stored(results), [stored(again([spread.varied(s, c) for s in scen], "varied%d" % k))
+                                                   for k, c in enumerate(spread.REFERENCE)])
+        spread.save(args.save_reference, {
+            "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
+            "scenarios": refd})
         print("reference written: %s" % args.save_reference)
     report.write(args.out, meta, scen, results, verdicts, args.plots, list(variants))
     nfail = sum(v["status"] == "fail" for v in verdicts.values())

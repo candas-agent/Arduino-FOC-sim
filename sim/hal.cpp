@@ -693,6 +693,9 @@ int main(int argc, char** argv) {
 
   const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
   watch();
+  // start_us: the board starts a little later (suite/spread.py): the program runs at other instants of the PWM period
+  // and of the trace
+  if (C("start_us", 0) > 0) advance(C("start_us", 0) * 1e-6);
   setup();
   g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);

@@ -999,8 +999,8 @@ def split_init(s, per, checks, serial, stopped=True):
 
 
 def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
-    """`unstable`: the phases that pass or fail on dev depending on the inertia: a result there is never a difference
-    with dev. `unsure`: the phases that passed when the run was played again with another inertia (suite/spread.py):
+    """`unstable`: the phases that pass or fail on dev when it is a little varied: a result there is never a difference
+    with dev. `unsure`: the phases that passed when the run was played again a little varied (suite/spread.py):
     their comparisons with the reference do not count."""
     v = rs.judge(s, a, ref, by_phase=True)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
@@ -1088,6 +1088,8 @@ def main():
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
     ap.add_argument("--inertia", type=float, default=1.0, metavar="FACTOR",
                     help="factor on the inertia of every motor, e.g. 1.001: how much a result depends on nothing in particular")
+    ap.add_argument("--start-us", type=float, default=0, metavar="US",
+                    help="the board starts so many microseconds later, e.g. 7: the same question")
     ap.add_argument("--faults", action="store_true",
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
@@ -1138,7 +1140,7 @@ def main():
             json.dump({"library": args.lib if lib["repo"] == "local" else "%s@%s" % (lib["repo"], lib["sha"]),
                        "machines": [",".join(m) for m in split.plan(scen, args.plan)]}, f)
         return 0
-    scen = [spread.with_inertia(s, args.inertia) for s in scen]
+    scen = [spread.varied(s, (args.inertia, args.start_us)) for s in scen]
     if args.list:
         for s in scen:
             print(s["id"])
@@ -1175,7 +1177,7 @@ def main():
         return rs.run_library(args.lib, batch, args, os.path.join(args.out, sub), post)
 
     def confirm(batch, sub):
-        """Plays the runs that fail only by comparison with the reference again with other inertias: the phases that
+        """Plays the runs that fail only by comparison with the reference again a little varied: the phases that
         pass at least once are not a regression (suite/spread.py)."""
         left, passed = {}, {}
         for s in batch:
@@ -1187,11 +1189,11 @@ def main():
             todo = spread.to_confirm(v, was, blocking(s))
             if todo:
                 left[s["id"]], passed[s["id"]] = (s, todo), set()
-        for k, factor in enumerate(spread.CONFIRM_INERTIA):
-            again = [spread.with_inertia(s, factor) for s, todo in left.values() if todo]
+        for k, change in enumerate(spread.CONFIRM):
+            again = [spread.varied(s, change) for s, todo in left.values() if todo]
             if not again:
                 break
-            _, more = play(again, "%s-inertia%d" % (sub, k), keep_going=True)
+            _, more = play(again, "%s-varied%d" % (sub, k), keep_going=True)
             for i, (_, v) in more.items():
                 ok = {p for p in left[i][1] if v["phases"].get(p) == "pass"}
                 left[i][1].difference_update(ok)
@@ -1264,10 +1266,10 @@ def main():
                               _status="no build" if v.get("no_build") else v["status"],
                               _phases=v["phases"])
                     for sid, (a, v) in res.items()}
-        # the same runs with other inertias: what this version covers by itself
+        # the same runs a little varied: what this version covers by itself
         refd = spread.add_spread(stored(results), [
-            stored(play([spread.with_inertia(s, f) for s in allscen], "inertia%d" % k)[1])
-            for k, f in enumerate(spread.REFERENCE_INERTIA)])
+            stored(play([spread.varied(s, c) for s in allscen], "varied%d" % k)[1])
+            for k, c in enumerate(spread.REFERENCE)])
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "scenarios": refd})
@@ -1503,7 +1505,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     if unsure:
         lines += ["## Different from dev, but not every time", "",
                   "Not counted as failures: these runs depend on details (the phase passes when the run is played again with the inertia "
-                  "changed by 0.05 to 0.15 %).", ""]
+                  "changed by 0.05 to 0.15 % and a start 2 to 25 us later).", ""]
         lines += ["- %s [%s] %s: %s" % (i, c.get("step") or c["phase"], c["name"], rs_describe(c)) for i, c in unsure] + [""]
     # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
     text = "\n".join(top + [shown(x) for x in lines]) + "\n"
