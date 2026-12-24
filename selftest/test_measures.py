@@ -394,6 +394,8 @@ class Spread(unittest.TestCase):
         # dev fails it in 3 of its 7 runs: not judged. A crash always is
         self.assertEqual(self.confirmed([], first="p2 T0 speed", unstable={"p2 T0 speed": 3}), ("pass", 0))
         self.assertEqual(self.confirmed(["run"] * 3, first="run", unstable={"run": 3})[0], "fail")
+        over = "monitor overcurrent"
+        self.assertEqual(self.confirmed([over] * 3, first=over, unstable={over: 3}), ("fail", 0))
 
 
 class Combinations(unittest.TestCase):

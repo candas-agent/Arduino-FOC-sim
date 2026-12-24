@@ -45,7 +45,8 @@ no ripple): only the monitors and the limits count, and a run that meets them is
 Some runs depend on details: one more `micros()` in the library moves everything after it by 1 us, and a rotor stops on the other
 side of a hall edge. So the reference holds what dev covers when it is a little varied, and a scenario that fails only by comparison
 with it is played again with three more variations: what passes once is not a failure, the scenario is a pass with a note.
-A check that dev itself fails in 3 or more of its 7 runs cannot tell two versions apart: it is not judged, and the note says so
+A check that dev itself fails in 3 or more of its 7 runs cannot tell two versions apart: it is not judged, and the note says so (never a crash or a
+monitor such as the overcurrent)
 ([suite/spread.py](../suite/spread.py), [phased.md](phased.md)).
 
 **Reproducible:** no random input (fixed seeds), the same compiler and flags give bit-identical results; the workflows

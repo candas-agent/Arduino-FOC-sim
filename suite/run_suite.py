@@ -514,9 +514,9 @@ def to_confirm(checks, ref):
 
 def undecided(ref):
     """The checks that dev itself fails in a good part of its varied runs (spread.OFTEN): they cannot tell two versions
-    apart, even played again (dev would fail all of them now and then)."""
+    apart, even played again (dev would fail all of them now and then). Never a crash or a monitor (overcurrent...)."""
     unstable = (ref or {}).get("_unstable") or {}
-    return {step for step, n in unstable.items() if n >= spread.OFTEN and step != "run"}
+    return {step for step, n in unstable.items() if n >= spread.OFTEN and step != "run" and not step.startswith("monitor ")}
 
 
 def judge(s, a, ref, by_phase=False, unsure=()):
