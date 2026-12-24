@@ -306,6 +306,13 @@ static void filter() {
     for (k = 0; k < 10000; k++) { if (measured) delayMicroseconds(100); y = f(1); }
     check(fabs(y - 1) < 1e-3, measured ? "low-pass, measured sampling time: final value [usual]" : "low-pass, fixed sampling time: final value [usual]", "%.5f for an input of 1", y);
   }
+  for (int measured = 0; measured < 2; measured++) {  // a new filter, first called 1 ms later
+    LowPassFilter fresh = measured ? LowPassFilter(0.05f) : LowPassFilter(0.05f, 1e-4f);
+    delay(1);
+    const float first = fresh(10);
+    check(fabs(first - 10) < 1e-3, measured ? "low-pass, measured sampling time: first output [usual]" : "low-pass, fixed sampling time: first output [usual]",
+          "%.4f for a first input of 10 (the filter must not start from 0)", first);
+  }
   LowPassFilter f(0.05f);
   f(1);
   delay(1000);

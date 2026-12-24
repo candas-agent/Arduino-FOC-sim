@@ -4,6 +4,14 @@
 #   head: commit of the pull request; short: a few words for the table; text: paragraphs of the report;
 #   checked: how it was checked
 causes:
+  609:
+    head: 84502170b7
+    short: "the alignment is now right, which uncovers another defect of dev"
+    text:
+      - "With the 15 degree offset the sensor alignment in `Trapezoid_150` is right (it was about 30 electrical degrees off on dev). The test then goes one step further than on dev: it changes to `SinePWM`, and the hub motor does not turn. `SinePWM` and `SpaceVectorPWM` never switch the phases on again after a trapezoidal modulation, so one phase stays off. Dev has this defect too (it is a known bug of the driver tests); on dev the test stopped before, on the wrong angle."
+      - "The example `slow@hall_errors` is a false alarm: the last instants of the braking fall just inside the measured window. In steady speed the current is 11 to 15 % lower than on dev and the speed ripple smaller. The gain is larger with a back-EMF that is not a sine: at 10 rad/s the speed ripple goes from 2.1 to 0.04 rad/s and the current from 0.38 to 0.20 A."
+      - "The zero angle found with `Trapezoid_150` changes: a value saved in a sketch must be measured again."
+    checked: "with the three phases switched on again in the sine modulations, both alignment tests pass. The example was played again with 7 inertias (within 2 %): in each, the motor stands still less than 0.3 s after the stop, on dev and with this change."
   602:
     head: d1258c6121
     short: "the timer checks are skipped for 6 pins"

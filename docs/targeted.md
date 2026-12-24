@@ -228,11 +228,11 @@ double precision. Limits, the same in every column of the table:
 | modulation: voltage vector, centering | 0.3 % of the largest voltage; 1 mV (pulled to 0: lowest duty cycle 0.1 %) |
 | `Trapezoid_120`, `Trapezoid_150` | direction of the voltage: 30° |
 | PID | output: 1e-6 for P and the limit, 1e-3 for the integral and the ramp; 1 % of the integral with a measured sampling time |
-| low-pass filter | 0.5 % of the step after one time constant, 0.1 % at the end |
+| low-pass filter | 0.5 % of the step after one time constant, 0.1 % at the end; first output: 0.01 % |
 
 | column | what the test does | detail by function |
 |---|---|---|
-| <a name="math-usual"></a>usual | normal values | Clarke: 1 A at 579 angles, with 3 sensors, and with 2 sensors on any two phases. Park, modulation: positive angles within a turn, away from the sector limits. PID: each term alone, limit, ramp, reset, sampling time. Filter: a step, and the first call after a pause |
+| <a name="math-usual"></a>usual | normal values | Clarke: 1 A at 579 angles, with 3 sensors, and with 2 sensors on any two phases. Park, modulation: positive angles within a turn, away from the sector limits. PID: each term alone, limit, ramp, reset, sampling time. Filter: a step, the first call of a new filter, and the first call after a pause |
 | <a name="math-0"></a>0 | an input that is exactly 0 | Clarke: a measured phase reads exactly 0 A while 1 A flows in the two others. Park, modulation: electrical angle of exactly 0. PID: no error |
 | <a name="math-negative"></a>negative | negative values | Park, modulation: negative q current or voltage. PID: negative error, ramp downwards |
 | <a name="math-negative-angle"></a>negative angle | electrical angle down to -2 turns | Park, modulation: `_sin()` of the library is 0 there on an ARM processor (known bug), not on a PC |
