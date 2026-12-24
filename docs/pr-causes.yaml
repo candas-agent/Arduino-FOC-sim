@@ -6,12 +6,14 @@
 causes:
   609:
     head: 84502170b7
-    short: "the alignment is now right, which uncovers another defect of dev"
+    short: "one phase stays off when leaving `Trapezoid_150` after the alignment"
     text:
-      - "With the 15 degree offset the sensor alignment in `Trapezoid_150` is right (it was about 30 electrical degrees off on dev). The test then goes one step further than on dev: it changes to `SinePWM`, and the hub motor does not turn. `SinePWM` and `SpaceVectorPWM` never switch the phases on again after a trapezoidal modulation, so one phase stays off. Dev has this defect too (it is a known bug of the driver tests); on dev the test stopped before, on the wrong angle."
+      - "`SinePWM` and `SpaceVectorPWM` never switch the phases on again after a trapezoidal modulation. The alignment ends with a voltage of 0 at the angle 0: on dev the three phases are on there in `Trapezoid_150`, with the new offset one of them is off. A sketch that aligns in `Trapezoid_150` and then changes to one of the two other modulations keeps a phase off: the hub motor does not turn, the gimbal motor does."
+      - "The defect itself is on dev too: the same change after an alignment in `Trapezoid_120` stops the hub motor there."
+      - "The alignment is now right (it was about 30 electrical degrees off on dev), which is what this change is for."
       - "The example `slow@hall_errors` is a false alarm: the last instants of the braking fall just inside the measured window. In steady speed the current is 11 to 15 % lower than on dev and the speed ripple smaller. The gain is larger with a back-EMF that is not a sine: at 10 rad/s the speed ripple goes from 2.1 to 0.04 rad/s and the current from 0.38 to 0.20 A."
       - "The zero angle found with `Trapezoid_150` changes: a value saved in a sketch must be measured again."
-    checked: "with the three phases switched on again in the sine modulations, both alignment tests pass. The example was played again with 7 inertias (within 2 %): in each, the motor stands still less than 0.3 s after the stop, on dev and with this change."
+    checked: "with the three phases switched on again in `SinePWM` and `SpaceVectorPWM`, both alignment tests pass (they change to `SinePWM`). On dev, with a larger tolerance on the angle, the hub motor turns after the change from `Trapezoid_150` and not from `Trapezoid_120`. The example was played again with 7 inertias (within 2 %): in each, the motor stands still less than 0.3 s after the stop, on dev and with this change."
   602:
     head: d1258c6121
     short: "the timer checks are skipped for 6 pins"
