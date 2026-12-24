@@ -169,7 +169,7 @@ bugs:
   - severity: medium
     title: "MXLEMMING observer: no angle when KV is set after the constructor"
     what: The flux is calculated once, in the constructor. If KV is given later, it stays at 0.
-    seen: in the code, then on a simulated motor
+    tests: [targeted_observer]
     prs: ["drivers#109"]
   - severity: medium
     title: Two SPI sensors with different resolutions

@@ -195,6 +195,17 @@ families:
     motors: [gimbal]
     axes:
       group: [feed_forward, open_loop]
+  observer:
+    title: Sensorless observer
+    about: >-
+      angle of the MXLEMMING observer of Arduino-FOC-drivers from exact voltages and currents, the values of the motor given
+      before or after its constructor
+    sketch: targeted_observer
+    drivers: [encoders/MXLEMMING_observer]
+    motors: [gimbal]
+    set: {setup_max: 60}
+    axes:
+      group: [mxlemming]
   extremes:
     title: Extreme values and accuracy
     about: >-
@@ -434,6 +445,11 @@ known_bugs:
       peak of current far above its limit
     cases: [math/pid]
     check: "PID, first output after * and reset() [[]usual]"
+  - about: >-
+      MXLEMMINGObserverSensor computes the flux of the motor in its constructor only: with a KV given later it stays at 0 and
+      update() does nothing, the angle never moves (Arduino-FOC-drivers PR 109)
+    cases: [observer/mxlemming]
+    check: "MXLEMMING observer, motor values given after its constructor: *"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"
