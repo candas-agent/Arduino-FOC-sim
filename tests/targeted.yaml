@@ -181,10 +181,17 @@ families:
   serial:
     title: Monitoring and commands
     about: lines of monitor(), its effect on the control, Commander targets with limits and special lines
-    sketch: targeted_serial
+    sketch: targeted_control
     motors: [gimbal]
     axes:
       group: [monitor, monitor_effect, target_limits, command_lines, motor_commands]
+  torque_loop:
+    title: Feed-forward and open loop
+    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop
+    sketch: targeted_control
+    motors: [gimbal]
+    axes:
+      group: [feed_forward, open_loop]
   extremes:
     title: Extreme values and accuracy
     about: >-
@@ -372,6 +379,15 @@ known_bugs:
       (`MT`); setPhaseVoltage() then calculates nothing and the motor keeps the last voltage
     cases: [serial/motor_commands]
     check: "Commander, a mode that does not exist: modulation *"
+  - about: >-
+      loopFOC() adds feed_forward_current.q to the current set by move() and keeps the sum: with several loopFOC() for one
+      move() (motion_downsample, or a move() called less often) it is added again each time, up to current_limit plus the
+      feed-forward
+    cases: [torque_loop/feed_forward]
+    check: "feed_forward_current, several loopFOC() per move(): *"
+  - about: angleOpenloop() gives shaft_velocity the value of velocity_limit, also when the motor turns backward
+    cases: [torque_loop/open_loop]
+    check: "angle_openloop: speed [[]negative]"
   - about: Commander, `MM#` without a number, which should only read the decimals of the monitoring, sets them to 0
     cases: [serial/motor_commands]
     check: "Commander, monitoring: decimals read *"

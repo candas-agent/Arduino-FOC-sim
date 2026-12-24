@@ -218,3 +218,9 @@ mutants:
     old: "    if (rec_cnt>=MAX_COMMAND_LENGTH) { // prevent buffer overrun if message is too long"
     new: "    if (rec_cnt>=MAX_COMMAND_LENGTH) { run(received_chars);"
     filter: "serial/command_lines"
+  - name: feed_forward_voltage_d
+    about: foc_current, the feed-forward of the d voltage is not added
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "      voltage.d += feed_forward_voltage.d;"
+    new: ""
+    filter: "torque_loop/*"

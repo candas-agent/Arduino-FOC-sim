@@ -1,6 +1,6 @@
-// Targeted tests of what the library writes to and reads from the serial port, without a motor (suite/targeted.py,
-// docs/targeted.md): the lines of motor.monitor(), its effect on the torque control, and the Commander: targets with
-// limits, echo, list of the commands, lines that are too long. One group (sim_cfg "group") per run; same output as
+// Targeted tests of a motor object with given readings, without a simulated motor (suite/targeted.py, docs/targeted.md):
+// the lines of motor.monitor() and its effect on the torque control; the Commander: targets with limits, commands of the
+// motor, lines that are too long; the feed-forward terms of the torque control; the angle and speed of the open loop. One group (sim_cfg "group") per run; same output as
 // sketches/targeted:
 //   CHECK <ok|FAIL> <function>[: what] [<kind of value>] | <detail>
 #include <SimpleFOC.h>
@@ -270,6 +270,80 @@ static void motor_commands() {
   check(b.motor.foc_modulation == FOCModulationType::SpaceVectorPWM, "Commander, a mode that does not exist: modulation [usual]", "MWT9: foc_modulation %d (1)", (int)b.motor.foc_modulation);
 }
 
+// feed-forward: the voltage for readings that do not change, with one or several loopFOC() for each move(), as with
+// motion_downsample or a move() called less often. Proportional gain of 1 V/A and 2 Ohm: the voltage is known.
+static void feed_forward() {
+  const struct { TorqueControlType type; const char* name; } modes[] = {
+    {TorqueControlType::voltage, "voltage"}, {TorqueControlType::estimated_current, "estimated_current"},
+    {TorqueControlType::dc_current, "dc_current"}, {TorqueControlType::foc_current, "foc_current"}};
+  const double iq = 0.5, id = 0.3, dc = sqrt(iq * iq + id * id);   // readings of FakeSense
+  for (auto& m : modes) for (int loops : {1, 10}) for (int which = 0; which < 2; which++) for (double sign : {1.0, -1.0}) {
+    const bool current = m.type != TorqueControlType::voltage;
+    if (which && !current) continue;
+    Bench b;
+    BLDCMotor& motor = b.motor;
+    motor.controller = MotionControlType::torque;
+    motor.torque_controller = m.type;
+    motor.phase_resistance = 2;
+    motor.PID_current_q.P = motor.PID_current_d.P = 1;
+    motor.PID_current_q.I = motor.PID_current_d.I = 0;
+    motor.PID_current_q.output_ramp = motor.PID_current_d.output_ramp = 0;
+    motor.PID_current_q.limit = motor.PID_current_d.limit = 12;
+    motor.LPF_current_q.Tf = motor.LPF_current_d.Tf = 0;
+    if (which) motor.feed_forward_current = {(float)(0.4 * sign), (float)(0.2 * sign)};   // d, q
+    else motor.feed_forward_voltage = {(float)(0.4 * sign), (float)(0.2 * sign)};
+    for (int k = 0; k < 20; k++) {
+      motor.move(1);
+      for (int n = 0; n < loops; n++) { delayMicroseconds(100); motor.loopFOC(); }
+    }
+    const double ff_q = 0.2 * sign, ff_d = 0.4 * sign, sp = 1 + (which ? ff_q : 0);
+    double q, d = 0;
+    switch (m.type) {
+      case TorqueControlType::estimated_current: q = 2 * sp; break;
+      case TorqueControlType::dc_current: q = sp - dc; break;
+      case TorqueControlType::foc_current: q = sp - iq; d = (which ? ff_d : 0) - id; break;
+      default: q = 1;
+    }
+    if (!which) { q += ff_q; d += ff_d; }
+    char name[140];
+    snprintf(name, sizeof name, "feed_forward_%s, %s loopFOC() per move(): %s [%s]", which ? "current" : "voltage",
+             loops > 1 ? "several" : "one", m.name, sign > 0 ? "usual" : "negative");
+    // 0.02 A: error of the fast square root of the library in getDCCurrent()
+    const double tol = m.type == TorqueControlType::dc_current ? 0.022 : 0.002;
+    check(fabs(motor.voltage.q - q) < tol && fabs(motor.voltage.d - d) < 0.002, name, "%d loopFOC() per move(): q voltage %.3f V (%.3f expected), d voltage %.3f V (%.3f)",
+          loops, motor.voltage.q, q, motor.voltage.d, d);
+  }
+}
+
+// open loop: the angle and the speed that the library gives itself, move() every 1 ms
+static void open_loop() {
+  for (int angle = 0; angle < 2; angle++) for (double sign : {1.0, -1.0}) {
+    Bench b;
+    BLDCMotor& motor = b.motor;
+    motor.controller = angle ? MotionControlType::angle_openloop : MotionControlType::velocity_openloop;
+    motor.velocity_limit = 10;
+    motor.shaft_angle = 0;
+    motor.move(0);
+    double way = 0, last = 0;
+    for (int k = 0; k < 200; k++) {   // 2 rad in 0.2 s
+      delay(1);
+      motor.move(angle ? 5 * sign : 10 * sign);
+      way += remainder(motor.shaft_angle - last, 2 * M_PI);
+      last = motor.shaft_angle;
+    }
+    char name[120];
+    const char* const mode = angle ? "angle_openloop" : "velocity_openloop", * const kind = sign > 0 ? "usual" : "negative";
+    snprintf(name, sizeof name, "%s: angle [%s]", mode, kind);
+    check(fabs(way - 2 * sign) < 0.02, name, "%.3f rad in 0.2 s at 10 rad/s, %.3f expected", way, 2 * sign);
+    snprintf(name, sizeof name, "%s: speed [%s]", mode, kind);
+    check(fabs(motor.shaft_velocity - 10 * sign) < 0.01, name, "shaft_velocity %.3f rad/s, %.3f expected", motor.shaft_velocity, 10 * sign);
+    if (!angle) continue;
+    for (int k = 0; k < 500; k++) { delay(1); motor.move(5 * sign); }
+    snprintf(name, sizeof name, "%s: stop at the target [%s]", mode, kind);
+    check(motor.shaft_angle == 5 * sign && motor.shaft_velocity == 0, name, "angle %.4f rad (%.4f), speed %.3f rad/s", motor.shaft_angle, 5 * sign, motor.shaft_velocity);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   switch ((int)sim_cfg("group", 0)) {
@@ -278,6 +352,8 @@ void setup() {
     case 72: target_limits(); break;
     case 73: command_lines(); break;
     case 74: motor_commands(); break;
+    case 80: feed_forward(); break;
+    case 81: open_loop(); break;
   }
   Serial.println("DONE");
   sim_end();

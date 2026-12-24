@@ -101,6 +101,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Extreme values and accuracy](targeted_extremes.md)
 - [Macros with integers](targeted_integer_macros.md)
 - [Monitoring and commands](targeted_serial.md)
+- [Feed-forward and open loop](targeted_torque_loop.md)
 
 ### Position sensors, without a motor
 
