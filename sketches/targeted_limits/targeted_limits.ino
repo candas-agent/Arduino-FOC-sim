@@ -270,9 +270,9 @@ static void modulation() {
     };
     auto at = [&](Probe& p, float th) { p.value(th, [&]() { return dir(th); }, (double)th + M_PI / 2, mo.tol, off_angle); };
     { Probe p(mo.name, "sector limit");
-      for (int k = 0; k <= 12; k++) { float th = k * _PI_6; for (int s = 0; s < 8; s++) { at(p, th); th = nextafterf(th, INF); } } }
+      for (int k = 0; k <= 24; k++) { float th = k * (_PI_6 / 2); for (int s = 0; s < 8; s++) { at(p, th); th = nextafterf(th, INF); } } }
     { Probe p(mo.name, "negative");
-      for (int k = -12; k < 0; k++) { float th = k * _PI_6; for (int s = 0; s < 8; s++) { at(p, th); th = nextafterf(th, -INF); } } }
+      for (int k = -24; k < 0; k++) { float th = k * (_PI_6 / 2); for (int s = 0; s < 8; s++) { at(p, th); th = nextafterf(th, -INF); } } }
     { Probe p(mo.name, "small"); for (float a : {FLT_TRUE_MIN, 1e-30f, 1e-9f}) at(p, a); }
     { Probe p(mo.name, "large"); at(p, 100); at(p, 1e3f); }
     { Probe p(mo.name, "infinite"); p.any("inf", [&]() { return dir(INF); }); }

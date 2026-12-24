@@ -75,6 +75,13 @@ causes:
     text:
       - "`InlineCurrentSense` now calls `_startADC3PinConversionInline()` on every board, but only the ESP32 files define it. Anything that uses inline current sensing no longer links on the other boards."
     checked: "with an empty default version of this function, the 48 tests of current sensing with 3 sensors on the gimbal motor give the same results as dev."
+  488:
+    head: 3a4728f0e7
+    short: "a jump of more than half a turn now counts as a full turn: intended"
+    text:
+      - "Between two readings, dev counts a full turn when the angle changes by more than 0.8 turn, this change by more than half a turn: the shortest way is taken. The failing test moves the magnet at once from 0.79 to 0 turn between two of its parts. That jump is now counted as a turn, and the mean speed that follows is a little too high (4.68 turns per second instead of 4.60)."
+      - "A real motor does not move by more than half a turn between two readings. This failure is a consequence of the change, not a sign that it is wrong."
+    checked: "with dev's limit of 0.8 turn put back, the test gives the same numbers as dev. That jump is the only one of the test between 0.5 and 0.8 turn."
   469:
     head: 248f9fea2c
     short: "probably a false alarm: the loop is 1 µs shorter"
