@@ -97,7 +97,7 @@ It is **not** made for:
 - **Targeted tests** (`python3 suite/targeted.py`, about 1 min): more than 600 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
   every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
-  computed by the sensors; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
+  computed by the sensors, `monitor()` and the Commander's lines, feed-forward; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
 - **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
   code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
 - **Commander round-trip**: every motor parameter read, set and read back:
