@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/488">#488</a> Fix issue with angle wrap-around</h1>
-<p>By rengels. Commit <code>3a4728f0e7</code>, tested on 2026-12-23.</p>
+<p>By rengels. Commit <code>3a4728f0e7</code>, tested on 2026-12-24.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,31 +29,27 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/targeted.md">targeted</a></td>
-<td>619</td>
-<td>0</td>
-<td>0</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
+<td>628</td>
+<td>1</td>
+<td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>875 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<p>844 of the 846 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
-<p>Nothing.</p>
-<h2>What fails on dev and passes with this change</h2>
-<p>Nothing.</p>
-<h2>What fails on dev too, in another way</h2>
 <div class="t"><table>
 <thead>
 <tr>
@@ -67,10 +63,31 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/f2f247490afb9ca991a70f4778710e9c8afaa68f/docs/tests/targeted_read_pwm.md">PWM sensor</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_read_pwm.md">PWM sensor</a></td>
 <td>1</td>
 <td><code>read_pwm/interrupts1_mp_freq920</code></td>
-<td>PWM, constructor with the frequency: speed turning forward [920 Hz]: mean 4.6761 turn/s, largest 5.39, true 4.6000 (dev: PWM, constructor with the frequency: mean speed at rest [920 Hz])</td>
+<td>PWM, constructor with the frequency: speed turning forward [920 Hz]: mean 4.6761 turn/s, largest 5.39, true 4.6000</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_read_i2c_faults.md">I2C sensor, faults</a></td>
+<td>1</td>
+<td><code>read_i2c_faults/i2c_faults</code></td>
+<td>a part of it: I2C: angle afterwards [one reading not answered]</td>
 </tr>
 </tbody>
 </table></div>

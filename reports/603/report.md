@@ -1,6 +1,6 @@
 # [#603](https://github.com/simplefoc/Arduino-FOC/pull/603) ESP32: support ESP-IDF 6 (arduino-esp32 4.x) in the MCPWM and LEDC drivers
 
-By Scale-Flow. Commit `7c38398d40`, tested on 2026-12-23.
+By Scale-Flow. Commit `7c38398d40`, tested on 2026-12-24.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: not compiled in the simulator

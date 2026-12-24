@@ -1,13 +1,13 @@
 # [#601](https://github.com/simplefoc/Arduino-FOC/pull/601) Preliminary port to HALv2
 
-By Moddingear. Commit `34484b7234`, tested on 2026-12-23.
+By Moddingear. Commit `34484b7234`, tested on 2026-12-24.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)
 
 | Suite | Played | Breaks | Fixes |
 |---|---|---|---|
-| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md) | 2 | 0 | 0 |
+| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md) | 2 | 0 | 0 |
 
 ## What passes on dev and fails with this change
 

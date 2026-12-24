@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/469">#469</a> Fix hall sensor velocity estimation</h1>
-<p>By ahughesattomra. Commit <code>248f9fea2c</code>, tested on 2026-12-23.</p>
+<p>By ahughesattomra. Commit <code>248f9fea2c</code>, tested on 2026-12-24.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,26 +29,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>9</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md">targeted</a></td>
-<td>619</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
+<td>628</td>
 <td>0</td>
-<td>0</td>
+<td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>3</td>
 <td>5</td>
 </tr>
 </tbody>
 </table></div>
-<p>717 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<p>687 of the 846 simulations of the examples compared give the same numbers as dev.</p>
 <h2>Likely cause</h2>
 <p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
 <p>Once the speed is too old, <code>getVelocity()</code> now returns 0 without calling <code>micros()</code>. The values it returns are the same as on dev in these tests, but on the simulator each call of <code>micros()</code> takes 1 µs, so the control loop runs at slightly different moments.</p>
@@ -68,59 +68,59 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/velocity_hall.md">velocity_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/velocity_hall.md">velocity_hall</a></td>
 <td>3</td>
 <td><code>velocity_hall/gimbal/fast@hall_errors</code></td>
 <td>p3 T0 speed settling_time 0.356 (dev 0.147)</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/angle_hall.md">angle_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/angle_hall.md">angle_hall</a></td>
 <td>2</td>
 <td><code>angle_hall/gimbal/small@dead_time</code></td>
 <td>p3 T-0.1 angle ripple_pp 0.2641 (dev 0.1847) +3 more</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/fuzz.md">fuzz</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/fuzz.md">fuzz</a></td>
 <td>1</td>
 <td><code>fuzz/edge_hub_hall/29</code></td>
 <td>overcurrent (peak 14.4502)</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/motion_downsample.md">motion_downsample</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/motion_downsample.md">motion_downsample</a></td>
 <td>1</td>
 <td><code>motion_downsample/gimbal_load/ramp@hall_errors</code></td>
 <td>p3 ramp to 0 speed settling_time 0.377 (dev 0.135) +1 more</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/smoothing_hall.md">smoothing_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/smoothing_hall.md">smoothing_hall</a></td>
 <td>1</td>
 <td><code>smoothing_hall/velocity@hall_errors</code></td>
 <td>p5 S1 speed ripple_pp 0.2562 (dev 0.2053)</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/startup_gimbal_hall.md">startup_drone_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/startup_gimbal_hall.md">startup_drone_hall</a></td>
 <td>1</td>
 <td><code>startup_drone_hall/alignment</code></td>
 <td>p2 M0 speed iq_rms 0.009333 (dev 0.001008)</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_tune.md">tune (hall_smooth)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/step_tune.md">tune (hall_smooth)</a></td>
 <td>2</td>
 <td><code>phased/gimbal_light-hall_smooth-3pwm_cs-voltage-nocascade-svpwm-slow_mcu-none</code></td>
-<td>fails in: tune</td>
+<td>p1 P1 iq 0 iq ripple_pp 0.02534 (dev 0.0158)</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_velocity.md">velocity (hall)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/step_velocity.md">velocity (hall)</a></td>
 <td>1</td>
 <td><code>phased/gimbal_light-hall-3pwm_cs-foc_current-cascade_ff-sine-adc_10bit-none</code></td>
-<td>fails in: velocity</td>
+<td>3 velocity mean speed 2 -0.2351 (limit 0.15)</td>
 </tr>
 </tbody>
 </table></div>
@@ -137,15 +137,22 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_sensors.md">Position and speed of the sensors</a></td>
+<td>1</td>
+<td><code>sensors/hall</code></td>
+<td>a part of it: Hall: speed [long standstill], Hall, no interrupts: speed [long standstill]</td>
+</tr>
+<tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
 <td>4</td>
 <td><code>phased/gimbal-hall_smooth-3pwm_cs-estimated_current-nocascade-svpwm-hall_errors-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/sensor_hall.md">hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/sensor_hall.md">hall</a></td>
 <td>1</td>
 <td><code>phased/gimbal-hall-3pwm_cs_bc-estimated_current-cascade-svpwm-hall_errors-none</code></td>
 <td>failed on dev</td>

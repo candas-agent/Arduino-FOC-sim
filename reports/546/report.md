@@ -1,6 +1,6 @@
 # [#546](https://github.com/simplefoc/Arduino-FOC/pull/546) stm32: do not declare ADC interrupts unless using SIMPLEFOC_STM32_ADC_INTERRUPT
 
-By Moddingear. Commit `cb1f4fb4de`, tested on 2026-12-23.
+By Moddingear. Commit `cb1f4fb4de`, tested on 2026-12-24.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: not compiled in the simulator; boards: pass

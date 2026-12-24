@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/575">#575</a> fix(current sense): compare current magnitudes, not signed values</h1>
-<p>By stijncarelsbergh. Commit <code>1fbe78879f</code>, tested on 2026-12-23.</p>
+<p>By stijncarelsbergh. Commit <code>1fbe78879f</code>, tested on 2026-12-24.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,26 +29,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/targeted.md">targeted</a></td>
-<td>619</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
+<td>628</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>2</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>877 of the 877 simulations of the examples give exactly the same numbers as dev.</p>
+<p>846 of the 846 simulations of the examples compared give the same numbers as dev.</p>
 <h2>Likely cause</h2>
 <p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
 <p>With sensors on phases B and C of a hybrid stepper, the voltage on A gives a current in C and almost none in B. The corrected check compares B with C, finds them different and stops with <code>Err B-C currents not equal!</code>.</p>
@@ -68,17 +68,17 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_current.md">start-up, current (magnetic)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/step_current.md">start-up, current (magnetic)</a></td>
 <td>1</td>
 <td><code>phased/nema17_load-magnetic-hybrid_cs_bc-voltage-cascade_ff-sine-sense_errors-none</code></td>
-<td>fails in: start-up, current</td>
+<td>serial: sketch printed 'ERR-MOT:Align error!'</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_current.md">start-up, current (openloop)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/step_current.md">start-up, current (openloop)</a></td>
 <td>1</td>
 <td><code>phased/nema17-openloop-hybrid_cs_bc-estimated_current-cascade-sine-sense_errors-none</code></td>
-<td>fails in: start-up, current</td>
+<td>serial: sketch printed 'ERR-MOT:Align error!'</td>
 </tr>
 </tbody>
 </table></div>
@@ -98,24 +98,24 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_current_sense_hybrid_3.md">Current sense, hybrid stepper, 2 sensors</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_current_sense_hybrid_3.md">Current sense, hybrid stepper, 2 sensors</a></td>
 <td>24</td>
 <td><code>current_sense_hybrid_2/hybrid/AB_BC_++</code></td>
 <td>initFOC: returned 0 (dev: current of phase A, voltage on A)</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/targeted_current_sense_hybrid_3.md">Current sense, hybrid stepper, 3 sensors</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_current_sense_hybrid_3.md">Current sense, hybrid stepper, 3 sensors</a></td>
 <td>24</td>
 <td><code>current_sense_hybrid_3/hybrid/BAC_+++</code></td>
 <td>initFOC: returned 0 (dev: current of phase A, voltage on A, current of phase B, voltage on A)</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/9ad4573fb8c517f599c2799e98746ced5237da9b/docs/tests/step_current.md">start-up, current (encoder)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/step_current.md">start-up, current (encoder)</a></td>
 <td>2</td>
 <td><code>phased/nema17-encoder-hybrid_cs_bc-dc_current-nocascade-svpwm-sense_errors-none</code></td>
-<td>fails in: start-up, current</td>
+<td>serial: sketch printed 'ERR-MOT:Align error!'</td>
 </tr>
 </tbody>
 </table></div>

@@ -1,6 +1,6 @@
 # [#594](https://github.com/simplefoc/Arduino-FOC/pull/594) STM32F1: re-enable the injected ADC interrupt after each conversion
 
-By Candas1. Commit `3fe8bfef41`, tested on 2026-12-23.
+By Candas1. Commit `3fe8bfef41`, tested on 2026-12-24.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: not compiled in the simulator; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)
