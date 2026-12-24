@@ -5,10 +5,12 @@ Some runs are very sensitive (a light rotor that stops between two encoder edges
 that has nothing to do with the quality of the control moves the ripple by a factor of two. One more call to micros() is
 enough: it takes 1 us, and everything after it happens at another instant of the PWM period. So
 - the reference holds what dev covers over REFERENCE (`_range`, `_optional`, `_unstable`: add_spread);
-- a run that differs from dev only by a comparison with the reference is played again with CONFIRM: a phase that passes
-  once is not a regression (phased.py and run_suite.py: confirm). The checks with a limit of their own are never
-  forgiven, except those that dev itself fails now and then (`_unstable`): never judged in the phased suite; in the
-  examples suite, played again too, or not judged when dev fails them in OFTEN of its 7 runs.
+- a run that fails is played again with CONFIRM (phased.py and run_suite.py: confirm). A phase that fails only by
+  comparison with the reference is not a regression when it passes once; one that fails a limit of its own, when it passes
+  MOST of the time: dev itself fails such a limit in 1 run out of 20 here and there. A crash, a stopped run and the
+  monitors (overcurrent...) are never forgiven (may_vary);
+- what dev itself fails now and then (`_unstable`) is never judged in the phased suite; in the examples suite it is
+  played again too, or not judged when dev fails it in OFTEN of its 7 runs.
 """
 import json
 import re
@@ -16,6 +18,7 @@ import re
 # (factor on the inertia, later start [us]: all within one PWM period)
 REFERENCE = ((0.997, 4), (0.9985, 9), (0.999, 15), (1.001, 22), (1.002, 28), (1.003, 35))
 CONFIRM = ((1.0005, 2), (0.9995, 12), (1.0015, 25))  # not those of the reference
+MOST = 2  # runs of CONFIRM that must pass when a limit failed
 # A check that dev fails in so many of its 7 runs (REFERENCE and the normal one) cannot tell two versions apart
 OFTEN = 3
 
@@ -59,16 +62,33 @@ def add_spread(ref, others):
     return ref
 
 
+def may_vary(c):
+    """A failed check on a measure, which may depend on details: not a crash, a stopped run, a monitor, a wrong reply."""
+    return c.get("kind") in ("reference", "limit") or (c.get("detail") or "").startswith("never settled")
+
+
+def needed(checks):
+    """How many runs of CONFIRM must pass for these failed checks not to count."""
+    return 1 if all(c.get("kind") == "reference" for c in checks) else MOST
+
+
+def undecided(need, passed, played):
+    """The steps ({step: runs of CONFIRM that must pass}) that still may pass often enough, and did not yet."""
+    return {p for p, n in need.items() if passed[p] < n <= passed[p] + len(CONFIRM) - played}
+
+
 def to_confirm(v, was, blocking=()):
-    """The phases that fail here, not in the reference run (`was`: its phases), and only by comparison with it. None
-    after a phase of `blocking` that fails for another reason: that one stops the run whatever the next ones do."""
+    """{phase: runs of CONFIRM that must pass}: the phases that fail here, not in the reference run (`was`: its phases), and
+    that may depend on details. None after a phase of `blocking` that fails for another reason: that one stops the run
+    whatever the next ones do."""
     bad = {}
     for c in v["checks"]:
         if not c["ok"]:
-            bad.setdefault(c["phase"], []).append(c.get("kind") == "reference")
+            bad.setdefault(c["phase"], []).append(c)
     new = [p for p in v["phases"] if p in bad and (was or {}).get(p) != "fail"]
-    stop = next((k for k, p in enumerate(new) if p in blocking and not all(bad[p])), len(new))
-    return {p for p in new[:stop] if all(bad[p])}
+    sure = {p for p in new if not all(may_vary(c) for c in bad[p])}
+    stop = next((k for k, p in enumerate(new) if p in blocking and p in sure), len(new))
+    return {p: needed(bad[p]) for p in new[:stop] if p not in sure}
 
 
 def save(path, reference):

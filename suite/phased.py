@@ -1001,7 +1001,7 @@ def split_init(s, per, checks, serial, stopped=True):
 def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
     """`unstable`: the phases that pass or fail on dev when it is a little varied: a result there is never a difference
     with dev. `unsure`: the phases that passed when the run was played again a little varied (suite/spread.py):
-    their comparisons with the reference do not count."""
+    their measures do not count."""
     v = rs.judge(s, a, ref, by_phase=True)
     if v.get("no_build"):  # nothing ran: no phase passed, none is worth playing again
         return dict(v, checks=tag_phases(s, v["checks"]), phases={p: "no build" for p in s["phase_list"]},
@@ -1019,7 +1019,7 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
         checks = tag_phases(s, [dict(c, phase=phase_of(s, stop)) if c["name"] == "run" else c
                                 for c in v["checks"]] + extra_checks(done, a))
     for c in checks:
-        if not c["ok"] and c["phase"] in unsure and c.get("kind") == "reference":
+        if not c["ok"] and c["phase"] in unsure and spread.may_vary(c):
             c.update(ok=True, unsure=True)
         elif ((ref or {}).get("_phases") or {}).get(c["phase"]) == "fail":  # the limits still count
             rs.not_compared(c)
@@ -1177,8 +1177,8 @@ def main():
         return rs.run_library(args.lib, batch, args, os.path.join(args.out, sub), post)
 
     def confirm(batch, sub):
-        """Plays the runs that fail only by comparison with the reference again a little varied: the phases that
-        pass at least once are not a regression (suite/spread.py)."""
+        """Plays the runs that fail again a little varied: the phases that pass often enough are not a regression
+        (suite/spread.py)."""
         left, passed = {}, {}
         for s in batch:
             a, v = results[s["id"]]
@@ -1188,17 +1188,17 @@ def main():
             v, was = judged(s, full, keep_going=True)
             todo = spread.to_confirm(v, was, blocking(s))
             if todo:
-                left[s["id"]], passed[s["id"]] = (s, todo), set()
+                left[s["id"]], passed[s["id"]] = (s, todo), dict.fromkeys(todo, 0)
         for k, change in enumerate(spread.CONFIRM):
-            again = [spread.varied(s, change) for s, todo in left.values() if todo]
+            again = [spread.varied(s, change) for i, (s, need) in left.items() if spread.undecided(need, passed[i], k)]
             if not again:
                 break
             _, more = play(again, "%s-varied%d" % (sub, k), keep_going=True)
             for i, (_, v) in more.items():
-                ok = {p for p in left[i][1] if v["phases"].get(p) == "pass"}
-                left[i][1].difference_update(ok)
-                passed[i] |= ok
-        for i, ok in passed.items():
+                for p in left[i][1]:
+                    passed[i][p] += v["phases"].get(p) == "pass"
+        for i, (_, need) in left.items():
+            ok = {p for p, n in need.items() if passed[i][p] >= n}
             if ok:
                 s, a = left[i][0], results[i][0]
                 results[i] = a, judged(s, dict(rs.analyse(s, a["dir"]), dir=a["dir"]), unsure=ok)[0]

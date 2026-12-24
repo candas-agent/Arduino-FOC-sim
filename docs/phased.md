@@ -130,9 +130,9 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
     start 4 to 35 us later): the smallest and largest value
     of each measure (the 10 % come on top), the speeds that do not settle every time, and the phases that pass or fail
     depending on the variation (there, a result is never counted as a difference with dev);
-  - a phase that fails only by comparison with dev is played again with three more variations (0.9995 to 1.0015, 2 to 25 us). If it
-    passes once, it is not a failure; it is listed under "Different from dev, but not every time" at the end of the
-    report. A failed limit, a start-up error or a crash is never forgiven.
+  - a phase that fails is played again with three more variations (0.9995 to 1.0015, 2 to 25 us). If it failed only by
+    comparison with dev and passes once, or failed a limit and passes twice, it is not a failure; it is listed under "Different from dev, but not every time" at the end of the
+    report. A start-up error, a monitor (overcurrent...) or a crash is never forgiven.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
 set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run
 (dev, 60 s, 20/12): 836 runs + 86 continuations, no new failure; the only phase-8 failures are known bugs).

@@ -32,7 +32,7 @@ are generated: every example x motor x setpoint profile of a matrix entry, on th
 full series) and on each imperfect variant ([tests/variants.yaml](../tests/variants.yaml): cogging, back-EMF harmonics,
 motor values different from the sketch, hall errors, dead time, slow MCU, current sense errors; full series only).
 Each command opens a phase, measured on the true model state: settling time, rise time (10 to 90 %, current steps only), overshoot, steady-state error, ripple,
-current ripple; the steady state starts at the end of the rise, when the signal enters the range it keeps during the last part
+current ripple; the steady state starts at the end of the rise, when the signal stays within the range it keeps during the last part
 of the phase; in angle mode the move between two holds (error of 0.15 rad at most, and of half the move at most: a small move that is not
 made is a failure).
 
@@ -48,8 +48,9 @@ A current step lasts a few milliseconds, so the current is also recorded every 2
 margin, at least two samples of the trace.
 
 Some runs depend on details: one more `micros()` in the library moves everything after it by 1 us, and a rotor stops on the other
-side of a hall edge. So the reference holds what dev covers when it is a little varied, and a scenario that fails only by comparison
-with it is played again with three more variations: what passes once is not a failure, the scenario is a pass with a note.
+side of a hall edge. So the reference holds what dev covers when it is a little varied, and a scenario that fails
+is played again with three more variations. What fails only by comparison with dev is not a failure when it passes once, what fails a
+limit when it passes twice: the scenario is a pass with a note.
 A check that dev itself fails in 3 or more of its 7 runs cannot tell two versions apart: it is not judged, and the note says so (never a crash or a
 monitor such as the overcurrent)
 ([suite/spread.py](../suite/spread.py), [phased.md](phased.md)).
