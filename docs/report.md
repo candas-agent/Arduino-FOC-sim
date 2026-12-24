@@ -44,7 +44,8 @@ no ripple): only the monitors and the limits count, and a run that meets them is
 
 A current step lasts a few milliseconds, so the current is also recorded every 20 us during the 50 ms after each command
 (`fine.csv`), for its rise and settling times. Its margins are the range that dev itself covers, or a small resolution (`abs_iq`,
-`iq_loops` in [tests/scenarios.yaml](../tests/scenarios.yaml)).
+`iq_loops` in [tests/scenarios.yaml](../tests/scenarios.yaml)). The settling times of a speed or an angle have the same kind of
+margin, at least two samples of the trace.
 
 Some runs depend on details: one more `micros()` in the library moves everything after it by 1 us, and a rotor stops on the other
 side of a hall edge. So the reference holds what dev covers when it is a little varied, and a scenario that fails only by comparison

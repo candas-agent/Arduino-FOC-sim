@@ -352,6 +352,20 @@ class CurrentStep(unittest.TestCase):
         self.assertEqual([status(0.0023), status(0.005)], ["pass", "fail"])  # 10 % and two loops of 100 us
         self.assertEqual([status(0.005, [0.002, 0.004]), status(0.0065, [0.002, 0.004])], ["pass", "fail"])
 
+    def test_margin_of_a_settling_time(self):
+        """Speed: 10 % and two samples of the trace, or 10 % and what dev covers."""
+        s = {"limits": {"overshoot_pct": 150, "settling_time": 1.5}, "loop_us": 100, "rec_dt": 0.001,
+             "reference": rs.load_yaml("scenarios.yaml")["defaults"]["reference"]}
+        key = "p0 T1 speed"
+
+        def status(value, rng=None):
+            ref = {"_status": "pass", key: {"settling_time": 0.1}}
+            if rng:
+                ref["_range"] = {key: {"settling_time": rng}}
+            return rs.judge(s, {"health": [], "measures": {key: {"quantity": "speed", "values": {"settling_time": value}}}}, ref)["status"]
+        self.assertEqual([status(0.1115), status(0.12)], ["pass", "fail"])
+        self.assertEqual([status(0.2, [0.1, 0.15]), status(0.22, [0.1, 0.15])], ["pass", "fail"])
+
 
 class Spread(unittest.TestCase):
     """What dev covers by itself with other inertias (suite/spread.py), and how a run is compared with it."""
