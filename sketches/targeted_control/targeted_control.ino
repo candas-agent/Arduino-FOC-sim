@@ -270,6 +270,100 @@ static void motor_commands() {
   check(b.motor.foc_modulation == FOCModulationType::SpaceVectorPWM, "Commander, a mode that does not exist: modulation [usual]", "MWT9: foc_modulation %d (1)", (int)b.motor.foc_modulation);
 }
 
+// a limit that makes no sense must not be taken: with a negative one the controllers give their limit whatever the error, so
+// a motor asked to stand still gets a torque; NaN removes the limit. Refusing the value or taking its size are both right.
+static void bad_limits() {
+  const struct { const char* line; const char* name; bool current; } limits[] = {
+    {"MLC", "current limit", true}, {"MLU", "voltage limit", false}};
+  const struct { const char* value; const char* kind; } values[] = {{"0.5", "usual"}, {"-0.5", "negative"}, {"nan", "NaN"}};
+  for (auto& l : limits) for (auto& v : values) {
+    Bench b;
+    Port port;
+    Commander com(port);
+    com.add('M', on_motor, "motor");
+    command = &com;
+    commanded = &b.motor;
+    b.motor.controller = MotionControlType::velocity;
+    b.motor.torque_controller = l.current ? TorqueControlType::foc_current : TorqueControlType::voltage;
+    b.motor.updateTorqueControlType(b.motor.torque_controller);
+    b.motor.PID_velocity.P = 1;
+    b.motor.PID_velocity.I = b.motor.PID_velocity.D = b.motor.PID_velocity.output_ramp = 0;
+    port.send((std::string(l.line) + v.value + "\n").c_str());
+    com.run();
+    const double limit = l.current ? b.motor.current_limit : b.motor.voltage_limit, before = l.current ? 5 : 12;
+    const double rest = b.motor.PID_velocity(0), most = b.motor.PID_velocity(1000);   // no error, then a large one
+    char name[120];
+    snprintf(name, sizeof name, "Commander, %s: no torque without an error [%s]", l.name, v.kind);
+    check(fabs(rest) < 1e-6, name, "%s%s sent, limit now %g: the velocity controller gives %g for an error of 0", l.line, v.value, limit, rest);
+    snprintf(name, sizeof name, "Commander, %s: still a limit [%s]", l.name, v.kind);
+    check(limit >= 0 && limit <= before && fabs(most - limit) < 1e-4, name, "%s%s sent, limit now %g (%g before): the velocity controller gives %g for an error of 1000",
+          l.line, v.value, limit, before, most);
+  }
+}
+
+// a motor that is only a resistor: the current read is the voltage set divided by 2 Ohm
+struct TwoCoils : StepperDriver {
+  float a = 0, b = 0;
+  TwoCoils() { voltage_power_supply = voltage_limit = 12; initialized = true; }
+  int init() override { return 1; }
+  void enable() override {}
+  void disable() override {}
+  void setPwm(float Ua, float Ub) override { a = Ua, b = Ub; }
+  void setPhaseState(PhaseState, PhaseState) override {}
+};
+struct ThreeLegs : FakeDriver {
+  float a = 0, b = 0, c = 0;
+  void setPwm(float Ua, float Ub, float Uc) override { a = Ua, b = Ub, c = Uc; }
+};
+struct Resistor : CurrentSense {
+  TwoCoils* coils = nullptr;
+  ThreeLegs* legs = nullptr;
+  Resistor() { pinA = pinB = pinC = 1; initialized = true; }
+  int init() override { return 1; }
+  PhaseCurrent_s getPhaseCurrents() override {
+    if (coils) return {coils->a / 2, coils->b / 2, 0};
+    const float mid = (legs->a + legs->b + legs->c) / 3;
+    return {(legs->a - mid) / 2, (legs->b - mid) / 2, (legs->c - mid) / 2};
+  }
+};
+
+// MFP<voltage> must measure the same resistance as characteriseMotor() of that motor
+static void measure() {
+  for (int stepper = 0; stepper < 2; stepper++) {
+    double found[2];
+    for (int by_command = 0; by_command < 2; by_command++) {
+      static Port port;
+      TwoCoils coils;
+      ThreeLegs legs;
+      FakeSensor sensor;
+      Resistor sense;
+      BLDCMotor bldc(1);
+      StepperMotor two(1);
+      FOCMotor& motor = stepper ? (FOCMotor&)two : (FOCMotor&)bldc;
+      if (stepper) two.linkDriver(&coils), sense.coils = &coils, sense.driver_type = DriverType::Stepper;
+      else bldc.linkDriver(&legs), sense.legs = &legs, sense.driver_type = DriverType::BLDC;
+      motor.linkSensor(&sensor);
+      motor.linkCurrentSense(&sense);
+      motor.voltage_limit = 6;
+      motor.sensor_direction = Direction::CW;
+      motor.zero_electric_angle = 0;
+      motor.enabled = 1;
+      if (by_command) {
+        Commander com(port);
+        com.add('M', on_motor, "motor");
+        command = &com;
+        commanded = &motor;
+        port.send("MFP2\n");
+        com.run();
+      } else if (stepper) two.characteriseMotor(2);
+      else bldc.characteriseMotor(2);
+      found[by_command] = motor.phase_resistance;
+    }
+    check(found[0] > 0 && fabs(found[1] / found[0] - 1) < 0.01, stepper ? "Commander, resistance measured as by characteriseMotor(): stepper [usual]" : "Commander, resistance measured as by characteriseMotor(): BLDC [usual]",
+          "MFP2: %.3f Ohm, characteriseMotor(2): %.3f Ohm", found[1], found[0]);
+  }
+}
+
 // feed-forward: the voltage for readings that do not change, with one or several loopFOC() for each move(), as with
 // motion_downsample or a move() called less often. Proportional gain of 1 V/A and 2 Ohm: the voltage is known.
 static void feed_forward() {
@@ -352,6 +446,8 @@ void setup() {
     case 72: target_limits(); break;
     case 73: command_lines(); break;
     case 74: motor_commands(); break;
+    case 75: bad_limits(); break;
+    case 76: measure(); break;
     case 80: feed_forward(); break;
     case 81: open_loop(); break;
   }

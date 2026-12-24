@@ -316,6 +316,39 @@ static void invalidState() {
   }
 }
 
+// one interrupt is not served (another one was running, noise): the pin has changed, the library was not told. The position is
+// judged again from the second step after it: the interrupts of that step can read all three pins.
+static void missedInterrupt() {
+  Hall d;
+  Situation s(d, "missed interrupt");
+  s.move(20, d.usual_us);
+  for (int n = 0; n < 24; n++) {
+    s.judge_position = s.judge_speed = false;
+    d.deaf = true, s.move(n < 12 ? 1 : -1, d.usual_us), d.deaf = false;
+    s.move(n < 12 ? 1 : -1, d.usual_us, 0);
+    s.look();
+    s.judge_position = true;
+    s.move(n < 12 ? 2 : -2, d.usual_us);
+    s.judge_speed = true;
+    s.move(n < 12 ? 6 : -6, d.usual_us);
+  }
+}
+
+// the rotor in each of the six positions at power-up: the angle must start within the first electrical turn
+static void powerUp() {
+  static Hall sensors[6];   // static, as in a sketch: what the constructor does not set is 0
+  int wrong = 0;
+  char first[160] = "";
+  for (int k = 0; k < 6; k++) {
+    Hall& d = sensors[k];
+    d.place(k);
+    d.hall.update();
+    const double turns = d.hall.getPreciseAngle() / (2 * M_PI) * 7;   // electrical, 7 pole pairs
+    if (!(turns >= 0 && turns < 1) && !wrong++) snprintf(first, sizeof first, ", first: hall state %d, angle %.3f electrical turns", Hall::code(k), turns);
+  }
+  check(!wrong, "Hall: position [power-up]", "%d of 6 rotor positions do not start between 0 and 1 electrical turn%s", wrong, first);
+}
+
 static void hall() {
   auto make = []() { return new Hall(); };
   auto polled = []() { return new Hall(false); };
@@ -323,6 +356,8 @@ static void hall() {
   high(make);
   far(make, 6000);
   invalidState();
+  missedInterrupt();
+  powerUp();
   common(polled, false);  // a slow loop misses positions
 }
 static void encoder() {

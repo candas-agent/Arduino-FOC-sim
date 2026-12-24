@@ -230,14 +230,17 @@ static void modulation() {
   }
   // Trapezoid_150: the voltage leads by 0 to 30 deg, 15 on average (its 12 steps are placed as the 6 of _120)
   const Mode trap[] = {{FOCModulationType::Trapezoid_120, 1, "Trapezoid_120", M_PI / 6},
-                       {FOCModulationType::Trapezoid_150, 1, "Trapezoid_150", M_PI / 6}};
+                       {FOCModulationType::Trapezoid_150, 1, "Trapezoid_150", M_PI / 6},
+                       {FOCModulationType::Trapezoid_120, 0, "Trapezoid_120 pulled to 0", M_PI / 6},
+                       {FOCModulationType::Trapezoid_150, 0, "Trapezoid_150 pulled to 0", M_PI / 6}};
   for (const Mode& mo : trap) {
     m.foc_modulation = mo.type;
-    m.modulation_centered = 1;
+    m.modulation_centered = mo.centered;
     Worst dir;
     for (int s = -1; s <= 1; s += 2) angles([&](double th) {
       const Out o = apply(m, d, s * 2, 0, th);
-      dir.add(angle_kind(th) == USUAL && s < 0 ? NEGATIVE : angle_kind(th), remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI), "Uq %d V, %.4f rad", s * 2, th);
+      dir.add(angle_kind(th) == USUAL && s < 0 ? NEGATIVE : angle_kind(th), hypot(o.al, o.be) < 0.1 ? M_PI : remainder(atan2(o.be, o.al) - (th + s * M_PI / 2), 2 * M_PI),
+              "Uq %d V, %.4f rad%s", s * 2, th, hypot(o.al, o.be) < 0.1 ? ", no voltage" : "");
     });
     snprintf(name, sizeof name, "%s: direction of the voltage within 30 deg", mo.name);
     dir.report(name, mo.linear + 0.01, "[rad]");

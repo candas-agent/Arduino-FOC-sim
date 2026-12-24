@@ -106,7 +106,7 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   exact time and `update()` / `getVelocity()` are called as `loop()` does. Situations: usual, slow, standstill (also for
   two hours), reversal, vibration on the limit between two positions, zero crossing, overflow of `micros()` while moving
   and at standstill, fast and slow loop, high speed, 6000 turns each way, index (first pass, pulses lost, reversal),
-  one failed reading, one invalid hall state. **Fails** when the position is not the one of the shaft, or when the speed
+  one failed reading, one invalid hall state, one missed hall interrupt, the six hall positions at power-up. **Fails** when the position is not the one of the shaft, or when the speed
   is wrong once the sensor has received what it needs. Not judged, because no sensor can know it: the speed just after a
   start or a reversal, or between two pulses while the shaft slows down. Limits of the classes, not tested: more than
   0.2 turn between two calls (angle sensors), a loop slower than the hall steps without interrupts, vibration with an encoder read
@@ -124,7 +124,7 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   line every `monitor_downsample` calls. Two motors with the same readings, one of them monitored: the voltage must be the
   same. `Commander`: `T<target> <limit> <limit>` in the six motion modes, with a voltage and with a current limit; list of the
   commands, decimals, echo, machine readable and silent modes; a line longer than `MAX_COMMAND_LENGTH` changes nothing and
-  the next one is read. The other parameters of the Commander are in the scenario `commander_params`.
+  the next one is read; a negative limit, or one that is not a number, must not be taken. The other parameters of the Commander are in the scenario `commander_params`.
 
 - *Feed-forward of the torque control* (same sketch): the readings do not change and the gains are proportional, so the voltage
   is known exactly. `feed_forward_voltage` and `feed_forward_current` in the four torque modes, with one and with ten
@@ -226,7 +226,7 @@ double precision. Limits, the same in every column of the table:
 | Park (`getFOCCurrents`) | 0.2 % of the current |
 | `getDCCurrent` | 6 % of the current (it uses the approximate `_sqrt`); its sign must be the one of the q current |
 | modulation: voltage vector, centering | 0.3 % of the largest voltage; 1 mV (pulled to 0: lowest duty cycle 0.1 %) |
-| `Trapezoid_120`, `Trapezoid_150` | direction of the voltage: 30° |
+| `Trapezoid_120`, `Trapezoid_150`, centered and pulled to 0 | direction of the voltage: 30°; there must be a voltage |
 | PID | output: 1e-6 for P and the limit, 1e-3 for the integral and the ramp; 1 % of the integral with a measured sampling time |
 | low-pass filter | 0.5 % of the step after one time constant, 0.1 % at the end; first output: 0.01 % |
 
@@ -283,7 +283,9 @@ What `monitor()` writes, and what the `Commander` does with a line it receives. 
 
 | column | what the test does |
 |---|---|
-| <a name="serial-usual"></a>usual | normal lines. `monitor()`: 256 lines, 1 line every 1 and 10 calls, the voltage of the motor with and without it. `Commander`: targets with one to three values in the six motion modes, list, decimals, echo, output modes; values of the motor, monitoring, down-sampling and modulation read and set; a mode number that does not exist must be refused |
+| <a name="serial-usual"></a>usual | normal lines. `monitor()`: 256 lines, 1 line every 1 and 10 calls, the voltage of the motor with and without it. `Commander`: targets with one to three values in the six motion modes, list, decimals, echo, output modes; values of the motor, monitoring, down-sampling and modulation read and set; a mode number that does not exist must be refused; a limit of 0.5 A or 0.5 V; the resistance measured by `MFP` must be the one of `characteriseMotor()`, for a BLDC and a stepper motor (a motor that is only a resistor) |
+| <a name="serial-negative"></a>negative | `Commander`: a current limit of -0.5 A, a voltage limit of -0.5 V. Refusing the value or taking its size are both right; the velocity controller must give 0 without an error, and never more than the limit it had |
+| <a name="serial-nan"></a>NaN | the same with `nan` as the limit: there must still be one |
 | <a name="serial-0"></a>0 | `monitor_downsample` at 0: nothing is written |
 | <a name="serial-large"></a>large | long lines. 16 characters: taken. 28 characters, more than `MAX_COMMAND_LENGTH`: target and limits stay as they were |
 
@@ -327,6 +329,8 @@ time. One row per sensor. Compared with the exact position and speed of the shaf
 | <a name="sensors-first-index"></a>first index | encoder with index: the first passage makes the index the zero. The position must be counted from it, the speed must not see the jump, `needsSearch()` must change from 1 to 0 |
 | <a name="sensors-first-index-backwards"></a>first index backwards | the same, the index first met while turning backward |
 | <a name="sensors-invalid-state"></a>invalid state | hall sensor: noise puts the three signals at the same level (000 or 111), a state that does not exist, for an instant or until the next position. The position must stay right |
+| <a name="sensors-missed-interrupt"></a>missed interrupt | hall sensor: one interrupt is not served, 24 times, at every place of the electrical turn and both ways. The position must be right again two steps later |
+| <a name="sensors-power-up"></a>power-up | hall sensor: the rotor in each of the 6 positions at power-up. The angle must start within the first electrical turn |
 | <a name="sensors-lost-pulses"></a>lost pulses | encoder with index: 12 steps are lost, five times. Each time the next index must put the position right again |
 
 <a name="reading"></a>
