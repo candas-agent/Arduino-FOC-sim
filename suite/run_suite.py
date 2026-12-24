@@ -512,6 +512,13 @@ def to_confirm(checks, ref):
     return {step_of(c) for c in bad} if all(c.get("kind") == "reference" or c["name"] in may for c in bad) else set()
 
 
+def undecided(ref):
+    """The checks that dev itself fails in a good part of its varied runs (spread.OFTEN): they cannot tell two versions
+    apart, even played again (dev would fail all of them now and then)."""
+    unstable = (ref or {}).get("_unstable") or {}
+    return {step for step, n in unstable.items() if n >= spread.OFTEN and step != "run"}
+
+
 def judge(s, a, ref, by_phase=False, unsure=()):
     """Checks of one scenario: health, absolute limits, reference. ref: {phase key: {measure: value}} or None.
     by_phase: the caller knows which phases failed in the reference (phased.py).
@@ -585,8 +592,9 @@ def judge(s, a, ref, by_phase=False, unsure=()):
         v1, v0 = a["measures"][k1]["values"][c["measure"]], a["measures"][k0]["values"][c["measure"]]
         checks.append({"name": name, "kind": "limit", "value": v1, "limit": c["at_most"] * v0,
                        "ok": v1 <= c["at_most"] * v0})
+    unsure = set(unsure) | (set() if by_phase else undecided(ref))
     for c in checks:
-        if not c["ok"] and step_of(c) in unsure:
+        if not c["ok"] and (step_of(c) in unsure or c["name"] in unsure):
             c.update(ok=True, unsure=True)
     if not by_phase and ref is not None and ref.get("_status") in FAILED_REF and \
             all(c["ok"] or c.get("kind") == "reference" and "value" in c for c in checks):
@@ -605,7 +613,9 @@ def judge(s, a, ref, by_phase=False, unsure=()):
     if s.get("known_bug"):  # reported bug: shown, does not fail the suite; passing means it may be fixed
         return {"status": "known bug" if failed else "pass", "checks": checks,
                 "note": None if failed else "known bug not reproduced: fixed?"}
-    return {"status": "fail" if failed else "pass", "checks": checks}
+    often = sorted({c["name"] for c in checks if c.get("unsure")} if not by_phase and not unsure - undecided(ref) else ())
+    return dict({"status": "fail" if failed else "pass", "checks": checks},
+                **({"note": "not judged, dev fails it as often: " + ", ".join(often)} if often and not failed else {}))
 
 
 # ------------------------------------------------------------------------------------------------ running

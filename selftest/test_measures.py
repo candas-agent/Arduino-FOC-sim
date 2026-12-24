@@ -340,7 +340,7 @@ class Spread(unittest.TestCase):
 
     def test_unstable_and_optional(self):
         ref = spread.add_spread({"a": self.run_(1.0)}, [{"a": {"_status": "fail", "_phases": {"3 velocity": "fail"}}}])["a"]
-        self.assertEqual((ref["_unstable"], ref["_optional"]), (["3 velocity"], ["p1 P3 v 5 speed"]))
+        self.assertEqual((ref["_unstable"], ref["_optional"]), ({"3 velocity": 1}, ["p1 P3 v 5 speed"]))
         self.assertEqual(rs.judge(self.S, {"health": [], "measures": {}}, ref)["status"], "pass")
         self.assertEqual(rs.judge(self.S, {"health": [], "measures": {}}, self.reference(1.0))["status"], "fail")
 
@@ -366,18 +366,18 @@ class Spread(unittest.TestCase):
         def ref(*failed):
             return {"a": {"p1 T5 speed": {"ripple_pp": 1.0}, "_status": "pass", "_failed": list(failed)}}
         got = spread.add_spread(ref(), [ref("p2 T0 speed"), ref()])["a"]
-        self.assertEqual(got["_unstable"], ["p2 T0 speed"])
+        self.assertEqual(got["_unstable"], {"p2 T0 speed": 1})
         self.assertNotIn("_failed", got)
         self.assertNotIn("_unstable", spread.add_spread(ref("x"), [ref("x")])["a"])
 
-    def confirmed(self, replays, first=None, unstable=()):
+    def confirmed(self, replays, first=None, unstable=None):
         """Status of a scenario of the examples suite with these replays; a run: speed ripple, or the name of a failed check."""
         def run_(x):
             if isinstance(x, str):
                 return {"health": [{"name": x, "ok": False}], "measures": {}}
             return {"health": [], "measures": {"p1 T5 speed": {"quantity": "speed", "values": {"ripple_pp": x}}}}
         s = dict(self.S, id="a", cfg={"J": 1.0})
-        ref = {"a": {"_status": "pass", "_optional": ["p1 T5 speed"], "_unstable": list(unstable), "p1 T5 speed": {"ripple_pp": 1.0}}}
+        ref = {"a": {"_status": "pass", "_optional": ["p1 T5 speed"], "_unstable": unstable or {}, "p1 T5 speed": {"ripple_pp": 1.0}}}
         results = {"a": run_(first)}
         verdicts = {"a": rs.judge(s, results["a"], ref["a"])}
         todo = iter(replays)
@@ -389,8 +389,11 @@ class Spread(unittest.TestCase):
         self.assertEqual(self.confirmed([2.0, 2.0, 2.0], first=2.0), ("fail", 0))
         self.assertEqual(self.confirmed(["run", "run", "run"], first=2.0), ("fail", 0))  # a crash proves nothing
         self.assertEqual(self.confirmed([1.0] * 3, first="monitor overcurrent"), ("fail", 3))  # never forgiven
-        self.assertEqual(self.confirmed([1.0] * 3, first="p2 T0 speed", unstable=["p2 T0 speed"]), ("pass", 2))
-        self.assertEqual(self.confirmed(["p2 T0 speed"] * 3, first="p2 T0 speed", unstable=["p2 T0 speed"]), ("fail", 0))
+        self.assertEqual(self.confirmed([1.0] * 3, first="p2 T0 speed", unstable={"p2 T0 speed": 1}), ("pass", 2))
+        self.assertEqual(self.confirmed(["p2 T0 speed"] * 3, first="p2 T0 speed", unstable={"p2 T0 speed": 1}), ("fail", 0))
+        # dev fails it in 3 of its 7 runs: not judged. A crash always is
+        self.assertEqual(self.confirmed([], first="p2 T0 speed", unstable={"p2 T0 speed": 3}), ("pass", 0))
+        self.assertEqual(self.confirmed(["run"] * 3, first="run", unstable={"run": 3})[0], "fail")
 
 
 class Combinations(unittest.TestCase):

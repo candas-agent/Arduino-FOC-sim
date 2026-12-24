@@ -7,7 +7,8 @@ enough: it takes 1 us, and everything after it happens at another instant of the
 - the reference holds what dev covers over REFERENCE (`_range`, `_optional`, `_unstable`: add_spread);
 - a run that differs from dev only by a comparison with the reference is played again with CONFIRM: a phase that passes
   once is not a regression (phased.py and run_suite.py: confirm). The checks with a limit of their own are never
-  forgiven, except in the examples suite those that dev itself fails now and then (`_unstable`).
+  forgiven, except those that dev itself fails now and then (`_unstable`): never judged in the phased suite; in the
+  examples suite, played again too, or not judged when dev fails them in OFTEN of its 7 runs.
 """
 import json
 import re
@@ -15,6 +16,8 @@ import re
 # (factor on the inertia, later start [us]: all within one PWM period)
 REFERENCE = ((0.997, 4), (0.9985, 9), (0.999, 15), (1.001, 22), (1.002, 28), (1.003, 35))
 CONFIRM = ((1.0005, 2), (0.9995, 12), (1.0015, 25))  # not those of the reference
+# A check that dev fails in so many of its 7 runs (REFERENCE and the normal one) cannot tell two versions apart
+OFTEN = 3
 
 
 def varied(s, change):
@@ -29,7 +32,7 @@ def add_spread(ref, others):
     _range: {phase key: {measure: [min, max]}}, only where it moves by more than 1 %;
     _optional: the phase keys that are not measured every time (a speed that does not always settle);
     _unstable: the phases that pass or fail depending on the variation; without phases (examples suite), the checks with
-    a limit of their own that fail in some of the runs only (_failed: those of each run)."""
+    a limit of their own that fail in some of the runs only (_failed: those of each run). With how many runs fail."""
     for sid, r in ref.items():
         same = [o[sid] for o in others if sid in o]
         rng, optional = {}, []
@@ -44,11 +47,11 @@ def add_spread(ref, others):
                 if max(xs) - min(xs) > 0.01 * abs(x):
                     rng.setdefault(key, {})[name] = [float("%.6g" % min(xs)), float("%.6g" % max(xs))]
         if "_phases" in r:
-            unstable = [p for p in r["_phases"]
-                        if {"pass", "fail"} <= {r["_phases"][p]} | {o["_phases"].get(p) for o in same}]
+            seen = {p: [o["_phases"].get(p) for o in [r] + same] for p in r["_phases"]}
+            unstable = {p: x.count("fail") for p, x in seen.items() if {"pass", "fail"} <= set(x)}
         else:
             lists = [set(o.pop("_failed", ())) for o in [r] + same]
-            unstable = sorted(set().union(*lists) - set.intersection(*lists))
+            unstable = {c: sum(c in x for x in lists) for c in sorted(set().union(*lists) - set.intersection(*lists))}
         for k, x in (("_range", rng), ("_optional", sorted(optional)), ("_unstable", unstable)):
             r.pop(k, None)
             if x:
