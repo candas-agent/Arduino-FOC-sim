@@ -119,6 +119,13 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   the number of turns or the speed is wrong, or when one lost reading moves the angle. The time of one reading is under
   *Noted*. Limits, not judged: the delay itself, and with PWM a speed up to 1.4 times too high for one reading (pulse in whole us).
 
+- *Monitoring and commands* ([sketches/targeted_serial](../sketches/targeted_serial/targeted_serial.ino)): the test holds
+  the other end of the serial port. Every choice of the seven variables of `monitor()` with two sets of separators, and one
+  line every `monitor_downsample` calls. Two motors with the same readings, one of them monitored: the voltage must be the
+  same. `Commander`: `T<target> <limit> <limit>` in the six motion modes, with a voltage and with a current limit; list of the
+  commands, decimals, echo, machine readable and silent modes; a line longer than `MAX_COMMAND_LENGTH` changes nothing and
+  the next one is read. The other parameters of the Commander are in the scenario `commander_params`.
+
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
 
@@ -264,6 +271,17 @@ exact; direction of the voltage 0.01 rad (`SinePWM`, `SpaceVectorPWM`) or 30° (
 | <a name="integer_macros-negative"></a>negative | the value -7 |
 | <a name="integer_macros-large"></a>large | `_sign` of 2 000 000 000, close to the largest 32 bit integer |
 
+<a name="serial"></a>
+### Monitoring and commands (`serial`)
+
+What `monitor()` writes, and what the `Commander` does with a line it receives. One row per function.
+
+| column | what the test does |
+|---|---|
+| <a name="serial-usual"></a>usual | normal lines. `monitor()`: 256 lines, 1 line every 1 and 10 calls, the voltage of the motor with and without it. `Commander`: targets with one to three values in the six motion modes, list, decimals, echo, output modes; values of the motor, monitoring, down-sampling and modulation read and set; a mode number that does not exist must be refused |
+| <a name="serial-0"></a>0 | `monitor_downsample` at 0: nothing is written |
+| <a name="serial-large"></a>large | long lines. 16 characters: taken. 28 characters, more than `MAX_COMMAND_LENGTH`: target and limits stay as they were |
+
 <a name="sensors"></a>
 ### Position and speed of the sensors (`sensors`)
 
@@ -338,9 +356,9 @@ only excuses the checks that fail on dev too.
 `columns` says which checks each step of the report holds. A new check goes in
 [sketches/targeted](../sketches/targeted/targeted.ino) or
 [sketches/targeted_math](../sketches/targeted_math/targeted_math.ino) (6PWM: `sketches/targeted_six_pwm`, STM32 timers:
-`sketches/targeted_stm32`). A bug of the library that is already known is
+`sketches/targeted_stm32`, serial port: `sketches/targeted_serial`). A bug of the library that is already known is
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 32 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 36 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

@@ -178,6 +178,13 @@ families:
     motors: [gimbal]
     axes:
       group: [clarke, park, modulation, pid, filter]
+  serial:
+    title: Monitoring and commands
+    about: lines of monitor(), its effect on the control, Commander targets with limits and special lines
+    sketch: targeted_serial
+    motors: [gimbal]
+    axes:
+      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands]
   extremes:
     title: Extreme values and accuracy
     about: >-
@@ -355,6 +362,19 @@ known_bugs:
       measured: wrong currents for that reading, with two sensors one of which is on phase A
     cases: [math/clarke]
     check: "Hybrid stepper currents, sensors A ?: a measured phase [[]0]"
+  - about: >-
+      monitor() of the currents passes the measured values through LPF_current_q and LPF_current_d, the filters of the
+      torque control itself: with estimated_current or dc_current, showing the currents changes the voltage of the motor
+    cases: [serial/monitor_effect]
+    check: "monitor() of the currents, no effect on the control: *_current [[]usual]"
+  - about: >-
+      Commander, `MWT` with a number that is no modulation: it is taken, unlike a wrong motion mode (`MC`) or torque mode
+      (`MT`); setPhaseVoltage() then calculates nothing and the motor keeps the last voltage
+    cases: [serial/motor_commands]
+    check: "Commander, a mode that does not exist: modulation *"
+  - about: Commander, `MM#` without a number, which should only read the decimals of the monitoring, sets them to 0
+    cases: [serial/motor_commands]
+    check: "Commander, monitoring: decimals read *"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"
