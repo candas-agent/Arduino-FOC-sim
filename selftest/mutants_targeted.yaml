@@ -224,3 +224,9 @@ mutants:
     old: "      voltage.d += feed_forward_voltage.d;"
     new: ""
     filter: "torque_loop/*"
+  - name: spi_wrong_register
+    about: the read command of the SPI sensor asks for another register
+    file: src/sensors/MagneticSensorSPI.cpp
+    old: "spi->transfer16(command);"
+    new: "spi->transfer16(command ^ 1);"
+    filter: "read_spi/two0"

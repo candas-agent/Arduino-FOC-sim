@@ -35,7 +35,7 @@ GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "accuracy": 14, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
-          "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66,
+          "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
           "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74,
           "feed_forward": 80, "open_loop": 81}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}

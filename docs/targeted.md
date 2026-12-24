@@ -342,6 +342,8 @@ The test moves the magnet, the simulated chip answers. Compared with the true an
 
 | column | what the test does |
 |---|---|
+| <a name="read_spi"></a><a name="read_spi-usual"></a>`read_spi`: usual | magnet at rest then turning at 10 turns/s both ways, with the settings of the library for this chip, then with the same values given by hand |
+| <a name="read_spi-two-resolutions"></a>`read_spi`: two resolutions | the same with two sensors in one program, the first read with 12 bits, the second with 14 |
 | <a name="read_i2c"></a><a name="read_i2c-usual"></a>`read_i2c`: usual | bus at 400 kHz, magnet at rest then turning at 10 turns/s both ways, with the settings of the library for this chip, then with the same values given by hand; the error code must be 0 |
 | <a name="read_i2c-slow-bus"></a>`read_i2c`: slow bus | the same turning magnet with the bus at 100 kHz |
 | <a name="read_i2c_faults"></a><a name="read_i2c_faults-one-reading-not-answered"></a>`read_i2c_faults`: one reading not answered | the chip does not answer one reading, at 140 places of the turn. The angle must not jump, no turn may be gained or lost, and `currWireError` must report it for that reading only |
@@ -375,5 +377,5 @@ only excuses the checks that fail on dev too.
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 37 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 38 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

@@ -106,6 +106,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 ### Position sensors, without a motor
 
 - [Position and speed of the sensors](targeted_sensors.md)
+- [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)
 - [I2C bus check](targeted_read_i2c_bus.md)
