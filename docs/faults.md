@@ -29,7 +29,7 @@ values go in a `sim:` step.
 | Magnetic sensor on I2C | `i2c_chip` 1 AS5600, 2 AS5048B, 3 MT6701; `i2c_hz` bus clock until the sketch sets it; `i2c_timeout` [s] of a blocked bus; `i2c_sda_low` clock pulses that free a chip holding SDA low, `i2c_scl_low: 1` clock line held low | `i2c_lost=<n>`: next n readings not answered; `i2c_stuck=1/0`: bus held low / free |
 | Magnetic sensor, analog | `an_lo` / `an_hi` ADC counts at the start and end of the turn, `an_bits` ADC, `an_noise` [counts sd], `an_us` time of a reading [us] | |
 | Magnetic sensor, PWM | `mp_freq` [Hz], `mp_total` / `mp_min` / `mp_max` clocks per period, at the start and at the end of the turn | `pwm_lost=<n>`: next n pulses missing; `pwm_late=<us>`: next interrupt served late |
-| MCU timing | `loop_us` duration of one `loop()` [us], `micros_us` cost of a `micros()` call, `micros_start` clock at power-up [us] (32-bit builds: wrap-around) | `loop_pause=<s>`: one late `loop()` |
+| MCU timing | `loop_us` duration of one `loop()` [us], `micros_us` cost of a `micros()` call, `start_us` the board starts so much later [us], `micros_start` clock at power-up [us] (32-bit builds: wrap-around) | `loop_pause=<s>`: one late `loop()` |
 | Simulation | `model_div` model steps per PWM period (48; 8 for long runs), `seed` noise seed | |
 
 Monitors on the true model state, per scenario (`monitors:`): `i_max` / `i_t` phase current limit and duration,

@@ -287,7 +287,7 @@ class SmallMove(unittest.TestCase):
         self.assertEqual((self.judge(3.14, 0.14), self.judge(3.14, 0.16)), ("pass", "fail"))
 
 
-class SteadyStart(unittest.TestCase):
+class RiseEnd(unittest.TestCase):
     """The end of the rise is not ripple, whichever side of the settling band a sample falls."""
 
     def ripple(self, first):
@@ -299,12 +299,14 @@ class SteadyStart(unittest.TestCase):
         self.assertEqual((self.ripple(0.1698)["ripple_pp"], self.ripple(0.1707)["ripple_pp"]), (0, 0))
         self.assertEqual((self.ripple(0.1698)["settling_time"], self.ripple(0.1707)["settling_time"]), (0.002, 0.001))
 
-    def test_start(self):
-        self.assertAlmostEqual(measures.steady_start(1.0, 1.1, 3.0, 0.2), 1.2)    # as long again
-        self.assertAlmostEqual(measures.steady_start(1.0, 1.0, 3.0, 0.2), 1.01)   # 10 ms at least
-        self.assertAlmostEqual(measures.steady_start(1.0, 2.5, 3.0, 0.2), 2.75)   # half of what is left stays
-        self.assertAlmostEqual(measures.steady_start(1.0, 2.7, 3.0, 0.2), 2.8)    # 0.2 s stay
-        self.assertAlmostEqual(measures.steady_start(1.0, 2.9, 3.0, 0.2), 2.9)
+    def test_end_of_the_rise(self):
+        t = [k * 1e-3 for k in range(1000)]
+        slow = [0.2 * (1 - math.exp(-ti / 0.05)) + 0.001 * math.sin(300 * ti) for ti in t]
+        start = measures.phase_measures(t, slow, 0, 1, 0.2, 0.0, 0.0, 0.03, 0.2)
+        self.assertAlmostEqual(start["settling_time"], 0.095, delta=0.003)
+        self.assertGreater(start["steady_from"], 0.2)   # the rise is over when what is left of it is less than the ripple
+        self.assertLess(start["ripple_pp"], 0.004)      # 0.002 of ripple, 0.03 more from the settling on
+        self.assertEqual(measures.rise_end(t, [0.2] * 1000, 0.1, 1), 0.1)   # already there
 
     def test_later_ripple_counts(self):
         t = [k * 1e-3 for k in range(1000)]

@@ -4,8 +4,7 @@ A run is cut into phases by the setpoint changes (events). In each phase:
   - the signal settles when it stays inside a band around the target for `hold` seconds; the settling time is
     counted from the change (no settling: the phase "never settled");
   - transient measures (overshoot, settling time) come from the change to the settling;
-  - steady-state measures (mean error, ripple) come from a little after the settling (steady_start) to the end of the
-    phase.
+  - steady-state measures (mean error, ripple) come from the end of the rise (rise_end) to the end of the phase.
 A phase with a free target (no setpoint for this quantity, e.g. the speed in torque mode) settles when the signal
 stays inside the band around its own final value.
 """
@@ -46,11 +45,15 @@ def settle_time(t, x, t0, t1, target, band, hold):
     return None
 
 
-def steady_start(ts0, ts, t1, min_steady):
-    """Start of the steady state of a phase that changed at ts0 and settled at ts: as long again, 10 ms at least, but not
-    more than half of what is left, and min_steady seconds stay. At ts itself the signal has only just entered the band:
-    the end of the rise would count as ripple, or not, depending on which side of the limit one sample falls."""
-    return ts + max(0.0, min(max(ts - ts0, 0.01), (t1 - ts) / 2, t1 - ts - min_steady))
+def rise_end(t, x, ts, t1):
+    """End of the rise of a phase settled at ts: the first sample within the range that the signal covers during the
+    second half of what is left. At ts the signal has only just entered the settling band: the end of the rise would
+    count as ripple, or not, depending on which side of the band one sample falls."""
+    end = window(t, x, (ts + t1) / 2, t1)
+    if not end:
+        return ts
+    lo, hi = min(end), max(end)
+    return next(ti for ti, xi in zip(t, x) if ti >= ts and lo <= xi <= hi)
 
 
 def overshoot_pct(t, x, t0, t1, before, target):
@@ -84,7 +87,7 @@ def phase_measures(t, x, t0, t1, target, before, band_rel, band_abs, hold, min_s
         out.update(settled=False, reason="never settled within %.3g of %.4g" % (band, ref))
         return out
     s1 = t1 - end_guard
-    start = steady_start(ts0, ts, s1, min_steady)
+    start = rise_end(t, x, ts, s1)
     steady = window(t, x, start, s1)
     out["settled"] = True
     out["settling_time"] = ts - ts0

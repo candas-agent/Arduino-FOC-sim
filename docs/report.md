@@ -32,7 +32,8 @@ are generated: every example x motor x setpoint profile of a matrix entry, on th
 full series) and on each imperfect variant ([tests/variants.yaml](../tests/variants.yaml): cogging, back-EMF harmonics,
 motor values different from the sketch, hall errors, dead time, slow MCU, current sense errors; full series only).
 Each command opens a phase, measured on the true model state: settling time, overshoot, steady-state error, ripple,
-current ripple; in angle mode the move between two holds (error of 0.15 rad at most, and of half the move at most: a small move that is not
+current ripple; the steady state starts at the end of the rise, when the signal enters the range it keeps during the last part
+of the phase; in angle mode the move between two holds (error of 0.15 rad at most, and of half the move at most: a small move that is not
 made is a failure).
 
 A scenario fails on: a monitor (over-current, over-speed, NaN), `setup()` not ready, the sketch printing "failed" or
@@ -40,6 +41,11 @@ A scenario fails on: a monitor (over-current, over-speed, NaN), `setup()` not re
 the reference (`tests/reference/dev.json`, dev on the same scenario) by more than 10 % plus a small floor. No
 threshold is written by hand. When the reference run failed itself, its measures are not a reference (a motor that did not turn has
 no ripple): only the monitors and the limits count, and a run that meets them is a pass.
+
+Some runs depend on details: one more `micros()` in the library moves everything after it by 1 us, and a rotor stops on the other
+side of a hall edge. So the reference holds what dev covers when it is a little varied, and a scenario that fails only by comparison
+with it is played again with three more variations: what passes once is not a failure, the scenario is a pass with a note
+([suite/spread.py](../suite/spread.py), [phased.md](phased.md)).
 
 **Reproducible:** no random input (fixed seeds), the same compiler and flags give bit-identical results; the workflows
 pin `g++-13` on Ubuntu 24.04, the compiler of the stored reference.
