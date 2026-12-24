@@ -47,6 +47,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
+| `observer` | 1 group | angle of the MXLEMMING observer (Arduino-FOC-drivers, the version pinned in `suite/run_suite.py`; `--drivers` for another one) from exact voltages and currents; no motor |
 | `integer_macros` | 1 | `_sign` and `_constrain` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
@@ -240,6 +241,17 @@ double precision. Limits, the same in every column of the table:
 | <a name="math-large"></a>large | very large values, saturation | Clarke: 40 A. Modulation: 1.05 to 100 times the largest voltage; the duty cycles must stay between 0 and the limit, the voltage must keep its direction (30° centered, 60° pulled to 0) and at least 99.5 % of the linear maximum. PID: error of 100; the integral stops at the limit and leaves it at once |
 | <a name="math-sector-limit"></a>sector limit | electrical angle on a multiple of 30°, and 0.0001 rad before and after it | the angles where the modulation and the Park transform change formula or sign |
 | <a name="math-several-turns"></a>several turns | electrical angle between one and two turns | an angle that the caller has not brought back within one turn |
+
+<a name="observer"></a>
+### Sensorless observer (`observer`)
+
+The observer receives the voltages and currents of the hub motor turning at 10 rad/s with 1 A, every 100 us. One row per way of giving
+the values of the motor: before the constructor of the observer, or after it.
+
+| column | what the test does |
+|---|---|
+| <a name="observer-usual"></a>usual | 4 s forward. During the last 2 s the electrical angle must stay within 0.1 rad of the true one |
+| <a name="observer-negative"></a>negative | the same backward |
 
 <a name="extremes"></a>
 ### Extreme values and accuracy (`extremes`)

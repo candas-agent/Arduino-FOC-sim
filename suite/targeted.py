@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import library  # noqa: E402
 import report as rep  # noqa: E402
+import run_suite  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
@@ -37,7 +38,7 @@ GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
           "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76,
-          "feed_forward": 80, "open_loop": 81}
+          "feed_forward": 80, "open_loop": 81, "mxlemming": 90}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 # axes whose values are names for several simulator values (sim/magnetic.h)
@@ -134,7 +135,7 @@ def expand(spec):
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted"), "arch": f.get("arch", "64")})
+                              "sketch": f.get("sketch", "targeted"), "arch": f.get("arch", "64"), "drivers": f.get("drivers", [])})
     return cases
 
 
@@ -422,6 +423,8 @@ def no_build(out, lib, err):
 def play(cases, lib, out, a):
     """Builds the library and plays the cases with it. Returns the compiler error, None when they ran."""
     exes, errors, objs = {}, {}, {}
+    folders = {c["sketch"]: c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
+    drivers = library.resolve(a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
         if arch not in objs:
             objs[arch] = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
@@ -429,7 +432,8 @@ def play(cases, lib, out, a):
         exes[sk] = os.path.join(out, "bin", sk)
         if os.path.exists(exes[sk]):
             os.remove(exes[sk])
-        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[sk], arch)
+        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[sk], arch,
+                                  drivers if folders[sk] else None, folders[sk])
         if err:
             # a library file that does not compile is left out: its error is the cause, the link error only follows
             errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
@@ -448,6 +452,7 @@ def main():
     ap.add_argument("--lib", default="dev", help="library to test (see suite/library.py): dev, pull/N, owner/repo@ref, a path")
     ap.add_argument("--against", default="dev", help="library to compare with, played in the same run; none: no comparison. "
                     "Nothing is played twice when it is the tested library")
+    ap.add_argument("--drivers", default=run_suite.DEFAULT_DRIVERS, help="Arduino-FOC-drivers version, for the observer")
     ap.add_argument("--filter", default="*", help="only the case ids matching this glob; several separated by commas")
     ap.add_argument("--list", action="store_true", help="list the cases and stop")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
