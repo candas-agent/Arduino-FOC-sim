@@ -250,6 +250,26 @@ class KnownChecksOfAnExample(unittest.TestCase):
         self.assertEqual((v["status"], v["note"]), ("pass", "known bug not reproduced: fixed?"))
 
 
+class FailedReference(unittest.TestCase):
+    """The numbers of a reference run that failed are not a reference: a motor that did not turn has no ripple."""
+
+    @staticmethod
+    def judge(status, *failed, ripple=0.3):
+        s = {"limits": {"settling_time": 1.5}, "reference": {"rel": 0.1, "abs": {}}, "known_bug": "x"}
+        ph = {"quantity": "speed", "values": {"ripple_pp": ripple}}
+        return rs.judge(s, {"health": [{"name": n, "ok": False} for n in failed], "measures": {"p1 T5 speed": ph}},
+                        {"_status": status, "p1 T5 speed": {"ripple_pp": 0.0}})
+
+    def test_fixed(self):
+        self.assertEqual(self.judge("known bug")["status"], "pass")
+
+    def test_still_there(self):
+        self.assertEqual(self.judge("known bug", "exit")["status"], "known bug")
+
+    def test_good_reference_counts(self):
+        self.assertEqual(self.judge("pass")["status"], "known bug")
+
+
 class SmallMove(unittest.TestCase):
     """limits: delta_error_part of tests/scenarios.yaml: a small move that is not made is a failure."""
 

@@ -5,13 +5,13 @@
 # (settling time counted from the end of the ramp).
 # Everything not given takes the defaults.
 #
-# Pass / fail (see README "How a test passes"):
+# Pass / fail (see docs/report.md, "How a test passes"):
 #   health     always fails: a monitor marked fail (over-current, NaN...), setup() failed, a phase never settled
 #   limits     absolute limits, the same for every library version
 #   reference  compared with the reference run of the same scenario (dev): value <= ref * (1 + rel) + abs for
 #              "lower is better" measures (error, ripple, overshoot, settling time); |value - ref| <= rel |ref| + abs
 #              for free values (e.g. the speed reached in torque mode)
-# series: quick (every pull request, a few minutes) or full (by hand, before a release). A generated scenario is
+# series: quick (every pull request, about a minute) or full (by hand, before a release). A generated scenario is
 # quick when both its profile and its motor are marked quick, unless its matrix entry says otherwise.
 defaults:
   motor: gimbal

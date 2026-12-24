@@ -127,7 +127,7 @@ MODES = ["torque", "velocity", "angle", "velocity open loop", "angle open loop"]
 
 def words(cmd):
     """A command in words when it is a target, a control mode or an enable (docs.simplefoc.com, Commander)."""
-    m = re.match(r"[A-Z](-?[\d.]+)$", cmd)
+    m = re.match(r"[TMA](-?[\d.]+)$", cmd)  # the letters of the sketches for the target; S0 is a sensor, for example
     if m:
         return "target " + m.group(1)
     m = re.match(r"[A-Z](C[0-4]|E[01])$", cmd)

@@ -209,6 +209,15 @@ def compare(c, dev):
         c["known"] = c["known"] or "failed before: " + ", ".join(sorted(before))
 
 
+def changed_checks(c, family):
+    """The checks of a case that dev passes and that fail now, and the opposite: a case with several checks can fail on both
+    and still be better or worse. Not `broken` when the checks are steps that stop at the first wrong one: an error
+    reported sooner is not a new one."""
+    dev, now = ({n: all(ok for ok, m, _ in x if m == n) for _, n, _ in x} for x in (c.get("dev") or [], c["checks"]))
+    return {"broken": [] if family.get("columns") else [n for n, ok in now.items() if not ok and dev.get(n)],
+            "repaired": [n for n, ok in now.items() if ok and dev.get(n) is False]}
+
+
 def first_failure(c):
     return "; ".join("%s: %s" % (n, d) for ok, n, d in c["checks"] if not ok)
 
@@ -482,7 +491,8 @@ def main():
         f.write(text)
     with open(os.path.join(a.out, "results.json"), "w") as f:
         json.dump({"library": lib, "cases": [dict({k: c.get(k) for k in ("id", "status", "known", "checks", "messages", "t")},
-                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok])
+                                                  dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok],
+                                                  **changed_checks(c, spec["families"][c["family"]]))
                                              for c in cases]}, f, indent=1)
     for c in cases:
         if a.v:

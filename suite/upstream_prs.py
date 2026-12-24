@@ -43,6 +43,7 @@ SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end"
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
+PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py")
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
@@ -98,9 +99,8 @@ def suites_for(files, phased):
     rel = path_filter.relevant(files)
     if any(f.startswith("src/") for f in rel):
         return ["examples", "targeted"] + (["phased"] if phased else [])
-    if rel:  # only examples of the library: the other suites have their own sketches
-        return ["examples"]
-    return ["targeted"] if path_filter.stm32(files) else []
+    # only examples of the library: the other suites have their own sketches
+    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) else [])
 
 
 def checks_of(repo, sha):
@@ -153,9 +153,10 @@ def replays():
 
 
 def tests_id():
-    """Identifies the tests: a new version of them makes the old results useless. This file only presents them."""
+    """Identifies the tests: a new version of them makes the old results useless. The files that only present
+    them do not count."""
     r = subprocess.run(["git", "ls-tree", "-r", "HEAD", "suite", "sim", "sketches", "tests"], cwd=ROOT, capture_output=True, text=True)
-    return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith("suite/upstream_prs.py")).encode()).hexdigest()
+    return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith(PRESENT)).encode()).hexdigest()
 
 
 def examine(repo, pr, dev, phased):
@@ -236,7 +237,7 @@ def folder(args, n):
 
 def targeted_filter(p):
     """The targeted tests that a pull request can change."""
-    return "*" if path_filter.relevant(p["files"]) else "stm32_*"
+    return "*" if any(f.startswith("src/") for f in path_filter.relevant(p["files"])) else "stm32_*"
 
 
 def test(args, p):
@@ -269,8 +270,10 @@ def not_as_on_a_pc():
         return {k["match"].split("/")[0] for k in yaml.safe_load(f)["known_bugs"] if k.get("processor") == "arm"}
 
 
-def result_examples(d):
+def result_examples(d, dev=None):
+    """dev: the folder of dev itself, played in the same run because it is newer than the stored reference."""
     res, ref = read(os.path.join(d, "examples", "results.json")), reference("dev.json")["scenarios"]
+    live = read(os.path.join(dev, "examples", "results.json")) if dev else None
     if not res:
         return None
     r = {"n": len(res["verdicts"]), "breaks": {}, "fixes": {}, "changed": 0, "compared": 0,
@@ -289,12 +292,13 @@ def result_examples(d):
             continue
         r["compared"] += 1
         now = {k: x["values"] for k, x in res["results"][sid]["measures"].items()}
-        r["changed"] += bool(v.get("no_build")) or not same_numbers(
-            now, {k: x for k, x in was.items() if not k.startswith("_")})
+        was = {k: x["values"] for k, x in live["results"][sid]["measures"].items()} if live and sid in live["results"] else \
+            {k: x for k, x in was.items() if not k.startswith("_")}
+        r["changed"] += bool(v.get("no_build")) or not same_numbers(now, was)
     return r
 
 
-def result_targeted(d):
+def result_targeted(d, dev=None):
     res = read(os.path.join(d, "targeted", "results.json"))
     if not res:  # no case ran: the report has the compiler error, or the machine stopped
         page = os.path.join(d, "targeted", "report.md")
@@ -307,18 +311,21 @@ def result_targeted(d):
     r = {"n": len(res["cases"]), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
     for c in res["cases"]:
         if c["status"] == "fail":
-            why = next("%s: %s" % (name, detail) for ok, name, detail in c["checks"] if not ok)
+            new = c.get("broken") or []  # in a group of independent checks, one that dev passes
+            why = next("%s: %s" % (name, detail) for ok, name, detail in c["checks"] if not ok and (not new or name in new))
             built = not why.startswith("compiles: ")
-            kind = "differs" if c.get("dev_failed") else "breaks"  # a test that dev fails too, on another check
+            kind = "differs" if c.get("dev_failed") and not new else "breaks"  # a test that dev fails too, on another check
             if kind == "differs":
                 why += " (dev: %s)" % ", ".join(c["dev_failed"][:2])
             r[kind][c["id"]] = {"group": titles[c["id"].split("/")[0]] if built else NO_BUILD, "why": why[:200]}
         elif c["status"] == "fixed":
             r["fixes"][c["id"]] = {"group": titles[c["id"].split("/")[0]], "why": c["known"]}
+        elif c["status"] == "known bug" and c.get("repaired"):  # several bugs in one case, some of them fixed
+            r["fixes"][c["id"]] = {"group": titles[c["id"].split("/")[0]], "why": ("a part of it: " + ", ".join(c["repaired"]))[:200]}
     return r
 
 
-def result_phased(d):
+def result_phased(d, dev=None):
     res, ref = read(os.path.join(d, "phased", "summary.json")), reference("phased.json")["scenarios"]
     if not res:
         return None
@@ -341,6 +348,8 @@ def result_phased(d):
                           "why": (v.get("why") or "fails in: " + at)[:200] if built else ""}
         elif v["status"] == "fixed" or v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
+        elif v["status"] in ("known bug", "dev fails too") and v.get("repaired"):  # another phase still fails
+            r["fixes"][i] = {"group": sensor, "why": "a part of it: " + ", ".join(re.sub(r"^\d ", "", p).replace("prologue", "start-up") for p in v["repaired"])}
     return r
 
 
@@ -349,7 +358,7 @@ RESULTS = {"examples": result_examples, "targeted": result_targeted, "phased": r
 
 def without_dev(res, base):
     """Removes what dev itself breaks or fixes (only when dev is newer than the stored reference)."""
-    for kind in ("breaks", "fixes"):
+    for kind in [k for k in ("breaks", "differs", "fixes") if k in res]:
         res[kind] = {i: x for i, x in res[kind].items() if i not in (base or {}).get(kind, {})}
     return res
 
@@ -491,13 +500,26 @@ def with_notes(text, p, links):
     return text
 
 
-def make_report(args, p, dev):
-    """overview.md, one page per suite (cut to what GitHub accepts) and result.json."""
-    d = folder(args, p["pr"])
+def merge_parts(p, d):
+    """One report of the end-to-end suite from the shares of the machines."""
     parts = os.path.join(d, "parts")
     if "phased" in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
         subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, "phased")])
-    res = {s: RESULTS[s](d) for s in p["suites"]} if p["merge"] != "conflict" else {}
+
+
+def make_report(args, p, dev):
+    """overview.md, one page per suite (cut to what GitHub accepts) and result.json."""
+    d = folder(args, p["pr"])
+    merge_parts(p, d)
+    # dev itself was played: what it breaks since the stored reference is not the fault of the pull request
+    here = read(os.path.join(args.out, "plan.json"))["prs"] if p["pr"] else []
+    base = next((x for x in here if x["pr"] == 0), None)
+    dev_dir = folder(args, 0) if base else None
+    if base:
+        merge_parts(base, dev_dir)
+    res = {s: RESULTS[s](d, dev_dir) for s in p["suites"]} if p["merge"] != "conflict" else {}
+    if base:
+        res = {s: without_dev(r, RESULTS[s](dev_dir) if s in base["suites"] else None) if r else r for s, r in res.items()}
     text = overview(p, dev, res)
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)

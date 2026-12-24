@@ -21,7 +21,7 @@ The table is on the page of the run (job *Table*); each result in it links to th
 only these there). Nothing runs by itself: only the button. All the pull requests
 at once take a few hours, a single one about 20 minutes.
 
-**On a computer** (Linux, macOS or WSL, git 2.38 or later):
+**On a computer** (Linux or WSL, git 2.38 or later):
 
 ```
 python3 suite/upstream_prs.py --prs 123             # examples and targeted tests, about 15 min on 4 cores
@@ -40,7 +40,9 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    `src/` goes through the three suites; of the library's examples only, the examples suite; of the STM32 drivers only, the
    targeted tests `stm32_*`; of anything else, none (*not testable here*). The same when
    the sketch of those tests does not compile with the change: that says nothing about the change.
-3. **Comparison with dev.** *Breaks*: passes on `dev`, fails with the change. *Fixes*: the opposite. *Fails differently*: fails on
+3. **Comparison with dev.** *Breaks*: passes on `dev`, fails with the change; also a new failure in a group of independent checks
+   (calculations, sensors without a motor) that already fails on `dev`. *Fixes*: the opposite; also a test with several known bugs when
+   some of them are gone. *Fails differently*: fails on
    both, but on another check (an error reported sooner, for example); listed in the report only. What fails on both in the same way is not counted. If `dev` moved since the references of [tests/reference](../tests/reference) were stored, `dev` is
    played too (first line of the table) and its own differences are not counted against the pull requests.
 

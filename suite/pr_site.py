@@ -32,6 +32,7 @@ def web(text, title, kind):
     """A page from the Markdown of a report. Titles are written by anybody: only plain links are kept."""
     body = markdown.markdown(text, extensions=["tables", "sane_lists"])
     body = re.sub(r'href="(?!https://|\.\./|reports/)[^"]*"', 'href="#"', body)
+    body = re.sub(r"<img\b[^>]*>", "", body)  # no picture from another site
     body = body.replace("<table>", '<div class="t"><table>').replace("</table>", "</table></div>")
     return ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>%s</title>\n<style>%s</style>\n'
@@ -53,10 +54,11 @@ def update(src, site, links):
     rows = {r["pr"]: r for r in old["rows"]}
     for r in new["rows"]:
         page = os.path.join(src, "pr-%d" % r["pr"], "overview.md")
+        if r["verdict"] == "error" and r["pr"] in rows:  # a run that failed does not hide the last result
+            continue
         if os.path.exists(page):
             put(os.path.join(site, "reports", str(r["pr"]), "report.md"), open(page, encoding="utf-8").read())
-        if r["verdict"] != "error" or r["pr"] not in rows:  # a run that failed does not hide the last result
-            rows[r["pr"]] = r
+        rows[r["pr"]] = r
     if plan.get("all"):
         for n in set(rows) - {r["pr"] for r in new["rows"]}:
             shutil.rmtree(os.path.join(site, "reports", str(n)), ignore_errors=True)

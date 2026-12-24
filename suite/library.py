@@ -90,11 +90,16 @@ def _extract(git_dir, tree, dest):
     """Writes the files of a commit or a tree to dest, unless they are already there."""
     if os.path.isdir(os.path.join(dest, "src")):
         return
-    if os.path.isdir(dest):
-        shutil.rmtree(dest)
-    os.makedirs(dest)
-    archive = subprocess.run(["git", "archive", tree], cwd=git_dir, check=True, capture_output=True).stdout
-    subprocess.run(["tar", "-x", "-C", dest], input=archive, check=True)
+    part = "%s.%d.part" % (dest, os.getpid())  # complete or not there: a run stopped here leaves nothing behind
+    os.makedirs(part)
+    try:
+        archive = subprocess.run(["git", "archive", tree], cwd=git_dir, check=True, capture_output=True).stdout
+        subprocess.run(["tar", "-x", "-C", part], input=archive, check=True)
+        if os.path.isdir(dest):
+            shutil.rmtree(dest)
+        os.rename(part, dest)
+    finally:
+        shutil.rmtree(part, ignore_errors=True)
 
 
 def resolve(spec, cache_dir):
