@@ -44,6 +44,11 @@ trends and which cases are dangerous, not exact numbers.
   readings make 10 to 14 in 4 s. Reading again at once (`reread`) removes them without a delay. Waiting for a second loop
   (`two_loops`) also does, but the bus goes 4 to 6 V higher. Spikes locked to the PWM, hitting both readings, are not
   modelled.
+- Time to read the voltage (`read_lost`, `read_drive`): `vbus_read_us` is a read that blocks the loop, as
+  `_readRegularADCVoltage()` of the library does; 0 is a read in the background (DMA). On the loop of 505 us and with 15 A,
+  the bus reaches 62 to 67 V for any read of 0 to 100 us, and the wheel is driven as well up to 20 us (50 us: up to 8 A more at the
+  current peak of a reversal). Reading again costs 1 V at most. The total time of the loop matters more: 1 ms still holds 66 V,
+  1.1 ms (1 ms + a read of 100 us) reaches the breakdown at 80 V. 30 A has no margin in any case.
 - `driver_off` (54 V) was optimistic: the braking current had not built up yet when the driver was switched off.
 - Switching back on a motor that still turns needs its current controller to start from the back-EMF, else 80 A flow and
   the bus rises again.

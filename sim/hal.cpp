@@ -298,7 +298,16 @@ static int vbusCounts() {
   const double v = (g_plant->vbf + sp) / C("vbus_div", 20) / C("cs_vref", 5) * 4096 + n;
   return (int)std::min(4095.0, std::max(0.0, v));
 }
-int analogRead(int pin) { if (g_plant && pin == P("pin_vbus")) return vbusCounts(); return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
+// vbus_read_us: a read that waits for its conversion. The loop gets longer by that much (0: read in the background, by DMA)
+static void advance(double s);
+static double g_read_s = 0;  // [s] spent in these reads by the running loop()
+static int vbusRead() {
+  const int n = vbusCounts();
+  const double d = C("vbus_read_us", 0) * 1e-6;
+  if (d > 0) { g_read_s += d; advance(d); }
+  return n;
+}
+int analogRead(int pin) { if (g_plant && pin == P("pin_vbus")) return vbusRead(); return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -798,9 +807,10 @@ int main(int argc, char** argv) {
     if (g_loop_pause > 0) { const double d = g_loop_pause; g_loop_pause = 0; advance(d); }
     const double t_loop = g_m->time();
     g_t_loop = g_t_last_loop = t_loop;
+    g_read_s = 0;
     loop();
     g_t_loop = -1;
-    advance(std::max(0.0, loop_s - (g_m->time() - t_loop)));
+    advance(std::max(0.0, loop_s + g_read_s - (g_m->time() - t_loop)));
   }
   finish(0);
 }

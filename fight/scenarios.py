@@ -66,7 +66,7 @@ def scenarios():
         steps += [(t, {"REV": rev, "GO": go, "STOP": stop}.get(c, c)) for t, c in events]
         g = {"grip": GRIP[grip]}
         out["wheel/%s/%s/%s%s" % (name, mode, bms, tag)] = {
-            "sketch": "wheel_fast" if extra.get("loop_us") else "wheel", "motors": 2, "tsim": tsim, "steps": steps, "event": next((t for t, c in events if c[0] not in "VTZN"), 0),
+            "sketch": "wheel_fast" if extra.get("loop_us", 505) < 505 else "wheel", "motors": 2, "tsim": tsim, "steps": steps, "event": next((t for t, c in events if c[0] not in "VTZN"), 0),
             "model": dict(HUB, **BODY, **g, **battery(bms, v, 2, **more), **extra)}
 
     modes = ["torque_15", "torque_30", "velocity_15", "velocity_30", "voltage_20"]
@@ -147,6 +147,19 @@ def scenarios():
     for ms in (5, 5.2, 5.4, 7, 7.2, 7.4, 15, 15.2, 15.4):
         wheel("noise_lost", "torque_20", [(0.9, "N-2")] + guard(50) + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")],
               tsim=3, tag="/%gms/reread" % ms, extra={"vbus_noise": 3})
+
+    # a voltage reading that blocks the loop (_readRegularADCVoltage() of the library) or not (0: by DMA), on two loops
+    for lp in (505, 1000):
+        for us in (0, 10, 20, 50, 100) if lp == 505 else (0, 20, 100):
+            for d, n in (("one", 1), ("reread", -2)):
+                x, tag = {"vbus_noise": 3, "vbus_read_us": us, "loop_us": lp}, "/loop%d/read%d/%s" % (lp, us, d)
+                for m in ("torque_15", "torque_30"):
+                    for k in range(20):  # the loss at 20 moments of the braking, so at any phase of the loop
+                        ms = 5 + 0.27 * k
+                        wheel("read_lost", m, [(0.9, "N%d" % n)] + guard(50) + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")],
+                              tsim=2.6, tag="%s/%.2fms" % (tag, ms), extra=x)
+                for m in ("torque_15", "velocity_15"):  # nothing to protect: is the motor still driven as well?
+                    wheel("read_drive", m, [(0.9, "N%d" % n)] + guard(50) + [(2.5, "REV")], "bms60", tag=tag, extra=x)
 
     def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")
