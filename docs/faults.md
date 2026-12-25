@@ -19,7 +19,8 @@ values go in a `sim:` step.
 | Element | Variant / model value | Injected fault (`sim:` step) |
 |---|---|---|
 | Inverter (PWM driver) | `td` dead time [s], `tsw` extra switching delay [s], per leg (half-bridge) `dta` / `dtb` / `dtc` extra dead time [s] and `dsa` / `dsb` / `dsc` edge shift [s per period, + = less high side time], `vf` diode drop [V], `rds` MOSFET resistance [Ohm], `pwm` frequency [Hz]; 6PWM driver: `six_pwm_software: 1` dead time made by the code instead of the timer | |
-| Supply | `vbus` [V] | `vbus=<V>`: supply change |
+| Supply | `vbus` [V]; bus capacitor `cbus` [F], battery and its protection board: [power.md](power.md) | `vbus=<V>`: supply change; `battery_open=1/0`: battery unplugged / plugged back |
+| MOSFETs | `heat: 1` losses and temperatures: [power.md](power.md) | |
 | Stepper motor (`stepper: 1`) | `R`, `L` per coil, `kt` torque constant, `det` detent torque [N m], `pp`, `J`, `B`, `tc`, `th0`; `scale:` multiplies R, L, kt, det | `coil_open=a/b/none`: coil unplugged; `load=<N m>` |
 | Motor | `R`, `L` (or `Ld` / `Lq`), `kv`, `pp`, `J`, `B`, `tc`, `ts` / `vs` (breakaway friction); `scale:` multiplies R, L, kv against the values in the sketch (variants with `models:` apply to one motor model only); `cog` / `ncog` cogging torque; `h5` / `h7` back-EMF harmonics; `th0` start angle; `wire_a` / `wire_b` / `wire_c` motor phase (0, 1, 2) connected to this leg of the driver | `load=<N m>`: braking load torque |
 | Current sense (inline) | `cs_noise` [A sd], `cs_gain_err`, `cs_off` [A] (phase A), `cs_gain` [V/A], `cs_bits` ADC resolution (12 by default; variants 10 and 16), `cs_vref`; wiring: `pin_cs_a` / `pin_cs_b` / `pin_cs_c` (phase C measured too) = the pin that reads this leg, `cs_inv_a` / `cs_inv_b` / `cs_inv_c` amplifier inputs reversed, `cs_zero_a` / `cs_zero_b` / `cs_zero_c` [V] zero of the amplifier away from the middle, from power-up | |

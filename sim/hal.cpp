@@ -12,6 +12,7 @@
 // <s> seconds after setup() returned). Outputs in <output dir>:
 //   trace.csv   true model state every rec_dt seconds (time counted from power-up)
 //   fine.csv    current iq every fine_dt seconds during fine_t seconds after each command (only with fine_dt)
+//   power.csv   battery, bus and MOSFET temperatures every rec_dt seconds (only with cbus or heat, docs/power.md)
 //   events.csv  simulator monitors (over-current, over-speed, NaN...): first time, last time, count, peak
 //   serial.log  everything the sketch printed, with the commands it received
 //   serial_timed.log  what the sketch printed, each line with its simulated time (only with SIM_TIMED_SERIAL=1)
@@ -171,6 +172,11 @@ static void monitor() {
   }
   const double wlim = C("mon_w_max", 0);
   if (wlim > 0 && std::fabs(g_m->speed()) > wlim) event("overspeed", g_m->speed(), "mechanical speed above mon_w_max");
+  if (!g_plant) return;
+  // power stage (docs/power.md): only with a bus capacitor or the MOSFET temperatures switched on
+  if (g_plant->bms.trip) event("battery_cut", g_plant->bms.trip, "the protection board opened the battery");
+  if (g_plant->P.vbr > 0 && g_plant->e_av > 0) event("bus_overvoltage", g_plant->e_av, "the bus reached the breakdown voltage of the MOSFETs (peak: energy they took [J])");
+  if (g_plant->P.heat.on && g_plant->heat.hottest() > C("mon_tj_max", 175)) event("mosfet_hot", g_plant->heat.hottest(), "junction temperature above mon_tj_max");
 }
 
 // ---------------------------------------------------------------- time
@@ -333,6 +339,7 @@ static void hallEdge(int k) {
 //   loop_pause=s       the next loop() starts s seconds late (blocking code in the sketch)
 //   vbus=V             supply voltage (the sketch keeps its own voltage_power_supply)
 //   load=Nm            braking load torque from now on
+//   battery_open=1|0   the battery is unplugged / plugged back (needs the bus capacitor cbus)
 //   i2c_lost, i2c_stuck, pwm_lost, pwm_late  magnetic sensors (magnetic.h)
 //   coil_open=a|b|none stepper motor: unplug coil A or B (its current decays to zero and stays there); none plugs back
 static void finish(int code);
@@ -351,6 +358,7 @@ static void applyFault(const std::string& line) {
   else if (k == "loop_pause") g_loop_pause = atof(v.c_str());
   else if (k == "vbus") g_m->setVbus(atof(v.c_str()));
   else if (k == "load") g_m->setLoad(atof(v.c_str()));  // braking load torque [Nm]
+  else if (k == "battery_open" && g_plant && g_plant->P.cbus > 0) g_plant->P.supply_open = atof(v.c_str()) != 0;
   else if (k == "coil_open" && g_stepper && (v == "a" || v == "b" || v == "none")) {
     g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
     stepperEnable();
@@ -554,6 +562,7 @@ SimTruth sim_truth() {
 // ---------------------------------------------------------------- simulation and trace
 static FILE* g_trace = nullptr;
 static double g_next_rec = 0;
+static FILE* g_power = nullptr;
 static FILE* g_fine = nullptr;  // the current rises in a few ms: too fast for the trace
 static double g_fine_next = 0, g_fine_end = -1;
 static void fineFrom(double t) {
@@ -567,6 +576,12 @@ static void record() {
   fprintf(g_trace, "%.6f,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.5f,%.5f,%.5f,%d\n", g_m->time(), g_m->speed(),
           g_m->angle(), g_m->id(), g_m->iq(), a, b, c, g_m->duty(0), g_m->duty(1), g_m->duty(2),
           g_m->enabled() ? 1 : 0);
+  if (!g_power) return;
+  static double t0 = 0, q0 = 0, i = 0;  // battery current: mean since the last line
+  const Plant& p = *g_plant;
+  if (p.time() > t0) { i = (p.isup_acc - q0) / (p.time() - t0); t0 = p.time(); q0 = p.isup_acc; }
+  fprintf(g_power, "%.6f,%.6g,%.6g,%d,%.6g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g\n", p.time(), p.vb, i, p.bms.trip, p.e_av,
+          p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts);
 }
 static void finish(int code);
 static void advance(double s) {
@@ -612,6 +627,7 @@ static void finish(int code) {
   fclose(f);
   fclose(g_trace);
   if (g_fine) fclose(g_fine);
+  if (g_power) fclose(g_power);
   fclose(g_serial);
   if (g_timed) fclose(g_timed);
   exit(code);
@@ -673,7 +689,7 @@ int main(int argc, char** argv) {
   // perfect board: ideal bus, no dead time, no switching delay, no current sense error or noise
   PlantParams pp;
   // perfect board by default; the variants of tests/variants.yaml set the imperfections
-  pp.vbus = C("vbus", 12); pp.cbus = 0; pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = 0; pp.noise = 0;
+  pp.vbus = C("vbus", 12); pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = 0; pp.noise = 0;
   pp.vf = C("vf", 0.8); pp.rds = C("rds", 0.005);
   pp.dta = C("dta", 0); pp.dtb = C("dtb", 0); pp.dtc = C("dtc", 0);  // per leg dead time and edge shift [s]
   pp.dsa = C("dsa", 0); pp.dsb = C("dsb", 0); pp.dsc = C("dsc", 0);
@@ -686,6 +702,17 @@ int main(int argc, char** argv) {
   pp.th0 = C("th0", 20) * M_PI / 180; pp.ppr = C("ppr", 0); pp.fpwm = C("pwm", 25000);
   pp.seed = (uint32_t)C("seed", 12345);
   pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
+  // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
+  pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
+  BmsParams& bp = pp.bms;
+  bp.idis = C("bms_idis", bp.idis); bp.tdis = C("bms_tdis", bp.tdis); bp.idis2 = C("bms_idis2", bp.idis2);
+  bp.tdis2 = C("bms_tdis2", bp.tdis2); bp.ichg = C("bms_ichg", bp.ichg); bp.tchg = C("bms_tchg", bp.tchg);
+  bp.vmax = C("bms_vmax", bp.vmax); bp.tvmax = C("bms_tvmax", bp.tvmax); bp.vmin = C("bms_vmin", bp.vmin);
+  bp.tvmin = C("bms_tvmin", bp.tvmin);
+  HeatParams& hp = pp.heat;
+  hp.on = C("heat", 0) != 0; hp.rds_tc = C("rds_tc", hp.rds_tc); hp.ton = C("sw_on", hp.ton); hp.toff = C("sw_off", hp.toff);
+  hp.qrr = C("qrr", hp.qrr); hp.rjc = C("rth_jc", hp.rjc); hp.cj = C("cth_j", hp.cj); hp.rcs = C("rth_cs", hp.rcs);
+  hp.cc = C("cth_c", hp.cc); hp.rsa = C("rth_sa", hp.rsa); hp.cs = C("cth_s", hp.cs); hp.tamb = C("tamb", hp.tamb);
   if (C("stepper", 0) != 0) {  // two phase stepper motor on two H-bridges (perfect board)
     StepperParams sp;
     sp.vbus = pp.vbus; sp.vf = pp.vf; sp.fpwm = pp.fpwm; sp.pp = pp.pp; sp.R = pp.R; sp.L = C("L", 2.8e-3);
@@ -706,6 +733,11 @@ int main(int argc, char** argv) {
   }
   // hall_swap0: hall wires A and B swapped from power-up (a wiring mistake the start-up must find or survive)
   if (C("hall_swap0", 0) != 0) std::swap(g_hall_map[0], g_hall_map[1]);
+  if (g_plant && (pp.cbus > 0 || hp.on)) {
+    g_power = fopen((g_out_dir + "/power.csv").c_str(), "w");
+    if (!g_power) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
+    fprintf(g_power, "t,vbus,ibat,trip,e_av,tj_ah,tj_al,tj_bh,tj_bl,tj_ch,tj_cl,t_sink\n");
+  }
   record();
   g_next_rec = C("rec_dt", 1e-3);
 

@@ -10,6 +10,11 @@
 //      on the full step, a small load moves it by the angle where the holding torque balances it
 //   6. ideal FOC on the true angle, constant q voltage: speed where back-EMF, resistance and friction balance
 //   7. coil bridges off: the current decays to zero
+// and of the battery and MOSFET temperatures (sim/model/power.h), locked rotor, DC vector on phase A:
+//   8. battery current from the power balance, bus voltage behind the resistance of the battery
+//   9. protection board: opens after its delay, the bus empties; a charge fault leaves the discharge possible
+//  10. braking with a battery that takes no current: the energy of the rotor goes into the capacitor
+//  11. MOSFET losses and steady temperatures against the data sheet formulas
 // Exit code 0 when every check is within its tolerance.
 #include "plant.h"
 #include "stepper.h"
@@ -135,6 +140,99 @@ int main() {
     double a, b;
     m.coilCurrents(a, b);
     check("stepper: bridges off, coil currents zero after 10 ms", std::fabs(a) + std::fabs(b) + 1, 1, 1e-9);
+  }
+  {  // 8, 9. locked rotor, phase A leg at duty 0.5 + d, 36 V battery
+    PlantParams p = perfect();
+    p.locked = true; p.vbus = 36; p.cbus = 1e-3; p.rsup = 0.15; p.isink = 1000; p.R = 0.155; p.Ld = p.Lq = 0.4e-3;
+    p.rds = 0; p.fpwm = 16000;
+    const double d = 0.1;
+    // phase voltage d x vb: Ia = d vb / R, power 1.5 d vb Ia = vb x i, and vb = 36 - rsup i
+    auto start = [&](Plant& m) { m.setDuty(0.5 + d, 0.5 - d / 2, 0.5 - d / 2); m.setEnabled(true); };
+    const double g = 1.5 * d * d / p.R;  // i = g vb
+    const double vb = p.vbus / (1 + g * p.rsup), ib = g * vb;
+    {
+      Plant m(p);
+      start(m);
+      m.advance(0.1);
+      const double q = m.isup_acc;
+      m.advance(0.1);
+      check("battery: bus voltage under load", m.vb, vb, 0.005);
+      check("battery: current from the power balance", (m.isup_acc - q) / 0.1, ib, 0.01);
+      check("battery: nothing trips without limits", m.bms.trip + 1, 1, 1e-9);
+    }
+    p.bms.idis = 0.8 * ib; p.bms.tdis = 0.02;
+    {
+      Plant m(p);
+      start(m);
+      m.advance(0.2);
+      check("protection board: discharge fault", m.bms.trip, Bms::DIS, 1e-9);
+      // the current, 1 - exp(-t R / L), passes 0.8 of its end value at ln(5) L / R, the filter of the board comes on top
+      check("protection board: time of the cut", m.bms.t_trip, p.bms.tdis + std::log(5.0) * p.Ld / p.R + p.bms.tau, 0.03);
+      check("protection board: the bus is empty (+ 1 V)", m.vb + 1, 1, 0.05);
+    }
+    p.bms.idis = 0; p.bms.vmax = 30; p.bms.tvmax = 0.02;  // a charge fault: the load goes on
+    {
+      Plant m(p);
+      start(m);
+      m.advance(0.2);
+      check("protection board: voltage fault", m.bms.trip, Bms::VMAX, 1e-9);
+      check("protection board: still discharges after a charge fault", m.vb, vb, 0.005);
+    }
+  }
+  {  // 10. free rotor turning, three low sides on: no energy goes back; then braked with a duty that boosts into the bus
+    PlantParams p = perfect();
+    p.vbus = 36; p.cbus = 1e-3; p.rsup = 0.15; p.isink = 0; p.R = 0.155; p.Ld = p.Lq = 0.4e-3; p.kv = 17.17; p.pp = 15;
+    p.J = 5.8e-3; p.tc = 0; p.B = 0; p.rds = 0; p.fpwm = 100000;
+    Plant m(p);
+    m.w = 40;
+    m.setEnabled(true);
+    const double psi = 1 / (p.kv * std::sqrt(3) * 0.104719755) / p.pp, I = -10;
+    double heat = 0;
+    for (int k = 0; k < 6000; k++) {  // current -10 A on the true angle: proportional controller + back-EMF
+      const double we = m.w * p.pp, uq = p.R * I + we * psi + 5 * (I - m.iq), ud = -we * p.Lq * I - 5 * m.id;
+      const double th = m.th + we * 10e-6, al = ud * std::cos(th) - uq * std::sin(th), be = ud * std::sin(th) + uq * std::cos(th);
+      m.setDuty(0.5 + al / m.vb, 0.5 + (-0.5 * al + std::sqrt(3) / 2 * be) / m.vb, 0.5 + (-0.5 * al - std::sqrt(3) / 2 * be) / m.vb);
+      const double a0 = m.i2_acc;
+      m.advance(10e-6);
+      heat += 1.5 * p.R * (m.i2_acc - a0);
+    }
+    const double kin = 0.5 * p.J * (40 * 40 - m.w * m.w), ind = 0.75 * p.Ld * (m.id * m.id + m.iq * m.iq);
+    check("braking into the capacitor: bus voltage", m.vb, std::sqrt(36 * 36 + 2 * (kin - heat - ind) / p.cbus), 0.01);
+    check("braking: the battery gave and took nothing (+ 1 As)", m.isup_acc + 1, 1, 0.01);
+    p.vbr = 40;
+    Plant c(p);
+    c.w = 40;
+    c.setEnabled(true);
+    c.vb = 45;  // above the breakdown voltage: clamped, the energy above goes into the MOSFETs
+    c.advance(10e-6);
+    check("breakdown: the bus is clamped", c.vb, 40, 0.001);
+    check("breakdown: energy", c.e_av, 0.5 * p.cbus * (45 * 45 - 40 * 40), 0.01);
+  }
+  {  // 11. losses: leg A conducts I = d V / R, + = to the motor, its high side for 0.5 + d of the time and its low side
+     // for the rest; the high side switches under full voltage twice per period, the low side takes over without loss
+    PlantParams p = perfect();
+    p.locked = true; p.vbus = 36; p.R = 0.155; p.Ld = p.Lq = 2e-3; p.rds = 0.006; p.fpwm = 16000;
+    p.heat.on = true; p.heat.rds_tc = 0; p.heat.cj = 1e-4; p.heat.cc = 1e-3; p.heat.cs = 5e-3;  // small: settles soon
+    const double d = 0.1, I = d * p.vbus / (p.R + p.rds);
+    Plant m(p);
+    m.setDuty(0.5 + d, 0.5 - d / 2, 0.5 - d / 2);
+    m.setEnabled(true);
+    m.advance(0.5);
+    const double e0 = m.heat.e[0], e1 = m.heat.e[1];
+    m.advance(0.1);
+    const HeatParams& q = p.heat;
+    const double hi = I * I * p.rds * (0.5 + d) + p.fpwm * p.vbus * (I * (q.ton + q.toff) / 2 + q.qrr), lo = I * I * p.rds * (0.5 - d);
+    check("MOSFET: power of the high side of leg A", (m.heat.e[0] - e0) / 0.1, hi, 0.02);
+    check("MOSFET: power of the low side of leg A", (m.heat.e[1] - e1) / 0.1, lo, 0.02);
+    double sum = 0;
+    for (double x : m.heat.e) sum += x;
+    const double s0 = sum;
+    m.advance(0.1);
+    sum = 0;
+    for (double x : m.heat.e) sum += x;
+    const double sink = q.tamb + (sum - s0) / 0.1 * q.rsa;
+    check("MOSFET: heatsink temperature", m.heat.ts, sink, 0.01);
+    check("MOSFET: junction temperature of the hottest", m.heat.hottest(), sink + hi * (q.rjc + q.rcs), 0.01);
   }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;

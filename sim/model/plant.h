@@ -3,12 +3,17 @@
 #pragma once
 #include <vector>
 #include <cstdint>
+#include "power.h"
 
 struct PlantParams {
   double vbus = 25.8;        // supply voltage (the firmware assumes SUPPLY_VOLTAGE 26)
   // bus: capacitor cbus fed by the supply through rsup; the supply sources up to isrc (0: no limit) and absorbs at
   // most isink (a lab supply absorbs ~nothing: braking energy charges the capacitor). cbus = 0: ideal bus at vbus
   double cbus = 0, rsup = 0.1, isink = 0, isrc = 0;
+  bool supply_open = false;  // battery unplugged (needs cbus > 0)
+  double vbr = 0;            // breakdown voltage of the MOSFETs: they clamp the bus there (0: never), energy in e_av
+  BmsParams bms;             // protection board of a battery (needs cbus > 0)
+  HeatParams heat;           // temperatures of the MOSFETs
   double fpwm = 16000;       // center-aligned PWM
   double td = 0.83e-6;       // dead time (DEAD_ZONE, 60 cycles)
   double tsw = 0.75e-6;      // turn-on minus turn-off delay, adds to the dead time (fitted)
@@ -113,6 +118,9 @@ class Plant {
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
+  double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
+  Bms bms;
+  Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
   double mechAngle() const { return th / P.pp; }
   int hallCode() const { return hall; }      // bits A=4, B=2, C=1
