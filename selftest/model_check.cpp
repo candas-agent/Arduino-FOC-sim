@@ -208,6 +208,18 @@ int main() {
     check("breakdown: the bus is clamped", c.vb, 40, 0.001);
     check("breakdown: energy", c.e_av, 0.5 * p.cbus * (45 * 45 - 40 * 40), 0.01);
   }
+  {  // brake resistor: the bus capacitor alone, charged above the threshold, discharges into it down to the hysteresis
+    PlantParams p = perfect();
+    p.vbus = 36; p.cbus = 1e-3; p.rsup = 0.15; p.isink = 0; p.rbrake = 2; p.vbrake = 40; p.vbrake_hyst = 1;
+    p.supply_open = true; p.fpwm = 100000;
+    Plant m(p);
+    m.vb = 50;
+    m.advance(0.2e-3);
+    check("brake resistor: discharge of the capacitor", m.vb, 50 * std::exp(-0.2e-3 / (p.rbrake * p.cbus)), 0.002);
+    m.advance(5e-3);
+    check("brake resistor: opens at the threshold minus the hysteresis", m.vb, 39, 0.002);
+    check("brake resistor: energy", m.e_brake, 0.5 * p.cbus * (50 * 50 - m.vb * m.vb), 0.005);
+  }
   {  // 11. losses: leg A conducts I = d V / R, + = to the motor, its high side for 0.5 + d of the time and its low side
      // for the rest; the high side switches under full voltage twice per period, the low side takes over without loss
     PlantParams p = perfect();

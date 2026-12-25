@@ -19,6 +19,8 @@ Switched on by a bus capacitor, `cbus`. Values go under `model:` ([faults.md](fa
 | `isink` | current the supply takes back [A]: 0 for a lab supply, 1000 for a battery | 0 |
 | `isrc` | current limit of a lab supply [A] | 0: none |
 | `vbr` | breakdown voltage of the MOSFETs [V]: they clamp the bus there, and take that energy | 0: none |
+| `rbrake` | brake resistor across the bus [Ohm], beside a battery or a lab supply | 0: none |
+| `vbrake` / `vbrake_hyst` | its switch closes above this voltage [V], opens this much below | 0 / 1 |
 | `bms_idis` / `bms_tdis` | protection board, discharge over-current [A] and how long it must last [s] | 0: none / 0.1 |
 | `bms_idis2` / `bms_tdis2` | second level, higher and faster | 0: none / 0.01 |
 | `bms_ichg` / `bms_tchg` | charge over-current (braking) | 0: none / 0.5 |
@@ -62,7 +64,8 @@ Heat flows from the junction to the case, to a heatsink shared by the six, to th
 
 `power.csv` in the folder of the run, every `rec_dt`: bus voltage, mean battery current (+ = discharge), protections that
 tripped (sum of 1 discharge, 2 its second level, 4 charge, 8 voltage too high, 16 too low), energy taken by breakdown
-[J], temperature of each junction (leg A high side, A low side, B...) and of the heatsink.
+[J], temperature of each junction (leg A high side, A low side, B...) and of the heatsink, energy the brake resistor turned
+into heat [J].
 
 Monitors in `events.csv`, which make a scenario fail: `battery_cut`, `bus_overvoltage` (the bus reached `vbr`), `mosfet_hot`
 (above `mon_tj_max`, 175 deg C).
