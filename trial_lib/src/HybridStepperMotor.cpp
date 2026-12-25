@@ -117,6 +117,7 @@ void HybridStepperMotor::enable()
   PID_velocity.reset();
   P_angle.reset();
   // start from the back-emf voltage: the motor may already be turning
+  if(sensor && motor_status == FOCMotorStatus::motor_ready){ sensor->update(); shaft_velocity = shaftVelocity(); }
   PID_current_q.reset(_isset(KV_rating) ? estimateBEMF(shaft_velocity) - feed_forward_voltage.q : 0.0f);
   PID_current_d.reset();
   // motor status update
