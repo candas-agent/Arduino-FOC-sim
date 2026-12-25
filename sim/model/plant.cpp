@@ -89,6 +89,19 @@ void Plant::blockOff(const double* old, const int* st) {
   id = al * cs + be * sn; iq = -al * sn + be * cs;
 }
 
+// current of the unplugged phases: exactly 0. One open: the two others share the loop, i and -i
+void Plant::openPhases() {
+  double nw[3];
+  phaseCurrents(nw[0], nw[1], nw[2]);
+  const int o = P.ph_open & 7;
+  if (o & (o - 1)) { id = iq = 0; return; }
+  const int x = o >> 1, y = (x + 1) % 3, z = (x + 2) % 3;
+  const double i = (nw[y] - nw[z]) / 2;
+  nw[x] = 0; nw[y] = i; nw[z] = -i;
+  const double al = (2 * nw[0] - nw[1] - nw[2]) / 3, be = (nw[1] - nw[2]) / S3, cs = std::cos(th), sn = std::sin(th);
+  id = al * cs + be * sn; iq = -al * sn + be * cs;
+}
+
 // incremental encoder: one count per quarter line from the power-up position, one edge (A or B) per count
 void Plant::updateEnc() {
   const long c = (long)std::floor((th - th_start) / P.pp * 4 * P.ppr / (2 * M_PI));
@@ -232,6 +245,13 @@ void Plant::sub(double h, const int* st) {
     did = (vd - P.R * id + we * Lq * iq - we * psi * gd) / Ld; diq = (vq - P.R * iq - we * Ld * id - we * psi * gq) / Lq;
     te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + (Ld - Lq) * id * iq);
   }
+  if (P.ph_open) {  // the open end of the winding floats at the voltage that keeps its current at 0 (vv[x] cancels out)
+    const int x = (P.ph_open & 7) >> 1;
+    const double a = th - x * 2 * M_PI / 3, c = std::cos(a), s = std::sin(a);
+    const double Lde = Ld * (1 - P.ed), Lqe = Lq * (1 - P.eq);
+    const double dv = -(did * c - diq * s - we * (id * s + iq * c)) / (2.0 / 3 * (c * c / Lde + s * s / Lqe));
+    did += 2.0 / 3 * c * dv / Lde; diq -= 2.0 / 3 * s * dv / Lqe;
+  }
   double dw = 0;
   double tyre = 0;  // torque from the wheel to the body
   if (P.jbody > 0) {
@@ -250,6 +270,7 @@ void Plant::sub(double h, const int* st) {
   id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += we * h; w += dw * h; t += h;
   if (scope_on) scopePush(ii, st);
   if (en != 7 || (Cn <= 0 && (st[0] == 2 || st[1] == 2 || st[2] == 2))) blockOff(ii, st);
+  if (P.ph_open) openPhases();
   updateHall();
   if (P.ppr > 0) updateEnc();
   if (P.rec_dt > 0) while (t >= rec_next) {

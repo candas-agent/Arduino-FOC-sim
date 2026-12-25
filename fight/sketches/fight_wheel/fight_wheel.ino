@@ -2,6 +2,7 @@
 // type of control: MC0 torque / MC1 velocity, MT0 voltage / MT2 current, MLC current limit [A], MLU voltage limit [V].
 #include <SimpleFOC.h>
 #include "../bus_guard.h"
+#include "../phase_guard.h"
 
 BLDCMotor motor = BLDCMotor(15, 0.155f, 17.17f, 0.0004f);
 BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
@@ -14,12 +15,14 @@ void doC() { sensor.handleC(); }
 // bus voltage: divider by 20, 3.3 V, 12 bit. V<cut>, T<fades from>, Z<no braking from> [V]
 BusGuard guard = BusGuard(17, 20.0f * 3.3f / 4096);
 void onBus() { guard.watchdog(motor); }
+PhaseGuard phases;  // P<A>: a wheel with a wire off is switched off, and tried again every 0.5 s
 Commander command = Commander(Serial);
 void doCut(char* cmd) { command.scalar(&guard.v_cut, cmd); }
 void doTaper(char* cmd) { command.scalar(&guard.v_taper, cmd); }
 void doConfirm(char* cmd) { command.scalar(&guard.confirm, cmd); }
 void doZero(char* cmd) { command.scalar(&guard.v_zero, cmd); }
 // restart after ME0 on a wheel that may still turn (ME1: enable() of the library alone)
+void doPhases(char* cmd) { command.scalar(&phases.min_a, cmd); }
 void doRestart(char* cmd) { if (!motor.enabled) guard.resume(motor); }
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
@@ -57,6 +60,7 @@ void setup() {
   command.add('T', doTaper, "bus: braking fades from");
   command.add('N', doConfirm, "bus: readings to cut");
   command.add('Z', doZero, "bus: no braking from");
+  command.add('P', doPhases, "open phase: judged above [A]");
   command.add('R', doRestart, "restart while turning");
   attachInterrupt(17, onBus, RISING);
   Serial.println(F("Motor ready."));
@@ -65,6 +69,7 @@ void setup() {
 void loop() {
   motor.loopFOC();
   motor.move();
+  if (phases.run(motor, current_sense)) guard.cut(motor, 500000UL);
   guard.run(motor);
   command.run();
 }

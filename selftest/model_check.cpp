@@ -1,6 +1,7 @@
 // Sanity checks of the motor model (sim/model/plant.cpp) against hand formulas, with the perfect board settings of
 // the suite (no dead time, ideal bus, no sense noise):
 //   1. locked rotor, DC vector on phase A: the current settles at V / R with the time constant L / R
+//   1b, 1c. one motor wire open: the two other phases in series, at rest and turning
 //   2. ideal FOC on the true angle, constant q voltage, no load: the speed settles where the back-EMF and the
 //      friction balance the voltage (kv in the SimpleFOC convention)
 //   3. then the driver off: the rotor slows down as J dw/dt = -B w - tc
@@ -52,6 +53,35 @@ int main() {
     m.phaseCurrents(a, b, c);
     check("locked rotor: phase A current settled, V / R", a, V / p.R, 0.005);
     check("locked rotor: phase B current, -V / 2R", b, -V / p.R / 2, 0.005);
+  }
+  {  // 1b. the wire of phase A open: B and C in series, V_bc / 2R with the time constant L / R; back-EMF of the open phase
+    PlantParams p = perfect();
+    p.locked = true; p.th0 = 0; p.ph_open = 1;
+    Plant m(p);
+    m.setDuty(0.9, 0.55, 0.45);
+    m.setEnabled(true);
+    m.advance(p.Ld / p.R);
+    double a, b, c;
+    const double I = 0.1 * p.vbus / (2 * p.R);
+    m.phaseCurrents(a, b, c);
+    check("phase A open: phase B current after one L/R", b, I * (1 - std::exp(-1.0)), 0.02);
+    m.advance(20 * p.Ld / p.R);
+    m.phaseCurrents(a, b, c);
+    check("phase A open: phase B current settled, V / 2R", b, I, 0.005);
+    check("phase A open: phase A current is 0 (+1)", 1 + std::fabs(a), 1, 1e-6);
+  }
+  {  // 1c. phase C open, the rotor driven: the short-circuited loop A-B carries the line back-EMF over its impedance
+    PlantParams p = perfect();
+    p.J = 1e3; p.tc = 0; p.B = 0; p.ph_open = 4;
+    Plant m(p);
+    m.setDuty(0.5, 0.5, 0.5);
+    m.setEnabled(true);
+    m.w = 60;
+    m.advance(0.05);
+    const double we = 60.0 * p.pp, e = we / (p.kv * std::sqrt(3.0) * M_PI / 30) / p.pp * std::sqrt(3.0);
+    double pk = 0;
+    for (int k = 0; k < 2000; k++) { double a, b, c; m.advance(1e-5); m.phaseCurrents(a, b, c); pk = std::fmax(pk, std::fabs(a)); }
+    check("phase C open, turning: peak current of the A-B loop", pk, e / (2 * std::hypot(p.R, we * p.Ld)), 0.01);
   }
   {  // 2. ideal FOC, Uq constant on the true angle
     PlantParams p = perfect();

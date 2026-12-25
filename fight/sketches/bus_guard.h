@@ -19,7 +19,7 @@ struct BusGuard {
   float volts_per_count;
   int pin;
   volatile bool off = false;
-  unsigned long ok_since = 0;
+  unsigned long ok_since = 0, wait = 0;  // [us] off at least this long, without a bus above v_taper
   long cuts = 0;
   BusGuard(int p, float vpc) : volts_per_count(vpc), pin(p) {}
   // the first reading v and, with confirm < 0, the next ones at once: all above the limit?
@@ -28,8 +28,9 @@ struct BusGuard {
     return v > limit;
   }
   float read() { return analogRead(pin) * volts_per_count; }
-  void cut(BLDCMotor& m) {
+  void cut(BLDCMotor& m, unsigned long wait_us = 100000UL) {
     if (off || !m.enabled) return;
+    wait = wait_us;
     m.disable();
     off = true;
     cuts++;
@@ -44,13 +45,13 @@ struct BusGuard {
     m.loopFOC();
   }
   void run(BLDCMotor& m) {
-    if (v_cut <= 0 && v_zero <= 0) return;
+    if (v_cut <= 0 && v_zero <= 0 && !off) return;
     const float v = read();
     above = v_cut > 0 && high(v, v_cut) ? above + 1 : 0;
     if (above && above >= confirm) cut(m);
     if (off) {
-      if (high(v, v_taper)) ok_since = _micros();
-      if (_micros() - ok_since < 100000UL) return;
+      if (v_cut > 0 && high(v, v_taper)) ok_since = _micros();
+      if (_micros() - ok_since < wait) return;
       off = false;
       resume(m);
     }

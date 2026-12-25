@@ -360,6 +360,7 @@ static void hallEdge(int k) {
 //   vbus=V             supply voltage (the sketch keeps its own voltage_power_supply)
 //   load=Nm            braking load torque from now on
 //   battery_open=1|0   the battery is unplugged / plugged back (needs the bus capacitor cbus)
+//   phase_open=a|b|c|none  a motor wire is unplugged / all plugged back
 //   i2c_lost, i2c_stuck, pwm_lost, pwm_late  magnetic sensors (magnetic.h)
 //   coil_open=a|b|none stepper motor: unplug coil A or B (its current decays to zero and stays there); none plugs back
 static void finish(int code);
@@ -381,6 +382,8 @@ static void applyFault(const std::string& line) {
   else if (k == "grip" && g_plant) g_plant->P.grip = atof(v.c_str());  // grip of the tyre [N m], 0: off the ground
   else if (k == "wall" && g_plant) g_plant->P.body_held = atof(v.c_str()) != 0;  // the robot is stopped at once
   else if (k == "battery_open" && g_plant && g_plant->P.cbus > 0) g_plant->P.supply_open = atof(v.c_str()) != 0;
+  else if (k == "phase_open" && g_plant && v == "none") g_plant->P.ph_open = 0;
+  else if (k == "phase_open" && g_plant && v.size() == 1 && idx(v[0]) >= 0) g_plant->P.ph_open |= 1 << idx(v[0]);
   else if (k == "coil_open" && g_stepper && (v == "a" || v == "b" || v == "none")) {
     g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
     stepperEnable();

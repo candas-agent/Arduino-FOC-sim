@@ -59,6 +59,8 @@ struct PlantParams {
   double jbody = 0, grip = 0, kslip = 20;
   bool body_held = false;    // the robot is stopped by a wall
   bool brake = true;         // load opposes the motion (true) or constant torque (false)
+  int ph_open = 0;           // motor wires unplugged, bit x: phase x. No current in it; the others go on. The arc of the
+                             // contact that opens is not modelled: its current stops at once, on the motor side
   bool locked = false;       // rotor held (calibration, static vector)
   double th0 = 20.0 * 3.14159265358979 / 180;  // initial electrical angle
   // current sense errors left after the start-up offset calibration (R_ds_on sensing drifts with temperature and
@@ -165,6 +167,7 @@ class Plant {
   void sub(double h, const int* st);
   void busStep(double h, double ibus);
   void blockOff(const double* old, const int* st);
+  void openPhases();
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
   double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0};
   int en = 0, pend_en = 0;

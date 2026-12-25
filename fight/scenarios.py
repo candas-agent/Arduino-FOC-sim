@@ -68,7 +68,8 @@ FIGHT = [
     (16.5, "battery contact lost 20 ms, pushing a wall", [(16.5, "GO"), (17.0, "!wall=1"), (17.3, "!battery_open=1"), (17.32, "!battery_open=0"), (17.6, "!wall=0")]),
     (18.5, "battery contact lost 20 ms, braking", [(18.5, "REV"), (18.51, "!battery_open=1"), (18.53, "!battery_open=0")]),
     (20.5, "hall wire open 0.5 s", [(20.5, "!hall_open=a"), (21.0, "!hall_open=none")]),
-    (22.5, "stop", [(22.5, "STOP")]),
+    (22.5, "motor wire open 0.3 s, reversing", [(22.5, "GO"), (22.55, "!phase_open=a"), (22.85, "!phase_open=none")]),
+    (24.5, "stop", [(24.5, "STOP")]),
 ]
 
 
@@ -176,13 +177,29 @@ def scenarios():
                 for m in ("torque_15", "velocity_15"):  # nothing to protect: is the motor still driven as well?
                     wheel("read_drive", m, [(0.9, "N%d" % n)] + guard(50) + [(2.5, "REV")], "bms60", tag=tag, extra=x)
 
+    # a motor wire comes off, for good or for 0.3 s
+    for m in ("torque_15", "torque_30", "velocity_15", "velocity_30", "voltage_20"):
+        for p, first in (("none", []), ("guard", [(0.9, "N-2")] + guard(50)), ("phase", [(0.9, "N-2")] + guard(50) + [(1.04, "P5")])):
+            for w in "ac":
+                for back in (0, 0.3):
+                    plug = lambda t: [(t, "!phase_open=" + w)] + ([(t + back, "!phase_open=none")] if back else [])
+                    for name, ev in {"push": [(2, "!wall=1")] + plug(2.5), "brake": [(2.5, "REV")] + plug(2.51), "speed": plug(2.5),
+                                     "start": [(1.5, "STOP")] + plug(3.4) + [(3.5, "GO")], "jam": [(2.0, "!load=500")] + plug(2.5)}.items():
+                        wheel("phase_" + name, m, first + sorted(ev, key=lambda e: e[0]), "bms60", tsim=4.5, tag="/%s%s/%s" % (w, "/back" if back else "", p))
+
+        for name, ev in {"start": [], "reverse": [(2.5, "REV")], "stop": [(2.5, "STOP")], "jam": [(2.5, "!load=500"), (3.5, "!load=0")], "wall": [(2.5, "!wall=1"), (3.5, "!wall=0")],
+                         "air": [(0.8, "!grip=0"), (1.8, "!grip=%.3f" % GRIP["high"])], "low": [(1.5, "M0"), (2, "M4"), (3, "M-4")]}.items():  # all wires on: must not cut
+            for t, x in (("", {}), ("/real", {"cs_off": 0.5, "cs_gain_err": 0.05, "cs_noise": 0.2})):
+                wheel("phase_ok_" + name, m, [(0.3, "P5")] + ev, "bms60", tag=t, extra=x)
+
     # the whole fight: no protection, the bus guard, the guard and a restart that takes the speed of the wheel into account
     for m in modes:
         for b in ("nobms", "bms60"):
             for p, first, on in (("none", [], "ME1"), ("guard", [(0.9, "N-2")] + guard(50), "ME1"),
-                                 ("guard_restart", [(0.9, "N-2")] + guard(50), "R")):
+                                 ("guard_restart", [(0.9, "N-2")] + guard(50), "R"),
+                                 ("all", [(0.9, "N-2")] + guard(50) + [(1.04, "P5")], "R")):
                 ev = sorted(first + [(t, on if c == "RUN" else c) for _, _, l in FIGHT for t, c in l], key=lambda e: e[0])
-                wheel("whole", m, ev, b, tsim=24, tag="/" + p)
+                wheel("whole", m, ev, b, tsim=26, tag="/" + p)
 
     def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")

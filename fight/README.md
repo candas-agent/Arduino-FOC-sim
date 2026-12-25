@@ -49,11 +49,17 @@ trends and which cases are dangerous, not exact numbers.
   the bus reaches 62 to 67 V for any read of 0 to 100 us, and the wheel is driven as well up to 20 us (50 us: up to 8 A more at the
   current peak of a reversal). Reading again costs 1 V at most. The total time of the loop matters more: 1 ms still holds 66 V,
   1.1 ms (1 ms + a read of 100 us) reaches the breakdown at 80 V. 30 A has no margin in any case.
-- A whole fight in one run (`whole`, 24 s, ten moments; `python3 fight/phases.py` prints one line per moment). Without protection
+- A whole fight in one run (`whole`, 26 s, eleven moments; `python3 fight/phases.py` prints one line per moment). Without protection
   one moment destroys the MOSFETs, with 15 and 30 A, torque or velocity: the battery contact lost for 20 ms while braking.
   With the guard nothing is destroyed: 55 to 60 V with 15 A, 72 to 80 V with 30 A. The same loss while pushing lets the bus fall to
   14 to 21 V, close to a reset of the board. `guard_restart` starts again from the speed of the wheel after a radio loss: 14 A
   instead of 48 at the worst. Control by voltage takes 160 A from the battery and opens the 60 A protection board when the wheel jams.
+- A motor wire that comes off (`phase_*`, `!phase_open=a`): nothing breaks (49 V, MOSFETs at 38 C at most), but the wheel loses
+  its torque in part and may stay stuck at standstill. The current controller winds up: 49 A with a limit of 15 A while
+  braking, 59 A when the contact comes back. [phase_guard.h](sketches/phase_guard.h) finds the wire in 15 to 31 ms on a turning
+  wheel and in about 100 ms on a wheel that is blocked or starts (peak of 44 to 49 A before), switches the wheel off and tries again every 0.5 s: no peak when the contact
+  comes back while it is off. On a blocked wheel one position out of two hides the open wire (about half the torque is
+  still there). No false detection in 70 runs with all wires on, half of them with offset, gain error and noise on the currents (`phase_ok_*`).
 - `driver_off` (54 V) was optimistic: the braking current had not built up yet when the driver was switched off.
 - Switching back on a motor that still turns needs its current controller to start from the back-EMF, else 80 A flow and
   the bus rises again.
