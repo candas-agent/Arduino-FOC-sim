@@ -21,6 +21,7 @@
 // computed for frozen_s seconds of processor time without any simulated time passing (endless loop), 5 one loop()
 // call lasted more than loop_max simulated seconds, 6 stopped by the test runner (SIGTERM, wall-clock limit). The
 // files are written in every case but 2.
+#include <random>
 #include <Arduino.h>
 #include <SPI.h>
 #include <Wire.h>
@@ -287,11 +288,14 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
-// bus voltage behind its divider (vbus_div) and filter (vbus_tau), noise vbus_noise [counts]
+// bus voltage behind its divider (vbus_div) and filter (vbus_tau), noise vbus_noise [counts, sd],
+// spikes picked up by the pin itself: + vbus_spike [V on the bus] in the fraction vbus_spike_p of the conversions
 static int vbusCounts() {
-  static uint32_t rng = 24681357u;
-  rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
-  const double v = g_plant->vbf / C("vbus_div", 20) / C("cs_vref", 5) * 4096 + C("vbus_noise", 0) * (rng / 2147483648.0 - 1) * 1.7;
+  static std::mt19937 rng(24681357u);  // the same numbers on every platform (no std distribution)
+  auto uni = [&]() { return rng() / 4294967296.0; };
+  const double sd = C("vbus_noise", 0), n = sd > 0 ? sd * std::sqrt(-2 * std::log(uni() + 1e-12)) * std::cos(2 * M_PI * uni()) : 0;
+  const double sp = C("vbus_spike_p", 0) > 0 && uni() < C("vbus_spike_p", 0) ? C("vbus_spike", 0) : 0;
+  const double v = (g_plant->vbf + sp) / C("vbus_div", 20) / C("cs_vref", 5) * 4096 + n;
   return (int)std::min(4095.0, std::max(0.0, v));
 }
 int analogRead(int pin) { if (g_plant && pin == P("pin_vbus")) return vbusCounts(); return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
@@ -607,7 +611,7 @@ static void advance(double s) {
     static double wd_next = 0;
     if (g_plant && C("wd_v", 0) > 0 && g_m->time() >= wd_next) {
       wd_next = g_m->time() + C("wd_dt", 62.5e-6);
-      if (g_plant->vbf > C("wd_v", 0)) pinEdge(P("pin_vbus"));
+      if (vbusCounts() * C("vbus_div", 20) * C("cs_vref", 5) / 4096 > C("wd_v", 0)) pinEdge(P("pin_vbus"));
     }
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
     if (g_m->time() < g_fine_end && g_m->time() >= g_fine_next - 1e-12) {

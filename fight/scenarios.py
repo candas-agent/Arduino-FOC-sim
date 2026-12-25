@@ -66,7 +66,7 @@ def scenarios():
         steps += [(t, {"REV": rev, "GO": go, "STOP": stop}.get(c, c)) for t, c in events]
         g = {"grip": GRIP[grip]}
         out["wheel/%s/%s/%s%s" % (name, mode, bms, tag)] = {
-            "sketch": "wheel_fast" if extra.get("loop_us") else "wheel", "motors": 2, "tsim": tsim, "steps": steps, "event": next((t for t, c in events if c[0] not in "VTZ"), 0),
+            "sketch": "wheel_fast" if extra.get("loop_us") else "wheel", "motors": 2, "tsim": tsim, "steps": steps, "event": next((t for t, c in events if c[0] not in "VTZN"), 0),
             "model": dict(HUB, **BODY, **g, **battery(bms, v, 2, **more), **extra)}
 
     modes = ["torque_15", "torque_30", "velocity_15", "velocity_30", "voltage_20"]
@@ -126,6 +126,28 @@ def scenarios():
         for g, cmds, x in (("none", [], {}), ("wd", guard(46), {"wd_v": 46}), ("wd_both", guard(46, 38, 42), {"wd_v": 46})):
             wheel("supply_reverse", m, cmds + [(2.5, "REV")], v=36, tag="/guard_" + g, extra=dict(x, isink=0))
 
+    # noise on the bus voltage measurement (1 count = 16 mV), three ways to decide a cut
+    noises = {"n3": {"vbus_noise": 3}, "n20": {"vbus_noise": 20}, "n60": {"vbus_noise": 60},
+              "spike5": {"vbus_noise": 3, "vbus_spike": 5, "vbus_spike_p": 0.01},
+              "spike10": {"vbus_noise": 3, "vbus_spike": 10, "vbus_spike_p": 0.01}}
+    for d, n in (("one", 1), ("two_loops", 2), ("reread", -2), ("reread3", -3)):
+        for m in ("torque_15", "torque_30", "velocity_15", "velocity_30"):
+            for k, x in noises.items():  # reversals into a connected battery: nothing to protect
+                wheel("noise_reverse", m, [(0.9, "N%d" % n)] + guard(50) + [(1.5, "REV"), (2.5, "GO"), (3.5, "REV")], "bms60",
+                      tag="/%s/%s" % (k, d), extra=x)
+            for ms in (5, 5.2, 5.4, 7, 7.2, 7.4, 15, 15.2, 15.4):
+                wheel("noise_lost", m, [(0.9, "N%d" % n)] + guard(50) + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")],
+                      tsim=3, tag="/%gms/%s" % (ms, d), extra={"vbus_noise": 3})
+
+    for m in ("torque_30", "velocity_30", "torque_15"):  # more margin: the watchdog of the ADC, 20 A, a larger capacitor
+        for ms in (5, 5.2, 5.4, 7, 7.2, 7.4, 15, 15.2, 15.4):
+            for t, x, c in (("wd", {"wd_v": 50}, 1e-3), ("2mF", {}, 2e-3), ("wd_2mF", {"wd_v": 50}, 2e-3)):
+                wheel("noise_lost", m, [(0.9, "N-2")] + guard(50) + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")],
+                      tsim=3, tag="/%gms/%s" % (ms, t), extra=dict(x, vbus_noise=3), cbus=c)
+    for ms in (5, 5.2, 5.4, 7, 7.2, 7.4, 15, 15.2, 15.4):
+        wheel("noise_lost", "torque_20", [(0.9, "N-2")] + guard(50) + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")],
+              tsim=3, tag="/%gms/reread" % ms, extra={"vbus_noise": 3})
+
     def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")
         setup = ["MLC" + amps]
@@ -140,7 +162,7 @@ def scenarios():
         more.update(extra)
         out["weapon/%s/%s/%s/%s/%s%s" % (name, sensor + ("" if start == "direct" else "_ol"), mode, disc, bms, ("/real" if real else "") + tag)] = {
             "sketch": "weapon_" + sensor, "motors": 1, "tsim": tsim, "steps": steps + events,
-            "event": next((t for t, c in events if c[0] not in "VTZ"), 0),
+            "event": next((t for t, c in events if c[0] not in "VTZN"), 0),
             "model": {**WEAPON, "J": J_ROTOR + DISCS[disc], **battery(bms, v, 1), **more}}
 
     for sensor, start in (("hall", "direct"), ("observer", "direct"), ("observer", "openloop")):

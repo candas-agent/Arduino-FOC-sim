@@ -82,7 +82,7 @@ def measure(d, sc):
             "ibat_max": po["ibat"][k].max() * p, "ibat_min": po["ibat"][k].min() * p, "vbus_max": po["vbus"][k].max(),
             "vbus_min": po["vbus"][k].min(), "e_brake_J": po["e_brake"].max() * p, "p_brake_W": brake_power(po) * p, "trip": trip, "t_trip": t_trip, "e_av_J": po["e_av"].max(),
             "tj_max": tj[k].max(), "t_sink": po["t_sink"][-1], "copper_J": copper,
-            "off_s": float(np.sum(tr["en"][k] < 0.5) * np.median(np.diff(tr["t"]))) if "en" in tr else 0, "nan": int("nan_duty" in ev or "model_nan" in ev)}
+            "cuts": int(np.sum(np.diff(tr["en"][k]) < 0)), "off_s": float(np.sum(tr["en"][k] < 0.5) * np.median(np.diff(tr["t"]))) if "en" in tr else 0, "nan": int("nan_duty" in ev or "model_nan" in ev)}
 
 
 def brake_power(po):
@@ -118,9 +118,9 @@ def main():
         w.writerow(["scenario"] + keys)
         for n, r in res.items():
             w.writerow([n] + ["%.4g" % r[k] for k in keys])
-            print("%-52s w %6.1f -> %6.1f  I %5.0f A  bat %5.0f/%5.0f A  bus %3.0f..%3.0f V  trip %2d @%5.2f  av %5.2f J  Tj %4.0f  brake %5.0f J %5.0f W  off %.2f s"
+            print("%-52s w %6.1f -> %6.1f  I %5.0f A  bat %5.0f/%5.0f A  bus %3.0f..%3.0f V  trip %2d @%5.2f  av %5.2f J  Tj %4.0f  brake %5.0f J %5.0f W  off %.2f s, %d cuts"
                   % (n, r["w_before"], r["w_end"], r["i_peak"], r["ibat_max"], r["ibat_min"], r["vbus_min"], r["vbus_max"],
-                     r["trip"], r["t_trip"], r["e_av_J"], r["tj_max"], r["e_brake_J"], r["p_brake_W"], r["off_s"]) + ("  NaN" if r["nan"] else "")
+                     r["trip"], r["t_trip"], r["e_av_J"], r["tj_max"], r["e_brake_J"], r["p_brake_W"], r["off_s"], r["cuts"]) + ("  NaN" if r["nan"] else "")
                   + ("  exit %d" % r["exit"] if r["exit"] else ""))
     print(path)
 

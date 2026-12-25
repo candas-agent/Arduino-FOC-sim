@@ -37,8 +37,13 @@ trends and which cases are dangerous, not exact numbers.
   driver must be off within 1 ms. Both wheels, 30 A: 1.5 Ohm holds 51 V; 700 W, 35 J.
 - The bus guard of [bus_guard.h](sketches/bus_guard.h) (`guard_*`; on top of the library) switches the driver off above
   a voltage. Wheels, cut at 50 V, battery lost in the middle of the braking (`lost_braking`): 63 V at most with 15 A,
-  71 V with 30 A, instead of the breakdown at 80 V. One look per loop of 505 us is enough, the analog watchdog (`wd`)
+  67 V with 20 A; with 30 A it touches the breakdown at 80 V for some
+  moments of the cut (75 V with the watchdog, 62 V with the watchdog and 2 mF). One look per loop of 505 us is enough, the analog watchdog (`wd`)
   gains a few volts. It does not cut in a normal start, reverse, stop, jam or landing.
+- Noise on the measured voltage (`noise_*`): up to 60 counts (1 V) of noise make no false cut, spikes of 10 V in 1 % of the
+  readings make 10 to 14 in 4 s. Reading again at once (`reread`) removes them without a delay. Waiting for a second loop
+  (`two_loops`) also does, but the bus goes 4 to 6 V higher. Spikes locked to the PWM, hitting both readings, are not
+  modelled.
 - `driver_off` (54 V) was optimistic: the braking current had not built up yet when the driver was switched off.
 - Switching back on a motor that still turns needs its current controller to start from the back-EMF, else 80 A flow and
   the bus rises again.

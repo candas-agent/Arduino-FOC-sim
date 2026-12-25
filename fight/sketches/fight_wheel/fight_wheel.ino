@@ -17,6 +17,7 @@ void onBus() { guard.watchdog(motor); }
 Commander command = Commander(Serial);
 void doCut(char* cmd) { command.scalar(&guard.v_cut, cmd); }
 void doTaper(char* cmd) { command.scalar(&guard.v_taper, cmd); }
+void doConfirm(char* cmd) { command.scalar(&guard.confirm, cmd); }
 void doZero(char* cmd) { command.scalar(&guard.v_zero, cmd); }
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
@@ -52,6 +53,7 @@ void setup() {
   command.add('M', doMotor, "motor");
   command.add('V', doCut, "bus: cut");
   command.add('T', doTaper, "bus: braking fades from");
+  command.add('N', doConfirm, "bus: readings to cut");
   command.add('Z', doZero, "bus: no braking from");
   attachInterrupt(17, onBus, RISING);
   Serial.println(F("Motor ready."));
