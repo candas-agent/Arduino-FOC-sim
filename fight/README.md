@@ -15,7 +15,7 @@ One line per run in `out/fight/results.csv`; `trace.csv` and `power.csv` of each
 and an amplifier with an offset, a gain error and noise.
 
 The end of a name says what changes: `fast` a loop of 200 us instead of 505, `worst` pessimistic MOSFETs and cooling,
-`driver_off` the firmware switches the driver off 2 ms after the battery is lost, `0.5mF` the bus capacitor, `37V` a half
+`brake1` a brake resistor of 1 Ohm, `off1ms` / `driver_off` the firmware switches the driver off 1 / 2 ms after the battery is lost, `0.5mF` the bus capacitor, `37V` a half
 empty battery, `ramp3s` the open loop start, `hot`, `offset`, `gain`, `noise` one error of `real` alone.
 
 The wheel sketch runs one loop every 505 us, the rate measured on an STM32F103 (64 MHz, no FPU).
@@ -32,6 +32,9 @@ trends and which cases are dangerous, not exact numbers.
 - Braking a weapon with a full battery opens the protection board on its voltage limit, which leads to the first case.
 - 30 A per wheel opens a 30 A protection board during the first start. So does control by voltage.
 - A blocked wheel is harmless for 30 s with a current limit of 15 A, and destroys the MOSFETs with control by voltage.
+- A brake resistor keeps the bus low without the battery, or on a lab supply that takes nothing back. Weapon on a board
+  of 45 V MOSFETs (`phoque`), 40 A: 1 Ohm holds 37 V, 2 Ohm is too much; about 900 W and 1.2 kJ per stop. Without it the
+  driver must be off within 1 ms. Both wheels, 30 A: 1.5 Ohm holds 51 V; 700 W, 35 J.
 - A full battery makes the weapon faster than a calculation at 36 V: 2.7 kJ instead of 2.
 
 ## The model
@@ -44,5 +47,6 @@ trends and which cases are dangerous, not exact numbers.
 - Battery of 10 cells, full (42 V), 150 mOhm, with a protection board that opens at 30 A, at 60 A, or none.
 - MOSFETs of a first generation hoverboard board (80 V), for the weapon too.
 
-Not modelled: the microcontroller losing its supply when the battery is cut, bus capacitors that fail before the MOSFETs,
+Not modelled: a motor whose driver is off and that something else turns so fast that its voltage exceeds the bus (it then
+charges the bus through the diodes: above 22 km/h at 42 V for the wheel, 80 V at 43 km/h), the microcontroller losing its supply when the battery is cut, bus capacitors that fail before the MOSFETs,
 the temperature of the motors, magnets losing strength.

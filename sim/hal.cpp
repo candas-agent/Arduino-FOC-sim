@@ -582,8 +582,8 @@ static void record() {
   static double t0 = 0, q0 = 0, i = 0;  // battery current: mean since the last line
   const Plant& p = *g_plant;
   if (p.time() > t0) { i = (p.isup_acc - q0) / (p.time() - t0); t0 = p.time(); q0 = p.isup_acc; }
-  fprintf(g_power, "%.6f,%.6g,%.6g,%d,%.6g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g\n", p.time(), p.vb, i, p.bms.trip, p.e_av,
-          p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts, p.wb);
+  fprintf(g_power, "%.6f,%.6g,%.6g,%d,%.6g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.6g\n", p.time(), p.vb, i, p.bms.trip, p.e_av,
+          p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts, p.wb, p.e_brake);
 }
 static void finish(int code);
 static void advance(double s) {
@@ -707,6 +707,7 @@ int main(int argc, char** argv) {
   pp.jbody = C("jbody", 0); pp.grip = C("grip", 0); pp.kslip = C("kslip", 20);
   // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
   pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
+  pp.rbrake = C("rbrake", 0); pp.vbrake = C("vbrake", 0); pp.vbrake_hyst = C("vbrake_hyst", pp.vbrake_hyst);
   BmsParams& bp = pp.bms;
   bp.idis = C("bms_idis", bp.idis); bp.tdis = C("bms_tdis", bp.tdis); bp.idis2 = C("bms_idis2", bp.idis2);
   bp.tdis2 = C("bms_tdis2", bp.tdis2); bp.ichg = C("bms_ichg", bp.ichg); bp.tchg = C("bms_tchg", bp.tchg);
@@ -739,7 +740,7 @@ int main(int argc, char** argv) {
   if (g_plant && (pp.cbus > 0 || hp.on)) {
     g_power = fopen((g_out_dir + "/power.csv").c_str(), "w");
     if (!g_power) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
-    fprintf(g_power, "t,vbus,ibat,trip,e_av,tj_ah,tj_al,tj_bh,tj_bl,tj_ch,tj_cl,t_sink,w_body\n");
+    fprintf(g_power, "t,vbus,ibat,trip,e_av,tj_ah,tj_al,tj_bh,tj_bl,tj_ch,tj_cl,t_sink,w_body,e_brake\n");
   }
   record();
   g_next_rec = C("rec_dt", 1e-3);

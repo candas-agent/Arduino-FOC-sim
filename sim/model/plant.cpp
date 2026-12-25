@@ -260,19 +260,22 @@ void Plant::sub(double h, const int* st) {
 }
 
 // bus capacitor: C dvb/dt = isup - ibus, isup = (vbus - vb) / rsup (implicit: rsup * cbus can be shorter than h),
-// clamped to [-isink, isrc]; the protection board of a battery (or its plug pulled out) closes one way or both
+// the brake resistor takes vb / rbrake while its switch is closed; isup is clamped to [-isink, isrc]; the protection board of a battery (or its plug pulled out) closes one way or both
 void Plant::busStep(double h, double ibus) {
   if (P.cbus <= 0) { isup = ibus; vb = P.vbus; }
   else {
     const double rs = std::max(P.rsup, 1e-4), k = h / P.cbus;
-    double vn = (vb + k * (P.vbus / rs - ibus)) / (1 + k / rs), is = (P.vbus - vn) / rs;
+    if (P.rbrake > 0) braking = vb > (braking ? P.vbrake - P.vbrake_hyst : P.vbrake);
+    const double gb = braking ? 1 / P.rbrake : 0;
+    double vn = (vb + k * (P.vbus / rs - ibus)) / (1 + k / rs + k * gb), is = (P.vbus - vn) / rs;
     const double hi = P.supply_open || !bms.canDischarge() ? 0 : P.isrc > 0 ? P.isrc : INFINITY;
     const double lo = P.supply_open || !bms.canCharge() ? 0 : -P.isink;
     if (is > hi || is < lo) {
       is = is > hi ? hi : lo;
-      vb = std::max(0.0, vb + k * (is - ibus));
+      vb = std::max(0.0, (vb + k * (is - ibus)) / (1 + k * gb));
     } else vb = std::max(0.0, vn);
     isup = is;
+    e_brake += vb * vb * gb * h;
     if (P.vbr > 0 && vb > P.vbr) { e_av += P.cbus * (vb * vb - P.vbr * P.vbr) / 2; vb = P.vbr; }
     if (!P.supply_open) bms.step(h, t, isup, vb, P.bms);
   }

@@ -96,10 +96,20 @@ def scenarios():
         wheel("hall_wire", m, [(2.5, "!hall_open=a")], **fast)
         wheel("unplug_reverse", m, [(2.5, "!battery_open=1"), (2.501, "REV")], **fast)
 
-    def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}):
+    # brake resistor on an external circuit, for both wheels together; the bus of a full battery reaches 47 V alone
+    for m in ("torque_30", "velocity_15", "velocity_30"):
+        for r in (0.5, 1, 1.5, 2, 3, 4):
+            wheel("unplug_reverse", m, [(2.5, "!battery_open=1"), (2.501, "REV")], tag="/brake%g" % r,
+                  extra={"rbrake": 2 * r, "vbrake": 50})
+        wheel("supply_reverse", m, [(2.5, "REV")], v=36, tag="/none", extra={"isink": 0})
+        for r in (1, 2, 3):
+            wheel("supply_reverse", m, [(2.5, "REV")], v=36, tag="/brake%g" % r,
+                  extra={"isink": 0, "rbrake": 2 * r, "vbrake": 40})
+
+    def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")
         setup = ["MLC" + amps]
-        run = ["MC0", "M" + amps] if kind == "torque" else ["MC1", "M900"]
+        run = ["MC0", "M" + amps] if kind == "torque" else ["MC1", "M%g" % speed]
         steps = [(0.0, c) for c in setup]
         if start == "openloop":  # ramp to 100 rad/s in 1.5 s, then closed loop
             steps += [(0.05 + ramp / 100 * k, "M%g" % k) for k in range(1, 101)]
@@ -111,7 +121,7 @@ def scenarios():
         out["weapon/%s/%s/%s/%s/%s%s" % (name, sensor + ("" if start == "direct" else "_ol"), mode, disc, bms, ("/real" if real else "") + tag)] = {
             "sketch": "weapon_" + sensor, "motors": 1, "tsim": tsim, "steps": steps + events,
             "event": events[0][0] if events else 0,
-            "model": dict(WEAPON, J=J_ROTOR + DISCS[disc], **battery(bms, v, 1), **more)}
+            "model": {**WEAPON, "J": J_ROTOR + DISCS[disc], **battery(bms, v, 1), **more}}
 
     for sensor, start in (("hall", "direct"), ("observer", "direct"), ("observer", "openloop")):
         for mode in ("torque_20", "torque_40", "velocity_20", "velocity_40"):
@@ -145,4 +155,23 @@ def scenarios():
                 for k, x in {"hot": {"R": 0.042}, "offset": {"cs_off": 0.3}, "gain": {"cs_gain_err": 0.03}, "noise": {"cs_noise": 0.15}}.items():
                     weapon("start", sensor, mode, "2kJ", [], start=start, tag="/" + k, extra=x)
             weapon("disable", sensor, mode, "2kJ", [(9, "ME0")], start=start)
+
+    # a Phoque2 board: 36 V at most, MOSFETs of 45 V, a switch for a brake resistor that a comparator closes. 8 cells:
+    # 33.6 V full. cbus: the bench value, and a small one (assumed)
+    phoque = {"vbr": 45, "rds": 0.002, "vbrake": 35, "vbrake_hyst": 0.5}
+    lost = [(9, "!battery_open=1"), (9.001, "M0")]
+    for mode in ("velocity_20", "velocity_40"):
+        for c in (1.41e-3, 0.4e-3):
+            t = "/phoque/%.1fmF" % (c * 1e3)
+            for r in (0, 0.5, 0.8, 1, 1.2, 1.5, 2, 3):
+                e = dict(phoque, cbus=c, rbrake=r)
+                weapon("brake_unplug", "hall", mode, "2kJ", lost, v=33.6, tag=t + "/brake%g" % r, extra=e)
+                if r in (0, 1, 2):
+                    weapon("brake", "hall", mode, "2kJ", [(9, "M0")], v=33.6, tag=t + "/brake%g" % r, extra=e)
+                    # 24 V lab supply: it takes nothing back
+                    weapon("brake_supply", "hall", mode, "2kJ", [(9, "M0")], v=24, speed=600, tag=t + "/brake%g" % r,
+                           extra=dict(e, isink=0, vbrake=27))
+            for ms in (0.25, 0.5, 1, 2):
+                weapon("brake_unplug", "hall", mode, "2kJ", lost + [(9.001 + ms * 1e-3, "ME0")], v=33.6,
+                       tag=t + "/off%gms" % ms, extra=dict(phoque, cbus=c))
     return out
