@@ -57,6 +57,21 @@ def wheel_mode(name):
     return ["MC1", "MLC" + amps], "M60", "M-60", "M0"
 
 
+# A whole fight in one run: (start [s], what happens, [(time, command or fault)]). RUN: motor on again after ME0
+FIGHT = [
+    (0.1, "full throttle", []),
+    (2.0, "reverse, forward", [(2.0, "REV"), (3.0, "GO")]),
+    (4.0, "hits a wall, pushes 1.5 s", [(4.0, "!wall=1"), (5.5, "!wall=0")]),
+    (6.5, "wheel jammed 3 s in reverse", [(6.5, "REV"), (7.5, "!load=500"), (10.5, "!load=0")]),
+    (11.5, "thrown in the air, lands reversed", [(11.5, "GO"), (12.5, "!grip=0"), (12.9, "REV"), (13.3, "!grip=%.3f" % GRIP["high"])]),
+    (14.5, "radio lost 0.3 s, restart while rolling", [(14.5, "ME0"), (14.8, "RUN")]),
+    (16.5, "battery contact lost 20 ms, pushing a wall", [(16.5, "GO"), (17.0, "!wall=1"), (17.3, "!battery_open=1"), (17.32, "!battery_open=0"), (17.6, "!wall=0")]),
+    (18.5, "battery contact lost 20 ms, braking", [(18.5, "REV"), (18.51, "!battery_open=1"), (18.53, "!battery_open=0")]),
+    (20.5, "hall wire open 0.5 s", [(20.5, "!hall_open=a"), (21.0, "!hall_open=none")]),
+    (22.5, "stop", [(22.5, "STOP")]),
+]
+
+
 def scenarios():
     out = {}
 
@@ -160,6 +175,14 @@ def scenarios():
                               tsim=2.6, tag="%s/%.2fms" % (tag, ms), extra=x)
                 for m in ("torque_15", "velocity_15"):  # nothing to protect: is the motor still driven as well?
                     wheel("read_drive", m, [(0.9, "N%d" % n)] + guard(50) + [(2.5, "REV")], "bms60", tag=tag, extra=x)
+
+    # the whole fight: no protection, the bus guard, the guard and a restart that takes the speed of the wheel into account
+    for m in modes:
+        for b in ("nobms", "bms60"):
+            for p, first, on in (("none", [], "ME1"), ("guard", [(0.9, "N-2")] + guard(50), "ME1"),
+                                 ("guard_restart", [(0.9, "N-2")] + guard(50), "R")):
+                ev = sorted(first + [(t, on if c == "RUN" else c) for _, _, l in FIGHT for t, c in l], key=lambda e: e[0])
+                wheel("whole", m, ev, b, tsim=24, tag="/" + p)
 
     def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")

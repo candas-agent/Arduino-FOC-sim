@@ -19,6 +19,8 @@ void doCut(char* cmd) { command.scalar(&guard.v_cut, cmd); }
 void doTaper(char* cmd) { command.scalar(&guard.v_taper, cmd); }
 void doConfirm(char* cmd) { command.scalar(&guard.confirm, cmd); }
 void doZero(char* cmd) { command.scalar(&guard.v_zero, cmd); }
+// restart after ME0 on a wheel that may still turn (ME1: enable() of the library alone)
+void doRestart(char* cmd) { if (!motor.enabled) guard.resume(motor); }
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
 void setup() {
@@ -55,6 +57,7 @@ void setup() {
   command.add('T', doTaper, "bus: braking fades from");
   command.add('N', doConfirm, "bus: readings to cut");
   command.add('Z', doZero, "bus: no braking from");
+  command.add('R', doRestart, "restart while turning");
   attachInterrupt(17, onBus, RISING);
   Serial.println(F("Motor ready."));
 }
