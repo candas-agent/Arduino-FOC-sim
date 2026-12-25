@@ -240,7 +240,7 @@ void Plant::sub(double h, const int* st) {
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }
   }
   if (P.heat.on) heat.step(h, ii, st, V, P.rds, P.vf, P.heat);
-  iq_acc += iq * h; i2_acc += (id * id + iq * iq) * h;
+  id_acc += id * h; iq_acc += iq * h; i2_acc += (id * id + iq * iq) * h;
   busStep(h, ibus);
   id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += we * h; w += dw * h; t += h;
   if (scope_on) scopePush(ii, st);

@@ -268,6 +268,10 @@ static int adcCounts(int pin, bool lowside) {
   else if (pin == P("pin_cs_b")) i = b;
   else if (pin == P("pin_cs_c")) i = c;
   else return 0;
+  // cs_latch: the low-side reading is the one the ADC took at the start of the PWM period, as on a board, not the
+  // current at this instant (needs adc3 for phase C)
+  if (lowside && g_plant && C("cs_latch", 0) != 0)
+    i = pin == P("pin_cs_a") ? g_plant->adc_a : pin == P("pin_cs_b") ? g_plant->adc_b : g_plant->adc_c;
   if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
   // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
   // of phase A (an offset after the start-up calibration)
@@ -325,7 +329,12 @@ static void pinEdge(int pin) {
   if (it != g_isr.end() && it->second) it->second();
   for (auto* l : g_pci) if (l->pciPin == pin) l->pciHandleChange(digitalRead(pin));
 }
+// hall_defer: the hall interrupts wait for the end of the running loop() (control loop in an interrupt that the hall ones
+// cannot interrupt); isr_div below
+static bool g_in_foc = false;
+static int g_hall_late = 0;
 static void hallEdge(int k) {
+  if (g_in_foc && C("hall_defer", 0) != 0) { g_hall_late |= 1 << k; return; }
   for (int j = 0; j < 3; j++) {
     if (g_hall_map[j] != k || (g_hall_open >> j & 1)) continue;
     if (g_hall_drop > 0) { g_hall_drop--; continue; }
@@ -398,6 +407,8 @@ static void configure3(long f) {
   g_plant->configure((double)f, 0);  // perfect board: no dead time (3PWM: the driver chip makes it)
 }
 static void writeDuty3(float a, float b, float c) {
+  // calc_us: time the control loop computes between its readings and the new duty cycles
+  if (g_t_loop >= 0 && C("calc_us", 0) > 0) advance(C("calc_us", 0) * 1e-6);
   if (g_stepper) {  // hybrid wiring: coil A between legs A and C, coil B between legs B and C
     if (!std::isfinite(c)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); c = 0; }
     writeCoils(a - c, b - c);
@@ -584,6 +595,27 @@ static void record() {
           p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts, p.e_brake);
 }
 static void finish(int code);
+static double g_spin_w = 0, g_spin_a = 0, g_spin_now = 0, g_spin_t = 0;
+void sim_spin(double w, double accel) {
+  if (!g_plant) return;
+  if (g_spin_a <= 0) { g_spin_now = g_plant->w; g_spin_t = g_m->time(); }
+  g_spin_w = w; g_spin_a = accel;
+}
+// acc.csv (acc_dt): means over each interval of acc_dt seconds: speed, id, iq, square of the current vector, largest phase current
+static FILE* g_acc = nullptr;
+static void accumulate() {
+  static double t0 = 0, d0 = 0, q0 = 0, s0 = 0, pk = 0;
+  const Plant& p = *g_plant;
+  double a, b, c;
+  g_m->currents(a, b, c);
+  pk = std::max({pk, std::fabs(a), std::fabs(b), std::fabs(c)});
+  const double dt = p.time() - t0;
+  if (dt < C("acc_dt", 0.01)) return;
+  if (g_t_setup >= 0)
+    fprintf(g_acc, "%.5f,%.6g,%.6g,%.6g,%.6g,%.6g\n", p.time() - g_t_setup, p.w, (p.id_acc - d0) / dt, (p.iq_acc - q0) / dt,
+            (p.i2_acc - s0) / dt, pk);
+  t0 = p.time(); d0 = p.id_acc; q0 = p.iq_acc; s0 = p.i2_acc; pk = 0;
+}
 static void advance(double s) {
   if (!g_m) return;
   // sim_h: physics step (investigation: event timing resolution); default 10 us
@@ -593,6 +625,13 @@ static void advance(double s) {
   while (g_m->time() < end - 1e-12) {
     g_m->advance(std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time())));
     while (g_m->time() >= magNext() - 1e-12) magEvent();
+    if (g_spin_a > 0) {
+      const double dw = g_spin_a * (g_m->time() - g_spin_t);
+      g_spin_t = g_m->time();
+      g_spin_now = g_spin_now < g_spin_w ? std::min(g_spin_w, g_spin_now + dw) : std::max(g_spin_w, g_spin_now - dw);
+      g_plant->w = g_spin_now;
+    }
+    if (g_acc) accumulate();
     monitor();
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
     if (g_m->time() < g_fine_end && g_m->time() >= g_fine_next - 1e-12) {
@@ -627,6 +666,7 @@ static void finish(int code) {
   fclose(f);
   fclose(g_trace);
   if (g_fine) fclose(g_fine);
+  if (g_acc) fclose(g_acc);
   if (g_power) fclose(g_power);
   fclose(g_serial);
   if (g_timed) fclose(g_timed);
@@ -686,6 +726,12 @@ int main(int argc, char** argv) {
     fprintf(g_fine, "t,iq\n");
   }
 
+  if (C("acc_dt", 0) > 0) {
+    g_acc = fopen((g_out_dir + "/acc.csv").c_str(), "w");
+    if (!g_acc) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
+    fprintf(g_acc, "t,w,id,iq,i2,ipk\n");
+  }
+
   // perfect board: ideal bus, no dead time, no switching delay, no current sense error or noise
   PlantParams pp;
   // perfect board by default; the variants of tests/variants.yaml set the imperfections
@@ -701,6 +747,7 @@ int main(int argc, char** argv) {
   pp.tl = C("tl", 0); pp.tload = C("tload", 0); pp.brake = C("brake", 1) != 0;
   pp.th0 = C("th0", 20) * M_PI / 180; pp.ppr = C("ppr", 0); pp.fpwm = C("pwm", 25000);
   pp.seed = (uint32_t)C("seed", 12345);
+  pp.adc3 = C("cs_latch", 0) != 0;
   pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
   // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
   pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
@@ -775,11 +822,27 @@ int main(int argc, char** argv) {
       ci++;
     }
     if (g_loop_pause > 0) { const double d = g_loop_pause; g_loop_pause = 0; advance(d); }
+    // isr_div = N: loop() is an interrupt of the PWM timer, every N periods, isr_lat_us after the start of the period
+    // (time of the current conversion); it must end before the next one. 0: loop() runs freely, every loop_us
+    const int isr_div = g_plant ? (int)C("isr_div", 0) : 0;
+    if (isr_div > 0) {
+      static double isr_t = -1;  // period of the last interrupt; one that lasted too long: the next ones are lost
+      isr_t = isr_t < 0 ? g_plant->nextPeriod() : isr_t + isr_div / (double)g_plant->P.fpwm;
+      const double late = g_plant->nextPeriod() - isr_t;
+      if (late > 1e-9) isr_t += isr_div / (double)g_plant->P.fpwm * std::ceil(late * g_plant->P.fpwm / isr_div - 1e-6);
+      advance(isr_t + C("isr_lat_us", 2) * 1e-6 - g_m->time());
+    }
     const double t_loop = g_m->time();
     g_t_loop = g_t_last_loop = t_loop;
+    g_in_foc = isr_div > 0;
     loop();
+    g_in_foc = false;
+    for (int k = 0; k < 3; k++) if (g_hall_late >> k & 1) { g_hall_late &= ~(1 << k); hallEdge(k); }
     g_t_loop = -1;
-    advance(std::max(0.0, loop_s - (g_m->time() - t_loop)));
+    // loop_jit: the free loop lasts loop_us x (1 + u), u uniform in +-loop_jit
+    double k = 1;
+    if (C("loop_jit", 0) > 0) k += C("loop_jit", 0) * (2.0 * (rand() / (RAND_MAX + 1.0)) - 1);
+    if (isr_div <= 0) advance(std::max(0.0, loop_s * k - (g_m->time() - t_loop)));
   }
   finish(0);
 }

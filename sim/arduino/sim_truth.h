@@ -16,6 +16,7 @@ struct SimLeg {          // what the two MOSFETs of a driver leg do in the curre
 SimLeg sim_leg(int leg);  // leg 0, 1, 2 = A, B, C (three phase motor only)
 double sim_cfg(const char* key, double def);  // a value of the scenario file
 void sim_load(double nm);                      // braking load torque from now on [N m] (a large one holds the rotor)
+void sim_spin(double w, double accel);         // imposed speed from now on (dynamometer): goes to w [rad/s] at accel [rad/s2]
 void sim_clock_skip(double s);                 // the clock of the board (micros, millis) jumps ahead, nothing else moves
 void sim_magnet(double turns, double turns_per_s);  // the magnet of the angle sensors turns so, whatever the motor does
 double sim_magnet_turns();                     // its true angle now [turns], not wrapped

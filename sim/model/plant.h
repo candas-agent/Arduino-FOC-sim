@@ -118,6 +118,8 @@ class Plant {
   // true state
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
+  double nextPeriod() const { return per_end; }  // start of the next PWM period [s]
+  double id_acc = 0;  // integral of id
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
