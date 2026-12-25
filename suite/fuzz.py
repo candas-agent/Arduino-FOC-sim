@@ -45,7 +45,7 @@ def script(seed, sk, n_steps):
         elif k == "load":
             ev = [(0, "sim", "load=%.4g" % (float(sk["load"]) * r.choice([0, 0, 0.5, 1])))]
         elif k == "pause":
-            ev = [(0, "sim", "loop_pause=%g" % r.choice([0.002, 0.005, 0.02]))]
+            ev = [(0, "sim", "loop_pause=%g" % r.choice([0.002, 0.005, 0.015]))]  # shorter than monitors: i_t
         elif k == "hall":
             f = r.choice(["drop", "swap", "open"])
             if f == "drop":

@@ -306,7 +306,18 @@ class RiseEnd(unittest.TestCase):
         self.assertAlmostEqual(start["settling_time"], 0.095, delta=0.003)
         self.assertGreater(start["steady_from"], 0.2)   # the rise is over when what is left of it is less than the ripple
         self.assertLess(start["ripple_pp"], 0.004)      # 0.002 of ripple, 0.03 more from the settling on
-        self.assertEqual(measures.rise_end(t, [0.2] * 1000, 0.1, 1), 0.1)   # already there
+        self.assertEqual(measures.rise_end(t, [0.2] * 1000, 0.1, 1, 0.2), 0.1)   # already there
+
+    def test_crossing_the_final_value_is_not_the_end(self):
+        """A swing that dies out crosses its final value several times: the same curve gave another ripple depending on
+        whether one sample fell on that value."""
+        t = [k * 1e-3 for k in range(1000)]
+        def ripple(on_it):
+            x = [0.2 + 0.02 * math.exp(-ti / 0.05) * math.cos(100 * ti) if ti < 0.3 else 0.2 for ti in t]
+            if on_it:
+                x[47] = 0.2
+            return measures.phase_measures(t, x, 0, 1, 0.2, 0.0, 0.0, 0.03, 0.2)["ripple_pp"]
+        self.assertEqual((ripple(False), ripple(True)), (0, 0))
 
     def test_later_ripple_counts(self):
         t = [k * 1e-3 for k in range(1000)]
@@ -397,15 +408,22 @@ class Spread(unittest.TestCase):
         self.assertEqual(rs.judge(self.S, {"health": [], "measures": {}}, ref)["status"], "pass")
         self.assertEqual(rs.judge(self.S, {"health": [], "measures": {}}, self.reference(1.0))["status"], "fail")
 
-    def test_only_comparisons_are_played_again(self):
+    def test_what_is_played_again(self):
         def check(phase, kind, ok=False):
-            return {"phase": phase, "kind": kind, "ok": ok}
+            return {"phase": phase, "kind": kind, "ok": ok, "name": phase}
         v = {"checks": [check("2 torque", "reference"), check("3 velocity", "reference"), check("3 velocity", "limit"),
                         check("4 angle", "reference"), check("5 ff", "reference"), check("6 limits", "reference", ok=True)]}
         v["phases"] = dict.fromkeys(["2 torque", "3 velocity", "4 angle", "5 ff", "6 limits"])
         was = {"2 torque": "pass", "3 velocity": "pass", "4 angle": "fail"}
-        self.assertEqual(spread.to_confirm(v, was), {"2 torque", "5 ff"})
-        self.assertEqual(spread.to_confirm(v, was, ["2 torque", "3 velocity"]), {"2 torque"})  # 3 stops the run
+        self.assertEqual(spread.to_confirm(v, was, ["3 velocity"]), {"2 torque": 1, "3 velocity": 2, "5 ff": 1})  # a limit: 2 of 3
+        v["checks"].append(dict(check("3 velocity", None), name="monitor overcurrent"))
+        self.assertEqual(spread.to_confirm(v, was), {"2 torque": 1, "5 ff": 1})  # a monitor is never forgiven
+        self.assertEqual(spread.to_confirm(v, was, ["2 torque", "3 velocity"]), {"2 torque": 1})  # 3 stops the run
+
+    def test_undecided(self):
+        need = {"a": 1, "b": 2, "c": 2}
+        self.assertEqual(spread.undecided(need, {"a": 0, "b": 0, "c": 1}, 1), {"a", "b", "c"})
+        self.assertEqual(spread.undecided(need, {"a": 1, "b": 0, "c": 1}, 2), {"c"})
 
     def test_varied(self):
         s = {"cfg": {"J": 2.0, "R": 1.0}}

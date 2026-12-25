@@ -531,10 +531,16 @@ def step_of(c):
 
 
 def to_confirm(checks, ref):
-    """The steps of a failed scenario that may depend on details (suite/spread.py). None if another check fails."""
+    """{step: runs of spread.CONFIRM that must pass}: the steps of a failed scenario that may depend on details
+    (suite/spread.py). None if another check fails."""
     may = (ref or {}).get("_unstable", ())
-    bad = [c for c in checks if not c["ok"]]
-    return {step_of(c) for c in bad} if all(c.get("kind") == "reference" or c["name"] in may for c in bad) else set()
+    bad = {}
+    for c in checks:
+        if not c["ok"]:
+            if not spread.may_vary(c) and c["name"] not in may:
+                return {}
+            bad.setdefault(step_of(c), []).append(c)
+    return {k: 1 if k in may else spread.needed(x) for k, x in bad.items()}
 
 
 def undecided(ref):
@@ -786,26 +792,27 @@ def reference_of(results, verdicts=None, failed=False):
 
 
 def confirm(scen, ref, results, verdicts, play):
-    """Plays the scenarios that fail only by comparison with the reference again, a little varied: a step that passes at
-    least once is not a regression (suite/spread.py)."""
+    """Plays the scenarios that fail again, a little varied: a step that passes often enough is not a regression
+    (suite/spread.py)."""
     left = {}
     for s in scen:
         if verdicts[s["id"]]["status"] == "fail" and not verdicts[s["id"]].get("no_build"):
             todo = to_confirm(verdicts[s["id"]]["checks"], ref.get(s["id"]))
             if todo:
-                left[s["id"]] = (s, todo, set())
+                left[s["id"]] = (s, todo, dict.fromkeys(todo, 0))
     for k, change in enumerate(spread.CONFIRM):
-        again = [spread.varied(s, change) for s, todo, _ in left.values() if todo]
+        again = [spread.varied(s, change) for s, need, passed in left.values() if spread.undecided(need, passed, k)]
         if not again:
             break
         for sid, a in play(again, "varied%d" % k).items():
-            s, todo, passed = left[sid]
+            s, need, passed = left[sid]
             bad = {step_of(c) for c in judge(s, a, ref.get(sid) or {})["checks"] if not c["ok"]}
             if "run" in bad:  # stopped before the end: nothing is known of the steps after
                 continue
-            passed |= todo - bad
-            todo &= bad
-    for sid, (s, _, passed) in left.items():
+            for step in need:
+                passed[step] += step not in bad
+    for sid, (s, need, passed) in left.items():
+        passed = {step for step, n in need.items() if passed[step] >= n}
         if passed:
             verdicts[sid] = judge(s, results[sid], ref.get(sid) or {}, unsure=passed)
             if verdicts[sid]["status"] == "pass":
