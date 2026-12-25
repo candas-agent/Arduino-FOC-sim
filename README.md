@@ -134,6 +134,7 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 - [What each test does](docs/tests/README.md): every test in simple words
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
+- [Battery and MOSFET temperatures](docs/power.md): optional model of the battery, its protection board and the heating of the MOSFETs, off by default
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own

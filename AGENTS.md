@@ -7,7 +7,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 - `suite/`: runner (`run_suite.py`), measures, report, build, library fetch, random campaign, upstream PR workflow
 - `sim/`: simulated hardware (`hal.cpp`: strong versions of the library's weak hardware functions, faults, monitors),
-  Arduino API for the PC (`arduino/`), motor and inverter model (`model/`), STM32 timer registers (`stm32/`, only for
+  Arduino API for the PC (`arduino/`), motor and inverter model (`model/`; battery and MOSFET temperatures:
+  [docs/power.md](docs/power.md)), STM32 timer registers (`stm32/`, only for
   `sketches/targeted_stm32`)
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in

@@ -35,6 +35,16 @@ trends and which cases are dangerous, not exact numbers.
 - A brake resistor keeps the bus low without the battery, or on a lab supply that takes nothing back. Weapon on a board
   of 45 V MOSFETs (`phoque`), 40 A: 1 Ohm holds 37 V, 2 Ohm is too much; about 900 W and 1.2 kJ per stop. Without it the
   driver must be off within 1 ms. Both wheels, 30 A: 1.5 Ohm holds 51 V; 700 W, 35 J.
+- The bus guard of [bus_guard.h](sketches/bus_guard.h) (`guard_*`; on top of the library) switches the driver off above
+  a voltage. Wheels, cut at 50 V, battery lost in the middle of the braking (`lost_braking`): 63 V at most with 15 A,
+  71 V with 30 A, instead of the breakdown at 80 V. One look per loop of 505 us is enough, the analog watchdog (`wd`)
+  gains a few volts. It does not cut in a normal start, reverse, stop, jam or landing.
+- `driver_off` (54 V) was optimistic: the braking current had not built up yet when the driver was switched off.
+- Switching back on a motor that still turns needs its current controller to start from the back-EMF, else 80 A flow and
+  the bus rises again.
+- Weapon on a 45 V board, cut at 38 V: 42 V with 1.4 mF, breakdown reached (about 1 J instead of 1 kJ) with 0.4 mF. The
+  brake resistor is the real protection there. Fading the braking current out from 34.5 V (`both`) lets the weapon brake
+  into a connected battery without a cut.
 - A full battery makes the weapon faster than a calculation at 36 V: 2.7 kJ instead of 2.
 
 ## The model

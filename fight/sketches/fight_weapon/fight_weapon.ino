@@ -2,6 +2,7 @@
 // SENSORLESS 0: hall sensors; 1: MXLEMMING observer of Arduino-FOC-drivers, starts in velocity open loop at target 0.
 // The commands choose the type of control: MC0 torque / MC1 velocity / MC3 velocity open loop, MLC current limit [A].
 #include <SimpleFOC.h>
+#include "../bus_guard.h"
 #include <encoders/MXLEMMING_observer/MXLEMMINGObserverSensor.h>
 
 BLDCMotor motor = BLDCMotor(7, 0.030f, 294, 0.000013f);
@@ -16,7 +17,13 @@ void doC() { sensor.handleC(); }
 #endif
 // 12 mV/A on a 3.3 V, 12 bit ADC: +-137 A
 InlineCurrentSense current_sense = InlineCurrentSense(12.0f, A0, A2);
+// bus voltage: divider by 24.2, 3.3 V, 12 bit. V<cut>, T<fades from>, Z<no braking from> [V]
+BusGuard guard = BusGuard(17, 24.2f * 3.3f / 4096);
+void onBus() { guard.watchdog(motor); }
 Commander command = Commander(Serial);
+void doCut(char* cmd) { command.scalar(&guard.v_cut, cmd); }
+void doTaper(char* cmd) { command.scalar(&guard.v_taper, cmd); }
+void doZero(char* cmd) { command.scalar(&guard.v_zero, cmd); }
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
 void setup() {
@@ -57,11 +64,16 @@ void setup() {
   motor.initFOC();
   motor.target = 0;
   command.add('M', doMotor, "motor");
+  command.add('V', doCut, "bus: cut");
+  command.add('T', doTaper, "bus: braking fades from");
+  command.add('Z', doZero, "bus: no braking from");
+  attachInterrupt(17, onBus, RISING);
   Serial.println(F("Motor ready."));
 }
 
 void loop() {
   motor.loopFOC();
   motor.move();
+  guard.run(motor);
   command.run();
 }

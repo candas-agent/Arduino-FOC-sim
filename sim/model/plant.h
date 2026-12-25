@@ -12,6 +12,8 @@ struct PlantParams {
   double cbus = 0, rsup = 0.1, isink = 0, isrc = 0;
   bool supply_open = false;  // battery unplugged (needs cbus > 0)
   double vbr = 0;            // breakdown voltage of the MOSFETs: they clamp the bus there (0: never), energy in e_av
+  double iaux = 0;           // current of the electronics of the board, while the bus is above 5 V [A] (needs cbus > 0)
+  double vb_tau = 0;         // RC filter of the bus voltage measurement [s] (vbf)
   // brake resistor across the bus (needs cbus > 0): its switch closes above vbrake and opens vbrake_hyst below
   double rbrake = 0, vbrake = 0, vbrake_hyst = 1;  // rbrake 0: none
   BmsParams bms;             // protection board of a battery (needs cbus > 0)
@@ -127,6 +129,7 @@ class Plant {
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
   double wb = 0;    // speed of the body, seen at the wheel axis [rad/s]
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
+  double vbf = 0;        // bus voltage after the filter of its measurement
   bool braking = false;  // the brake resistor conducts
   double e_brake = 0;    // energy it turned into heat [J]
   Bms bms;

@@ -13,17 +13,19 @@ SKETCHES = {"wheel": ("fight_wheel", {"BANDWIDTH": 100}), "wheel_fast": ("fight_
 # STP110N8F6 (80 V, 6.5 mOhm at most): on the schematic of a first generation hoverboard board
 COMMON = {"rec_dt": 1e-3, "heat": 1, "rds": 0.0065, "vbr": 80, "isink": 1000, "model_div": 16, "setup_max": 60,
           "pin_en": 8, "pin_hall_a": 2, "pin_hall_b": 3, "pin_hall_c": 4, "pin_cs_a": 14, "pin_cs_b": 16,
-          "cs_vref": 3.3, "cs_mid": 1.65}
+          "cs_vref": 3.3, "cs_mid": 1.65,
+          # bus voltage measurement: 100 us filter, 2 counts of noise, 50 mA for the electronics of the board (assumed)
+          "pin_vbus": 17, "vbus_div": 20, "vbus_tau": 1e-4, "vbus_noise": 2, "iaux": 0.05}
 
 HUB = {"pp": 15, "R": 0.155, "Ld": 0.358e-3, "Lq": 0.43e-3, "kv": 17.17, "J": 5.8e-3, "tc": 0.17, "B": 3e-3,
-       "pwm": 16000, "td": 0.89e-6, "loop_us": 505, "cs_gain": 0.0288}
+       "iaux": 0.025, "pwm": 16000, "td": 0.89e-6, "loop_us": 505, "cs_gain": 0.0288}
 MASS, RADIUS = 13.6, 0.0825  # [kg] heaviest robot of the class, [m] 6.5 inch wheel
 BODY = {"jbody": MASS / 2 * RADIUS ** 2}  # two driven wheels
 GRIP = {"low": 0.7 * 0.7 * MASS * 9.81 / 2 * RADIUS,   # assumed: friction 0.7, 70 % of the weight on the driven wheels
         "high": 1.0 * 1.0 * MASS * 9.81 / 2 * RADIUS}  # assumed: friction 1, all of it
 
 WEAPON = {"pp": 7, "R": 0.030, "Ld": 9.5e-6, "Lq": 16e-6, "kv": 294, "tc": 0.0162, "B": 0, "cog": 0.0138, "ncog": 14,
-          "pwm": 25000, "td": 0.8e-6, "loop_us": 50, "cs_gain": 0.012}
+          "pwm": 25000, "td": 0.8e-6, "loop_us": 50, "cs_gain": 0.012, "vbus_div": 24.2}
 J_ROTOR = 8.3e-5
 W0 = 294 * 36 * math.pi / 30  # speed at 36 V without load [rad/s]
 DISCS = {"300J": 0.5e-3, "1kJ": 1.6e-3, "2kJ": 3.2e-3}  # [kg m^2], energy at W0; steel disc of 160 mm: 0.16, 0.5, 1 kg
@@ -64,7 +66,7 @@ def scenarios():
         steps += [(t, {"REV": rev, "GO": go, "STOP": stop}.get(c, c)) for t, c in events]
         g = {"grip": GRIP[grip]}
         out["wheel/%s/%s/%s%s" % (name, mode, bms, tag)] = {
-            "sketch": "wheel_fast" if extra.get("loop_us") else "wheel", "motors": 2, "tsim": tsim, "steps": steps, "event": events[0][0] if events else 0,
+            "sketch": "wheel_fast" if extra.get("loop_us") else "wheel", "motors": 2, "tsim": tsim, "steps": steps, "event": next((t for t, c in events if c[0] not in "VTZ"), 0),
             "model": dict(HUB, **BODY, **g, **battery(bms, v, 2, **more), **extra)}
 
     modes = ["torque_15", "torque_30", "velocity_15", "velocity_30", "voltage_20"]
@@ -106,6 +108,24 @@ def scenarios():
             wheel("supply_reverse", m, [(2.5, "REV")], v=36, tag="/brake%g" % r,
                   extra={"isink": 0, "rbrake": 2 * r, "vbrake": 40})
 
+    # the bus guard of fight/sketches/bus_guard.h. Battery lost while the braking current already flows: the worst case
+    def guard(cut, taper=0, zero=0):
+        return [(1.0 + 0.01 * k, c) for k, c in enumerate(["T%g" % (taper or cut - 2), "Z%g" % zero, "V%g" % cut])]
+    modes_g = {"none": ([], {}), "cut": (guard(50), {}), "both": (guard(50, 46, 49), {}), "wd": (guard(50), {"wd_v": 50}),
+               "wd_both": (guard(50, 46, 49), {"wd_v": 50}), "wd56": (guard(56), {"wd_v": 56})}
+    for m in ("torque_15", "torque_30", "velocity_15", "velocity_30"):
+        for g, (cmds, x) in modes_g.items():
+            for lp in ({}, {"loop_us": 200}):
+                for ms in (5, 15):
+                    wheel("lost_braking", m, cmds + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")],
+                          tag="/%dms/guard_%s%s" % (ms, g, "/fast" if lp else ""), extra=dict(x, **lp))
+            if g in ("wd", "wd_both"):  # nothing to protect: must not cut
+                for name, ev in {"start": [], "reverse": [(2.5, "REV")], "stop": [(2.5, "STOP")], "jam": [(2.5, "!load=500")],
+                                 "air": [(0.8, "!grip=0"), (1.8, "!grip=%.3f" % GRIP["high"])], "hall_wire": [(2.5, "!hall_open=a")]}.items():
+                    wheel(name, m, cmds + ev, "bms60", tag="/guard_" + g, extra=x)
+        for g, cmds, x in (("none", [], {}), ("wd", guard(46), {"wd_v": 46}), ("wd_both", guard(46, 38, 42), {"wd_v": 46})):
+            wheel("supply_reverse", m, cmds + [(2.5, "REV")], v=36, tag="/guard_" + g, extra=dict(x, isink=0))
+
     def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")
         setup = ["MLC" + amps]
@@ -120,7 +140,7 @@ def scenarios():
         more.update(extra)
         out["weapon/%s/%s/%s/%s/%s%s" % (name, sensor + ("" if start == "direct" else "_ol"), mode, disc, bms, ("/real" if real else "") + tag)] = {
             "sketch": "weapon_" + sensor, "motors": 1, "tsim": tsim, "steps": steps + events,
-            "event": events[0][0] if events else 0,
+            "event": next((t for t, c in events if c[0] not in "VTZ"), 0),
             "model": {**WEAPON, "J": J_ROTOR + DISCS[disc], **battery(bms, v, 1), **more}}
 
     for sensor, start in (("hall", "direct"), ("observer", "direct"), ("observer", "openloop")):
@@ -174,4 +194,13 @@ def scenarios():
             for ms in (0.25, 0.5, 1, 2):
                 weapon("brake_unplug", "hall", mode, "2kJ", lost + [(9.001 + ms * 1e-3, "ME0")], v=33.6,
                        tag=t + "/off%gms" % ms, extra=dict(phoque, cbus=c))
+    for mode in ("velocity_20", "velocity_40"):
+        for c in (1.41e-3, 0.4e-3):
+            for g, cmds, x in (("none", [], {}), ("cut", guard(38), {}), ("both", guard(38, 34.5, 36.5), {}),
+                               ("wd", guard(38), {"wd_v": 38}), ("wd_both", guard(38, 34.5, 36.5), {"wd_v": 38})):
+                e = dict(phoque, cbus=c, **x)
+                t = "/phoque/%.1fmF/guard_%s" % (c * 1e3, g)
+                weapon("lost_braking", "hall", mode, "2kJ", cmds + [(9, "M0"), (9.05, "!battery_open=1")], v=33.6, tag=t, extra=e)
+                weapon("brake", "hall", mode, "2kJ", cmds + [(9, "M0")], v=33.6, tag=t, extra=e)
+                weapon("hit_stop", "hall", mode, "2kJ", cmds + [(9, "!load=1e5"), (9.02, "!load=0")], v=33.6, tag=t, extra=e)
     return out

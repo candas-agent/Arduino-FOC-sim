@@ -287,7 +287,14 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
-int analogRead(int pin) { return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
+// bus voltage behind its divider (vbus_div) and filter (vbus_tau), noise vbus_noise [counts]
+static int vbusCounts() {
+  static uint32_t rng = 24681357u;
+  rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+  const double v = g_plant->vbf / C("vbus_div", 20) / C("cs_vref", 5) * 4096 + C("vbus_noise", 0) * (rng / 2147483648.0 - 1) * 1.7;
+  return (int)std::min(4095.0, std::max(0.0, v));
+}
+int analogRead(int pin) { if (g_plant && pin == P("pin_vbus")) return vbusCounts(); return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -596,6 +603,12 @@ static void advance(double s) {
     g_m->advance(std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time())));
     while (g_m->time() >= magNext() - 1e-12) magEvent();
     monitor();
+    // analog watchdog of the ADC on the bus voltage: its interrupt is attached to pin_vbus, one conversion per wd_dt
+    static double wd_next = 0;
+    if (g_plant && C("wd_v", 0) > 0 && g_m->time() >= wd_next) {
+      wd_next = g_m->time() + C("wd_dt", 62.5e-6);
+      if (g_plant->vbf > C("wd_v", 0)) pinEdge(P("pin_vbus"));
+    }
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
     if (g_m->time() < g_fine_end && g_m->time() >= g_fine_next - 1e-12) {
       fprintf(g_fine, "%.6f,%.6g\n", g_m->time(), g_m->iq());
@@ -707,6 +720,7 @@ int main(int argc, char** argv) {
   pp.jbody = C("jbody", 0); pp.grip = C("grip", 0); pp.kslip = C("kslip", 20);
   // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
   pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
+  pp.iaux = C("iaux", 0); pp.vb_tau = C("vbus_tau", 0);
   pp.rbrake = C("rbrake", 0); pp.vbrake = C("vbrake", 0); pp.vbrake_hyst = C("vbrake_hyst", pp.vbrake_hyst);
   BmsParams& bp = pp.bms;
   bp.idis = C("bms_idis", bp.idis); bp.tdis = C("bms_tdis", bp.tdis); bp.idis2 = C("bms_idis2", bp.idis2);

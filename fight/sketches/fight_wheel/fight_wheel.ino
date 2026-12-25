@@ -1,6 +1,7 @@
 // One hoverboard wheel of a robot: hall sensors, current measurement, 10 cells in series (36 V). The commands choose the
 // type of control: MC0 torque / MC1 velocity, MT0 voltage / MT2 current, MLC current limit [A], MLU voltage limit [V].
 #include <SimpleFOC.h>
+#include "../bus_guard.h"
 
 BLDCMotor motor = BLDCMotor(15, 0.155f, 17.17f, 0.0004f);
 BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
@@ -10,7 +11,13 @@ InlineCurrentSense current_sense = InlineCurrentSense(28.8f, A0, A2);
 void doA() { sensor.handleA(); }
 void doB() { sensor.handleB(); }
 void doC() { sensor.handleC(); }
+// bus voltage: divider by 20, 3.3 V, 12 bit. V<cut>, T<fades from>, Z<no braking from> [V]
+BusGuard guard = BusGuard(17, 20.0f * 3.3f / 4096);
+void onBus() { guard.watchdog(motor); }
 Commander command = Commander(Serial);
+void doCut(char* cmd) { command.scalar(&guard.v_cut, cmd); }
+void doTaper(char* cmd) { command.scalar(&guard.v_taper, cmd); }
+void doZero(char* cmd) { command.scalar(&guard.v_zero, cmd); }
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
 void setup() {
@@ -43,11 +50,16 @@ void setup() {
   motor.initFOC();
   motor.target = 0;
   command.add('M', doMotor, "motor");
+  command.add('V', doCut, "bus: cut");
+  command.add('T', doTaper, "bus: braking fades from");
+  command.add('Z', doZero, "bus: no braking from");
+  attachInterrupt(17, onBus, RISING);
   Serial.println(F("Motor ready."));
 }
 
 void loop() {
   motor.loopFOC();
   motor.move();
+  guard.run(motor);
   command.run();
 }

@@ -265,6 +265,7 @@ void Plant::busStep(double h, double ibus) {
   if (P.cbus <= 0) { isup = ibus; vb = P.vbus; }
   else {
     const double rs = std::max(P.rsup, 1e-4), k = h / P.cbus;
+    if (P.iaux > 0 && vb > 5) ibus += P.iaux;
     if (P.rbrake > 0) braking = vb > (braking ? P.vbrake - P.vbrake_hyst : P.vbrake);
     const double gb = braking ? 1 / P.rbrake : 0;
     double vn = (vb + k * (P.vbus / rs - ibus)) / (1 + k / rs + k * gb), is = (P.vbus - vn) / rs;
@@ -279,6 +280,7 @@ void Plant::busStep(double h, double ibus) {
     if (P.vbr > 0 && vb > P.vbr) { e_av += P.cbus * (vb * vb - P.vbr * P.vbr) / 2; vb = P.vbr; }
     if (!P.supply_open) bms.step(h, t, isup, vb, P.bms);
   }
+  vbf = P.vb_tau > 0 ? vbf + (vb - vbf) * h / (P.vb_tau + h) : vb;
   isup_acc += isup * h;
 }
 
