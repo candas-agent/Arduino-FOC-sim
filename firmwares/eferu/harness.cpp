@@ -1,7 +1,6 @@
 // Runs the EFeru hoverboard firmware (its own main(), control interrupt and generated controller, unmodified) on two
 // simulated hub motors. Usage: eferu key=value ... "@time key=value" ... ; keys: see set().
-// The control interrupt runs once per PWM period, as on the board: the phase currents sampled at the start of a period
-// give the duty cycles of the next one.
+// Built with -DINTERLEAVED: for forks that measure and control one motor per interrupt, alternately.
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -17,14 +16,37 @@ extern "C" {
 #include "config.h"
 #include "BLDC_controller.h"
 #include "util.h"
+#ifdef INTERLEAVED
+#include "bldc.h"
+extern motor_t motorL, motorR;
+#endif
 int eferu_main(void);
-void DMA1_Channel1_IRQHandler(void);
+#ifndef INTERLEAVED
+void DMA1_Channel1_IRQHandler(void);  // both motors in one interrupt
+#else
+void ADC1_2_IRQHandler(void);         // one motor per interrupt
+void TIM1_UP_IRQHandler(void);
+void MX_ADC3_Init(void) {}
+void MX_TIM8_Init(void) {}
+void MX_TIM1_Init(void) {}
+void SEGGER_RTT_Init(void) {}
+ADC_TypeDef sim_adc1 = {0, 0, ADC_CR2_JEXTTRIG | ADC1_2_EXTERNALTRIGINJEC_T8_CC4, 0, 0}, sim_adc2, sim_adc3;
+DWT_Type sim_dwt;
+CoreDebug_Type sim_coredebug;
+IWDG_TypeDef sim_iwdg;
+DBGMCU_TypeDef sim_dbgmcu;
+SimCore sim_core;
+uint32_t SystemCoreClock = 64000000;
+#endif
 GPIO_TypeDef sim_gpioa, sim_gpiob, sim_gpioc;
 TIM_TypeDef sim_tim1, sim_tim8;
 DMA_TypeDef sim_dma1;
 volatile adc_buf_t adc_buffer;
 TIM_HandleTypeDef htim_left, htim_right;
 ADC_HandleTypeDef hadc1, hadc2;
+#ifdef INTERLEAVED
+ADC_HandleTypeDef hadc3;
+#endif
 I2C_HandleTypeDef hi2c2;
 static DMA_HandleTypeDef rx2, tx2, rx3, tx3;
 UART_HandleTypeDef huart2 = {&rx2, &tx2, {0, 0}, &huart2.inst}, huart3 = {&rx3, &tx3, {0, 0}, &huart3.inst};
@@ -59,6 +81,8 @@ static double t = 0, tend = 5;
 static double ga = 33.5, gb = 35.4, gdc = 45.7, taudc = 0.96e-3;
 static double cmd_speed = 0, cmd_steer = 0, link = 1, link_dt = 0.02, button = 0, mode = -1, imax = 0, nmax = 0, fw = -1, fwhi = 0;
 static double hall_stuck = 0, hall_level = 0, open_phase = 0, glitch = 0, single = 0;
+// INTERLEAVED firmwares: 1 = the two timers count in phase, so each motor's trigger is missed every other period
+static double inphase = 0, notest = 0;  // notest = 1: no hall detection at start-up (about 30 s)
 static int hallmap = 7;  // wiring of the halls that matches the phases (id = 0 at steady speed)
 static bool powered = true;
 static double idc[2] = {0, 0}, isup_prev[2] = {0, 0};
@@ -88,7 +112,7 @@ static void set(const std::string& k, double v) {
   else if (k == "hall_stuck") hall_stuck = v; else if (k == "hall_level") hall_level = v;  // left motor: bits A 4 B 2 C 1
   else if (k == "glitch") glitch = v;                                           // left: n control periods of wrong level on A
   else if (k == "open_phase") open_phase = v;                                   // left: bit mask of phases cut from the bridge
-  else if (k == "single") single = v;
+  else if (k == "single") single = v; else if (k == "inphase") inphase = v; else if (k == "notest") notest = v;
   else if (k == "ga") ga = v; else if (k == "gb") gb = v; else if (k == "gdc") gdc = v;
   else if (k == "w0") { for (auto& m : M) if (m) m->w = (&m == &M[1] ? -v : v); }  // speed imposed now [rad/s]
   else {
@@ -120,48 +144,115 @@ static void uartFrame() {
   usart2_rx_check();
 }
 
-static void step() {
-  static long n = 0;
-  static double next_frame = 0, pk[2] = {0, 0}, vpk = 0;
-  while (evi < evs.size() && evs[evi].t <= t) { set(evs[evi].k, evs[evi].v); evi++; }
-  const TIM_TypeDef* tim[2] = {&sim_tim8, &sim_tim1};
-  static const double res = 64000000 / 2 / PWM_FREQ;
-  for (int i = 0; i < 2; i++) {
-    Plant& m = *M[i];
-    m.setDuty(tim[i]->CCR1 / res, tim[i]->CCR2 / res, tim[i]->CCR3 / res);
-    const bool on = powered && (tim[i]->BDTR & TIM_BDTR_MOE);
-    m.setPhaseEnable(on ? 7 & ~(i == 0 ? (int)open_phase : 0) : 0);
-    if (!(i == 1 && single)) m.advance(Ts);
-    double a, b, c;
-    m.phaseCurrents(a, b, c);
-    pk[i] = std::max({pk[i], std::fabs(a), std::fabs(b), std::fabs(c)});
-    idc[i] += ((m.isup_acc - isup_prev[i]) / Ts - idc[i]) * (1 - std::exp(-Ts / taudc));
-    isup_prev[i] = m.isup_acc;
-    vpk = std::max(vpk, m.vb);
-  }
-  auto ph = [&](int i, int x) {  // both MOSFETs off: the node sits at a rail, the amplifier saturates
-    Plant& m = *M[i];
-    double c[3]; m.phaseCurrents(c[0], c[1], c[2]);
-    if (!m.phaseEnabled(x)) return std::fabs(c[x]) < 0.05 ? 0.0 : c[x] > 0 ? 1e3 : -1e3;
-    return x == 0 ? m.adc_a : x == 1 ? m.adc_b : m.adc_c;
-  };
-  adc_buffer.rlA = adc(2016 - ga * ph(0, 0)); adc_buffer.rlB = adc(2010 - gb * ph(0, 1));
-  adc_buffer.rrB = adc(2021 - ga * ph(1, 1)); adc_buffer.rrC = adc(2008 - gb * ph(1, 2));
-  adc_buffer.dcl = adc(1960 + gdc * idc[0]); adc_buffer.dcr = adc(1955 + gdc * idc[1]);
-  adc_buffer.batt1 = adc((M[0]->vb + M[1]->vb) / 2 * 100 * BAT_CALIB_ADC / BAT_CALIB_REAL_VOLTAGE);
-  adc_buffer.temp = TEMP_CAL_LOW_ADC;
+static void setHalls() {
   int h[2] = {hallIn(0), hallIn(1)};
   h[0] = (h[0] & ~(int)hall_stuck) | ((int)hall_level & (int)hall_stuck);
   if (glitch > 0) { h[0] ^= 4; glitch--; }
-  sim_gpiob.IDR = (h[0] & 4 ? 0 : LEFT_HALL_U_PIN) | (h[0] & 2 ? 0 : LEFT_HALL_V_PIN) | (h[0] & 1 ? 0 : LEFT_HALL_W_PIN);
+  sim_gpiob.IDR = (h[0] & 4 ? 0 : LEFT_HALL_U_PIN) | (h[0] & 2 ? 0 : LEFT_HALL_V_PIN) | (h[0] & 1 ? 0 : LEFT_HALL_W_PIN) | GPIO_PIN_12;
   sim_gpioc.IDR = (h[1] & 4 ? 0 : RIGHT_HALL_U_PIN) | (h[1] & 2 ? 0 : RIGHT_HALL_V_PIN) | (h[1] & 1 ? 0 : RIGHT_HALL_W_PIN);
+  sim_gpioa.IDR = GPIO_PIN_6;  // hardware overcurrent inputs (PA6, PB12) released
+}
+static TIM_TypeDef* const TIMS[2] = {&sim_tim8, &sim_tim1};
+static double pk[2] = {0, 0}, vpk = 0;
+static void runMotorPlant(int i, bool on, double a, double b, double c) {  // one PWM period
+  static const double res = 64000000 / 2 / PWM_FREQ;
+  Plant& m = *M[i];
+  m.setDuty(a / res, b / res, c / res);
+  m.setPhaseEnable(on ? 7 & ~(i == 0 ? (int)open_phase : 0) : 0);
+  if (!(i == 1 && single)) m.advance(Ts);
+  double x, y, z;
+  m.phaseCurrents(x, y, z);
+  pk[i] = std::max({pk[i], std::fabs(x), std::fabs(y), std::fabs(z)});
+  idc[i] += ((m.isup_acc - isup_prev[i]) / Ts - idc[i]) * (1 - std::exp(-Ts / taudc));
+  isup_prev[i] = m.isup_acc;
+  vpk = std::max(vpk, m.vb);
+}
+// both MOSFETs off: the node sits at a rail, the amplifier saturates
+static double phaseSense(int i, int x, double sampled) {
+  Plant& m = *M[i];
+  double c[3]; m.phaseCurrents(c[0], c[1], c[2]);
+  if (!m.phaseEnabled(x)) return std::fabs(c[x]) < 0.05 ? 0.0 : c[x] > 0 ? 1e3 : -1e3;
+  return sampled;
+}
+static void setSlowAdc() {
+  adc_buffer.batt1 = adc((M[0]->vb + M[1]->vb) / 2 * 100 * BAT_CALIB_ADC / BAT_CALIB_REAL_VOLTAGE);
+  adc_buffer.temp = TEMP_CAL_LOW_ADC;
+}
+
+#ifndef INTERLEAVED
+// The phase currents sampled at the start of a period give the duty cycles of the next one.
+static void control() {
+  for (int i = 0; i < 2; i++) runMotorPlant(i, powered && (TIMS[i]->BDTR & TIM_BDTR_MOE), TIMS[i]->CCR1, TIMS[i]->CCR2, TIMS[i]->CCR3);
+  auto ph = [](int i, int x) { return phaseSense(i, x, x == 0 ? M[i]->adc_a : x == 1 ? M[i]->adc_b : M[i]->adc_c); };
+  adc_buffer.rlA = adc(2016 - ga * ph(0, 0)); adc_buffer.rlB = adc(2010 - gb * ph(0, 1));
+  adc_buffer.rrB = adc(2021 - ga * ph(1, 1)); adc_buffer.rrC = adc(2008 - gb * ph(1, 2));
+  adc_buffer.dcl = adc(1960 + gdc * idc[0]); adc_buffer.dcr = adc(1955 + gdc * idc[1]);
+  setSlowAdc();
+  setHalls();
   if (powered && adc_on) DMA1_Channel1_IRQHandler();
+}
+static bool bridgeOn(int i) { return TIMS[i]->BDTR & TIM_BDTR_MOE; }
+#else
+// One motor per interrupt, its duty cycles applied half a period after the sample: over the period that starts at the
+// sample, the average of the old and new duty cycles. A motor whose trigger is missed keeps its duty cycles.
+static const uint32_t BRIDGE = TIM_CCER_CC1E | TIM_CCER_CC1NE | TIM_CCER_CC2E | TIM_CCER_CC2NE | TIM_CCER_CC3E | TIM_CCER_CC3NE;
+static bool bridgeOn(int i) { return (TIMS[i]->BDTR & TIM_BDTR_MOE) && (TIMS[i]->CCER & BRIDGE); }
+static void control() {
+  static uint32_t old[2][3];
+  static double fed = 0, seed = 1;
+  static bool dog = false;
+  if (notest) for (motor_t* m : {&motorL, &motorR}) if (m->test == 4) m->test = m->state = 7;  // default hall table kept
+  static bool started = false;
+  if (adc_on && !started) { started = true; for (auto* x : TIMS) { x->CCER = BRIDGE; x->BDTR = TIM_BDTR_MOE; } }  // PWM start
+  for (auto* x : TIMS) x->SR = 0;
+  adc_buffer.onoff = button ? 4000 : 0;
+  setSlowAdc();
+  setHalls();
+  bool done = false;
+  for (int i = 0; i < 2; i++) {
+    TIM_TypeDef* T = TIMS[i];
+    if (T->BDTR & TIM_BDTR_AOE) T->BDTR |= TIM_BDTR_MOE;  // automatic output enable, at the update event
+    old[i][0] = T->CCR1; old[i][1] = T->CCR2; old[i][2] = T->CCR3;
+  }
+  for (int i = 0; i < 2; i++) {
+    TIM_TypeDef* T = TIMS[i];
+    const bool mine = (sim_adc1.CR2 & ADC_CR2_JEXTSEL) == (i ? ADC1_2_3_EXTERNALTRIGINJEC_T1_CC4 : ADC1_2_EXTERNALTRIGINJEC_T8_CC4);
+    if (powered && adc_on && mine && (T->BDTR & TIM_BDTR_MOE) && !(inphase && done)) {
+      M[i]->setPhaseEnable(powered && bridgeOn(i) ? 7 & ~(i == 0 ? (int)open_phase : 0) : 0);
+      double c[3]; M[i]->phaseCurrents(c[0], c[1], c[2]);
+      auto noisy = [&](double v) {  // repeatable, about gaussian
+        double g = -6;
+        for (int k = 0; k < 12; k++) { seed = std::fmod(seed * 16807, 2147483647); g += seed / 2147483647; }
+        return v + PP.noise * g;
+      };
+      const int x = i ? 1 : 0, y = i ? 2 : 1;
+      sim_adc1.JDR1 = adc((i ? 2021 : 2016) - ga * phaseSense(i, x, noisy(c[x])));
+      sim_adc2.JDR1 = adc((i ? 2008 : 2010) - gb * phaseSense(i, y, noisy(c[y])));
+      sim_adc3.JDR1 = adc((i ? 1955 : 1960) + gdc * idc[i]);
+      ADC1_2_IRQHandler();
+      done = true;
+    }
+  }
+  if (adc_on) TIM1_UP_IRQHandler();
+  for (int i = 0; i < 2; i++) runMotorPlant(i, powered && bridgeOn(i), (old[i][0] + TIMS[i]->CCR1) / 2.0,
+                                            (old[i][1] + TIMS[i]->CCR2) / 2.0, (old[i][2] + TIMS[i]->CCR3) / 2.0);
+  if (sim_iwdg.KR == 0xCCCC) dog = true;  // independent watchdog, 75 ms
+  if (sim_iwdg.KR == 0xAAAA || !dog) { fed = t; sim_iwdg.KR = 0; }
+  if (dog && t - fed > 0.075 && powered) { fprintf(stderr, "%.3f watchdog reset\n", t); powered = false; }
+}
+#endif
+
+static void step() {
+  static long n = 0;
+  static double next_frame = 0;
+  while (evi < evs.size() && evs[evi].t <= t) { set(evs[evi].k, evs[evi].v); evi++; }
+  control();
   t += Ts; n++;
   if (t >= next_frame) { if (link) uartFrame(); next_frame += link_dt; }
   if (n % (long)dec == 0) {
     if (trace) fprintf(trace, "%.5f,%d,%d,%.1f,%.1f,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%.2f\n", t, pwml, pwmr,
       M[0]->w * 30 / M_PI, M[1]->w * 30 / M_PI, rtY_Left.n_mot, rtY_Right.n_mot, pk[0], pk[1], M[0]->iq, M[0]->id,
-      rtDW_Left.DataTypeConversion[0] / 16.0 / A2BIT_CONV, vpk, idc[0], enable, (tim[0]->BDTR & TIM_BDTR_MOE) != 0,
+      rtDW_Left.DataTypeConversion[0] / 16.0 / A2BIT_CONV, vpk, idc[0], enable, bridgeOn(0),
       rtY_Left.z_errCode, rtY_Right.z_errCode, rtDW_Left.z_ctrlMod, powered, rtDW_Left.Merge / 16.0);
     pk[0] = pk[1] = vpk = 0;
   }
@@ -170,7 +261,7 @@ static void step() {
 
 extern "C" {
 int sim_idle(void) { step(); return 1; }
-void HAL_Delay(uint32_t ms) { for (uint32_t i = 0; i < ms * PWM_FREQ / 1000; i++) step(); }
+__attribute__((weak)) void HAL_Delay(uint32_t ms) { for (uint32_t i = 0; i < ms * PWM_FREQ / 1000; i++) step(); }
 uint32_t HAL_GetTick(void) { return (uint32_t)(t * 1000); }
 GPIO_PinState HAL_GPIO_ReadPin(GPIO_TypeDef* p, uint16_t pin) {
   if (p == BUTTON_PORT && pin == BUTTON_PIN) return button ? GPIO_PIN_SET : GPIO_PIN_RESET;
@@ -212,6 +303,10 @@ int main(int argc, char** argv) {
     else set(k, atof(v.c_str()));
   }
   std::stable_sort(evs.begin(), evs.end(), [](const Ev& a, const Ev& b) { return a.t < b.t; });
+  htim_left.Instance = &sim_tim8; htim_right.Instance = &sim_tim1;
+#ifdef INTERLEAVED
+  hadc1.Instance = &sim_adc1; hadc2.Instance = &sim_adc2; hadc3.Instance = &sim_adc3;
+#endif
   for (int i = 0; i < 2; i++) { PlantParams q = PP; q.seed = 12345 + i; if (i) q.tl = -q.tl; M[i].reset(new Plant(q)); }
   if (trace) fprintf(trace, "t,pwml,pwmr,rpmL,rpmR,nL,nR,ipkL,ipkR,iq,id,iq_fw,vb,idc,enable,moe,errL,errR,ctrl,power,vq\n");
   adc_buffer.batt1 = BAT_CALIB_ADC;

@@ -15,6 +15,11 @@ firmwares/eferu/build.sh fw eferu                      # needs g++-multilib (32-
 `harness.cpp` (serial command, control mode, load, battery, hall and phase faults, power button). Other settings of
 the firmware's `config.h`: `-D` flags after the output name of `build.sh`, or an edited copy of the firmware.
 
+The control runs at its rate on the board: 16 kHz per motor, the currents sampled in one PWM period giving the duty
+cycles of the next. Forks that measure and control one motor per interrupt, alternately, build with `-DINTERLEAVED`
+(duty cycles applied half a period after the sample; `inphase=1`: both timers count in phase, so each motor is only
+controlled every other period). The serial command must be on USART2, as in `VARIANT_USART` of the original.
+
 What is simulated: both motors and their power stages (`sim/model`), phase currents read on the low side MOSFETs, the
 battery current through its filter, battery voltage, halls, serial frames, power button and latch. What is not: the
 timer and ADC set-up of `setup.c`, interrupt timing, flash, temperature, MOSFET breakdown (the bus voltage can rise
