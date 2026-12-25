@@ -39,7 +39,7 @@ SimCore sim_core;
 uint32_t SystemCoreClock = 64000000;
 #endif
 GPIO_TypeDef sim_gpioa, sim_gpiob, sim_gpioc;
-TIM_TypeDef sim_tim1, sim_tim8;
+TIM_TypeDef sim_tim1, sim_tim2, sim_tim8;
 DMA_TypeDef sim_dma1;
 volatile adc_buf_t adc_buffer;
 TIM_HandleTypeDef htim_left, htim_right;
@@ -62,6 +62,7 @@ extern DW rtDW_Left, rtDW_Right;
 // not simulated: peripheral set-up, flash
 void MX_GPIO_Init(void) {}
 void MX_TIM_Init(void) {}
+void MX_TIM2_Init(void) {}
 static int adc_on = 0;  // the control interrupt starts with the ADC
 void MX_ADC1_Init(void) {}
 void MX_ADC2_Init(void) { adc_on = 1; }
@@ -99,6 +100,7 @@ static const std::map<std::string, double PlantParams::*> KEYS = {
   {"noise", &PlantParams::noise}, {"hoff", &PlantParams::hoff}, {"lsat", &PlantParams::lsat}, {"isat", &PlantParams::isat},
   {"td", &PlantParams::td}, {"tsw", &PlantParams::tsw}, {"hdiv", &PlantParams::hdiv}, {"rds", &PlantParams::rds}};
 
+static double chan[14] = {0};  // iBUS channels 0..1000; 1 and 2 follow steer and speed
 static void set(const std::string& k, double v) {
   if (k == "speed") cmd_speed = v; else if (k == "steer") cmd_steer = v;        // serial command, -1000..1000
   else if (k == "link") link = v;                                               // 0: no more serial frames
@@ -114,6 +116,8 @@ static void set(const std::string& k, double v) {
   else if (k == "open_phase") open_phase = v;                                   // left: bit mask of phases cut from the bridge
   else if (k == "single") single = v; else if (k == "inphase") inphase = v; else if (k == "notest") notest = v;
   else if (k == "ga") ga = v; else if (k == "gb") gb = v; else if (k == "gdc") gdc = v;
+  else if (k.compare(0, 2, "ch") == 0 && atoi(k.c_str() + 2) > 2 && atoi(k.c_str() + 2) <= 14)  // iBUS channels 3..14
+    chan[atoi(k.c_str() + 2) - 1] = v;
   else if (k == "w0") { for (auto& m : M) if (m) m->w = (&m == &M[1] ? -v : v); }  // speed imposed now [rad/s]
   else {
     auto it = KEYS.find(k);
@@ -134,14 +138,31 @@ static int hallIn(int i) {  // halls as the firmware wants them: a permutation o
 }
 static uint16_t adc(double v) { return (uint16_t)std::min(4095.0, std::max(0.0, std::floor(v + 0.5))); }
 
+static void send(DMA_HandleTypeDef* d, const void* p, unsigned n) {
+  for (unsigned k = 0; k < n; k++) { if (d->pos >= d->len) d->pos = 0; d->buf[d->pos++] = ((const uint8_t*)p)[k]; }
+}
 static void uartFrame() {
+#ifdef CONTROL_IBUS
+  if (!huart3.hdmarx->buf) return;
+  SerialCommand c = {IBUS_LENGTH, IBUS_COMMAND, {0}, 0, 0};
+  chan[0] = 500 + cmd_steer / 2; chan[1] = 500 + cmd_speed / 2;
+  uint16_t sum = 0xFFFF - IBUS_LENGTH - IBUS_COMMAND;
+  for (int i = 0; i < IBUS_NUM_CHANNELS; i++) {
+    const unsigned v = 1000 + (unsigned)chan[i];
+    c.channels[2 * i] = v & 255; c.channels[2 * i + 1] = v >> 8;
+    sum -= (v & 255) + (v >> 8);
+  }
+  c.checksuml = sum & 255; c.checksumh = sum >> 8;
+  send(huart3.hdmarx, &c, sizeof c);
+  usart3_rx_check();
+#else
   if (!huart2.hdmarx->buf) return;
   SerialCommand c;
   c.start = SERIAL_START_FRAME; c.steer = (int16_t)cmd_steer; c.speed = (int16_t)cmd_speed;
   c.checksum = (uint16_t)(c.start ^ c.steer ^ c.speed);
-  DMA_HandleTypeDef* d = huart2.hdmarx;
-  for (unsigned k = 0; k < sizeof c; k++) { if (d->pos >= d->len) d->pos = 0; d->buf[d->pos++] = ((uint8_t*)&c)[k]; }
+  send(huart2.hdmarx, &c, sizeof c);
   usart2_rx_check();
+#endif
 }
 
 static void setHalls() {
@@ -250,10 +271,10 @@ static void step() {
   t += Ts; n++;
   if (t >= next_frame) { if (link) uartFrame(); next_frame += link_dt; }
   if (n % (long)dec == 0) {
-    if (trace) fprintf(trace, "%.5f,%d,%d,%.1f,%.1f,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%.2f\n", t, pwml, pwmr,
+    if (trace) fprintf(trace, "%.5f,%d,%d,%.1f,%.1f,%d,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d,%d,%d,%d,%.2f,%d\n", t, pwml, pwmr,
       M[0]->w * 30 / M_PI, M[1]->w * 30 / M_PI, rtY_Left.n_mot, rtY_Right.n_mot, pk[0], pk[1], M[0]->iq, M[0]->id,
       rtDW_Left.DataTypeConversion[0] / 16.0 / A2BIT_CONV, vpk, idc[0], enable, bridgeOn(0),
-      rtY_Left.z_errCode, rtY_Right.z_errCode, rtDW_Left.z_ctrlMod, powered, rtDW_Left.Merge / 16.0);
+      rtY_Left.z_errCode, rtY_Right.z_errCode, rtDW_Left.z_ctrlMod, powered, rtDW_Left.Merge / 16.0, (int)sim_tim2.CCR3);
     pk[0] = pk[1] = vpk = 0;
   }
   if (t >= tend) { if (trace) fclose(trace); exit(0); }
@@ -308,7 +329,7 @@ int main(int argc, char** argv) {
   hadc1.Instance = &sim_adc1; hadc2.Instance = &sim_adc2; hadc3.Instance = &sim_adc3;
 #endif
   for (int i = 0; i < 2; i++) { PlantParams q = PP; q.seed = 12345 + i; if (i) q.tl = -q.tl; M[i].reset(new Plant(q)); }
-  if (trace) fprintf(trace, "t,pwml,pwmr,rpmL,rpmR,nL,nR,ipkL,ipkR,iq,id,iq_fw,vb,idc,enable,moe,errL,errR,ctrl,power,vq\n");
+  if (trace) fprintf(trace, "t,pwml,pwmr,rpmL,rpmR,nL,nR,ipkL,ipkR,iq,id,iq_fw,vb,idc,enable,moe,errL,errR,ctrl,power,vq,pwm2\n");
   adc_buffer.batt1 = BAT_CALIB_ADC;
   eferu_main();
   return 0;

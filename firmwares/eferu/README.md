@@ -19,6 +19,9 @@ The control runs at its rate on the board: 16 kHz per motor, the currents sample
 cycles of the next. Forks that measure and control one motor per interrupt, alternately, build with `-DINTERLEAVED`
 (duty cycles applied half a period after the sample; `inphase=1`: both timers count in phase, so each motor is only
 controlled every other period). The serial command must be on USART2, as in `VARIANT_USART` of the original.
+Forks driven by an iBUS radio build with `VARIANT=VARIANT_IBUS build.sh ...`: channels 1 and 2 follow `steer` and
+`speed`, the others are set with `ch3=` to `ch14=` (0..1000). TIM2 channel 3, if the fork uses it, is the trace column
+`pwm2`.
 
 What is simulated: both motors and their power stages (`sim/model`), phase currents read on the low side MOSFETs, the
 battery current through its filter, battery voltage, halls, serial frames, power button and latch. What is not: the

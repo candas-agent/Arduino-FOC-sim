@@ -13,12 +13,13 @@ typedef struct { volatile uint32_t CR1, SR, CCER, CCR1, CCR2, CCR3, CCR4, BDTR, 
 typedef struct { volatile uint32_t SR, CR1, CR2, JSQR, JDR1; } ADC_TypeDef;
 typedef struct { volatile uint32_t ISR, IFCR; } DMA_TypeDef;
 extern GPIO_TypeDef sim_gpioa, sim_gpiob, sim_gpioc;
-extern TIM_TypeDef sim_tim1, sim_tim8;
+extern TIM_TypeDef sim_tim1, sim_tim2, sim_tim8;
 extern DMA_TypeDef sim_dma1;
 #define GPIOA (&sim_gpioa)
 #define GPIOB (&sim_gpiob)
 #define GPIOC (&sim_gpioc)
 #define TIM1 (&sim_tim1)
+#define TIM2 (&sim_tim2)
 #define TIM8 (&sim_tim8)
 #define DMA1 (&sim_dma1)
 #define TIM_BDTR_MOE 0x8000u
