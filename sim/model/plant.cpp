@@ -4,7 +4,7 @@
 
 static const double S3 = 1.7320508075688772;
 
-Plant::Plant(const PlantParams& p) : P(p) {
+Plant::Plant(const PlantParams& p) : heat(p.heat), P(p) {
   Ts = 1.0 / P.fpwm;
   tdf = (P.td + P.tsw) / Ts;
   th = P.locked ? 0 : P.th0;
@@ -239,6 +239,7 @@ void Plant::sub(double h, const int* st) {
     if (std::fabs(w) < 1e-4) { if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J; }
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }
   }
+  if (P.heat.on) heat.step(h, ii, st, V, P.rds, P.vf, P.heat);
   iq_acc += iq * h; i2_acc += (id * id + iq * iq) * h;
   busStep(h, ibus);
   id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += we * h; w += dw * h; t += h;
@@ -254,17 +255,21 @@ void Plant::sub(double h, const int* st) {
 }
 
 // bus capacitor: C dvb/dt = isup - ibus, isup = (vbus - vb) / rsup (implicit: rsup * cbus can be shorter than h),
-// clamped to [-isink, isrc]
+// clamped to [-isink, isrc]; the protection board of a battery (or its plug pulled out) closes one way or both
 void Plant::busStep(double h, double ibus) {
   if (P.cbus <= 0) { isup = ibus; vb = P.vbus; }
   else {
     const double rs = std::max(P.rsup, 1e-4), k = h / P.cbus;
     double vn = (vb + k * (P.vbus / rs - ibus)) / (1 + k / rs), is = (P.vbus - vn) / rs;
-    if (P.isrc > 0 && is > P.isrc) is = P.isrc;
-    else if (is < -P.isink) is = -P.isink;
-    else { vb = std::max(0.0, vn); isup = is; isup_acc += is * h; return; }
-    vb = std::max(0.0, vb + k * (is - ibus));
+    const double hi = P.supply_open || !bms.canDischarge() ? 0 : P.isrc > 0 ? P.isrc : INFINITY;
+    const double lo = P.supply_open || !bms.canCharge() ? 0 : -P.isink;
+    if (is > hi || is < lo) {
+      is = is > hi ? hi : lo;
+      vb = std::max(0.0, vb + k * (is - ibus));
+    } else vb = std::max(0.0, vn);
     isup = is;
+    if (P.vbr > 0 && vb > P.vbr) { e_av += P.cbus * (vb * vb - P.vbr * P.vbr) / 2; vb = P.vbr; }
+    if (!P.supply_open) bms.step(h, t, isup, vb, P.bms);
   }
   isup_acc += isup * h;
 }

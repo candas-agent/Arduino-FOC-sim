@@ -27,7 +27,8 @@ defaults:
     i_max: 2.0            # phase current limit [A] ...
     i_t: 0.001            # ... exceeded for this long [s]
     w_max: 150            # mechanical speed limit [rad/s] (no-load speed of the gimbal motor at 12 V: ~125)
-    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail}
+    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail,
+               battery_cut: fail, bus_overvoltage: fail, mosfet_hot: fail}
   serial_fail: ["(?i)failed", "(?i)PP check: fail", "(?i)error"]
   limits:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)

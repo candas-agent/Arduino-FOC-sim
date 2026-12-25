@@ -1,0 +1,68 @@
+# Battery and MOSFET temperatures
+
+By default the supply is ideal: always `vbus`, whatever the current, and it takes back any braking energy. The MOSFETs
+never heat up. Two optional parts of the model ([sim/model/power.h](../sim/model/power.h)) show what a hard test does to
+the power stage: is the battery cut, how high does the bus go, how hot do the MOSFETs get. Both are **off by default**,
+so the results of the suites do not depend on them. Three phase motors only.
+
+**No value on this page was measured.** They come from data sheets or are estimates. Run a range, and read trends and
+margins, not exact temperatures.
+
+## Battery
+
+Switched on by a bus capacitor, `cbus`. Values go under `model:` ([faults.md](faults.md)).
+
+| Value | Meaning | Default |
+|---|---|---|
+| `cbus` | bus capacitor [F] | 0: ideal supply |
+| `rsup` | resistance of the battery, its wires and its protection board [Ohm] | 0.1 |
+| `isink` | current the supply takes back [A]: 0 for a lab supply, 1000 for a battery | 0 |
+| `isrc` | current limit of a lab supply [A] | 0: none |
+| `vbr` | breakdown voltage of the MOSFETs [V]: they clamp the bus there, and take that energy | 0: none |
+| `bms_idis` / `bms_tdis` | protection board, discharge over-current [A] and how long it must last [s] | 0: none / 0.1 |
+| `bms_idis2` / `bms_tdis2` | second level, higher and faster | 0: none / 0.01 |
+| `bms_ichg` / `bms_tchg` | charge over-current (braking) | 0: none / 0.5 |
+| `bms_vmax` / `bms_tvmax` | voltage too high | 0: none / 1 |
+| `bms_vmin` / `bms_tvmin` | voltage too low | 0: none / 1 |
+
+After a discharge fault the battery gives nothing any more but still takes braking current, after a charge fault the
+opposite (the body diodes of the two MOSFETs of the board). It stays so until the end of the run. The fault
+`battery_open=1` closes both ways: the plug came off.
+
+Not modelled: state of charge (the open-circuit voltage stays `vbus`), the microcontroller that stops when the bus is
+empty, a fuse.
+
+Two boards sold for 10 cells in series, from their data sheets:
+
+| | discharge | second level | charge | voltage too high | too low |
+|---|---|---|---|---|---|
+| [HCX-D124](https://www.litechpower.com/htmledit/uploadfiles//20180424205022069.pdf) | 30 A (20 to 40), 5 to 20 ms | | | 42.5 V, 0.5 to 2 s | 25 V, 50 to 200 ms |
+| [10S4P scooter pack](https://digitalcontent.target.com/vault/1772841600/CLOUD_47341d7d-af30-4836-9319-152cc3271a19.pdf) (150 mOhm) | 60 A (50 to 70), 50 to 150 ms | 120 A, 2 to 18 ms | 24 A (19 to 29), 250 to 750 ms | 42.5 V, 0.5 to 1.5 s | 27 V, 0.5 to 1.5 s |
+
+## MOSFET temperatures
+
+`heat: 1` adds up the losses of each of the six MOSFETs: conduction, body diode, switching under the full bus voltage.
+Heat flows from the junction to the case, to a heatsink shared by the six, to the air.
+
+| Value | Meaning | Default | From |
+|---|---|---|---|
+| `rds`, `vf` | on resistance [Ohm], diode drop [V] (also used by the motor model) | 0.005, 0.8 | |
+| `rds_tc` | rise of the resistance with temperature [1/K] | 0.006 | estimate |
+| `sw_on` / `sw_off` | time voltage and current overlap at each edge [s] | 400e-9 / 150e-9 | estimate for 68 Ohm in series with the gate |
+| `qrr` | reverse recovery charge of the diode [C] | 34e-9 | STP110N8F6 |
+| `rth_jc` / `cth_j` | junction to case [K/W], die [J/K] | 0.75 / 0.015 | STP110N8F6 / estimate |
+| `rth_cs` / `cth_c` | case to heatsink through an insulating pad, case | 1 / 0.8 | estimate |
+| `rth_sa` / `cth_s` | heatsink to air, heatsink | 3 / 50 | estimate |
+| `tamb` | air, and everything at power-up [deg C] | 25 | |
+
+[STP110N8F6](https://static.chipdip.ru/lib/116/DOC019116798.pdf): 80 V, 6.5 mOhm at most, junction 175 deg C at most,
+180 mJ in one breakdown.
+
+## Results
+
+`power.csv` in the folder of the run, every `rec_dt`: bus voltage, mean battery current (+ = discharge), protections that
+tripped (sum of 1 discharge, 2 its second level, 4 charge, 8 voltage too high, 16 too low), energy taken by breakdown
+[J], temperature of each junction (leg A high side, A low side, B...) and of the heatsink.
+
+Monitors in `events.csv`, which make a scenario fail: `battery_cut`, `bus_overvoltage` (the bus reached `vbr`), `mosfet_hot`
+(above `mon_tj_max`, 175 deg C).
