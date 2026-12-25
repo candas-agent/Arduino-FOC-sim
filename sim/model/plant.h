@@ -49,6 +49,11 @@ struct PlantParams {
   // amplitude (on top of the dry friction). ncog = LCM(slots, poles) per turn: 270 for 27 slots / 30 poles
   double cog = 0, ncog = 270, cogph = 0;
   double tl = 0, tload = 0;  // load torque [Nm] from time tload [s]
+  // body pushed by the wheel (a robot): inertia jbody at the wheel axis [kg m^2] (mass x radius^2), 0: none. The tyre
+  // transmits at most the torque grip [N m] (friction coefficient x weight on the wheel x radius) and slips above:
+  // stiffness kslip [N m per rad/s of slip]. grip = 0: the wheel is off the ground
+  double jbody = 0, grip = 0, kslip = 20;
+  bool body_held = false;    // the robot is stopped by a wall
   bool brake = true;         // load opposes the motion (true) or constant torque (false)
   bool locked = false;       // rotor held (calibration, static vector)
   double th0 = 20.0 * 3.14159265358979 / 180;  // initial electrical angle
@@ -118,6 +123,7 @@ class Plant {
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
+  double wb = 0;    // speed of the body, seen at the wheel axis [rad/s]
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
   Bms bms;
   Heat heat;

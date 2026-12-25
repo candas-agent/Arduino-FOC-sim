@@ -358,6 +358,8 @@ static void applyFault(const std::string& line) {
   else if (k == "loop_pause") g_loop_pause = atof(v.c_str());
   else if (k == "vbus") g_m->setVbus(atof(v.c_str()));
   else if (k == "load") g_m->setLoad(atof(v.c_str()));  // braking load torque [Nm]
+  else if (k == "grip" && g_plant) g_plant->P.grip = atof(v.c_str());  // grip of the tyre [N m], 0: off the ground
+  else if (k == "wall" && g_plant) g_plant->P.body_held = atof(v.c_str()) != 0;  // the robot is stopped at once
   else if (k == "battery_open" && g_plant && g_plant->P.cbus > 0) g_plant->P.supply_open = atof(v.c_str()) != 0;
   else if (k == "coil_open" && g_stepper && (v == "a" || v == "b" || v == "none")) {
     g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
@@ -580,8 +582,8 @@ static void record() {
   static double t0 = 0, q0 = 0, i = 0;  // battery current: mean since the last line
   const Plant& p = *g_plant;
   if (p.time() > t0) { i = (p.isup_acc - q0) / (p.time() - t0); t0 = p.time(); q0 = p.isup_acc; }
-  fprintf(g_power, "%.6f,%.6g,%.6g,%d,%.6g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g\n", p.time(), p.vb, i, p.bms.trip, p.e_av,
-          p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts);
+  fprintf(g_power, "%.6f,%.6g,%.6g,%d,%.6g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g\n", p.time(), p.vb, i, p.bms.trip, p.e_av,
+          p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts, p.wb);
 }
 static void finish(int code);
 static void advance(double s) {
@@ -702,6 +704,7 @@ int main(int argc, char** argv) {
   pp.th0 = C("th0", 20) * M_PI / 180; pp.ppr = C("ppr", 0); pp.fpwm = C("pwm", 25000);
   pp.seed = (uint32_t)C("seed", 12345);
   pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
+  pp.jbody = C("jbody", 0); pp.grip = C("grip", 0); pp.kslip = C("kslip", 20);
   // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
   pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
   BmsParams& bp = pp.bms;
@@ -736,7 +739,7 @@ int main(int argc, char** argv) {
   if (g_plant && (pp.cbus > 0 || hp.on)) {
     g_power = fopen((g_out_dir + "/power.csv").c_str(), "w");
     if (!g_power) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
-    fprintf(g_power, "t,vbus,ibat,trip,e_av,tj_ah,tj_al,tj_bh,tj_bl,tj_ch,tj_cl,t_sink\n");
+    fprintf(g_power, "t,vbus,ibat,trip,e_av,tj_ah,tj_al,tj_bh,tj_bl,tj_ch,tj_cl,t_sink,w_body\n");
   }
   record();
   g_next_rec = C("rec_dt", 1e-3);

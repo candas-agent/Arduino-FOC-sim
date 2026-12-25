@@ -1,0 +1,53 @@
+// One hoverboard wheel of a robot: hall sensors, current measurement, 10 cells in series (36 V). The commands choose the
+// type of control: MC0 torque / MC1 velocity, MT0 voltage / MT2 current, MLC current limit [A], MLU voltage limit [V].
+#include <SimpleFOC.h>
+
+BLDCMotor motor = BLDCMotor(15, 0.155f, 17.17f, 0.0004f);
+BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
+HallSensor sensor = HallSensor(2, 3, 4, 15);
+// 28.8 mV/A on a 3.3 V, 12 bit ADC: +-57 A, the amplifier of a first generation hoverboard board (28 mA per step)
+InlineCurrentSense current_sense = InlineCurrentSense(28.8f, A0, A2);
+void doA() { sensor.handleA(); }
+void doB() { sensor.handleB(); }
+void doC() { sensor.handleC(); }
+Commander command = Commander(Serial);
+void doMotor(char* cmd) { command.motor(&motor, cmd); }
+
+void setup() {
+  Serial.begin(115200);
+  sensor.init();
+  sensor.enableInterrupts(doA, doB, doC);
+  motor.linkSensor(&sensor);
+  driver.voltage_power_supply = 36;
+  driver.init();
+  motor.linkDriver(&driver);
+  current_sense.linkDriver(&driver);
+  current_sense.init();
+  motor.linkCurrentSense(&current_sense);
+  motor.voltage_sensor_align = 0.8f;
+  motor.foc_modulation = FOCModulationType::SpaceVectorPWM;
+  motor.torque_controller = TorqueControlType::foc_current;
+  motor.controller = MotionControlType::torque;
+  motor.PID_velocity.P = 1;
+  motor.PID_velocity.I = 5;
+  motor.PID_velocity.D = 0;
+  motor.PID_velocity.output_ramp = 0;
+  motor.LPF_velocity.Tf = 0.01f;
+  motor.current_limit = 15;
+  motor.voltage_limit = 20.7f;  // 36 V / sqrt(3)
+  motor.velocity_limit = 200;
+  motor.useMonitoring(Serial);
+  motor.tuneCurrentController(BANDWIDTH);
+  motor.PID_current_q.output_ramp = motor.PID_current_d.output_ramp = 0;
+  motor.init();
+  motor.initFOC();
+  motor.target = 0;
+  command.add('M', doMotor, "motor");
+  Serial.println(F("Motor ready."));
+}
+
+void loop() {
+  motor.loopFOC();
+  motor.move();
+  command.run();
+}

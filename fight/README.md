@@ -1,0 +1,48 @@
+# Robot fight scenarios
+
+What happens to the battery and the MOSFETs of a fighting robot: two hoverboard wheels with hall sensors, and a
+spinning weapon driven by a 5065 outrunner. This branch only: these tests are not part of the simulation suite.
+
+```
+python3 fight/fight.py --list          # the scenarios
+python3 fight/fight.py                 # all of them (about 15 min on 4 cores)
+python3 fight/fight.py 'wheel/jam/*'   # some
+```
+
+One line per run in `out/fight/results.csv`; `trace.csv` and `power.csv` of each run are beside it
+([docs/power.md](../docs/power.md)). The name is `what/control_limit/protection board`, for the weapon
+`what/sensor/control_limit/energy/protection board`; `observer_ol`: started in open loop; `real`: hot copper (R + 40 %)
+and an amplifier with an offset, a gain error and noise.
+
+The end of a name says what changes: `fast` a loop of 200 us instead of 505, `worst` pessimistic MOSFETs and cooling,
+`driver_off` the firmware switches the driver off 2 ms after the battery is lost, `0.5mF` the bus capacitor, `37V` a half
+empty battery, `ramp3s` the open loop start, `hot`, `offset`, `gain`, `noise` one error of `real` alone.
+
+The wheel sketch runs one loop every 505 us, the rate measured on an STM32F103 (64 MHz, no FPU).
+
+**Nothing here was measured on a robot.** [scenarios.py](scenarios.py) says where each value comes from. The results show
+trends and which cases are dangerous, not exact numbers.
+
+## What it shows
+
+- The MOSFETs are destroyed when the battery is lost (connector, protection board) while the motor sends energy back: the
+  bus goes from 42 V to their breakdown voltage in a few milliseconds. A larger capacitor does not help. Switching the
+  driver off within 2 ms does (54 V at most with 30 A).
+- Losing the battery while accelerating is harmless.
+- Braking a weapon with a full battery opens the protection board on its voltage limit, which leads to the first case.
+- 30 A per wheel opens a 30 A protection board during the first start. So does control by voltage.
+- A blocked wheel is harmless for 30 s with a current limit of 15 A, and destroys the MOSFETs with control by voltage.
+- A full battery makes the weapon faster than a calculation at 36 V: 2.7 kJ instead of 2.
+
+## The model
+
+- Robot of 13.6 kg on two driven wheels. The tyre transmits a limited torque and slips above it (`grip`), the robot
+  itself is an inertia behind it. `grip=0`: the wheel is in the air. `wall=1`: the robot stops at once, the wheels can
+  still slip. `load=500`: the wheel itself is blocked.
+- Both wheels do the same thing: one is simulated, on half of the battery.
+- Weapon in direct drive, alone on the battery. A hit takes half of the speed in 1 ms, or stops the weapon for 20 ms.
+- Battery of 10 cells, full (42 V), 150 mOhm, with a protection board that opens at 30 A, at 60 A, or none.
+- MOSFETs of a first generation hoverboard board (80 V), for the weapon too.
+
+Not modelled: the microcontroller losing its supply when the battery is cut, bus capacitors that fail before the MOSFETs,
+the temperature of the motors, magnets losing strength.
