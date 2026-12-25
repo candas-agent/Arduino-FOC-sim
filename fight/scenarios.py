@@ -192,6 +192,21 @@ def scenarios():
             for t, x in (("", {}), ("/real", {"cs_off": 0.5, "cs_gain_err": 0.05, "cs_noise": 0.2})):
                 wheel("phase_ok_" + name, m, [(0.3, "P5")] + ev, "bms60", tag=t, extra=x)
 
+    # two phase currents measured, C = -A - B: each wire off in turn, with errors of the measurement (on A; noise on both).
+    # f103: as measured on that board, rounded up; harsh: far worse
+    errs = {"f103": {"cs_off": 0.1, "cs_gain_err": 0.03, "cs_noise": 0.1}, "harsh": {"cs_off": 1, "cs_gain_err": 0.10, "cs_noise": 0.3}}
+    for m in ("torque_15", "torque_30", "velocity_15", "velocity_30"):
+        for e, x in errs.items():
+            for w in "abc":
+                off, on = "!phase_open=" + w, "!phase_open=none"
+                for name, ev in {"push": [(2, "!wall=1"), (2.5, off), (2.8, on)], "brake": [(2.5, "REV"), (2.51, off), (2.81, on)],
+                                 "speed": [(2.5, off), (2.8, on)], "start": [(1.0, "ME0"), (1.0, "!wall=1"), (2.4, off), (2.5, "ME1"), (2.8, on)],
+                                 "jam": [(2.0, "!load=500"), (2.5, off), (2.8, on)]}.items():
+                    wheel("two_" + name, m, [(0.3, "P5")] + ev, "bms60", tsim=4, tag="/%s/%s" % (w, e), extra=x)
+            for name, ev in {"start": [], "reverse": [(2.5, "REV")], "jam": [(2.5, "!load=500"), (3.5, "!load=0")], "wall": [(2.5, "!wall=1"), (3.5, "!wall=0")],
+                             "low": [(1.5, "M0"), (2, "M4"), (3, "M-4")]}.items():
+                wheel("two_ok_" + name, m, [(0.3, "P5")] + ev, "bms60", tag="/" + e, extra=x)
+
     # the whole fight: no protection, the bus guard, the guard and a restart that takes the speed of the wheel into account
     for m in modes:
         for b in ("nobms", "bms60"):

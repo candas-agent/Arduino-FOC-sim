@@ -60,6 +60,9 @@ trends and which cases are dangerous, not exact numbers.
   wheel and in about 100 ms on a wheel that is blocked or starts (peak of 44 to 49 A before), switches the wheel off and tries again every 0.5 s: no peak when the contact
   comes back while it is off. On a blocked wheel one position out of two hides the open wire (about half the torque is
   still there). No false detection in 70 runs with all wires on, half of them with offset, gain error and noise on the currents (`phase_ok_*`).
+- The wheel sketch measures two phase currents, C = -A - B. Each wire off in turn (`two_*`), with the errors of an F103 board
+  and with far worse ones (1 A, 10 %, 0.3 A of noise): found in all 96 runs on a wheel that turns or starts, whichever the wire,
+  in 16 of 24 on a blocked wheel. No false detection in the 40 runs with all wires on (`two_ok_*`).
 - `driver_off` (54 V) was optimistic: the braking current had not built up yet when the driver was switched off.
 - Switching back on a motor that still turns needs its current controller to start from the back-EMF, else 80 A flow and
   the bus rises again.
