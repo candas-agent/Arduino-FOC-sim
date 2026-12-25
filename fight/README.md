@@ -63,6 +63,11 @@ trends and which cases are dangerous, not exact numbers.
 - The wheel sketch measures two phase currents, C = -A - B. Each wire off in turn (`two_*`), with the errors of an F103 board
   and with far worse ones (1 A, 10 %, 0.3 A of noise): found in all 96 runs on a wheel that turns or starts, whichever the wire,
   in 16 of 24 on a blocked wheel. No false detection in the 40 runs with all wires on (`two_ok_*`).
+- RC battery of 6 cells without a protection board (`pack_*`; 22.2 V, 8 Ah) instead of 10 cells: 13 km/h full and 11 almost empty,
+  instead of 22 and 18. Lost while braking, at 20 moments, it still destroys the MOSFETs without the guard (80 V, up to 12 J). With the
+  guard at 32 V the bus stays below 47 / 50 / 57 V with 15 / 20 / 30 A: 30 A per wheel has a margin again. The weak point is a
+  contact lost for 20 ms while pushing: the bus falls to 3 to 10 V, so the board resets (14 to 22 V with 10 cells). The two wheels
+  take 70 A at most and give 28 A back.
 - `driver_off` (54 V) was optimistic: the braking current had not built up yet when the driver was switched off.
 - Switching back on a motor that still turns needs its current controller to start from the back-EMF, else 80 A flow and
   the bus rises again.

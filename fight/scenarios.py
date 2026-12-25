@@ -216,6 +216,27 @@ def scenarios():
                 ev = sorted(first + [(t, on if c == "RUN" else c) for _, _, l in FIGHT for t, c in l], key=lambda e: e[0])
                 wheel("whole", m, ev, b, tsim=26, tag="/" + p)
 
+    # RC battery of 6 cells (22.2 V, 8 Ah, no protection board) against the 10 cells: voltage at rest, resistance of the pack
+    # with its wires and connectors (assumed: 0.02 new and warm, 0.06 cold or old). The cut is 7 to 8 V above a full battery
+    packs = {"10s_full": (42, 0.15, 36, 50), "10s_low": (35, 0.15, 36, 50), "6s_full": (25.2, 0.02, 22.2, 32),
+             "6s_full_old": (25.2, 0.06, 22.2, 32), "6s_low_old": (21, 0.06, 22.2, 32)}
+    for pack, (v, r, nominal, cut) in packs.items():
+        def six(ev):  # 60 rad/s is out of reach of 6 cells: same share of the top speed
+            slow = lambda c: {"GO": "M36", "REV": "M-36"}.get(c, c) if pack[0] == "6" and m[0] == "v" else c
+            return sorted([(0.0, "S%g" % nominal)] + [(t, slow(c)) for t, c in ev], key=lambda e: e[0])
+        for m in ("torque_15", "torque_20", "torque_30", "velocity_15", "velocity_30"):
+            for p, first, on in (("none", [], "ME1"), ("all", [(0.9, "N-2")] + guard(cut) + [(1.04, "P5")], "R")):
+                go = [(0.11, "GO")]
+                wheel("pack_whole", m, six(go + first + [(t, on if c == "RUN" else c) for _, _, l in FIGHT for t, c in l]), "nobms",
+                      v=v, r=r, tsim=26, tag="/%s/%s" % (pack, p))
+        if pack.endswith("full"):
+            for m in ("torque_15", "torque_20", "torque_30"):
+                for c in (0, cut, 50) if cut < 50 else (0, cut):
+                    for k in range(20):
+                        ms = 5 + 0.27 * k
+                        wheel("pack_lost", m, six([(0.9, "N-2")] + (guard(c) if c else []) + [(2.5, "REV"), (2.5 + ms / 1e3, "!battery_open=1")]),
+                              v=v, r=r, tsim=2.6, tag="/%s/cut%d/%.2fms" % (pack, c, ms))
+
     def weapon(name, sensor, mode, disc, events, bms="nobms", tsim=12, v=42, start="direct", real=False, ramp=1.5, tag="", extra={}, speed=900):
         kind, amps = mode.split("_")
         setup = ["MLC" + amps]

@@ -22,6 +22,11 @@ void doTaper(char* cmd) { command.scalar(&guard.v_taper, cmd); }
 void doConfirm(char* cmd) { command.scalar(&guard.confirm, cmd); }
 void doZero(char* cmd) { command.scalar(&guard.v_zero, cmd); }
 // restart after ME0 on a wheel that may still turn (ME1: enable() of the library alone)
+// nominal voltage of the battery, 36 V at power-up: also the voltage limit of the motor
+void doSupply(char* cmd) {
+  driver.voltage_power_supply = driver.voltage_limit = atof(cmd);
+  motor.updateVoltageLimit(driver.voltage_limit / _SQRT3);
+}
 void doPhases(char* cmd) { command.scalar(&phases.min_a, cmd); }
 void doRestart(char* cmd) { if (!motor.enabled) guard.resume(motor); }
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
@@ -60,6 +65,7 @@ void setup() {
   command.add('T', doTaper, "bus: braking fades from");
   command.add('N', doConfirm, "bus: readings to cut");
   command.add('Z', doZero, "bus: no braking from");
+  command.add('S', doSupply, "nominal voltage of the battery");
   command.add('P', doPhases, "open phase: judged above [A]");
   command.add('R', doRestart, "restart while turning");
   attachInterrupt(17, onBus, RISING);
