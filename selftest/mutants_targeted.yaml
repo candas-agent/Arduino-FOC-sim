@@ -1,5 +1,5 @@
 # Deliberately broken copies of the library, for the targeted tests (selftest/test_targeted.py): the cases of
-# `filter` must include a failure on each. Same format as mutants.yaml.
+# `filter` must include a failure on each. Same format as mutants.yaml, and `library: drivers` for a file of Arduino-FOC-drivers.
 mutants:
   - name: cs_phase_c_inversion_ignored
     about: the alignment sees that phase C is inverted but does not correct its gain
@@ -248,3 +248,38 @@ mutants:
     old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
     new: ""
     filter: "low_side_top_speed/wheel_top_speed"
+  - name: smoothing_phase_not_corrected
+    about: SmoothingSensor, the half position of the hall sensors is not taken off
+    library: drivers
+    file: src/encoders/smoothing/SmoothingSensor.cpp
+    old: "  phase_correction = -_PI_6;"
+    new: ""
+    filter: "smoothing/smoothing_halls"
+  - name: smoothing_direction_ignored
+    about: SmoothingSensor, the angle is extended the wrong way when the sensor is mounted the other way round
+    library: drivers
+    file: src/encoders/smoothing/SmoothingSensor.cpp
+    old: "angle_prev += _motor.sensor_direction * _constrain("
+    new: "angle_prev += _constrain("
+    filter: "smoothing/smoothing_slow_sensor"
+  - name: smoothing_phase_sign
+    about: SmoothingSensor, the correction of the hall sensors has the wrong sign when the motor turns
+    library: drivers
+    file: src/encoders/smoothing/SmoothingSensor.cpp
+    old: "  phase_correction = -_PI_6;"
+    new: "  phase_correction = _PI_6;"
+    filter: "drivers_top_speed/*_smoothing_*"
+  - name: observer_without_inductance
+    about: the observer forgets the voltage of the inductance
+    library: drivers
+    file: src/encoders/MXLEMMING_observer/MXLEMMINGObserverSensor.cpp
+    old: "float inductive_term_a = _motor.phase_inductance *"
+    new: "float inductive_term_a = 0 *"
+    filter: "observer_motion/*"
+  - name: observer_flux
+    about: the observer is given half of the flux of the motor
+    library: drivers
+    file: src/encoders/MXLEMMING_observer/MXLEMMINGObserverSensor.cpp
+    old: "_motor.KV_rating * _motor.pole_pairs * 2)"
+    new: "_motor.KV_rating * _motor.pole_pairs * 4)"
+    filter: "drivers_top_speed/*_observer_*"

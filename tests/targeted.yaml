@@ -206,6 +206,42 @@ families:
     set: {setup_max: 60}
     axes:
       group: [mxlemming]
+  observer_motion:
+    title: Sensorless observer, position and speed
+    about: >-
+      angle, position and speed of the MXLEMMING observer over a whole movement: slow, back and forth, up to 24 000 rpm, fast
+      and slow loop, overflow of the clock, 20 minutes without a stop
+    sketch: targeted_observer
+    drivers: [encoders/MXLEMMING_observer]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 10000, rec_dt: 1}
+    axes:
+      group: [mxlemming_motion]
+  smoothing:
+    title: SmoothingSensor
+    about: >-
+      angle of the SmoothingSensor of Arduino-FOC-drivers from known movements, behind hall sensors and behind a sensor read
+      once in 10 calls
+    sketch: targeted_smoothing
+    drivers: [encoders/smoothing]
+    arch: "32"
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      group: [smoothing_halls, smoothing_slow_sensor]
+  drivers_top_speed:
+    title: SmoothingSensor and observer, top speed
+    about: >-
+      a motor driven up to its top speed, then speed control, on the angle of the SmoothingSensor (halls) or of the MXLEMMING
+      observer, both ways. The start is made with a magnetic sensor
+    sketch: targeted_top_speed
+    drivers: [encoders/smoothing, encoders/MXLEMMING_observer]
+    motors: [hub]
+    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    axes:
+      top_speed_of: [wheel, outrunner, drone]
+      group: [smoothing_top_speed, observer_top_speed]
+      way: [1, -1]
   extremes:
     title: Extreme values and accuracy
     about: >-
@@ -493,6 +529,17 @@ known_bugs:
       update() does nothing, the angle never moves (Arduino-FOC-drivers PR 109)
     cases: [observer/mxlemming]
     check: "MXLEMMING observer, motor values given after its constructor: *"
+  - about: >-
+      MXLEMMINGObserverSensor: more than 72 electrical degrees between two calls is taken for a turn backward (the limit is 0.8
+      turn where half a turn would do): the electrical angle is right, but a turn is lost and the speed is wrong, with the wrong sign
+    cases: [observer_motion/*]
+    check: "MXLEMMING observer: * [[]large steps]"
+  - about: >-
+      MXLEMMINGObserverSensor adds up the changes of its angle and never puts the sum back on the angle it calculates: a rounding
+      error of each mechanical turn stays. The angle given to the control moves away, 13 degrees after 140 000 turns one way
+      (7 pole pairs, 20 minutes at 7000 rpm). None with 1, 2, 4 or 8 pole pairs
+    cases: [observer_motion/*]
+    check: "MXLEMMING observer: electrical angle [[]many turns]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"
