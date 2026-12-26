@@ -34,6 +34,7 @@ import spread  # noqa: E402
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
 DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
+LOW_SIDE_REFERENCE = os.path.join(TESTS, "reference", "low_side.json")  # the same with --low-side margin
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
           "8 endurance"]
@@ -1115,8 +1116,8 @@ def main():
     ap.add_argument("--low-side", nargs="?", const="margin", choices=["margin", "no-margin"],
                     help="only the runs of a three phase motor with a current sense, read by a low-side sense with the "
                          "conversion times of an STM32F103 (phased.yaml). margin (default): driver.voltage_limit leaves "
-                         "it enough time; no-margin: it does not. Not compared with the stored reference (inline "
-                         "sense) unless --reference names another one")
+                         "it enough time, compared with tests/reference/low_side.json; no-margin: it does not, "
+                         "judged on the fixed limits only unless --reference names a reference")
     ap.add_argument("--strength", type=int,
                     help="covering strength: 2 = all pairs of values, 3 = all triples (default: phased.yaml)")
     ap.add_argument("--no-continue", action="store_true", help="do not play failed runs again from the next phase")
@@ -1139,7 +1140,8 @@ def main():
         if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
             ap.error("--low-side: the stored reference is the one of the inline sense, save another file")
         if args.reference == DEFAULT_REFERENCE:
-            args.no_reference = True
+            args.no_reference |= args.low_side != "margin"
+            args.reference = LOW_SIDE_REFERENCE
     args.plots = "none"
 
     spec = load("phased.yaml")

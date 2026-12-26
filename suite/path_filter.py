@@ -34,7 +34,7 @@ def _rx(glob):
 def load(path=PATHS):
     with open(path) as f:
         spec = yaml.safe_load(f)
-    return {k: [_rx(g) for g in spec.get(k, [])] for k in ("include", "exclude", "keep", "stm32")}
+    return {k: [_rx(g) for g in spec.get(k, [])] for k in ("include", "exclude", "keep", "stm32", "current")}
 
 
 def relevant(files, spec=None):
@@ -52,6 +52,12 @@ def stm32(files, spec=None):
     """Files of the list that only the targeted tests stm32_* compile."""
     spec = spec or load()
     return [f for f in files if any(r.match(f) for r in spec["stm32"])]
+
+
+def current(files, spec=None):
+    """Files of the list that the current control depends on."""
+    spec = spec or load()
+    return [f for f in relevant(files, spec) if any(r.match(f) for r in spec["current"])]
 
 
 if __name__ == "__main__":

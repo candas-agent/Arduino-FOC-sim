@@ -3,7 +3,8 @@
 report per pull request (docs/pull-requests.md).
 
 Each pull request is merged into today's dev on this computer (nothing is written on GitHub), then goes through the
-three suites: examples (full series), targeted tests, end-to-end (phased.py, long: --phased). One that changes no code
+three suites: examples (full series), targeted tests, end-to-end (phased.py, long: --phased); one that is about the
+current also plays the end-to-end runs that measure it with a low-side sense (phased.py --low-side). One that changes no code
 the suites compile (tests/paths.yaml) is listed, not played. One already tested with the same dev, the same commit and
 the same tests keeps its result (state.json), unless --again.
 
@@ -12,7 +13,7 @@ the same tests keeps its result (state.json), unless --again.
 Reports: out/prs/summary.md (the table), out/prs/pr-<N>/overview.md and the report of each suite next to it.
 
 On GitHub, one machine per step (.github/workflows/upstream-prs.yml): --plan, then the shares of the
-three suites on ARM machines, then --report N, then --table.
+suites on ARM machines, then --report N, then --table.
 A GITHUB_TOKEN in the environment adds the result of the library's own checks (it compiles for the boards).
 """
 import argparse
@@ -39,7 +40,9 @@ import report  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
-SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end"}  # name in the reports
+SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end", "low_side": "low-side"}  # name in the reports
+LONG = {"phased": [], "low_side": ["--low-side"]}  # the suites of phased.py, with their options
+REFERENCES = {"examples": "dev.json", "phased": "phased.json", "low_side": "low_side.json"}
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
@@ -98,7 +101,7 @@ def suites_for(files, phased):
     """The suites a list of changed files can change."""
     rel = path_filter.relevant(files)
     if any(f.startswith("src/") for f in rel):
-        return ["examples", "targeted"] + (["phased"] if phased else [])
+        return ["examples", "targeted"] + (["phased"] + (["low_side"] if path_filter.current(files) else []) if phased else [])
     # only examples of the library: the other suites have their own sketches
     return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) else [])
 
@@ -203,21 +206,25 @@ def plan(args):
     for p in todo:
         p["checks"] = checks_text(p["checks"], others)
         print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
-    refs = {reference(f)["library"]["sha"] for f in ("dev.json", "phased.json")}
+    refs = {reference(f)["library"]["sha"] for f in REFERENCES.values()}
     play = [p for p in todo if p["suites"] and p["merge"] != "conflict" and "kept" not in p]
     if play and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
         p = {"pr": 0, "title": "dev itself", "author": "", "draft": False, "head": dev, "merge": "clean", "conflicts": [],
              "files": [], "checks": "?", "url": "https://github.com/%s/tree/dev" % args.repo, "key": "",
-             "suites": ["examples"] + (["phased"] if args.phased else []), "lib": "%s@%s" % (args.repo, dev)}
+             "suites": ["examples"] + (list(LONG) if args.phased else []), "lib": "%s@%s" % (args.repo, dev)}
         todo.insert(0, p)
         play.insert(0, p)
-    long = [p for p in play if "phased" in p["suites"]]
-    shares = []
-    if long:
-        f = os.path.join(args.out, "shares.json")
-        subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", long[0]["lib"], "--plan",
-                        str(max(1, min(SHARES_MAX, JOBS_MAX // len(long)))), "--plan-out", f], check=True)
-        shares = read(f)["machines"]
+    long = {}
+    for s, options in LONG.items():
+        todo_long = [p for p in play if s in p["suites"]]
+        machines = []
+        if todo_long:
+            f = os.path.join(args.out, "shares.json")
+            subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", todo_long[0]["lib"], "--plan",
+                            str(max(1, min(SHARES_MAX, JOBS_MAX // len(todo_long)))), "--plan-out", f] + options, check=True)
+            machines = read(f)["machines"]
+        long[s] = [{"suite": s, "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": m}
+                   for p in todo_long for k, m in enumerate(machines)]
     write(os.path.join(args.out, "plan.json"), {
         "repo": args.repo, "dev": dev, "all": args.prs == "open", "prs": todo,
         # shares of .github/workflows/arm-shares.yml
@@ -225,8 +232,7 @@ def plan(args):
                   for p in play if "examples" in p["suites"]],
         "targeted": [{"suite": "targeted", "name": str(p["pr"]), "lib": p["lib"], "against": p["lib"].split("+")[0],
                       "filter": targeted_filter(p)} for p in play if "targeted" in p["suites"]],
-        "phased": [{"suite": "phased", "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": s}
-                   for p in long for k, s in enumerate(shares)],
+        **long,
         "reports": [p["pr"] for p in todo if "kept" not in p]})
 
 
@@ -325,8 +331,8 @@ def result_targeted(d, dev=None):
     return r
 
 
-def result_phased(d, dev=None):
-    res, ref = read(os.path.join(d, "phased", "summary.json")), reference("phased.json")["scenarios"]
+def result_phased(d, dev=None, suite="phased"):
+    res, ref = read(os.path.join(d, suite, "summary.json")), reference(REFERENCES[suite])["scenarios"]
     if not res:
         return None
     runs = {i: v for i, v in res.items() if "~from" not in i}  # a continuation is the same run, played further
@@ -353,7 +359,8 @@ def result_phased(d, dev=None):
     return r
 
 
-RESULTS = {"examples": result_examples, "targeted": result_targeted, "phased": result_phased}
+RESULTS = {"examples": result_examples, "targeted": result_targeted, "phased": result_phased,
+           "low_side": functools.partial(result_phased, suite="low_side")}
 
 
 def without_dev(res, base):
@@ -399,7 +406,8 @@ def page(path):
     return report.sources() + path
 
 
-ABOUT = {"examples": "docs/tests/README.md", "targeted": "docs/targeted.md", "phased": "docs/phased.md"}  # what a suite plays
+ABOUT = {"examples": "docs/tests/README.md", "targeted": "docs/targeted.md", "phased": "docs/phased.md",
+         "low_side": "docs/tests/low_side.md"}  # what a suite plays
 
 
 def suite_link(s):
@@ -412,7 +420,7 @@ def described(s, group):
     a place inside a page), None if nowhere."""
     if group == NO_BUILD:
         return None
-    step = s == "phased" and re.match(r"(start-up, )?(\w[\w-]*) \(", group)  # what is fixed has the sensor only
+    step = s in LONG and re.match(r"(start-up, )?(\w[\w-]*) \(", group)  # what is fixed has the sensor only
     if step:  # the step that fails
         name = "step_%s.md" % (step.group(2) if not step.group(1) or step.group(2) == "current" else "sensor")
         return "docs/tests/" + name if os.path.exists(os.path.join(ROOT, "docs", "tests", name)) else None
@@ -461,6 +469,10 @@ def overview(p, dev, res):
     ex = res.get("examples")
     if ex:
         L += ["%d of the %d simulations of the examples compared give the same numbers as dev." % (ex["compared"] - ex["changed"], ex["compared"]), ""]
+    low, inline = ((res.get(s) or {}).get("breaks") for s in ("low_side", "phased"))
+    if low and inline is not None:
+        L += ["%d of the %d low-side runs that break do not break with the inline sense of the end-to-end suite." % (
+            len(set(low) - set(inline)), len(low)), ""]
     for kind, title in () if not res else (("breaks", BREAKS[3:]), ("fixes", "What fails on dev and passes with this change"),
                         ("differs", "What fails on dev too, in another way")):
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
@@ -500,7 +512,7 @@ def with_notes(text, p, links):
 
 def home(p):
     """A pull request of the library itself, not of a fork."""
-    return p.get("lib", library.DEFAULT_REPO).split("@")[0] in (library.DEFAULT_REPO,)
+    return p.get("lib", library.DEFAULT_REPO).split("@")[0] == library.DEFAULT_REPO
 
 
 def short(p, res):
@@ -511,10 +523,11 @@ def short(p, res):
 
 
 def merge_parts(p, d):
-    """One report of the end-to-end suite from the shares of the machines."""
-    parts = os.path.join(d, "parts")
-    if "phased" in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
-        subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, "phased")])
+    """One report of each suite of phased.py from the shares of the machines."""
+    for s, options in LONG.items():
+        parts = os.path.join(d, "parts", s)
+        if s in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
+            subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, s)] + options)
 
 
 def make_report(args, p, dev):
@@ -596,7 +609,7 @@ def table_text(repo, dev, rows, links=None):
     for p, r in rows:
         name = RESULT[r["verdict"]]
         # a result kept from an older version also lists the tests
-        broken, fixed = ("<br>".join("**%s** [%s](%s)" % (n, x, page(ABOUT[keys[x]])) for n, x in re.findall(r"(\d+) (examples?|targeted|end-to-end)", r[k])) for k in ("breaks", "fixes"))
+        broken, fixed = ("<br>".join("**%s** [%s](%s)" % (n, x, page(ABOUT[keys[x]])) for n, x in re.findall(r"(\d+) (examples?|targeted|end-to-end|low-side)", r[k])) for k in ("breaks", "fixes"))
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
         replay = "<br>[▶ replay](%s)" % links[p["pr"]] if p["pr"] in (links or {}) else ""
@@ -639,7 +652,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=library.DEFAULT_REPO)
     ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456")
-    ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores)")
+    ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores), and "
+                    "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
     ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
     ap.add_argument("--again", action="store_true", help="test again what did not change since the last time")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "prs"))
@@ -662,9 +676,9 @@ def main():
     else:
         for n in [] if args.table else the_plan["reports"]:
             test(args, prs[n])
-            if "phased" in prs[n]["suites"]:
+            for s in [s for s in LONG if s in prs[n]["suites"]]:
                 subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", prs[n]["lib"],
-                                "--out", os.path.join(folder(args, n), "phased")])
+                                "--out", os.path.join(folder(args, n), s)] + LONG[s])
             make_report(args, prs[n], the_plan["dev"])
         make_table(args, the_plan)
     return 0

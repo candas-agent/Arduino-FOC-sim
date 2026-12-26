@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       end-to-end:
-        description: "Also the end-to-end suite: about 110 minutes of machine time, on up to 18 machines"
+        description: "Also the end-to-end suite: about 110 minutes of machine time, 160 if the change is about the current, on up to 18 machines"
         type: boolean
         default: false
       fail:
@@ -33,6 +33,7 @@ jobs:
       tests: ${{ steps.plan.outputs.tests }}
       targeted: ${{ steps.plan.outputs.targeted }}
       phased: ${{ steps.plan.outputs.phased }}
+      low_side: ${{ steps.plan.outputs.low_side }}
     steps:
       - uses: actions/checkout@v4
         with: &simulator     # this repository at the version called, not the one of the library
@@ -53,7 +54,7 @@ jobs:
         run: |
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::no pull request: call it on pull_request, or give pr"; exit 1; }
           python3 suite/upstream_prs.py --plan --repo "$LIBRARY" --prs "$PR" --no-checks $PHASED
-          for k in tests targeted phased; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
+          for k in tests targeted phased low_side; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
       - uses: actions/upload-artifact@v4
         with:
           name: plan
@@ -83,9 +84,18 @@ jobs:
     with:
       shares: ${{ needs.plan.outputs.phased }}
 
+  # the end-to-end runs that measure the current, with a low-side sense: changes about the current. After the others: the same machines
+  low_side:
+    name: Low-side
+    needs: [plan, phased]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.low_side != '[]' }}
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.low_side }}
+
   result:
     name: Result
-    needs: [plan, examples, targeted, phased]
+    needs: [plan, examples, targeted, phased, low_side]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}   # also when a machine stopped: "no result"
     runs-on: ubuntu-24.04
     steps:
@@ -105,10 +115,10 @@ jobs:
         run: |
           mkdir -p out/prs
           mv parts/plan/plan.json out/prs/
-          for d in parts/{examples,targeted,phased}-*/; do   # <suite>-<pull request, 0 = dev itself>[-<machine>]
+          for d in parts/{examples,targeted,phased,low_side}-*/; do   # <suite>-<pull request, 0 = dev itself>[-<machine>]
             [ -d "$d" ] || continue
             name=$(basename "$d"); suite=${name%%-*}; pr=${name#*-}; pr=${pr%%-*}
-            [ "$suite" = phased ] && suite=parts
+            case $suite in phased|low_side) suite=parts/$suite ;; esac
             mkdir -p "out/prs/pr-$pr/$suite"
             cp -r "$d." "out/prs/pr-$pr/$suite/"
           done
@@ -123,6 +133,8 @@ jobs:
         run: cat out/result/pages/examples.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: End-to-end suite
         run: cat out/result/pages/phased.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: End-to-end runs with a low-side current sense
+        run: cat out/result/pages/low_side.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         with:
           name: simulator-result     # for library-pr-comment.yml
