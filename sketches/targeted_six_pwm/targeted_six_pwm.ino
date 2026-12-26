@@ -180,6 +180,7 @@ static void trapezoidal() {
     check(!bad_dir, name, "wrong at %d of %d angles (first %.0f degrees), worst error %.1f degrees", bad_dir, n, first_dir, worst);
   }
   // the 6PWM driver keeps the phase states: a sine modulation chosen after a trapezoidal one needs its three phases
+  motor.enabled = 1;  // as after motor.enable(): a disabled motor must keep its phases off
   motor.foc_modulation = FOCModulationType::Trapezoid_120;
   motor.setPhaseVoltage(uq, 0, 0.1);
   motor.foc_modulation = FOCModulationType::SinePWM;
