@@ -17,6 +17,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 - `suite/targeted.py`, `tests/targeted.yaml`, `sketches/targeted*`: short cases on one calibration or calculation each,
   judged against the true state of the model, no stored reference ([docs/targeted.md](docs/targeted.md))
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
+- `.github/workflows/library-pr.yml`, `library-pr-comment.yml`, `suite/pr_result.py`: called by the repository of the library for each of
+  its pull requests ([docs/check-each-pr.md](docs/check-each-pr.md)); `github.*` is then the repository of the library, not this one
 
 ## Rules
 
