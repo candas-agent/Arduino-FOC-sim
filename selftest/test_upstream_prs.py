@@ -207,7 +207,7 @@ def main():
     # the short result, for the check and the comment of library-pr.yml
     p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")
     f = os.path.join(d, "short.json")
-    up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q}))
+    up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q, "low_side": q}))
     s = pr_result.load(f)
     text = pr_result.comment(s, "https://x/run", "c" * 40)
     check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 tests that pass on dev fail") and
