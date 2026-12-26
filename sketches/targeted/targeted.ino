@@ -10,6 +10,7 @@
 //           6 magnetic PWM with interrupts, 7 magnetic PWM read by pulseIn()
 //   cs: 0 = sensor alignment case, no current sense, voltage torque control;
 //       1 = current sense case: sensor alignment skipped (true values), only the current sense alignment runs
+//   low_side: 1 = LowsideCurrentSense instead of InlineCurrentSense
 // Each check prints one line, read by suite/targeted.py:
 //   CHECK <ok|FAIL> <name> | <detail>
 #include <SimpleFOC.h>
@@ -24,7 +25,7 @@ static StepperDriver4PWM* driver4 = nullptr;
 static Sensor* sensor;
 static Encoder* encoder;
 static HallSensor* hall;
-static InlineCurrentSense* cs = nullptr;
+static CurrentSense* cs = nullptr;
 static int kind, sensor_kind;
 
 static MagneticSensorPWM* pwm;
@@ -184,7 +185,10 @@ static CsError csError(int n) {
   CsError e;
   for (int i = 0; i < n; i++) {
     const PhaseCurrent_s m = cs->getPhaseCurrents();
-    const SimTruth x = sim_truth();
+    SimTruth x = sim_truth();
+    if (sim_cfg("low_side", 0) != 0) {  // the ADC sampled earlier, at another point of the ripple of the PWM
+      x.ia = sim_low_side_current(0); x.ib = sim_low_side_current(1); x.ic = sim_low_side_current(2);
+    }
     // a phase that is not measured reads exactly 0 (its pin is _NC): not compared
     e.a += (cs->pinA == _NC ? 0 : m.a - x.ia) / n; e.ta += x.ia / n;
     e.b += (cs->pinB == _NC ? 0 : m.b - x.ib) / n; e.tb += x.ib / n;
@@ -220,7 +224,9 @@ static void currentCase() {
   int pin[3];
   const char* key[3] = {"cs_pin_1", "cs_pin_2", "cs_pin_3"};
   for (int k = 0; k < 3; k++) { pin[k] = (int)sim_cfg(key[k], -1); if (pin[k] < 0) pin[k] = _NC; }
-  cs = new InlineCurrentSense((float)(sim_cfg("cs_gain", 0.5) * 1000), pin[0], pin[1], pin[2]);
+  const float mv_per_a = sim_cfg("cs_gain", 0.5) * 1000;
+  if (sim_cfg("low_side", 0) != 0) cs = new LowsideCurrentSense(mv_per_a, pin[0], pin[1], pin[2]);
+  else cs = new InlineCurrentSense(mv_per_a, pin[0], pin[1], pin[2]);
   cs->linkDriver(kind == 1 ? (FOCDriver*)driver4 : (FOCDriver*)driver3);
   const int ok_init = cs->init();
   check(ok_init, "current sense init", "returned %d", ok_init);

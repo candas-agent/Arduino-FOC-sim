@@ -74,6 +74,12 @@ struct PlantParams {
   // [s]: additive error after the low side turn-on decaying exp(-t / ring_t) (switching transient, recovery of the
   // amplifier from its rail): an offset that depends on the duty, not seen by a calibration at 50 %.
   double adc_sp = 1, adc_tsamp = 0, adc_tconv = 0, adc_tau = 0, adc_rail = 80, adc_ring = 0, adc_ring_t = 1e-6;
+  // adc_shunt: one shunt under each low side MOSFET (B-G431B-ESC1, most low-side boards), instead of the voltage of the
+  // MOSFET itself (above). No current goes through it once the low side is off (nor its body diode, which takes the
+  // current that flows out of the leg during the dead time): the amplifier goes back to adc_off [A] with the time constant
+  // tset (0; another value for a board that measures on the MOSFET itself, whose node leaves 0 V); adc_tau and adc_ring are not used. Also samples at the top of the carrier with adc_tsamp = 0.
+  bool adc_shunt = false;
+  double adc_off = 0;
   bool adc3 = false;         // 3rd phase current measured too (adc_c)
   uint32_t seed = 12345;
   // hall sensors (GD32 bench alignment: zero_electric_angle 2.09, CCW, sequence 2-6-4-5-1-3 forward)
@@ -114,6 +120,9 @@ class Plant {
   double time() const { return t; }
   // current sense: phase currents sampled at the start of the period (low sides on) + noise
   double adc_a = 0, adc_b = 0, adc_c = 0;
+  // last complete set of conversions, as the end of conversion interrupt copies it (adc window or adc_shunt only):
+  // reading, and true current of the phase at the instant of its sample
+  double adc_last[3] = {0, 0, 0}, adc_true[3] = {0, 0, 0};
   long nconv = 0;  // ADC conversions made so far (one per period, or one per adc window event)
   // true state
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
@@ -149,8 +158,10 @@ class Plant {
  private:
   void newPeriod();
   void scopePush(const double* ii, const int* st);
-  bool adcWindow() const { return P.adc_sp < 1 || P.adc_tsamp > 0 || P.adc_tconv > 0 || P.adc_tau > 0 || P.adc_ring != 0; }
+  bool adcWindow() const { return P.adc_shunt || P.adc_sp < 1 || P.adc_tsamp > 0 || P.adc_tconv > 0 || P.adc_tau > 0 || P.adc_ring != 0; }
   void adcSample(int k);
+  double shuntReading(int k, double i) const;
+  double adc_i[3] = {0, 0, 0};
   double ev_t[3] = {0, 0, 0}, d_prev[3] = {.5, .5, .5}, adc_hold = 0;
   int ev_n = 0, ev_i = 0;
   void sub(double h, const int* st);

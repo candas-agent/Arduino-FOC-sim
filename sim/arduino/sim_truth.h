@@ -14,6 +14,7 @@ struct SimLeg {          // what the two MOSFETs of a driver leg do in the curre
   double dead = 0;           // shortest time between one switching off and the other on [s], 0 if only one switches
 };
 SimLeg sim_leg(int leg);  // leg 0, 1, 2 = A, B, C (three phase motor only)
+double sim_low_side_current(int leg);          // true current of the leg when the ADC sampled the low-side reading held now [A]
 double sim_cfg(const char* key, double def);  // a value of the scenario file
 void sim_load(double nm);                      // braking load torque from now on [N m] (a large one holds the rotor)
 void sim_clock_skip(double s);                 // the clock of the board (micros, millis) jumps ahead, nothing else moves

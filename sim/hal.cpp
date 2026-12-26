@@ -257,17 +257,27 @@ int digitalRead(int pin) {
 static bool g_hybrid = false;  // stepper motor on a 3PWM driver (HybridStepperMotor): coils between legs A-C, B-C
 // lowside: read by the low-side current sense. On the H-bridge of a stepper coil the shunt is in the common low-side
 // return of the bridge: it carries the coil current whichever way it flows, so it reads its magnitude (sampled while
-// the bridge drives the coil). On a three phase inverter (and the hybrid wiring) it reads the phase current, as the
-// inline sense (perfect sampling in the middle of the low-side window).
+// the bridge drives the coil). Hybrid wiring: the phase current, as the inline sense. On a three phase motor: lowSideRead().
+static bool g_lowside = false;  // three phase motor with a low-side current sense
+// Low-side sense of leg x: what the ADC sampled in the middle of the period (all low sides on), held until the next
+// conversions, whenever the library reads it. Too little time with the low side on: the reading is wrong, and the event
+// lowside_window says so when it is wrong by more than mon_ls_err [A] (default: 5 % of the full scale; 0: no event).
+static double lowSideRead(int x) {
+  const int m = g_bldc->wire[x];
+  const double err = g_plant->adc_last[m] - g_plant->adc_true[m];
+  const double lim = C("mon_ls_err", 0.05 * C("cs_vref", 5) / 2 / C("cs_gain", 0.5));
+  if (lim > 0 && std::fabs(err) > lim)
+    event("lowside_window", err, "low side on for too short a time for the current reading: error [A] above mon_ls_err");
+  return g_plant->adc_last[m];
+}
 static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
   g_m->currents(a, b, c);
   double i;
-  if (pin == P("pin_cs_a")) i = a;
-  else if (pin == P("pin_cs_b")) i = b;
-  else if (pin == P("pin_cs_c")) i = c;
-  else return 0;
+  const int leg = pin == P("pin_cs_a") ? 0 : pin == P("pin_cs_b") ? 1 : pin == P("pin_cs_c") ? 2 : -1;
+  if (leg < 0) return 0;
+  i = lowside && g_lowside ? lowSideRead(leg) : leg == 0 ? a : leg == 1 ? b : c;
   if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
   // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
   // of phase A (an offset after the start-up calibration)
@@ -298,9 +308,20 @@ float _readADCVoltageInline(const int pinA, const void*) {
   return analogRead(pinA) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
 #ifndef SIM_HWAPI_V22
-// low-side current sense: same ADC; the simulated board needs no PWM / ADC synchronisation
+// low-side current sense: same ADC, started by the PWM timer when the three low sides are on. Three phase motor: one
+// conversion after the other from the middle of the period, ls_tsamp [s] of sampling each, one every ls_tconv [s] (0: all
+// at once), amplifier with the time constant ls_settle [s], ls_off [A] read
+// while the low side is off (docs/faults.md)
 static int g_lowside_params = 0;
-void* _configureADCLowSide(const void*, const int, const int, const int) { return &g_lowside_params; }
+void* _configureADCLowSide(const void*, const int, const int, const int) {
+  if (g_plant) {
+    PlantParams& p = g_plant->P;
+    p.adc_shunt = p.adc3 = g_lowside = true;
+    p.adc_tsamp = C("ls_tsamp", 0); p.adc_tconv = C("ls_tconv", 0); p.tset = C("ls_settle", 0);
+    p.adc_off = C("ls_off", 0);
+  }
+  return &g_lowside_params;
+}
 void* _driverSyncLowSide(void*, void* cs_params) { return cs_params; }
 float _readADCVoltageLowSide(const int pinA, const void*) {
   return adcCounts(pinA, true) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
@@ -541,6 +562,7 @@ SimLeg sim_leg(int k) {
   if (g_bldc) g_plant->gates(g_bldc->wire[k], x.high, x.low, x.dead);
   return x;
 }
+double sim_low_side_current(int k) { return g_bldc ? g_plant->adc_true[g_bldc->wire[k]] : 0; }
 static void finish(int code);
 void sim_end() { finish(0); }
 void sim_load(double nm) { g_m->setLoad(nm); }

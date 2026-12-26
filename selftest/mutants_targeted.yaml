@@ -230,3 +230,15 @@ mutants:
     old: "spi->transfer16(command);"
     new: "spi->transfer16(command ^ 1);"
     filter: "read_spi/two0"
+  - name: driver_voltage_limit_ignored
+    about: BLDCDriver6PWM limits the voltage of phase B to the supply instead of voltage_limit
+    file: src/drivers/BLDCDriver6PWM.cpp
+    old: "Ub = _constrain(Ub, 0, voltage_limit);"
+    new: "Ub = _constrain(Ub, 0, voltage_power_supply);"
+    filter: "low_side_window/limit"
+  - name: not_centered_ignored
+    about: modulation_centered = 0 leaves the voltages centered
+    file: src/BLDCMotor.cpp
+    old: "        Ua -= Umin;\n        Ub -= Umin;\n        Uc -= Umin;"
+    new: "        Umin = -driver->voltage_limit/2;\n        Ua -= Umin;\n        Ub -= Umin;\n        Uc -= Umin;"
+    filter: "low_side_window/pulled_to_0"

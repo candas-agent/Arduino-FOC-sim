@@ -258,6 +258,38 @@ families:
     motors: [gimbal, hub]
     axes:
       dead_time: [hardware, software]
+  current_sense_low_side:
+    title: Current sense, low side
+    columns: current
+    about: >-
+      low-side current sense read by the ADC when the low sides are on (times of an STM32F103), alignment then torque
+      control, three sensors, orders and signs of the amplifiers
+    set: &low_side {cs: 1, low_side: 1, pwm: 20000, ls_tsamp: 0.14e-6, ls_tconv: 1.31e-6, ls_settle: 0.3e-6}
+    motors: [gimbal, hub]
+    axes:
+      cs_order: [ABC, BCA, CBA]
+      cs_sign: ["+++", "-+-", "---"]
+  low_side_window:
+    title: Low-side current sense, time to measure
+    about: >-
+      low-side current sense at the highest voltages, rotor held: what the library reads when the settings leave the low
+      sides on long enough, and when they do not
+    sketch: targeted_low_side
+    motors: [gimbal]
+    # mon_ls_err 0: two groups go without enough time on purpose, the sketch judges
+    set: {<<: *low_side, cs_order: ABC, cs_sign: "+++", dead_time: hardware, mon_ls_err: 0}
+    axes:
+      group: [limit, pulled_to_0, no_margin]
+  low_side_enable:
+    title: Low-side current sense, enable
+    about: >-
+      6PWM driver enabled again, 2 low-side sensors: the last reading was made with the low sides off, 0 A with shunts, a
+      wrong value (here -2 A) on a board that measures the voltage of the MOSFETs
+    sketch: targeted_low_side
+    motors: [gimbal]
+    set: {<<: *low_side, cs_order: AB, cs_sign: "++", dead_time: hardware, mon_ls_err: 0, group: enable}
+    axes:
+      ls_off: [0, -2]
   stm32_six_pwm:
     title: 6PWM on STM32 timers
     about: >-
