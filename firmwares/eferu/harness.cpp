@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <string>
@@ -58,6 +59,7 @@ extern volatile int pwml, pwmr;
 extern int16_t batVoltage, speedAvgAbs;
 extern P rtP_Left, rtP_Right;
 extern ExtY rtY_Left, rtY_Right;
+extern ExtU rtU_Left, rtU_Right;
 extern DW rtDW_Left, rtDW_Right;
 // not simulated: peripheral set-up, flash
 void MX_GPIO_Init(void) {}
@@ -100,8 +102,16 @@ static const std::map<std::string, double PlantParams::*> KEYS = {
   {"noise", &PlantParams::noise}, {"hoff", &PlantParams::hoff}, {"lsat", &PlantParams::lsat}, {"isat", &PlantParams::isat},
   {"td", &PlantParams::td}, {"tsw", &PlantParams::tsw}, {"hdiv", &PlantParams::hdiv}, {"rds", &PlantParams::rds}};
 
+static double tset = 0, ctyp = -1, adv = -1, alo = -1, ahi = -1, flo = -1;
+// dump=<file> dump_t=<s> dump_n=<steps>: state and parameters of both controllers before the step at dump_t, then the
+// inputs and outputs of each step, raw structures. Replayed on a board to time the controller (foc-testbench eferucost).
+static FILE* dumpf = nullptr;
+static double dump_t = 0, dump_n = 512;
+static int dump_k = -1;
 static double chan[14] = {0};  // iBUS channels 0..1000; 1 and 2 follow steer and speed
 static void set(const std::string& k, double v) {
+  if (k == "tset") { tset = v; return; } if (k == "ctyp") { ctyp = v; return; } if (k == "adv") { adv = v; return; } if (k == "alo") { alo = v; return; } if (k == "ahi") { ahi = v; return; } if (k == "flo") { flo = v; return; }
+  if (k == "dump_t") { dump_t = v; return; } if (k == "dump_n") { dump_n = v; return; }
   if (k == "speed") cmd_speed = v; else if (k == "steer") cmd_steer = v;        // serial command, -1000..1000
   else if (k == "link") link = v;                                               // 0: no more serial frames
   else if (k == "link_dt") link_dt = v;                                         // time between frames [s]
@@ -204,13 +214,32 @@ static void setSlowAdc() {
 // The phase currents sampled at the start of a period give the duty cycles of the next one.
 static void control() {
   for (int i = 0; i < 2; i++) runMotorPlant(i, powered && (TIMS[i]->BDTR & TIM_BDTR_MOE), TIMS[i]->CCR1, TIMS[i]->CCR2, TIMS[i]->CCR3);
-  auto ph = [](int i, int x) { return phaseSense(i, x, x == 0 ? M[i]->adc_a : x == 1 ? M[i]->adc_b : M[i]->adc_c); };
+  // tset [us]: settling time constant of the amplifier after the low side turns on; sampled at the middle of that window
+  auto ph = [](int i, int x) {
+    double v = phaseSense(i, x, x == 0 ? M[i]->adc_a : x == 1 ? M[i]->adc_b : M[i]->adc_c);
+    if (tset > 0) { const double w = (1 - M[i]->duty(x)) * 31.25 - 0.75; v *= w <= 0 ? 0 : 1 - std::exp(-w / tset); }
+    return v;
+  };
   adc_buffer.rlA = adc(2016 - ga * ph(0, 0)); adc_buffer.rlB = adc(2010 - gb * ph(0, 1));
   adc_buffer.rrB = adc(2021 - ga * ph(1, 1)); adc_buffer.rrC = adc(2008 - gb * ph(1, 2));
   adc_buffer.dcl = adc(1960 + gdc * idc[0]); adc_buffer.dcr = adc(1955 + gdc * idc[1]);
   setSlowAdc();
   setHalls();
-  if (powered && adc_on) DMA1_Channel1_IRQHandler();
+  if (!(powered && adc_on)) return;
+  static P p0[2];
+  if (dumpf && dump_k < 0 && t >= dump_t) {
+    p0[0] = rtP_Left; p0[1] = rtP_Right;
+    for (P* q : {&rtP_Left, &rtP_Right}) fwrite(q, sizeof *q, 1, dumpf);
+    for (DW* q : {&rtDW_Left, &rtDW_Right}) fwrite(q, sizeof *q, 1, dumpf);
+    dump_k = 0;
+  }
+  DMA1_Channel1_IRQHandler();
+  if (dumpf && dump_k >= 0) {
+    for (ExtU* q : {&rtU_Left, &rtU_Right}) fwrite(q, sizeof *q, 1, dumpf);
+    for (ExtY* q : {&rtY_Left, &rtY_Right}) fwrite(q, sizeof *q, 1, dumpf);
+    if (memcmp(&p0[0], &rtP_Left, sizeof(P)) || memcmp(&p0[1], &rtP_Right, sizeof(P))) { fprintf(stderr, "dump: parameters changed\n"); exit(3); }
+    if (++dump_k >= (int)dump_n) { fclose(dumpf); dumpf = nullptr; }
+  }
 }
 static bool bridgeOn(int i) { return TIMS[i]->BDTR & TIM_BDTR_MOE; }
 #else
@@ -297,6 +326,11 @@ void HAL_GPIO_WritePin(GPIO_TypeDef* p, uint16_t pin, GPIO_PinState s) {
     if (imax > 0) q->i_max = (int16_t)((int)(imax * A2BIT_CONV) << 4);
     if (nmax > 0) q->n_max = (int16_t)((int)nmax << 4);
     if (fw >= 0) { q->b_fieldWeakEna = fw > 0; q->id_fieldWeakMax = (int16_t)((int)(fw * A2BIT_CONV) << 4); }
+    if (ctyp >= 0) q->z_ctrlTypSel = (uint8_t)ctyp;
+    if (adv >= 0) q->a_phaAdvMax = (int16_t)((int)adv << 4);
+    if (alo >= 0) q->n_fieldWeakAuthLo = (int16_t)((int)alo << 4);
+    if (ahi >= 0) q->n_fieldWeakAuthHi = (int16_t)((int)ahi << 4);
+    if (flo >= 0) q->r_fieldWeakLo = (int16_t)((int)flo << 4);
     if (fwhi > 0) q->r_fieldWeakHi = (int16_t)((int)fwhi << 4);
   }
   if (mode >= 0) ctrlModReqRaw = ctrlModReq = (uint8_t)mode;
@@ -320,6 +354,7 @@ int main(int argc, char** argv) {
     const size_t e = a.find('=');
     const std::string k = a.substr(0, e), v = a.substr(e + 1);
     if (k == "trace") trace = fopen(v.c_str(), "w");
+    else if (k == "dump") dumpf = fopen(v.c_str(), "wb");
     else if (at >= 0) evs.push_back({at, k, atof(v.c_str())});
     else set(k, atof(v.c_str()));
   }
