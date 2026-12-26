@@ -185,6 +185,6 @@ Report: `out/phased/report.md` (one line per run, one column per phase), `summar
 `--low-side`: only the runs of a three phase motor with a current sense (773), read by a low-side sense in place of the
 inline one, with the [conversion times of an STM32F103](faults.md#low-side) (`low_side` in `tests/phased.yaml`).
 `driver.voltage_limit` leaves enough time to measure, and a wrong reading fails the run; `--low-side no-margin` keeps the whole
-supply. Off by default. The stored reference was made with the inline sense, so these runs are judged on the fixed limits only.
-To compare two versions of the library, save a reference of the first one: `--low-side --save-reference low_side.json`, then
-`--low-side --reference low_side.json --lib <other version>`.
+supply. Off by default; played for the pull requests about the current ([pull-requests.md](pull-requests.md)). These runs have their own reference,
+`tests/reference/low_side.json`, to be made again whenever `phased.json` is: `--low-side --no-reference --save-reference
+tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits only, unless `--reference` names one.
