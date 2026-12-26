@@ -39,6 +39,7 @@ PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle",
           "8 endurance"]
 ARCH = "64"  # --build: "stm32" compiles the library as for a board (suite/build.py)
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
+LOW_SIDE = None  # --low-side: "margin" or "no-margin"
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
 FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
@@ -235,6 +236,17 @@ def num(x):
 
 
 # ------------------------------------------------------------------------------------------------ scenario
+def low_side_limit(c, spec, pwm):
+    """Highest duty cycle that leaves the low side on until the last conversion (docs/faults.md#low-side), 1 % in hand."""
+    m = spec["low_side"]
+    return 1 - 2 * pwm * ((len(cs_phases(c)) - 1) * m["ls_tconv"] + m["ls_tsamp"]) - 0.01
+
+
+def low_side(c):
+    """--low-side: the run has a low-side current sense (three phase motor with a current sense)."""
+    return bool(LOW_SIDE) and c["driver"].startswith("3pwm") and has_cs(c)
+
+
 def build_key(c):
     return "phased_%s_%s_%s" % (c["motor"], c["sensor"], c["driver"])
 
@@ -274,6 +286,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         defines["CS_MV_PER_A"] = mp["cs_mv_per_a"]
         if cs_phases(c) != "ab":
             defines["CS_PHASES_" + cs_phases(c).upper()] = 1
+        if low_side(c):
+            defines["CS_LOW_SIDE"] = 1
+            if LOW_SIDE == "margin":
+                defines["DRIVER_LIMIT"] = num(model["vbus"] * low_side_limit(c, spec, mp.get("pwm", defaults()["pwm"])))
     wiring = {"pin_en_a": 8, "pin_en_b": 7, "pin_en_c": 12}  # one enable per phase (Trapezoid_120 floats one)
     if c["driver"] == "2pwm":
         wiring = {"pin_en": 17, "pin_en2": 18, "pin_dir_a": 4, "pin_dir_b": 12}
@@ -652,6 +668,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     cfg.update({"loop_us": s["loop_us"], "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
                 "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                 "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
+    if low_side(c):  # without margin the readings are wrong at the highest duty cycles: not an error by itself
+        cfg.update(spec["low_side"], **({} if LOW_SIDE == "margin" else {"mon_ls_err": 0}))
     if sensor == "observer" and spec.get("observer_cs_noise_lsb"):
         # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits, 3.3 V) so that the observer's
         # flux does not stay at exactly (0, 0), where _atan2(0, 0) is NaN (#583: kept in the main suite's
@@ -1094,6 +1112,11 @@ def main():
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
                     help="also the trapezoid modulations Trapezoid_120 / _150 (optional, off by default)")
+    ap.add_argument("--low-side", nargs="?", const="margin", choices=["margin", "no-margin"],
+                    help="only the runs of a three phase motor with a current sense, read by a low-side sense with the "
+                         "conversion times of an STM32F103 (phased.yaml). margin (default): driver.voltage_limit leaves "
+                         "it enough time; no-margin: it does not. Not compared with the stored reference (inline "
+                         "sense) unless --reference names another one")
     ap.add_argument("--strength", type=int,
                     help="covering strength: 2 = all pairs of values, 3 = all triples (default: phased.yaml)")
     ap.add_argument("--no-continue", action="store_true", help="do not play failed runs again from the next phase")
@@ -1112,6 +1135,11 @@ def main():
     args = ap.parse_args()
     if args.save_reference and (args.part or args.merge):
         ap.error("--save-reference needs the whole suite on one machine")
+    if args.low_side:
+        if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
+            ap.error("--low-side: the stored reference is the one of the inline sense, save another file")
+        if args.reference == DEFAULT_REFERENCE:
+            args.no_reference = True
     args.plots = "none"
 
     spec = load("phased.yaml")
@@ -1119,7 +1147,8 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE, ARCH
+    global ENDURANCE, ARCH, LOW_SIDE
+    LOW_SIDE = args.low_side
     ENDURANCE = args.endurance
     ARCH = {"computer": "64", "stm32": "stm32"}[args.build]
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
@@ -1129,6 +1158,8 @@ def main():
         if c["sensor"] not in seen:
             seen.add(c["sensor"])
             scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
+    if args.low_side:
+        scen = [s for s in scen if low_side(s["combo"])]
     scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     if args.only:
         scen = [s for s in scen if split.unit(s) in args.only.split(",")]

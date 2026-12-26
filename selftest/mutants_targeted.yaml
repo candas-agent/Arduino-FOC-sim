@@ -242,3 +242,9 @@ mutants:
     old: "        Ua -= Umin;\n        Ub -= Umin;\n        Uc -= Umin;"
     new: "        Umin = -driver->voltage_limit/2;\n        Ua -= Umin;\n        Ub -= Umin;\n        Uc -= Umin;"
     filter: "low_side_window/pulled_to_0"
+  - name: pid_integral_unlimited_at_speed
+    about: the integral of the PID is not limited, so the current controllers stay at their limit after the top speed
+    file: src/common/pid.cpp
+    old: "if(_isset(limit)) integral = _constrain(integral, -limit, limit);"
+    new: ""
+    filter: "low_side_top_speed/wheel_top_speed"

@@ -38,7 +38,7 @@ GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
           "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76,
-          "limit": 100, "pulled_to_0": 101, "no_margin": 102, "enable": 103,
+          "limit": 100, "pulled_to_0": 101, "no_margin": 102, "enable": 103, "top_speed": 104, "top_speed_no_margin": 105,
           "feed_forward": 80, "open_loop": 81, "mxlemming": 90}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
@@ -49,6 +49,10 @@ CHOICES = {
             "clock_held": {"i2c_scl_low": 1, "bus_result": 1}},
     "output": {"usual": {}, "part": {"an_lo": 102, "an_hi": 921}, "noise": {"an_noise": 1.5}},
 }
+# a skateboard outrunner (5065 size, about 290 rpm/V) on 6 battery cells: very low resistance
+CHOICES["load"] = {"wheel": {"cur_p": 0.75, "cur_i": 290, "run_s": 0.8}, "outrunner": dict(
+    pp=7, R=0.030, L=14e-6, kv=294, J=2e-4, tc=0.016, B=0, vbus=25.2, cs_gain=0.02, cs_noise=0.06, cur_p=0.044, cur_i=94,
+    torque_a=20, run_s=0.4, mon_i_max=150)}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 

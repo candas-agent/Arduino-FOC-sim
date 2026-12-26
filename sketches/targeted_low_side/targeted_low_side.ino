@@ -3,7 +3,8 @@
 // on, one phase after the other. The higher the duty cycle, the shorter that time.
 // Rotor held, a voltage vector turns slowly: what the library reads for each phase is compared with the true current of
 // the phase at the instant of its sample.
-//   group: 100 driver->voltage_limit leaves enough time, 101 modulation_centered = 0, 102 no margin, 103 enable()
+//   group: 100 driver->voltage_limit leaves enough time, 101 modulation_centered = 0, 102 no margin, 103 enable(),
+//          104 current control up to the top speed with driver->voltage_limit, 105 without
 #include <SimpleFOC.h>
 #include <stdarg.h>
 #include "sim_truth.h"
@@ -79,6 +80,57 @@ static void noMarginGroup() {
     judge(name, turn(supply / (m ? _SQRT3 : 2)), false);
   }
 }
+// Current control on a motor of low resistance, from standstill to the top speed and back through 0: near the top speed
+// the duty cycles are the highest, and a wrong reading there is a large current. The current of the target must not be
+// exceeded, whatever the voltage left.
+static void topSpeedGroup(bool judged) {
+  const double target = sim_cfg("torque_a", 2), seconds = sim_cfg("run_s", 0.6);
+  motor->controller = MotionControlType::torque;
+  motor->torque_controller = TorqueControlType::foc_current;
+  motor->foc_modulation = FOCModulationType::SpaceVectorPWM;
+  motor->LPF_current_q.Tf = motor->LPF_current_d.Tf = 0;
+  motor->updateCurrentLimit(1.5 * target);
+  motor->updateVoltageLimit(driver.voltage_limit / _SQRT3);  // the longest voltage vector the driver makes at every angle
+  motor->enable();
+  double peak = 0, duty = 0, top = 0, peak_speed = 0, sum = 0, turned = -1;
+  long n = 0;
+  Worst w;
+  for (int way = 1; way >= -1; way -= 2) {
+    for (double t = 0; t < seconds * (way > 0 ? 1 : 2); t += 50.3e-6) {
+      motor->loopFOC();
+      motor->move(way * target);
+      delayMicroseconds(50);
+      const SimTruth x = sim_truth();
+      const PhaseCurrent_s m = cs->getPhaseCurrents();
+      const double read[3] = {m.a, m.b, m.c}, d[3] = {driver.dc_a, driver.dc_b, driver.dc_c};
+      for (int k = 0; k < 3; k++) {
+        const double truth = sim_low_side_current(k), err = read[k] - truth;
+        duty = max(duty, d[k]);
+        if (!(fabs(err) <= fabs(w.err))) { w.err = err; w.truth = truth; w.duty = d[k]; w.phase = 'A' + k; }
+      }
+      const double amps = sqrt(x.id * x.id + x.iq * x.iq);
+      if (amps > peak) { peak = amps; peak_speed = x.speed; }
+      if (way < 0 && turned < 0 && x.iq < -0.9 * target) turned = t;
+      top = max(top, fabs(x.speed));
+      // well below the top speed there is voltage left: the current must be the target
+      if (way > 0 && t > 0.01 && fabs(x.speed) < 0.3 * supply * sim_cfg("kv", 100) * _RPM_TO_RADS) { sum += x.iq; n++; }
+    }
+  }
+  const double no_load = driver.voltage_limit * sim_cfg("kv", 100) * _RPM_TO_RADS;
+  const char* note = judged ? "" : "noted: ";
+  check(!judged || peak <= 1.6 * target, "highest true current [usual]", "%s%.1f A at %.0f rad/s, target %.1f A (limit %.1f A)",
+        note, peak, peak_speed, target, 1.6 * target);
+  check(!judged || fabs(w.err) <= 0.1 * target, "reading [usual]", "%slargest error %.2f A: phase %c reads %.2f A, true %.2f A, duty cycle %.3f (tolerance %.2f A)",
+        note, w.err, w.phase, w.truth + w.err, w.truth, w.duty, 0.1 * target);
+  check(n && fabs(sum / max(n, 1L) - target) <= 0.1 * target, "mean current at low speed [usual]", "%.2f A, target %.2f A (tolerance %.2f A)",
+        n ? sum / n : 0.0, target, 0.1 * target);
+  // the controllers have waited at their limit: they must leave it at once
+  check(turned >= 0 && turned <= 0.01, "current after the target changes sign at the top speed [usual]", "%.1f ms to 90 %% of the new target (limit 10 ms; -1: never)",
+        turned < 0 ? -1.0 : turned * 1000);
+  // the test is only worth something if the voltage limit was reached
+  check(duty >= 0.97 * driver.voltage_limit / supply, "voltage limit reached [usual]", "duty cycle up to %.3f, highest possible %.3f; %.0f rad/s, %.0f without load",
+        duty, driver.voltage_limit / supply, top, no_load);
+}
 // 6PWM: the low sides are off while the driver is disabled, a reading of that time is wrong (ls_off). The first voltages
 // after enable() must not come from it.
 static void enableGroup() {
@@ -118,7 +170,7 @@ void setup() {
   driver.voltage_power_supply = supply;
   driver.pwm_frequency = (long)sim_cfg("pwm", 20000);
   driver.dead_zone = 0.01;
-  driver.voltage_limit = group == 100 ? duty_max * supply : supply;
+  driver.voltage_limit = group == 100 || group == 104 ? duty_max * supply : supply;
   driver.init();
   motor->linkDriver(&driver);
   MagneticSensorSPI* sensor = new MagneticSensorSPI(AS5147_SPI, 10);
@@ -137,12 +189,14 @@ void setup() {
   motor->zero_electric_angle = sim_cfg("true_zero", 0);
   motor->init();
   if (!motor->initFOC()) check(false, "initFOC", "returned 0");
-  sim_load(1000);
+  if (group < 104) sim_load(1000);
   switch (group) {
     case 100: limitGroup(); break;
     case 101: pulledGroup(); break;
     case 102: noMarginGroup(); break;
     case 103: enableGroup(); break;
+    case 104: topSpeedGroup(true); break;
+    case 105: topSpeedGroup(false); break;
   }
   Serial.println("DONE");
   sim_end();
