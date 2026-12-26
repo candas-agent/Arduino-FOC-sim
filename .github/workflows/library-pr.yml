@@ -130,10 +130,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: simulator-report
-          path: |
-            out/result/
-            !out/result/parts/
-            !out/result/pages/
+          path: |     # the traces of the failed tests are in the artifacts examples-*
+            out/result/*.md
+            out/result/*/report.md
+            out/result/*/details.md
       - name: Result
         env:
           FAIL: ${{ inputs.fail }}
