@@ -39,7 +39,8 @@ GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
           "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76,
           "limit": 100, "pulled_to_0": 101, "no_margin": 102, "enable": 103, "top_speed": 104, "top_speed_no_margin": 105,
-          "feed_forward": 80, "open_loop": 81, "mxlemming": 90}
+          "feed_forward": 80, "open_loop": 81, "mxlemming": 90, "mxlemming_motion": 91, "smoothing_halls": 110, "smoothing_slow_sensor": 111,
+          "smoothing_top_speed": 120, "observer_top_speed": 121}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 # axes whose values are names for several simulator values (sim/magnetic.h)
@@ -53,6 +54,12 @@ CHOICES = {
 CHOICES["load"] = {"wheel": {"cur_p": 0.75, "cur_i": 290, "run_s": 0.8}, "outrunner": dict(
     pp=7, R=0.030, L=14e-6, kv=294, J=2e-4, tc=0.016, B=0, vbus=25.2, cs_gain=0.02, cs_noise=0.06, cur_p=0.044, cur_i=94,
     torque_a=20, run_s=0.4, mon_i_max=150)}
+# loop_us: time of loop(), 100 us measured on a B-G431B-ESC1 (STM32G431, 170 MHz)
+CHOICES["top_speed_of"] = {
+    "wheel": {"cur_p": 0.4, "cur_i": 155, "torque_a": 2, "loop_us": 100, "run_s": 6, "vel_p": 0.3, "vel_i": 3, "vel_tf": 0.01, "mon_i_max": 20},
+    "outrunner": dict(CHOICES["load"]["outrunner"], loop_us=100, run_s=2, vel_p=0.1, vel_i=1),
+    "drone": dict(pp=7, R=0.060, L=15e-6, kv=1700, J=1e-5, tc=2e-4, B=1e-7, vbus=8, cs_gain=0.05, cs_noise=0.024, pwm=40000,
+                  cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -284,7 +291,7 @@ def step_rows(cases, columns):
 
 KINDS = ["usual", "0", "one 0", "negative", "negative angle", "small", "large", "very large", "sector limit", "several turns", "infinite",
          "NaN", "after NaN", "accuracy",
-         "slow", "standstill", "long standstill", "reversal", "vibration", "high speed", "zero crossing", "many turns",
+         "slow", "standstill", "long standstill", "reversal", "vibration", "sensor reversed", "high speed", "large steps", "zero crossing", "many turns",
          "negative turns", "clock overflow", "fast loop", "slow loop"]  # order of the columns
 
 
@@ -455,7 +462,7 @@ def main():
     ap.add_argument("--lib", default="dev", help="library to test (see suite/library.py): dev, pull/N, owner/repo@ref, a path")
     ap.add_argument("--against", default="dev", help="library to compare with, played in the same run; none: no comparison. "
                     "Nothing is played twice when it is the tested library")
-    ap.add_argument("--drivers", default=run_suite.DEFAULT_DRIVERS, help="Arduino-FOC-drivers version, for the observer")
+    ap.add_argument("--drivers", default=run_suite.DEFAULT_DRIVERS, help="Arduino-FOC-drivers version, for the observer and the SmoothingSensor")
     ap.add_argument("--filter", default="*", help="only the case ids matching this glob; several separated by commas")
     ap.add_argument("--list", action="store_true", help="list the cases and stop")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))

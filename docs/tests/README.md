@@ -97,6 +97,10 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Current sense, low side](targeted_current_sense_low_side.md)
 - [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
 
+### Sensors of the drivers library, motor at high speed
+
+- [SmoothingSensor and observer, top speed](targeted_drivers_top_speed.md)
+
 ### Calculations, without a motor
 
 - [Calculations](targeted_math.md)
@@ -104,7 +108,8 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Macros with integers](targeted_integer_macros.md)
 - [Monitoring and commands](targeted_serial.md)
 - [Feed-forward and open loop](targeted_torque_loop.md)
-- [Sensorless observer](targeted_observer.md)
+- [Sensorless observer](targeted_observer.md), [Sensorless observer, position and speed](targeted_observer_motion.md)
+- [SmoothingSensor](targeted_smoothing.md)
 
 ### Position sensors, without a motor
 
