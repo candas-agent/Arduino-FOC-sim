@@ -52,6 +52,9 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
 | `observer` | 1 group | angle of the MXLEMMING observer (Arduino-FOC-drivers, the version pinned in `suite/run_suite.py`; `--drivers` for another one) from exact voltages and currents; no motor |
+| `observer_motion` | 1 group | angle, position and speed of the same observer over a whole movement, three motors, up to 24 000 rpm; no motor simulated |
+| `smoothing` | 2 groups | angle of the `SmoothingSensor` (Arduino-FOC-drivers) behind hall sensors and behind a sensor read once in 10 calls, from a known movement; no motor |
+| `drivers_top_speed` | 12 | a motor driven to its top speed on the `SmoothingSensor` or on the observer: wheel, outrunner, drone motor, both ways |
 | `integer_macros` | 1 | `_sign` and `_constrain` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
@@ -277,6 +280,69 @@ the values of the motor: before the constructor of the observer, or after it.
 |---|---|
 | <a name="observer-usual"></a>usual | 4 s forward. During the last 2 s the electrical angle must stay within 0.1 rad of the true one |
 | <a name="observer-negative"></a>negative | the same backward |
+
+<a name="observer_motion"></a>
+### Sensorless observer, position and speed (`observer_motion`)
+
+The observer receives the voltage and currents that a motor turning at the given speed really has over each call. Three motors: hub
+(15 pole pairs), outrunner (7 pole pairs, 294 rpm/V, 20 A), drone motor (7 pole pairs, 1700 rpm/V). Its flux starts at 0: nothing is judged during the first
+60 electrical turns. **Fails** when the electrical angle the control uses, or the position with its turns, is off by more than 0.15 rad electrical
+(8.6°), or the speed by more than 3 % plus 0.0001 rad per call.
+
+| column | what the test does |
+|---|---|
+| <a name="observer_motion-usual"></a>usual | hub, 20 rad/s |
+| <a name="observer_motion-negative"></a>negative | hub, -20 rad/s |
+| <a name="observer_motion-slow"></a>slow | hub, 1 rad/s |
+| <a name="observer_motion-reversal"></a>reversal | hub, from 10 to -10 rad/s and back, 5 times, without a stop |
+| <a name="observer_motion-high-speed"></a>high speed | outrunner, 7000 rpm both ways, one call every 100 us |
+| <a name="observer_motion-large-steps"></a>large steps | more than 72 electrical degrees between two calls, less than 180: outrunner at 6500 rpm every 330 us, drone motor at 24 000 rpm every 100 us |
+| <a name="observer_motion-zero-crossing"></a>zero crossing | hub, back and forth over the start of the first turn |
+| <a name="observer_motion-many-turns"></a>many turns | outrunner, half an hour at 7000 rpm (210 000 turns), 0.1 A of noise on the currents |
+| <a name="observer_motion-clock-overflow"></a>clock overflow | hub, `micros()` passes 2^31 and 2^32 while the motor turns |
+| <a name="observer_motion-fast-loop"></a>fast loop | hub, one call every 30 us, 20 then -20 rad/s |
+| <a name="observer_motion-slow-loop"></a>slow loop | outrunner, 5000 rpm, one call every 330 us (time of a loop on an STM32F103) |
+
+<a name="smoothing"></a>
+### SmoothingSensor (`smoothing`)
+
+A shaft with 7 pole pairs moves at an exact speed; `update()` and the speed of the motor are calculated as `loopFOC()` and `move()` do. *Halls*: the
+pulses come at their exact time, the sensor gives the middle of the hall position. *Slow sensor*: exact angle, read once in 10 calls. Unit: one hall position, 60°
+electrical. **Fails** when, 50 ms after the speed has settled (1.5 s for *slow*), the angle is off by more than 0.1 position (6°) or the speed by more than 5 %; and, before that,
+when the angle is off by more than 1.05 position (halls) or twice the movement between two readings (slow sensor): the class can only extend the last speed.
+
+| column | what the test does |
+|---|---|
+| <a name="smoothing-usual"></a>usual | 30 rad/s, one call every 100 us |
+| <a name="smoothing-negative"></a>negative | the same backward |
+| <a name="smoothing-slow"></a>slow | 1.5 rad/s, both ways |
+| <a name="smoothing-standstill"></a>standstill | stopped, 30 rad/s, stopped, -30 rad/s, stopped |
+| <a name="smoothing-reversal"></a>reversal | the direction changes 9 times, at different places between two halls |
+| <a name="smoothing-sensor-reversed"></a>sensor reversed | `sensor_direction` CCW, both ways |
+| <a name="smoothing-high-speed"></a>high speed | halls: 7000 rpm, slow sensor: 950 rpm, both ways |
+| <a name="smoothing-zero-crossing"></a>zero crossing | back and forth over the angle 0 |
+| <a name="smoothing-many-turns"></a>many turns | one minute at the high speed |
+| <a name="smoothing-clock-overflow"></a>clock overflow | `micros()` passes 2^31 and 2^32 while the shaft turns |
+| <a name="smoothing-fast-loop"></a>fast loop | one call every 30 us |
+| <a name="smoothing-slow-loop"></a>slow loop | one call every 1 ms (slow sensor: 500 us) |
+
+<a name="drivers_top_speed"></a>
+### SmoothingSensor and observer, top speed (`drivers_top_speed`)
+
+`foc_current` on the simulated motor, inline current sense. `wheel`: hoverboard wheel, 2 A, 450 rpm. `outrunner`: 5065 size motor of 30 mΩ, 20 A, 7500 rpm, estimated
+values. `drone`: 2306 size motor, 5 A, on 8 V, 13 600 rpm. One loop every 100 us, the time measured on a B-G431B-ESC1; 50 us for the drone motor. A magnetic sensor
+brings the motor to 30 % of its speed without load, then only the tested sensor is used: a start from standstill without a sensor is not judged. The exact values of the
+motor are given to the observer. The steps:
+
+- *speeding up*, constant current up to 85 % of the speed without load. **Fails** when the electrical angle the control uses is off by more than 10° on average or
+  30° at worst, when less than 95 % of the current of the motor is on the q axis, or when it is below 70 % of the target;
+- *top speed*, the same for 0.3 s more: 20° on average, 45° at worst, because the voltage runs out; 90 % of the speed without load must be reached;
+- *speed control*, 70 % then 40 % of the top speed: same limits as speeding up; mean speed within 2 %, lowest and highest within 10 % of each other.
+
+| column | what the test does |
+|---|---|
+| <a name="drivers_top_speed-usual"></a>usual | forward |
+| <a name="drivers_top_speed-negative"></a>negative | backward |
 
 <a name="extremes"></a>
 ### Extreme values and accuracy (`extremes`)
