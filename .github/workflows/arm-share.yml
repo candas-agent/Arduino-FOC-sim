@@ -18,6 +18,8 @@ jobs:
     steps: &steps
       - uses: actions/checkout@v4
         with:
+          repository: ${{ job.workflow_repository }}   # this one, also when the library calls library-pr.yml
+          ref: ${{ job.workflow_sha }}
           persist-credentials: false
       - id: share
         uses: ./.github/actions/arm-share

@@ -1,0 +1,152 @@
+# Tests a pull request of the library on the simulator, called by a small workflow in the repository of the library
+# (docs/check-each-pr.md). The report is on the page of the run, and the job "Result" is the check of the pull request.
+# The code of the pull request runs here: read access only, no secrets.
+name: Pull request of the library
+on:
+  workflow_call:
+    inputs:
+      end-to-end:
+        description: "Also the end-to-end suite: about 110 minutes of machine time, 160 if the change is about the current, on up to 18 machines"
+        type: boolean
+        default: false
+      fail:
+        description: "The check is red when a test that passes on dev fails with the change (false: only the report)"
+        type: boolean
+        default: true
+      pr:
+        description: "Number of the pull request (default: the one that started the workflow)"
+        type: string
+        default: ""
+      library:
+        description: "Repository of the pull request, owner/name (default: the one that calls)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    name: Choice of the tests
+    runs-on: ubuntu-24.04
+    outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+      targeted: ${{ steps.plan.outputs.targeted }}
+      phased: ${{ steps.plan.outputs.phased }}
+      low_side: ${{ steps.plan.outputs.low_side }}
+    steps:
+      - uses: actions/checkout@v4
+        with: &simulator     # this repository at the version called, not the one of the library
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Merge the pull request into dev, choose the tests
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr || github.event.pull_request.number }}
+          LIBRARY: ${{ inputs.library || github.repository }}
+          PHASED: ${{ inputs.end-to-end && '--phased' || '' }}
+        run: |
+          [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::no pull request: call it on pull_request, or give pr"; exit 1; }
+          python3 suite/upstream_prs.py --plan --repo "$LIBRARY" --prs "$PR" --no-checks $PHASED
+          for k in tests targeted phased low_side; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plan
+          path: out/prs/plan.json
+
+  examples:
+    name: Examples
+    needs: plan
+    if: needs.plan.outputs.tests != '[]'
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.tests }}
+
+  targeted:
+    name: Targeted
+    needs: plan
+    if: needs.plan.outputs.targeted != '[]'
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.targeted }}
+
+  phased:
+    name: End-to-end
+    needs: plan
+    if: needs.plan.outputs.phased != '[]'
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.phased }}
+
+  # the end-to-end runs that measure the current, with a low-side sense: changes about the current. After the others: the same machines
+  low_side:
+    name: Low-side
+    needs: [plan, phased]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.low_side != '[]' }}
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.low_side }}
+
+  result:
+    name: Result
+    needs: [plan, examples, targeted, phased, low_side]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}   # also when a machine stopped: "no result"
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: *simulator
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          path: parts
+      - name: Report
+        id: report
+        env:
+          PR: ${{ inputs.pr || github.event.pull_request.number }}
+        run: |
+          mkdir -p out/prs
+          mv parts/plan/plan.json out/prs/
+          for d in parts/{examples,targeted,phased,low_side}-*/; do   # <suite>-<pull request, 0 = dev itself>[-<machine>]
+            [ -d "$d" ] || continue
+            name=$(basename "$d"); suite=${name%%-*}; pr=${name#*-}; pr=${pr%%-*}
+            case $suite in phased|low_side) suite=parts/$suite ;; esac
+            mkdir -p "out/prs/pr-$pr/$suite"
+            cp -r "$d." "out/prs/pr-$pr/$suite/"
+          done
+          python3 suite/upstream_prs.py --report "$PR"
+          mv "out/prs/pr-$PR" out/result
+      # one step per page: GitHub limits the size of the summary of a step
+      - name: What it breaks and fixes
+        run: cat out/result/pages/overview.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Targeted tests
+        run: cat out/result/pages/targeted.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Examples suite
+        run: cat out/result/pages/examples.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: End-to-end suite
+        run: cat out/result/pages/phased.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: End-to-end runs with a low-side current sense
+        run: cat out/result/pages/low_side.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-result     # for library-pr-comment.yml
+          path: out/result/short.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulator-report
+          path: |     # the traces of the failed tests are in the artifacts examples-*
+            out/result/*.md
+            out/result/*/report.md
+            out/result/*/details.md
+      - name: Result
+        env:
+          FAIL: ${{ inputs.fail }}
+        run: python3 suite/pr_result.py out/result/short.json --check || [ "$FAIL" = false ]

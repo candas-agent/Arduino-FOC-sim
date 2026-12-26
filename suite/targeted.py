@@ -271,9 +271,7 @@ def doc_link(target, name, helps, page="targeted.md"):
     """A title of the report: a link to its explanation, which starts under the mouse. Without one: the name alone."""
     if target not in helps:
         return name
-    url = "%s/%s/blob/%s/docs/%s" % (*(os.environ.get(k) or d for k, d in (
-        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev"))), page)
+    url = rep.sources() + "docs/" + page
     tip = ' title="%s"' % html.escape(helps[target]).replace("|", "&#124;") if helps[target] else ""
     return '<a href="%s#%s"%s>%s</a>' % (url, target, tip, name)
 

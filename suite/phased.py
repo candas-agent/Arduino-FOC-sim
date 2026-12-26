@@ -1418,9 +1418,7 @@ def table(columns, rows):
     [([first cells], [(symbol, {step: symbol}) or None if not part of the run, one per column])]. A column shows the
     steps that were played in these rows; a run without steps there (skipped, ...) has one symbol across. End tags that
     HTML makes optional are left out: GitHub limits the size of a report."""
-    url = "%s/%s/blob/%s/docs/phased.md" % tuple(os.environ.get(k) or d for k, d in (
-        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev")))
+    url = report.sources() + "docs/phased.md"
     top, sub, steps = "", "", []
     for k, column in enumerate(columns):
         text, help_ = COLUMN_HELP[column]

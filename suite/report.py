@@ -1,9 +1,11 @@
 """Report of a suite run: report.md (summary first, then the failed checks, then every scenario), results.json
 (everything measured) and one plot per scenario (true speed / angle / current of the model, setpoints, settled
 windows, monitor events)."""
+import functools
 import json
 import os
 import re
+import subprocess
 
 import library
 
@@ -169,11 +171,23 @@ def build_section(lib, failed, total):
     return L
 
 
+@functools.lru_cache(None)
+def sources():
+    """Address of the files of this repository on GitHub, at the version of the tests that ran. The repository of a GitHub
+    run can be another one: the library calls library-pr.yml."""
+    srv = os.environ.get("GITHUB_SERVER_URL") or "https://github.com"
+    repo, sha = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_SHA")
+    if os.environ.get("GITHUB_ACTIONS"):
+        git = lambda *a: subprocess.run(["git", *a], cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True).stdout.strip()
+        repo = re.sub(r"^.*github\.com[/:]|\.git$", "", git("remote", "get-url", "origin")) or repo
+        sha = git("rev-parse", "HEAD") or sha
+    return "%s/%s/blob/%s/" % (srv, repo or "candas-agent/Arduino-FOC-sim", sha or "dev")
+
+
 def file_link(out, path, line=None):
     """Link to a file of this repository: on GitHub (Actions run) the file at the tested commit, else a relative path."""
-    srv, repo, sha = os.environ.get("GITHUB_SERVER_URL"), os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_SHA")
-    if srv and repo and sha:
-        url = "%s/%s/blob/%s/%s" % (srv, repo, sha, path)
+    if os.environ.get("GITHUB_SHA"):
+        url = sources() + path
     else:
         url = os.path.relpath(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), path), out)
     return url + ("#L%d" % line if line else "")

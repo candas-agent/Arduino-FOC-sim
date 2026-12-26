@@ -46,7 +46,7 @@ REFERENCES = {"examples": "dev.json", "phased": "phased.json", "low_side": "low_
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
-PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py")
+PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
@@ -162,11 +162,11 @@ def tests_id():
     return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith(PRESENT)).encode()).hexdigest()
 
 
-def examine(repo, pr, dev, phased):
+def examine(repo, pr, dev, phased, checks=True):
     """What is known of a pull request before playing it."""
     n, head = pr["number"], pr["head"]["sha"]
     p = {"pr": n, "title": pr["title"], "author": pr["user"]["login"], "draft": bool(pr.get("draft")), "head": head,
-         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head)}
+         "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head) if checks else None}
     try:
         m = library.merge(repo, dev, "pull/%d" % n, CACHE, ignore=library.not_compiled)
         p["merge"], p["conflicts"] = "partial" if m["conflicts"] else "clean", m["conflicts"]
@@ -190,7 +190,7 @@ def plan(args):
     state, tests = read(args.state, {}), tests_id()
     todo = []
     for pr in prs:
-        p = examine(args.repo, pr, dev, args.phased)
+        p = examine(args.repo, pr, dev, args.phased, not args.no_checks)
         p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"], tests, p["suites"])).encode()).hexdigest()
         old = state.get(str(p["pr"]))
         if old and old["key"] == p["key"] and not args.again:
@@ -202,7 +202,7 @@ def plan(args):
     for p in todo:
         for name in (p["checks"] or {}).get("fail", []):
             count[name] = count.get(name, 0) + 1
-    others = set(notes()["known_checks"]) | set((checks_of(args.repo, dev) or {}).get("fail", [])) | {n for n, k in count.items() if k >= MANY}
+    others = set(notes()["known_checks"]) | set(({} if args.no_checks else checks_of(args.repo, dev) or {}).get("fail", [])) | {n for n, k in count.items() if k >= MANY}
     for p in todo:
         p["checks"] = checks_text(p["checks"], others)
         print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
@@ -403,9 +403,7 @@ def cell(s):
 
 def page(path):
     """A file of this repository on GitHub, at the version of the tests that ran."""
-    return "%s/%s/blob/%s/%s" % (*(os.environ.get(k) or d for k, d in (
-        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev"))), path)
+    return report.sources() + path
 
 
 ABOUT = {"examples": "docs/tests/README.md", "targeted": "docs/targeted.md", "phased": "docs/phased.md",
@@ -490,8 +488,8 @@ def overview(p, dev, res):
     if len(p["files"]) > 40:
         L.append("- ... %d more" % (len(p["files"]) - 40))
     if res:
-        L += ["", "Played again on a computer: `python3 suite/upstream_prs.py --prs %d%s`" % (
-            p["pr"], " --phased" if "phased" in p["suites"] else "")]
+        L += ["", "Played again on a computer: `python3 suite/upstream_prs.py%s --prs %d%s`" % (
+            "" if home(p) else " --repo " + p["lib"].split("@")[0], p["pr"], " --phased" if "phased" in p["suites"] else "")]
     return "\n".join(L + [""])
 
 
@@ -510,6 +508,18 @@ def with_notes(text, p, links):
                             *c["text"], "Checked: " + c["checked"]])
         text = text.replace(BREAKS, part + "\n\n" + BREAKS, 1) if BREAKS in text else text + "\n" + part + "\n"
     return text
+
+
+def home(p):
+    """A pull request of the library itself, not of a fork."""
+    return p.get("lib", library.DEFAULT_REPO).split("@")[0] == library.DEFAULT_REPO
+
+
+def short(p, res):
+    """The result in a few numbers, for the comment in the pull request (pr_result.py): {"verdict", "suites": {suite: {"n",
+    "breaks" and "fixes": {group: number of tests}}}, "errors": number of compiler errors}."""
+    return {"verdict": verdict(p, res), "errors": len({e for r in res.values() if r for e in r["errors"]}), "suites": {
+        s: {"n": r["n"], **{k: {g[0]: g[1] for g in grouped(r[k])} for k in ("breaks", "fixes")}} for s, r in res.items() if r}}
 
 
 def merge_parts(p, d):
@@ -536,7 +546,9 @@ def make_report(args, p, dev):
     text = overview(p, dev, res)
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)
-    text = with_notes(text, p, replays())
+    write(os.path.join(d, "short.json"), short(p, res))
+    if home(p):  # the replays and the causes are those of the pull requests of simplefoc/Arduino-FOC
+        text = with_notes(text, p, replays())
     print(text)
     os.makedirs(os.path.join(d, "pages"), exist_ok=True)
     write(os.path.join(d, "pages", "overview.md"), text)
@@ -642,6 +654,7 @@ def main():
     ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456")
     ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores), and "
                     "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
+    ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
     ap.add_argument("--again", action="store_true", help="test again what did not change since the last time")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "prs"))
     ap.add_argument("--state", default=None, help="results kept from one time to the next (default <out>/state.json)")
