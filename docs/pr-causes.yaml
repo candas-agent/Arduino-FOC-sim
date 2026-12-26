@@ -11,9 +11,16 @@ causes:
       - "`SinePWM` and `SpaceVectorPWM` never switch the phases on again after a trapezoidal modulation. The alignment ends with a voltage of 0 at the angle 0: on dev the three phases are on there in `Trapezoid_150`, with the new offset one of them is off. A sketch that aligns in `Trapezoid_150` and then changes to one of the two other modulations keeps a phase off: the hub motor does not turn, the gimbal motor does."
       - "The defect itself is on dev too: the same change after an alignment in `Trapezoid_120` stops the hub motor there."
       - "The alignment is now right (it was about 30 electrical degrees off on dev), which is what this change is for."
-      - "The example `slow@hall_errors` is a false alarm: the last instants of the braking fall just inside the measured window. In steady speed the current is 11 to 15 % lower than on dev and the speed ripple smaller. The gain is larger with a back-EMF that is not a sine: at 10 rad/s the speed ripple goes from 2.1 to 0.04 rad/s and the current from 0.38 to 0.20 A."
+      - "The test that shows it, `trapezoidal_alignment/hub/Trapezoid_150`, is listed under *fails on dev too, in another way*: dev fails it on the alignment angle. In steady speed the current is 11 to 15 % lower than on dev and the speed ripple smaller. The gain is larger with a back-EMF that is not a sine: at 10 rad/s the speed ripple goes from 2.1 to 0.04 rad/s and the current from 0.38 to 0.20 A."
       - "The zero angle found with `Trapezoid_150` changes: a value saved in a sketch must be measured again."
-    checked: "with the three phases switched on again in `SinePWM` and `SpaceVectorPWM`, both alignment tests pass (they change to `SinePWM`). On dev, with a larger tolerance on the angle, the hub motor turns after the change from `Trapezoid_150` and not from `Trapezoid_120`. The example was played again with 7 inertias (within 2 %): in each, the motor stands still less than 0.3 s after the stop, on dev and with this change."
+    checked: "with the three phases switched on again in `SinePWM` and `SpaceVectorPWM`, both alignment tests pass (they change to `SinePWM`). On dev, with a larger tolerance on the angle, the hub motor turns after the change from `Trapezoid_150` and not from `Trapezoid_120`."
+  604:
+    head: ddd124ac1c
+    short: "probably a false alarm: the board starts 10 ms later"
+    text:
+      - "The change is a wait of 10 ms before the calibration of the current offsets. The simulated ADC has no wrong first reading, so the offsets are the same as on dev: only the instant at which everything after it happens moves."
+      - "The two runs that fail have a PWM magnetic sensor, read by measuring a pulse of about 1 ms: their current ripple depends on where the control loop falls in that pulse. The two runs that pass with this change and fail on dev are 2 % above a limit on dev."
+    checked: "with a wait of 9 or 12 ms in place of 10, the two runs pass; with 11 ms they fail as with 10."
   602:
     head: d1258c6121
     short: "the timer checks are skipped for 6 pins"
@@ -61,7 +68,7 @@ causes:
     short: "the voltage limit of BLDC motors is now capped too"
     text:
       - "The title is about the hybrid stepper, but the change also adds `BLDCMotor::updateVoltageLimit()`, which caps the limit at the driver's limit divided by the square root of 3. A limit of 12 V sent by Commander becomes 6.93 V, and the motor settles more slowly."
-    checked: "without this function in `BLDCMotor`, the two failing tests pass."
+    checked: "without this function in `BLDCMotor`, the failing test passes."
   529:
     head: 309c2940a6
     short: "`_sign()` returns 0 for positive values"
@@ -82,13 +89,6 @@ causes:
       - "Between two readings, dev counts a full turn when the angle changes by more than 0.8 turn, this change by more than half a turn: the shortest way is taken. The failing test moves the magnet at once from 0.79 to 0 turn between two of its parts. That jump is now counted as a turn, and the mean speed that follows is a little too high (4.68 turns per second instead of 4.60)."
       - "A real motor does not move by more than half a turn between two readings. This failure is a consequence of the change, not a sign that it is wrong."
     checked: "with dev's limit of 0.8 turn put back, the test gives the same numbers as dev. That jump is the only one of the test between 0.5 and 0.8 turn."
-  469:
-    head: 248f9fea2c
-    short: "probably a false alarm: the loop is 1 µs shorter"
-    text:
-      - "Once the speed is too old, `getVelocity()` now returns 0 without calling `micros()`. The values it returns are the same as on dev in these tests, but on the simulator each call of `micros()` takes 1 µs, so the control loop runs at slightly different moments."
-      - "Almost all these tests have badly placed Hall sensors or a small margin, and this is enough to move them over or under the limit. What this change fixes may be due to the same thing."
-    checked: "with one call of `micros()` put back in this case, none of the 232 examples with Hall sensors fails any more, nor the 2 end-to-end runs played again (of 3)."
 
 # Checks of the library that fail on GitHub whatever the pull request: not counted against it.
 known_checks:
