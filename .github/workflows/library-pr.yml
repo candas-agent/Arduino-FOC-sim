@@ -17,6 +17,10 @@ on:
         description: "Number of the pull request (default: the one that started the workflow)"
         type: string
         default: ""
+      library:
+        description: "Repository of the pull request, owner/name (default: the one that calls)"
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -44,10 +48,11 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr || github.event.pull_request.number }}
+          LIBRARY: ${{ inputs.library || github.repository }}
           PHASED: ${{ inputs.end-to-end && '--phased' || '' }}
         run: |
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::no pull request: call it on pull_request, or give pr"; exit 1; }
-          python3 suite/upstream_prs.py --plan --repo "$GITHUB_REPOSITORY" --prs "$PR" --no-checks $PHASED
+          python3 suite/upstream_prs.py --plan --repo "$LIBRARY" --prs "$PR" --no-checks $PHASED
           for k in tests targeted phased; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
       - uses: actions/upload-artifact@v4
         with:
