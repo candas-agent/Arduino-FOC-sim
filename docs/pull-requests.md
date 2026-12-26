@@ -12,7 +12,7 @@ anyone else can fork the repository, enable the workflows in the Actions tab of 
 | Input | Meaning |
 |---|---|
 | `prs` | `open`: all of them; or some numbers: `123,456` (closed ones too) |
-| `end_to_end` | also the end-to-end suite ([phased.md](phased.md)): about 110 minutes of machine time for each pull request |
+| `end_to_end` | also the end-to-end suite ([phased.md](phased.md)): about 110 minutes of machine time for each pull request, 160 if it is about the current |
 | `again` | test again those that did not change |
 
 The table is on the page of the run (job *Table*); each result in it links to the report of the pull request (jobs
@@ -37,9 +37,12 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    not on what `dev` got since. A conflict in a file the suites compile stops here (*conflict*); in another file (an
    ESP32 driver...) the version of the pull request is taken. One suite can do the same: `--lib dev+pull/123`.
 2. **Choice of the tests.** [tests/paths.yaml](../tests/paths.yaml) says which files the suites compile. A change of
-   `src/` goes through the three suites; of the library's examples only, the examples suite; of the STM32 drivers only, the
+   `src/` goes through the three suites; if it is about the current (`current` in the same file: measurement, control, voltage sent to
+   the motor), the end-to-end runs that measure the current are played again with a [low-side sense](tests/low_side.md); of the library's examples only, the examples suite; of the STM32 drivers only, the
    targeted tests `stm32_*`; of anything else, none (*not testable here*). The same when
    the sketch of those tests does not compile with the change: that says nothing about the change.
+   The low-side sense has enough time to measure there (`driver.voltage_limit`), so a wrong reading is due to the change and not
+   to a setting. The targeted tests `low_side_*` also show what happens without this margin.
 3. **Comparison with dev.** *Breaks*: passes on `dev`, fails with the change; also a new failure in a group of independent checks
    (calculations, sensors without a motor) that already fails on `dev`. *Fixes*: the opposite; also a test with several known bugs when
    some of them are gone. *Fails differently*: fails on

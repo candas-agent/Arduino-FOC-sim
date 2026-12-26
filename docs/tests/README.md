@@ -127,7 +127,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 
 One sketch plays the whole life of a motor, step by step, on about 1800 combinations of motor, sensor, driver and
 settings. When a step fails, the next ones are not judged, because they would mostly show the consequences. The exact
-combinations and limits are in [phased.md](../phased.md).
+combinations and limits are in [phased.md](../phased.md). About 770 of them can be played again [with a low-side current sense](low_side.md).
 
 ### The steps
 

@@ -11,5 +11,16 @@ exclude:
 keep:  # matched even if excluded
   - "src/drivers/hardware_specific/generic_mcu.cpp"
   - "src/current_sense/hardware_specific/generic_mcu.cpp"
+current:  # between the measured current and the voltage: also played with a low-side current sense (upstream_prs.py)
+  - "src/current_sense/**"
+  - "src/drivers/BLDCDriver*"
+  - "src/BLDCMotor.*"
+  - "src/common/base_classes/CurrentSense.*"
+  - "src/common/base_classes/FOCMotor.*"
+  - "src/common/base_classes/FOCDriver.*"
+  - "src/common/base_classes/BLDCDriver.*"
+  - "src/common/foc_utils.*"
+  - "src/common/pid.*"
+  - "src/common/lowpass_filter.*"
 stm32:
   - "src/drivers/hardware_specific/stm32/**"
