@@ -174,7 +174,7 @@ bugs:
   - severity: medium
     title: "MXLEMMING observer: the angle drifts slowly when the motor always turns the same way"
     what: >-
-      A rounding error is added at each turn and never corrected. With 7 pole pairs, the angle is 18 degrees off after half an hour at
+      A rounding error is added at each turn and never corrected. With 7 pole pairs, the angle is 13 degrees off after 20 minutes at
       7000 rpm, and it goes on growing. No drift with 1, 2, 4 or 8 pole pairs.
     tests: [targeted_observer_motion]
   - severity: medium

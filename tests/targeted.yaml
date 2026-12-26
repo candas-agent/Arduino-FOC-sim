@@ -210,7 +210,7 @@ families:
     title: Sensorless observer, position and speed
     about: >-
       angle, position and speed of the MXLEMMING observer over a whole movement: slow, back and forth, up to 24 000 rpm, fast
-      and slow loop, overflow of the clock, half an hour without a stop
+      and slow loop, overflow of the clock, 20 minutes without a stop
     sketch: targeted_observer
     drivers: [encoders/MXLEMMING_observer]
     motors: [gimbal]
@@ -536,8 +536,8 @@ known_bugs:
     check: "MXLEMMING observer: * [[]large steps]"
   - about: >-
       MXLEMMINGObserverSensor adds up the changes of its angle and never puts the sum back on the angle it calculates: a rounding
-      error of each mechanical turn stays. The angle given to the control moves away, 18 degrees after 210 000 turns one way
-      (7 pole pairs, half an hour at 7000 rpm). None with 1, 2, 4 or 8 pole pairs
+      error of each mechanical turn stays. The angle given to the control moves away, 13 degrees after 140 000 turns one way
+      (7 pole pairs, 20 minutes at 7000 rpm). None with 1, 2, 4 or 8 pole pairs
     cases: [observer_motion/*]
     check: "MXLEMMING observer: electrical angle [[]many turns]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive

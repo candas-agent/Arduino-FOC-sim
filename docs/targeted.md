@@ -298,7 +298,7 @@ The observer receives the voltage and currents that a motor turning at the given
 | <a name="observer_motion-high-speed"></a>high speed | outrunner, 7000 rpm both ways, one call every 100 us |
 | <a name="observer_motion-large-steps"></a>large steps | more than 72 electrical degrees between two calls, less than 180: outrunner at 6500 rpm every 330 us, drone motor at 24 000 rpm every 100 us |
 | <a name="observer_motion-zero-crossing"></a>zero crossing | hub, back and forth over the start of the first turn |
-| <a name="observer_motion-many-turns"></a>many turns | outrunner, half an hour at 7000 rpm (210 000 turns), 0.1 A of noise on the currents |
+| <a name="observer_motion-many-turns"></a>many turns | outrunner, 20 minutes at 7000 rpm (140 000 turns), 0.1 A of noise on the currents |
 | <a name="observer_motion-clock-overflow"></a>clock overflow | hub, `micros()` passes 2^31 and 2^32 while the motor turns |
 | <a name="observer_motion-fast-loop"></a>fast loop | hub, one call every 30 us, 20 then -20 rad/s |
 | <a name="observer_motion-slow-loop"></a>slow loop | outrunner, 5000 rpm, one call every 330 us (time of a loop on an STM32F103) |

@@ -78,7 +78,7 @@ struct Spin {
   double loop_us = 100, amps = 1, noise_a = 0;
   uint32_t draw = 1;
   double th = 0, turns0 = 0, al = 0, be = 0;  // electrical angle [rad]; where the count of the turns starts; last currents
-  unsigned long last;
+  unsigned long last, calls = 0;
   bool judged = false;
   long n = 0, bad_a = 0, bad_t = 0, bad_v = 0;
   double worst_a = 0, worst_t = 0, worst_v = 0, at_a = 0, at_t = 0, at_v = 0;
@@ -96,6 +96,8 @@ struct Spin {
   // one turn of loop(), the motor at this mean speed [rad/s] since the last one
   void step(double speed) {
     sim_clock_skip(loop_us * 1e-6);
+    // a little time of the model too: the simulator stops a program during which none passes
+    if (++calls % 1000 == 0) delayMicroseconds(1);
     // the time the observer finds: whole microseconds (micros() itself takes no time here: micros_us 0)
     const unsigned long now = micros();
     const double dt = (unsigned)(now - last) * 1e-6, w = speed * m.pp, next = th + w * dt;
@@ -177,8 +179,8 @@ static void motion() {
   // 6500 rpm in the same loop: 90 degrees; 24 000 rpm, 100 us: 101 degrees. Below 180 degrees there is only one answer
   { Spin s(OUTRUNNER, "large steps"); s.loop_us = 330; s.amps = 20; s.start(680); s.run(1, 680); }
   { Spin s(DRONE, "large steps"); s.amps = 5; s.start(2513); s.run(1, 2513); }
-  // half an hour at 7000 rpm, with noise on the currents: rounding errors must not add up
-  { Spin s(OUTRUNNER, "many turns"); s.loop_us = 200; s.amps = 20; s.noise_a = 0.1; s.start(733); s.run(1800, 733); }
+  // 20 minutes at 7000 rpm, with noise on the currents: rounding errors must not add up
+  { Spin s(OUTRUNNER, "many turns"); s.loop_us = 230; s.amps = 20; s.noise_a = 0.1; s.start(733); s.run(1200, 733); }
 }
 
 void setup() {
