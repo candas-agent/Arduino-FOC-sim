@@ -39,4 +39,4 @@ nothing else changed); other sketches go in `sketches/`. The motor is one with `
 three phase motor fails the run (monitor `wrong_driver`). A `BLDCDriver3PWM` on a stepper motor is a hybrid stepper
 (`HybridStepperMotor`): coil A between legs A and C, coil B between legs B and C; `pin_cs_a` / `pin_cs_b` then measure
 legs A and B (coil A and B current). `LowsideCurrentSense` on a stepper reads one shunt in the low-side return of each
-H-bridge: the size of the coil current, without its sign.
+H-bridge: the size of the coil current, without its sign. On a three phase motor: [time to measure](faults.md#low-side).

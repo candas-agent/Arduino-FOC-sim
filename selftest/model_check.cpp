@@ -15,6 +15,8 @@
 //   9. protection board: opens after its delay, the bus empties; a charge fault leaves the discharge possible
 //  10. braking with a battery that takes no current: the energy of the rotor goes into the capacitor
 //  11. MOSFET losses and steady temperatures against the data sheet formulas
+// and of the low-side current sense, locked rotor, DC vector on phase A:
+//  12. reading of a shunt whose low side is on long enough, not settled, off too early, and in the dead time
 // Exit code 0 when every check is within its tolerance.
 #include "plant.h"
 #include "stepper.h"
@@ -245,6 +247,31 @@ int main() {
     const double sink = q.tamb + (sum - s0) / 0.1 * q.rsa;
     check("MOSFET: heatsink temperature", m.heat.ts, sink, 0.01);
     check("MOSFET: junction temperature of the hottest", m.heat.hottest(), sink + hi * (q.rjc + q.rcs), 0.01);
+  }
+  {  // 12. leg A at duty D: its low side is on for (1 - D) Ts / 2 before and after the middle of the period
+    PlantParams p = perfect();
+    p.locked = true; p.adc_shunt = p.adc3 = true; p.fpwm = 20000; p.adc_tconv = 1e-6; p.tset = 0.5e-6; p.adc_off = -2;
+    auto reading = [&](double D, int k, double td = 0) {  // conversion k on leg A: legs given in another order
+      PlantParams q = p;
+      q.td = td;
+      q.adc_tsamp = k * 1e-6; q.adc_tconv = 0;  // the sample ends k us after the middle
+      Plant m(q);
+      m.setDuty(D, D - 0.1, D - 0.1);
+      m.setEnabled(true);
+      m.advance(20e-3 + 40e-6);
+      return std::vector<double>{m.adc_last[0], m.adc_true[0]};
+    };
+    auto r = reading(0.6, 2);
+    check("low-side sense: long time, reads the true current", r[0], r[1], 0.001);
+    r = reading(0.96, 0);  // low side on for 1 us before the sample: two time constants, from -2 A
+    check("low-side sense: not settled", r[0], -2 + (r[1] + 2) * (1 - std::exp(-2)), 0.001);
+    r = reading(0.96, 2);  // off 1 us after the middle, sample at 2 us
+    check("low-side sense: low side off before the sample", r[0], -2 + (r[1] + 2) * (1 - std::exp(-4)) * std::exp(-2), 0.001);
+    p.tset = 0;
+    r = reading(0.93, 2, 0.5e-6);  // off at 1.75 us, high side on at 2.25 us: the body diode still carries the current
+    check("low-side sense: dead time, current out of the leg", r[0], r[1], 0.001);
+    r = reading(1.0, 0);
+    check("low-side sense: duty cycle 1", r[0], -2, 0.001);
   }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;

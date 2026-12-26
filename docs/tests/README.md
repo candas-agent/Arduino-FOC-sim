@@ -94,6 +94,8 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [6PWM driver, motor running](targeted_six_pwm_motor.md)
 - [6PWM driver, current sense](targeted_six_pwm_current.md)
 - [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
+- [Current sense, low side](targeted_current_sense_low_side.md)
+- [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, enable](targeted_low_side_enable.md)
 
 ### Calculations, without a motor
 

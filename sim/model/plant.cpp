@@ -296,6 +296,17 @@ void Plant::advance(double dt) {
   }
 }
 
+// shunt under the low side of phase k, now: output of its amplifier for the phase current i (see adc_shunt)
+double Plant::shuntReading(int k, double i) const {
+  if (!(en_lo >> k & 1)) return P.adc_off;
+  const double t0 = per_end - Ts, dead = tdf * Ts;  // edges: as in adcSample
+  auto settled = [&](double dt) { return dt <= 0 ? 0 : P.tset > 0 ? 1 - std::exp(-dt / P.tset) : 1; };
+  const double on = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead;
+  // out of the leg: the body diode of the low side keeps the current in the shunt until the high side turns on
+  const double off = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2 + (i > 0 ? dead : 0);
+  return P.adc_off + (i - P.adc_off) * settled(std::min(t, off) - on) * (1 - settled(t - off));
+}
+
 // conversion k (phase a, b, c) ends now: value held by the sample-and-hold over [now - tsamp, now]
 void Plant::adcSample(int k) {
   nconv++;
@@ -303,7 +314,8 @@ void Plant::adcSample(int k) {
   phaseCurrents(ii[0], ii[1], ii[2]);
   const double now = t, t0 = per_end - Ts;
   double v;
-  if (!(en >> k & 1)) v = 0;  // phase off (driver disabled): no current (simfw adds the low side off shift)
+  if (P.adc_shunt) v = (1 + (k == 0 ? P.gaina : k == 1 ? P.gainb : 0)) * shuntReading(k, ii[k]) + (k == 0 ? P.offa : k == 1 ? P.offb : 0);
+  else if (!(en >> k & 1)) v = 0;  // phase off (driver disabled): no current (simfw adds the low side off shift)
   else {
     // edges as the timer makes them (the switching segments centre the dead time on the duty edge, right for the
     // volt-seconds only): the low side gate turns off at the compare (duty) edge, the high side one dead time later;
@@ -335,4 +347,8 @@ void Plant::adcSample(int k) {
   adc_hold = v;
   v += P.noise * gauss();
   if (k == 0) adc_a = v; else if (k == 1) adc_b = v; else adc_c = v;
+  adc_i[k] = ii[k];
+  if (k < ev_n - 1) return;
+  const double read[3] = {adc_a, adc_b, adc_c};
+  for (int x = 0; x < ev_n; x++) { adc_last[x] = read[x]; adc_true[x] = adc_i[x]; }
 }

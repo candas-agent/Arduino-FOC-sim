@@ -24,6 +24,7 @@ values go in a `sim:` step.
 | Stepper motor (`stepper: 1`) | `R`, `L` per coil, `kt` torque constant, `det` detent torque [N m], `pp`, `J`, `B`, `tc`, `th0`; `scale:` multiplies R, L, kt, det | `coil_open=a/b/none`: coil unplugged; `load=<N m>` |
 | Motor | `R`, `L` (or `Ld` / `Lq`), `kv`, `pp`, `J`, `B`, `tc`, `ts` / `vs` (breakaway friction); `scale:` multiplies R, L, kv against the values in the sketch (variants with `models:` apply to one motor model only); `cog` / `ncog` cogging torque; `h5` / `h7` back-EMF harmonics; `th0` start angle; `wire_a` / `wire_b` / `wire_c` motor phase (0, 1, 2) connected to this leg of the driver | `load=<N m>`: braking load torque |
 | Current sense (inline) | `cs_noise` [A sd], `cs_gain_err`, `cs_off` [A] (phase A), `cs_gain` [V/A], `cs_bits` ADC resolution (12 by default; variants 10 and 16), `cs_vref`; wiring: `pin_cs_a` / `pin_cs_b` / `pin_cs_c` (phase C measured too) = the pin that reads this leg, `cs_inv_a` / `cs_inv_b` / `cs_inv_c` amplifier inputs reversed, `cs_zero_a` / `cs_zero_b` / `cs_zero_c` [V] zero of the amplifier away from the middle, from power-up | |
+| Current sense (low side, three phase motor) | same values, and `ls_tsamp` sampling time [s], `ls_tconv` time between the conversions of two phases [s] (0: all at once), `ls_settle` time constant of the amplifier [s], `ls_off` reading while the low side is off [A], `mon_ls_err` error that raises the event `lowside_window` [A]: [below](#low-side) | |
 | Hall sensors | `hea` / `heb` / `hec` placement errors, `hjit` edge jitter [electrical deg]; `hall_swap0: 1` wires A and B swapped from power-up | `hall_drop=<n>`: next n edges lost; `hall_swap=ab/bc/ca/none`: wires swapped; `hall_open=a/b/c/none`: wire unplugged |
 | Encoder | `ppr` lines per turn (must match the sketch: the encoder_resolution sketch is built with 500, 2048 and 16384), `enc_index` index position [turn]; `sensor_rev` mounted the other way round (counts down going forward) | |
 | Magnetic sensor | `mag_offset` sensor reading at power-up, rotor at its start angle [turn] (default 0.1; 0.8-1 turn found [#121](https://github.com/simplefoc/Arduino-FOC/issues/121)); `mag_ecc` off-centre magnet, once-per-turn angle error [rad], phase `mag_ecc_ph`; `sensor_rev` mounted the other way round (angle falls going forward) | |
@@ -35,3 +36,26 @@ values go in a `sim:` step.
 
 Monitors on the true model state, per scenario (`monitors:`): `i_max` / `i_t` phase current limit and duration,
 `i_max_setup` (during `setup()`), `w_max` speed limit; NaN duty cycle or model state always fails.
+
+<a name="low-side"></a>
+## Low-side current sense: time to measure
+
+`LowsideCurrentSense` on a three phase motor reads a shunt under each low side MOSFET. The current of a phase goes through
+its shunt only while its low side is on, and the higher the duty cycle, the shorter that time. The simulated ADC:
+
+- samples from the middle of the PWM period on, when the three low sides are on, one phase after the other (`ls_tsamp`,
+  `ls_tconv`). The library reads the result of the last complete set, whenever it asks: the reading is up to one PWM
+  period old, and new duty cycles start at the next period, as with a timer on a board;
+- sees the amplifier settle after the low side has turned on, and go back to 0 A once it is off (`ls_settle`).
+  `ls_off`: another value when off, for a board that measures the voltage of the MOSFET itself.
+
+By default sampling and settling take no time (perfect board): only a low side that is not on at all gives a wrong reading.
+Times of an STM32F103 with its ADC at 10.7 MHz, as the library sets it (1.5 cycles of sampling, 14 per conversion):
+`ls_tsamp: 0.14e-6`, `ls_tconv: 1.31e-6`; the settling depends on the amplifier (0.3e-6 is an estimate).
+
+When the error of a reading made by the library is above `mon_ls_err` (5 % of the full scale by default, 0 to switch it off),
+the event `lowside_window` is raised and the test fails. This is mostly a setting to correct, not a library bug: with two
+conversions to wait for, keep `driver.voltage_limit` below `(1 - 2 * pwm_frequency * (2 * ls_tconv + ls_tsamp)) *
+voltage_power_supply` (0.89 of the supply at 20 kHz with the times above).
+
+Not simulated: the choice of the timer event that starts the ADC (each MCU has its own code), and the noise of the switching.

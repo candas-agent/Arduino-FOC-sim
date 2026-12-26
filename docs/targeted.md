@@ -44,6 +44,9 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `six_pwm_motor` | 8 | sensor alignment and a turning motor on a 6PWM driver: hardware and software dead time x 4 modulations |
 | `six_pwm_current` | 2 | current sense alignment and current loop on a 6PWM driver, hardware and software dead time |
 | `trapezoidal_alignment` | 2 | sensor alignment made with a trapezoidal modulation |
+| `current_sense_low_side` | 9 | `LowsideCurrentSense`, three sensors, with the conversion times of an STM32F103: 3 orders x 3 signs |
+| `low_side_window` | 3 groups | what the low-side sense reads at the highest voltages, with and without enough time to measure |
+| `low_side_enable` | 2 | first readings after `enable()`, 6PWM driver |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
@@ -54,7 +57,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: low-side current sense, the PWM code of processors other than STM32.
+Not covered yet: the ADC code of the low-side current sense and the PWM code of processors other than STM32.
 
 ## How a case is judged
 
@@ -169,9 +172,9 @@ The first columns of the families that play one calibration on many wirings.
 ### Current sense alignment
 
 Families `current_sense_3`, `current_sense_2`, `current_sense_stepper`, `current_sense_hybrid_3`, `current_sense_hybrid_2`,
-`current_sense_noise`, `six_pwm_current`. The library must find which leg each pin measures, and its sign. The sensor alignment is
+`current_sense_noise`, `six_pwm_current`, `current_sense_low_side`. The library must find which leg each pin measures, and its sign. The sensor alignment is
 skipped (true values given). The steps are played from left to right and stop at the first wrong one. Everything is
-compared with the true currents of the simulated motor at the instant of each reading. *Zero limit* below: one ADC step
+compared with the true currents of the simulated motor at the instant of each reading (low side: when the ADC sampled). *Zero limit* below: one ADC step
 (2.4 mA gimbal and steppers, 12 mA hub) plus four standard deviations of the noise left after averaging.
 
 | column | what the test does | compared with | fails when |
@@ -207,6 +210,20 @@ give the sector, half a sector more: 0.67 rad (38.6°).
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
 | <a name="six_pwm_driver-usual"></a>usual | every check of the case, one case per row. `outputs`: enable, disable, four sets of duties, voltage limit, dead time. `phase_states`: one phase off, high side only, low side only, then on again. `trapezoidal`: one electrical turn in steps of 5° | what the six simulated MOSFETs do over a PWM period: share of the time each one is on, dead time, current in a phase that is off | a share is off by more than 0.01 % of the period, a dead time by more than 1 ns, a phase that is off carries more than 10 mA, the wrong phase floats, or the direction of the voltage is off by more than 30° (`Trapezoid_150`: not between 0 and 30° ahead) |
+
+<a name="low_side_window"></a>
+### Low-side current sense, time to measure (`low_side_window`)
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="low_side_window-usual"></a>usual | rotor held, a voltage vector makes one electrical turn in steps of 5°, SinePWM and SpaceVectorPWM. `limit`: `driver.voltage_limit` leaves the low sides on until the last conversion, 30, 57 and 100 % of it asked. `pulled_to_0`: no such limit, `modulation_centered = 0`, highest duty cycle just low enough. `no_margin`, and the same voltage centered: too little time, not judged, the error is under *Noted* | the true current of each phase when the ADC sampled it ([times](faults.md#low-side)) | a reading is off by more than one ADC step, 5 standard deviations of the noise and 1 % of the largest current |
+
+<a name="low_side_enable"></a>
+### Low-side current sense, enable (`low_side_enable`)
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="low_side_enable-usual"></a>usual | target 0 A with `foc_current`, 2 sensors, 6PWM driver: 20 times `disable()` then `enable()`, at different instants of the PWM period. The first reading was made while the low sides were off | no current flows, so no voltage is needed | with shunts (0 A when off): a voltage above 5 % of the limit. On a board that measures the voltage of the MOSFETs (`ls_off` -2 A): not judged, the voltage is under *Noted* |
 
 <a name="stm32_six_pwm"></a>
 ### 6PWM on STM32 timers (`stm32_six_pwm`)
