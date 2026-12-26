@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/580">#580</a> fix(trapezoid commutation): non-centred modulation produced no output for Uq &lt; 0</h1>
-<p>By stijncarelsbergh. Commit <code>2f9e967087</code>, tested on 2026-12-24.</p>
+<p>By stijncarelsbergh. Commit <code>2f9e967087</code>, tested on 2026-12-26.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,20 +29,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
-<td>628</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md">targeted</a></td>
+<td>673</td>
+<td>0</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
-<td>1837</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/low_side.md">low-side</a></td>
+<td>773</td>
 <td>0</td>
 <td>0</td>
 </tr>
@@ -52,7 +58,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <h2>What passes on dev and fails with this change</h2>
 <p>Nothing.</p>
 <h2>What fails on dev and passes with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_math.md">Calculations</a></td>
+<td>1</td>
+<td><code>math/modulation</code></td>
+<td>a part of it: Trapezoid_120 pulled to 0: direction of the voltage within 30 deg [negative], Trapezoid_120 pulled to 0: direction of the voltage within 30 deg [several turns], Trapezoid_120 pulled to 0</td>
+</tr>
+</tbody>
+</table></div>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/BLDCMotor.cpp</code></li>

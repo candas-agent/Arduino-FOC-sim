@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/609">#609</a> Align Trapezoid_150 with the other modulation modes</h1>
-<p>By eps82-pitt. Commit <code>84502170b7</code>, tested on 2026-12-24.</p>
+<p>By eps82-pitt. Commit <code>84502170b7</code>, tested on 2026-12-26.</p>
 <p>▶ <a href="https://candas-agent.github.io/Arduino-FOC-sim/pr/609/">Watch the replay</a>: some of these tests, dev and this change side by side.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
@@ -30,20 +30,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md">examples</a></td>
 <td>877</td>
-<td>1</td>
+<td>0</td>
 <td>2</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/targeted.md">targeted</a></td>
-<td>628</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md">targeted</a></td>
+<td>673</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/low_side.md">low-side</a></td>
+<td>773</td>
 <td>0</td>
 <td>0</td>
 </tr>
@@ -59,26 +65,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <p>The zero angle found with <code>Trapezoid_150</code> changes: a value saved in a sketch must be measured again.</p>
 <p>Checked: with the three phases switched on again in <code>SinePWM</code> and <code>SpaceVectorPWM</code>, both alignment tests pass (they change to <code>SinePWM</code>). On dev, with a larger tolerance on the angle, the hub motor turns after the change from <code>Trapezoid_150</code> and not from <code>Trapezoid_120</code>. The example was played again with 7 inertias (within 2 %): in each, the motor stands still less than 0.3 s after the stop, on dev and with this change.</p>
 <h2>What passes on dev and fails with this change</h2>
-<div class="t"><table>
-<thead>
-<tr>
-<th>Suite</th>
-<th>Tests</th>
-<th>Failed tests</th>
-<th>Failing test</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
-<td>1</td>
-<td><code>trapezoid_150/gimbal_load/slow@hall_errors</code></td>
-<td>p3 T0 speed ripple_pp 0.4538 (dev 0.2994) +1 more</td>
-</tr>
-</tbody>
-</table></div>
+<p>Nothing.</p>
 <h2>What fails on dev and passes with this change</h2>
 <div class="t"><table>
 <thead>
@@ -93,14 +80,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
 <td>2</td>
 <td><code>trapezoid_150/gimbal_load/slow@bemf_harmonics</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
 <td>1</td>
 <td><code>trapezoidal_alignment/gimbal/Trapezoid_150</code></td>
 <td>sensor alignment with a trapezoidal modulation: the alignment angle (3/2 pi) is on the limit of two sectors, the field is about 30 electrical degrees away from it and the zero angle is wrong by as much</td>
@@ -121,7 +108,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/34f2207f1c3e221eef9c13700fed6205a85fa4ab/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_trapezoidal_alignment.md">Sensor alignment, trapezoidal modulation</a></td>
 <td>1</td>
 <td><code>trapezoidal_alignment/hub/Trapezoid_150</code></td>
 <td>speed forward: true mean 0.00 rad/s, target 4.00 (dev: electrical angle at rest)</td>

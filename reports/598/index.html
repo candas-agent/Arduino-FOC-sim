@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/598">#598</a> Commander: parse once, improve parsing</h1>
-<p>By Moddingear. Commit <code>a8ec842d4d</code>, tested on 2026-12-24.</p>
+<p>By Moddingear. Commit <code>a8ec842d4d</code>, tested on 2026-12-26.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,19 +29,19 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
-<td>628</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md">targeted</a></td>
+<td>673</td>
 <td>0</td>
-<td>0</td>
+<td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>1</td>
 <td>0</td>
@@ -68,7 +68,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/step_tune.md">tune (magnetic_analog)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/step_tune.md">tune (magnetic_analog)</a></td>
 <td>1</td>
 <td><code>phased/drone-magnetic_analog-3pwm_cs-voltage-cascade_ff-svpwm-motor_values-none@commander</code></td>
 <td>overcurrent (peak 33.7375) +4 more</td>
@@ -76,7 +76,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </tbody>
 </table></div>
 <h2>What fails on dev and passes with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_serial.md">Monitoring and commands</a></td>
+<td>1</td>
+<td><code>serial/bad_limits</code></td>
+<td>a part of it: Commander, current limit: still a limit [NaN], Commander, voltage limit: still a limit [NaN]</td>
+</tr>
+</tbody>
+</table></div>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/communication/Commander.cpp</code></li>

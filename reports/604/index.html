@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/604">#604</a> LowsideCurrentSense: wait for the first ADC conversion before calibrating the offsets</h1>
-<p>By Candas1. Commit <code>ddd124ac1c</code>, tested on 2026-12-24.</p>
+<p>By Candas1. Commit <code>ddd124ac1c</code>, tested on 2026-12-26.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,30 +29,82 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md">examples</a></td>
 <td>877</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md">targeted</a></td>
-<td>628</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md">targeted</a></td>
+<td>673</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/low_side.md">low-side</a></td>
+<td>773</td>
+<td>2</td>
+<td>2</td>
+</tr>
 </tbody>
 </table></div>
 <p>846 of the 846 simulations of the examples compared give the same numbers as dev.</p>
+<p>2 of the 2 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
 <h2>What passes on dev and fails with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/step_tune.md">tune (magnetic_pwm)</a></td>
+<td>2</td>
+<td><code>phased/gimbal_light-magnetic_pwm-3pwm_cs-foc_current-cascade-sine-sense_errors-none</code></td>
+<td>p1 P1 iq 0 iq ripple_pp 0.08942 (dev 0.04997) +1 more</td>
+</tr>
+</tbody>
+</table></div>
 <h2>What fails on dev and passes with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/sensor_hall.md">hall</a></td>
+<td>1</td>
+<td><code>phased/gimbal-hall-3pwm_cs-foc_current-cascade_ff-svpwm-hall_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>1</td>
+<td><code>phased/gimbal-hall_smooth-3pwm_cs-estimated_current-nocascade-svpwm-hall_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+</tbody>
+</table></div>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/current_sense/LowsideCurrentSense.cpp</code></li>

@@ -1,15 +1,16 @@
 # [#524](https://github.com/simplefoc/Arduino-FOC/pull/524) Fix potential undefined behavior in sin/cos
 
-By dekutree64. Commit `fd34b4a5f4`, tested on 2026-12-24.
+By dekutree64. Commit `fd34b4a5f4`, tested on 2026-12-26.
 
 - Merges into dev `ae7b3add93`: yes
-- Compiles: yes; boards: pass
+- Compiles: yes
 
 | Suite | Played | Breaks | Fixes |
 |---|---|---|---|
-| [examples](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/README.md) | 877 | 0 | 30 |
-| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/targeted.md) | 628 | 0 | 4 |
-| [end-to-end](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/phased.md) | 1837 | 0 | 229 |
+| [examples](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md) | 877 | 0 | 30 |
+| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md) | 673 | 0 | 4 |
+| [end-to-end](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md) | 1837 | 0 | 229 |
+| [low-side](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/low_side.md) | 773 | 0 | 73 |
 
 846 of the 846 simulations of the examples compared give the same numbers as dev.
 
@@ -21,11 +22,12 @@ Nothing.
 
 | Suite | Tests | Fixed tests | Fixed test | Why |
 |---|---|---|---|---|
-| examples | [stepper_openloop_position](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/stepper_openloop.md) | 16 | `stepper_openloop_position/nema17/small` | failed on dev |
-| examples | [angle_openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/angle_openloop.md) | 14 | `angle_openloop/gimbal/half` | failed on dev |
-| targeted | [Calculations](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_math.md) | 2 | `math/park` | a part of it: Park (getFOCCurrents) [negative angle], getDCCurrent: sign of iq [negative angle] |
-| targeted | [Extreme values and accuracy](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/targeted_extremes.md) | 2 | `extremes/angles` | a part of it: _sin [negative], _cos [negative], _sincos, sine [negative], _sincos, cosine [negative] |
-| end-to-end | [openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/8b23dda1d524da1266d802de01467358a25fba33/docs/tests/sensor_openloop.md) | 229 | `phased/drone-openloop-3pwm-estimated_current-cascade-sine-perfect-none` | failed on dev |
+| examples | [stepper_openloop_position](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/stepper_openloop.md) | 16 | `stepper_openloop_position/nema17/small` | failed on dev |
+| examples | [angle_openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/angle_openloop.md) | 14 | `angle_openloop/gimbal/half` | failed on dev |
+| targeted | [Calculations](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_math.md) | 2 | `math/park` | a part of it: Park (getFOCCurrents) [negative angle], getDCCurrent: sign of iq [negative angle] |
+| targeted | [Extreme values and accuracy](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_extremes.md) | 2 | `extremes/angles` | a part of it: _sin [negative], _cos [negative], _sincos, sine [negative], _sincos, cosine [negative] |
+| end-to-end | [openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/sensor_openloop.md) | 229 | `phased/drone-openloop-3pwm-estimated_current-cascade-sine-perfect-none` | failed on dev |
+| low-side | [openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/sensor_openloop.md) | 73 | `phased/drone-openloop-3pwm_cs-dc_current-cascade-sine-perfect-none` | failed on dev |
 
 ## Files changed
 
