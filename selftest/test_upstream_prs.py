@@ -28,7 +28,7 @@ def pr(n, files, merge="clean"):
     suites = up.suites_for(files, True)
     return {"pr": n, "title": "change | %d" % n, "author": "someone", "draft": False, "head": "b" * 40, "url": "u%d" % n,
             "merge": merge, "conflicts": files if merge == "conflict" else [], "files": files, "suites": suites,
-            "checks": "pass", "key": "k%d" % n, "lib": "x"}
+            "checks": "pass", "key": "k%d" % n, "lib": "simplefoc/Arduino-FOC@dev+x"}
 
 
 def main():

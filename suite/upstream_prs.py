@@ -500,7 +500,7 @@ def with_notes(text, p, links):
 
 def home(p):
     """A pull request of the library itself, not of a fork."""
-    return "@" not in p["lib"] or p["lib"].startswith(library.DEFAULT_REPO + "@")
+    return p.get("lib", library.DEFAULT_REPO).split("@")[0] in (library.DEFAULT_REPO,)
 
 
 def short(p, res):
