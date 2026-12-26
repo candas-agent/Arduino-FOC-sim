@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
 import phased  # noqa: E402
+import pr_result  # noqa: E402
 import pr_site  # noqa: E402
 import targeted  # noqa: E402
 import upstream_prs as up  # noqa: E402
@@ -189,6 +190,21 @@ def main():
     check(not lost, "every group of tests has a description: %s" % (sorted(lost) or "yes"))
     check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
     check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
+
+    # the short result, for the check and the comment of library-pr.yml
+    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")
+    f = os.path.join(d, "short.json")
+    up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q}))
+    s = pr_result.load(f)
+    text = pr_result.comment(s, "https://x/run", "c" * 40)
+    check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 tests that pass on dev fail") and
+          "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
+    up.write(f, {"verdict": "@all", "errors": "x", "suites": {"examples": {"n": "[x](y)", "breaks": {
+        "@simplefoc": 2, "www.bad.com` <b>": 3, "x](http://bad)": 1, "a": "many"}, "fixes": ["@x"]}, "@other": {}}})
+    text = pr_result.comment(pr_result.load(f), "R", "c" * 40)
+    check(not any(x in text for x in ("@", "bad", "<b>", "http://", "many")) and "no result" in text, "short result: nothing copied from a forged file")
+    check(not up.home(p1) and up.home(dict(p1, lib="simplefoc/Arduino-FOC@dev+b")) and "--repo a/fork" in up.overview(p1, "a" * 40, {"examples": r}),
+          "a fork: neither the causes nor the replays of simplefoc/Arduino-FOC")
     print("pull request table: %s" % ("FAILED" if bad else "all passed"))
     return 1 if bad else 0
 
