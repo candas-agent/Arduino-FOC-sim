@@ -1,4 +1,4 @@
-# Battery and MOSFET temperatures
+# Battery, brake resistor and MOSFET temperatures
 
 By default the supply is ideal: always `vbus`, whatever the current, and it takes back any braking energy. The MOSFETs
 never heat up. Two optional parts of the model ([sim/model/power.h](../sim/model/power.h)) show what a hard test does to
