@@ -49,6 +49,9 @@ seed: 1
 # observer runs: current sense noise of this many ADC LSB (a real sense is never exactly 0 at rest)
 observer_cs_noise_lsb: 1
 
+# --low-side: conversion times of an STM32F103 with its ADC at 10.7 MHz (docs/faults.md#low-side)
+low_side: {ls_tsamp: 0.14e-6, ls_tconv: 1.31e-6, ls_settle: 0.3e-6}
+
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
   # known limits: not library bugs, shown like known bugs so that they do not count as failures (checked 19-20/12)

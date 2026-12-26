@@ -11,6 +11,7 @@
 //   | SENSOR_NONE (open loop)
 //   DRIVER_3PWM | DRIVER_2PWM | DRIVER_4PWM | DRIVER_HYBRID (stepper on a 3PWM driver)
 //   CS_MV_PER_A: inline current sense (else none) on phases A and B, or CS_PHASES_AC | CS_PHASES_BC | CS_PHASES_ABC
+//   CS_LOW_SIDE: low-side current sense instead of inline; DRIVER_LIMIT: driver.voltage_limit (else the supply)
 //   CUR_P, CUR_I, CUR_TF: current loop; VEL_P, VEL_I, VEL_TF: velocity loop; ANGLE_P: angle loop (cascade); computed
 //   from the motor values by suite/phased.py
 // Run settings (scenario file, read with sim_cfg): start_phase (> 0: the sensor alignment is skipped, the true
@@ -96,14 +97,19 @@ MXLEMMINGObserverSensor sensor = MXLEMMINGObserverSensor(motor);
 #endif
 
 #ifdef CS_MV_PER_A
-#if defined(CS_PHASES_AC)
-InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, _NC, A3);
-#elif defined(CS_PHASES_BC)
-InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, _NC, A2, A3);
-#elif defined(CS_PHASES_ABC)
-InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, A2, A3);
+#ifdef CS_LOW_SIDE
+#define SENSE LowsideCurrentSense
 #else
-InlineCurrentSense current_sense = InlineCurrentSense((float)CS_MV_PER_A, A0, A2);
+#define SENSE InlineCurrentSense
+#endif
+#if defined(CS_PHASES_AC)
+SENSE current_sense = SENSE((float)CS_MV_PER_A, A0, _NC, A3);
+#elif defined(CS_PHASES_BC)
+SENSE current_sense = SENSE((float)CS_MV_PER_A, _NC, A2, A3);
+#elif defined(CS_PHASES_ABC)
+SENSE current_sense = SENSE((float)CS_MV_PER_A, A0, A2, A3);
+#else
+SENSE current_sense = SENSE((float)CS_MV_PER_A, A0, A2);
 #endif
 #endif
 
@@ -196,6 +202,9 @@ void setup() {
   motor.linkSensor(&sensor);
 #endif
   driver.voltage_power_supply = SUPPLY_V;
+#ifdef DRIVER_LIMIT
+  driver.voltage_limit = DRIVER_LIMIT;
+#endif
   driver.init();
   motor.linkDriver(&driver);
 #ifdef CS_MV_PER_A

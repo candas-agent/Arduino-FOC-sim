@@ -290,6 +290,17 @@ families:
     set: {<<: *low_side, cs_order: AB, cs_sign: "++", dead_time: hardware, mon_ls_err: 0, group: enable}
     axes:
       ls_off: [0, -2]
+  low_side_top_speed:
+    title: Low-side current sense, top speed
+    about: >-
+      current control with a low-side current sense on motors of low resistance, from standstill to the top speed and back
+      the other way: the true current must stay at the target when the voltage runs out
+    sketch: targeted_low_side
+    motors: [hub]
+    set: {<<: *low_side, cs_order: ABC, cs_sign: "+++", dead_time: hardware, mon_ls_err: 0, sim_h: 0.00001, model_div: 24}
+    axes:
+      load: [wheel, outrunner]
+      group: [top_speed, top_speed_no_margin]
   stm32_six_pwm:
     title: 6PWM on STM32 timers
     about: >-

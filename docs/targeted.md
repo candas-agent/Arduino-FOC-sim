@@ -46,6 +46,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `trapezoidal_alignment` | 2 | sensor alignment made with a trapezoidal modulation |
 | `current_sense_low_side` | 9 | `LowsideCurrentSense`, three sensors, with the conversion times of an STM32F103: 3 orders x 3 signs |
 | `low_side_window` | 3 groups | what the low-side sense reads at the highest voltages, with and without enough time to measure |
+| `low_side_top_speed` | 4 | current control up to the top speed with a low-side sense, on a wheel and an outrunner of very low resistance, with and without enough time to measure |
 | `low_side_enable` | 2 | first readings after `enable()`, 6PWM driver |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
@@ -217,6 +218,13 @@ give the sector, half a sector more: 0.67 rad (38.6°).
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
 | <a name="low_side_window-usual"></a>usual | rotor held, a voltage vector makes one electrical turn in steps of 5°, SinePWM and SpaceVectorPWM. `limit`: `driver.voltage_limit` leaves the low sides on until the last conversion, 30, 57 and 100 % of it asked. `pulled_to_0`: no such limit, `modulation_centered = 0`, highest duty cycle just low enough. `no_margin`, and the same voltage centered: too little time, not judged, the error is under *Noted* | the true current of each phase when the ADC sampled it ([times](faults.md#low-side)) | a reading is off by more than one ADC step, 5 standard deviations of the noise and 1 % of the largest current |
+
+<a name="low_side_top_speed"></a>
+### Low-side current sense, top speed (`low_side_top_speed`)
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="low_side_top_speed-usual"></a>usual | `foc_current` with a constant target from standstill to the top speed, then the other way through 0. `wheel`: hoverboard wheel, 2 A. `outrunner`: 5065 size motor of 30 mΩ, 20 A, estimated values. `motor.voltage_limit` is `driver.voltage_limit` / √3. `top_speed`: `driver.voltage_limit` leaves enough time to measure. `top_speed_no_margin`: it is the supply, the two errors are not judged and are under *Noted* | the target; the true current of each phase when the ADC sampled it ([times](faults.md#low-side)) | the true current exceeds 1.6 times the target (the voltage limit alone, with right readings, gives up to 1.5 times), a reading is off by more than 10 % of the target, the mean current at low speed is off by more than 10 %, the current takes more than 10 ms to follow a target that changes sign at the top speed, or the voltage limit was never reached |
 
 <a name="low_side_enable"></a>
 ### Low-side current sense, enable (`low_side_enable`)
