@@ -80,9 +80,13 @@ def comment(r, run, commit):
         L += ["| %s | %d | %d | %d |" % (up.suite_link(s), x["n"], sum(x["breaks"].values()), sum(x["fixes"].values()))
               for s, x in r["suites"].items()] + [""]
     for kind, title in (("breaks", "Breaks"), ("fixes", "Fixes")):
-        rows = sorted(((n, s, g) for s, x in r["suites"].items() for g, n in x[kind].items()), key=lambda x: (-x[0], x[1], x[2]))
+        rows = {}
+        for s, x in r["suites"].items():
+            for g, n in x[kind].items():  # the end-to-end and the low-side suites have the same groups
+                rows[group_link(s, g)] = rows.get(group_link(s, g), 0) + n
+        rows = sorted(rows.items(), key=lambda x: (-x[1], x[0]))
         if rows:
-            L.append("**%s:** %s%s" % (title, ", ".join("%s (%d)" % (group_link(s, g), n) for n, s, g in rows[:ROWS]),
+            L.append("**%s:** %s%s" % (title, ", ".join("%s (%d)" % x for x in rows[:ROWS]),
                                        ", and %d more groups" % (len(rows) - ROWS) if len(rows) > ROWS else ""))
             L.append("")
     L += ["[Full report](%s) of commit %s, merged into dev. A difference with dev on a simulated board and motor, not a "

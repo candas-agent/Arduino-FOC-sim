@@ -212,6 +212,9 @@ def main():
     text = pr_result.comment(s, "https://x/run", "c" * 40)
     check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 test that passes on dev fails") and
           "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
+    x = {"n": 9, "breaks": {"velocity (hall)": 2}, "fixes": {}}
+    up.write(f, {"verdict": "breaks", "errors": 0, "suites": {"phased": x, "low_side": x}})
+    check(pr_result.comment(pr_result.load(f), "R", "c" * 40).count("velocity (hall)") == 1, "short result: one line for the same tests of two suites")
     up.write(f, {"verdict": "@all", "errors": "x", "suites": {"examples": {"n": "[x](y)", "breaks": {
         "@simplefoc": 2, "www.bad.com` <b>": 3, "x](http://bad)": 1, "a": "many"}, "fixes": ["@x"]}, "@other": {}}})
     text = pr_result.comment(pr_result.load(f), "R", "c" * 40)
