@@ -54,11 +54,13 @@ def headline(r):
     sign = up.RESULT[r["verdict"]].split()[0]
     text = SAY[r["verdict"]]
     if r["verdict"] in ("breaks", "fixes") and total(r, r["verdict"]):
-        text = "%d %s" % (total(r, r["verdict"]), text)
+        n = total(r, r["verdict"])
+        text = "%d %s" % (n, text) if n > 1 else {"breaks": "1 test that passes on dev fails with this change",
+                                                  "fixes": "1 test that fails on dev passes with this change"}[r["verdict"]]
     if r["verdict"] == "breaks" and r["errors"]:
         text = "does not compile" + ("; " + text if total(r, "breaks") else "")
     if r["verdict"] == "breaks" and total(r, "fixes"):
-        text += ", %d are fixed" % total(r, "fixes")
+        text += ", %d fixed" % total(r, "fixes")
     return sign, text
 
 
