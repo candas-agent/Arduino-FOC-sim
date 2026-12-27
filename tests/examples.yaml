@@ -149,6 +149,17 @@ examples:
     initial: {target: 0}
     serial_ok: ["MOT: ?Ready"]
 
+  edge_hub_hall_dead_time:
+    title: Edge-case sketch, hub motor, alignment voltage for a board with dead time
+    path: sketches/edge_hub_hall/edge_hub_hall.ino
+    source: suite
+    defines: {ALIGN_V: 1.84f}   # 0.8 V + 1.04 V lost in 1.2 us of dead time at 25 kHz on 26 V (4/3 x 1.2 us x 25 kHz x 26 V)
+    sketch: same as edge_hub_hall, with an alignment voltage of 1.84 V
+    wiring: {pin_en: 8, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, pin_cs_a: 14, pin_cs_b: 16, cs_gain: 0.1}
+    target: {quantity: speed, command: M}
+    initial: {target: 0}
+    serial_ok: ["MOT: ?Ready"]
+
   smoothing_hall:
     title: Commander example (hall) with SmoothingSensor
     path: sketches/smoothing_hall_commander/smoothing_hall_commander.ino

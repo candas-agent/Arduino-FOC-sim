@@ -39,7 +39,9 @@ the voltage lost in the dead time is worth amps), and a hall sensor with the no-
 with the velocity, which a hall sensor gives late, held or zero between edges: the angle hunts by about 1 rad). `--trapezoid` and `--faults` add
 their own covering sets to the default one, which stays the same.
 
-One build per motor, sensor and driver: the rest (variant, modulation, start phase) is set at run time.
+One build per motor, sensor and driver, and one more for the dead time variant, whose alignment voltage is raised by what the dead
+time takes (`dead_time_loss()`), as its user would do (the drone has a shorter dead time, see `dead_time` in
+[tests/phased.yaml](../tests/phased.yaml)): the rest (variant, modulation, start phase) is set at run time.
 
 ## Phases
 

@@ -212,6 +212,7 @@ def expand(examples, motors, spec):
                           else src_line(["scenarios.yaml", "edge_cases.yaml", "calibration.yaml", "features.yaml"],
                                    "  %s:" % sid))
         out[-1]["variants_all"] = sc.get("variants") == "all"
+        out[-1]["without"] = sc.get("without", [])  # variants it cannot run on
         if sc.get("measure") is False:  # replies only (expect steps): no motion phase is measured
             out[-1]["phases"] = []
     return sorted(out, key=lambda s: s["id"])
@@ -227,7 +228,7 @@ def apply_variants(scen, variants):
         if not s.get("variants_all"):
             continue
         for vname, v in variants.items():
-            if vname == "perfect" or (v.get("needs") and v["needs"] not in s["cfg"]):
+            if vname == "perfect" or vname in s.get("without", []) or (v.get("needs") and v["needs"] not in s["cfg"]):
                 continue
             # "models": the motor models the variant applies to (three_phase, stepper; default both)
             if v.get("models") and ("stepper" if s["cfg"].get("stepper") else "three_phase") not in v["models"]:

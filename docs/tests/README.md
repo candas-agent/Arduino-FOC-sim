@@ -45,7 +45,7 @@ Each test starts a sketch, sends it targets on the serial port, and measures wha
 
 ### Hub motor and faults
 
-- [edge_hub_hall](edge_hub_hall.md)
+- [edge_hub_hall](edge_hub_hall.md), [edge_hub_hall_dead_time](edge_hub_hall.md)
 - [characterise_hub](characterise_hub.md)
 - [skip_align_hub](skip_align_hub.md)
 - [skip_align_hub_wrong_zero](skip_align_hub_wrong_zero.md), [skip_align_hub_wrong_dir](skip_align_hub_wrong_zero.md)
