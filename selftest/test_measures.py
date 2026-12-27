@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "suite"))
+import idle  # noqa: E402
 import measures  # noqa: E402
 import phased  # noqa: E402
 import run_suite as rs  # noqa: E402
@@ -292,6 +293,37 @@ class FailedReference(unittest.TestCase):
 
     def test_good_reference_counts(self):
         self.assertEqual(self.judge("pass")["status"], "known bug")
+
+
+class Idle(unittest.TestCase):
+    """Tests that test nothing (suite/idle.py): each kind is found, and what tests/idle.yaml allows is not reported."""
+
+    def found(self, **runs):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, (speeds, commands, unread) in runs.items():
+                os.mkdir(os.path.join(tmp, name))
+                for file, text in (("trace.csv", "t,w\n" + "".join("%d,%g\n" % x for x in enumerate(speeds))),
+                                   ("scenario.cfg", "mon_i_t=1\n" + commands), ("unread.txt", unread)):
+                    with open(os.path.join(tmp, name, file), "w") as f:
+                        f.write(text)
+            os.mkdir(os.path.join(tmp, "crashed"))
+            return idle.find({name: os.path.join(tmp, name) for name in list(runs) + ["crashed"]})
+
+    def test_never_turns(self):
+        self.assertEqual(self.found(a=([0, 0.01], "@1.0 M5\n", "")), [("never turns", "a", "")])
+        self.assertEqual(self.found(a=([0, 0.01], "@1.0 M0\n@2.0 MC1\n", "")), [])  # nothing is asked for
+        self.assertEqual(self.found(a=([0, 3], "@1.0 M5\n", "")), [])
+
+    def test_same_run(self):
+        self.assertEqual(self.found(a=([0, 3], "", ""), b=([0, 3], "", ""), c=([0, 4], "", "")), [("same as", "b", "a")])
+
+    def test_setting_never_read(self):
+        self.assertEqual(self.found(a=([0, 3], "", "cs_nois\nmon_i_t\n")), [("never read", "a", "cs_nois")])
+
+    def test_meant(self):
+        allowed = [{"kind": "same as", "match": "b*", "detail": "a"}, {"kind": "never turns", "match": "z"}]
+        new, unused = idle.judge([("same as", "b1", "a"), ("same as", "b1", "c")], allowed)
+        self.assertEqual((new, unused), ([("same as", "b1", "c")], allowed[1:]))
 
 
 class BusVoltage(unittest.TestCase):

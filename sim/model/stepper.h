@@ -13,6 +13,7 @@
 // the bus and stays there, unless the back-EMF is higher than the bus and two diodes: it then flows back to the bus.
 #pragma once
 #include <cstdint>
+#include "power.h"
 
 struct StepperParams {
   double vbus = 12;          // supply voltage (ideal bus)
@@ -52,9 +53,11 @@ class StepperPlant {
   void (*onEnc)(int which) = nullptr;  // called at each encoder edge, which = 0 (A), 1 (B)
   double w = 0, te = 0;  // mechanical speed [rad/s], motor torque [N m]
   StepperParams P;
+  Energy energy;  // the supply is ideal: the energy of the coils, over each PWM period
 
  private:
   void step(double h);
+  double stored() const;
   void updateEnc();
   double t = 0, Ts, per_end = 0;
   double th = 0, th_start = 0;

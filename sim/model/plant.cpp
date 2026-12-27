@@ -263,6 +263,7 @@ void Plant::scopePush(const double* ii, const int* st) {
 // few % wrong and the bus receives energy that does not exist).
 void Plant::sub(double h, const int* st) {
   double ii[3], vv[3], rs[3] = {0, 0, 0};
+  if (!energy.begun) energy.store(stored());
   phaseCurrents(ii[0], ii[1], ii[2]);
   if (scope_on && scope.empty()) scopePush(ii, st);
   if (P.cbus <= 0) vb = P.vbus;
@@ -315,9 +316,12 @@ void Plant::sub(double h, const int* st) {
   const double didl = e2.didl, diql = e2.diql;
   te = e2.te;
   for (int x = 0; x < 3; x++) if (diode[x]) { vn[x] = vv[x]; if (!nofl[x] && vv[x] > V) on[x] = 1; }
-  double dw = 0;
+  double dw = 0, fr = 0;
+  const double w0 = w;
   if (!P.locked) {
-    double tl = t >= P.tload ? P.tl : 0, fr = P.tc + (P.brake ? tl : 0), net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0);
+    double tl = t >= P.tload ? P.tl : 0;
+    fr = P.tc + (P.brake ? tl : 0);
+    const double net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0);
     if (P.ts > P.tc) { const double x = P.vs > 0 ? w / P.vs : 1e9; fr += (P.ts - P.tc) * std::exp(-x * x); }
     if (std::fabs(w) < 1e-4) { if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J; }
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }
@@ -335,6 +339,8 @@ void Plant::sub(double h, const int* st) {
   }
   for (int x = 0; x < 3; x++) ibus += on[x] * (ii[x] + nw[x]) / 2;
   busStep(h, ibus);
+  account(h, ii, nw, st, w0, V, fr);
+  energy.store(stored());
   if (scope_on) scopePush(ii, st);
   updateHall();
   if (P.ppr > 0) updateEnc();
@@ -367,6 +373,27 @@ void Plant::busStep(double h, double ibus) {
     if (!P.supply_open) bms.step(h, t, isup, vb, P.bms);
   }
   isup_acc += isup * h;
+}
+
+// kinetic, magnetic and capacitor energy; the cogging torque comes from the angle, so it is stored too
+double Plant::stored() const {
+  double e = P.J * w * w / 2 + 0.75 * (P.Ld * id * id + P.Lq * iq * iq);
+  if (P.cbus > 0) e += P.cbus * vb * vb / 2;
+  if (P.cog != 0) e += P.cog / P.ncog * std::cos(P.ncog * th / P.pp + P.cogph);
+  return e;
+}
+
+// account of one step: currents and speed before and after it, state of the legs, dry friction with the brake
+void Plant::account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr) {
+  double p = 0;
+  for (int x = 0; x < 3; x++) {
+    const double i = (i0[x] + i1[x]) / 2;
+    p += P.R * i * i + (st[x] == 2 ? P.vf * std::fabs(i) : P.rds * i * i);
+  }
+  const double wm = (w0 + w) / 2;
+  if (!P.locked) p += fr * std::fabs(wm) + P.B * wm * wm + (P.brake || t < P.tload ? 0 : P.tl * wm);
+  energy.in += isup * (v0 + vb) / 2 * h;
+  energy.out += p * h;
 }
 
 void Plant::advance(double dt) {

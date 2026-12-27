@@ -147,7 +147,7 @@ scenarios:
     motor: hub
     series: full
     variants: all
-    without: [dead_time]
+    without: [dead_time, hall_errors]   # the rotor stays still: the same run without the hall errors
     about: >-
       Torque mode (MC0) at 0 A: after the start-up offset calibration the true current must stay at 0 (an offset
       error flows as a real current); then 0.3 A, below the breakaway torque (the rotor stays still). Run on every board variant, among them the 10-bit and 16-bit current

@@ -124,8 +124,14 @@ static Model* g_m = nullptr;
 static BldcModel* g_bldc = nullptr;         // three phase motor and its wires (nullptr for a stepper)
 static Plant* g_plant = nullptr;            // three phase motor (nullptr for a stepper)
 static StepperPlant* g_stepper = nullptr;   // stepper motor (nullptr for a three phase motor)
-static std::map<std::string, double> cfg;
-static double C(const char* k, double d) { auto it = cfg.find(k); return it == cfg.end() ? d : it->second; }
+struct Setting { double value = 0; bool read = false; };  // read: the simulator asked for it at least once
+static std::map<std::string, Setting> cfg;
+static double C(const char* k, double d) {
+  auto it = cfg.find(k);
+  if (it == cfg.end()) return d;
+  it->second.read = true;
+  return it->second.value;
+}
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
 static std::string g_out_dir;
 static FILE* g_serial = nullptr;
@@ -643,7 +649,12 @@ static void advance(double s) {
 
 static std::chrono::steady_clock::time_point g_wall0;
 static double g_t_last_loop = -1;
+// energy that the model made or lost (0 in a right model), and the size of all the energy that went through it [J]
+static double energyMissing() { return g_stepper ? g_stepper->energy.missing() : g_plant->energyKnown() ? g_plant->energyMissing() : 0; }
+static double energySize() { return g_stepper ? g_stepper->energy.size() : g_plant->energy.size(); }
 static void finish(int code) {
+  if (std::fabs(energyMissing()) > 0.005 * energySize() + 1e-3)
+    event("energy_balance", energyMissing(), "fault of the simulator: energy made or lost by the motor model [J]");
   const itimerval off = {};
   setitimer(ITIMER_PROF, &off, nullptr);
   FILE* f = fopen((g_out_dir + "/events.csv").c_str(), "w");
@@ -656,6 +667,10 @@ static void finish(int code) {
   const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_wall0).count();
   fprintf(f, "t_setup=%.6f\nt_loop=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_t_last_loop, g_m->time(),
           wall, code);
+  fprintf(f, "energy_missing=%.6g\nenergy_size=%.6g\n", energyMissing(), energySize());
+  fclose(f);
+  f = fopen((g_out_dir + "/unread.txt").c_str(), "w");  // settings of the scenario that nothing asked for (suite/idle.py)
+  for (auto& kv : cfg) if (!kv.second.read) fprintf(f, "%s\n", kv.first.c_str());
   fclose(f);
   fclose(g_trace);
   if (g_fine) fclose(g_fine);
@@ -705,7 +720,7 @@ int main(int argc, char** argv) {
       continue;
     }
     const size_t eq = ln.find('=');
-    if (eq != std::string::npos) cfg[ln.substr(0, eq)] = atof(ln.c_str() + eq + 1);
+    if (eq != std::string::npos) cfg[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
   }
   g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
   g_serial = fopen((g_out_dir + "/serial.log").c_str(), "w");

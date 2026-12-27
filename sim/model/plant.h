@@ -133,6 +133,10 @@ class Plant {
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
   bool braking = false;  // the brake resistor conducts
   double e_brake = 0;    // energy it turned into heat [J]
+  Energy energy;
+  double energyMissing() const { return energy.missing() - e_brake - e_av; }  // 0 in a right model
+  // false: settings whose losses the account does not hold
+  bool energyKnown() const { return P.coss <= 0 && P.lsat <= 0 && P.ed <= 0 && P.eq <= 0; }
   Bms bms;
   Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
@@ -167,6 +171,8 @@ class Plant {
   int ev_n = 0, ev_i = 0;
   void sub(double h, const int* st);
   void busStep(double h, double ibus);
+  double stored() const;
+  void account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr);
   // state equations without the terminal voltages (d/dt of the currents), back-EMF, rotation of the axes, torque
   struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te; };
   Elec elec(double id, double iq, double idl, double iql, double th, double we) const;

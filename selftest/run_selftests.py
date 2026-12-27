@@ -3,7 +3,7 @@
 
   1. measures on known signals (test_measures.py)
   2. motor model against hand formulas (model_check.cpp)
-  3. reproducibility: the quick series twice on the same library gives exactly the same measures
+  3. reproducibility: the quick series twice on the same library gives exactly the same measures; none of its tests tests nothing (suite/idle.py)
   4. bug injection: the quick series must fail on every broken library copy of mutants.yaml
   5. broken builds and endless loops: the report says so, and the tests that can run still run
 
@@ -149,6 +149,8 @@ def main():
         print("   FAIL: two runs gave different measures")
     else:
         print("   PASS: identical measures")
+    if subprocess.run([sys.executable, os.path.join(ROOT, "suite", "idle.py"), a]).returncode:
+        failures.append("a test that tests nothing")
 
     if not args.skip_mutants:
         step("4. bug injection (the quick series must fail on each mutant)")

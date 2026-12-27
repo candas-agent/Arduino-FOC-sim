@@ -27,7 +27,14 @@ void StepperPlant::advance(double dt) {
   }
 }
 
+// kinetic and magnetic energy, and the one of the detent torque
+double StepperPlant::stored() const {
+  return P.J * w * w / 2 + P.L * (i[0] * i[0] + i[1] * i[1]) / 2 - P.det * std::cos(4 * elAngle()) / (4 * P.pp);
+}
+
 void StepperPlant::step(double h) {
+  if (!energy.begun) energy.store(stored());
+  const double i0[2] = {i[0], i[1]}, w0 = w;
   const double e = elAngle(), em = e + P.pp * w * h / 2;  // back-EMF of the middle of the step
   const double emf[2] = {-P.kt * w * std::sin(em), P.kt * w * std::cos(em)}, sn = std::sin(e), cs = std::cos(e);
   const double k = P.R * h / (2 * P.L);
@@ -55,6 +62,15 @@ void StepperPlant::step(double h) {
   w += dw * h;  // semi-implicit: the angle moves with the new speed (stable for the stiff detent / holding torque)
   th += w * h;
   t += h;
+  const double wm = (w0 + w) / 2, vc = P.vbus + 2 * P.vf;
+  double p = fr * std::fabs(wm) + P.B * wm * wm;
+  for (int x = 0; x < 2; x++) {
+    const double m = (i0[x] + i[x]) / 2;
+    p += P.R * m * m;
+    energy.in += ((en >> x & 1) ? u[x] * P.vbus * m : -vc * std::fabs(m)) * h;  // with the two diodes
+  }
+  energy.out += p * h;
+  energy.store(stored());
   if (P.ppr > 0) updateEnc();
 }
 

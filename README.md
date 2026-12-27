@@ -163,14 +163,22 @@ The library, or a fork, can also call the simulator for each of its own pull req
 `python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
 hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
-`python3 selftest/test_targeted.py` does the same for the targeted tests; `test_upstream_prs.py` and `test_replays.py` check the
+The same workflow compares the motor model with other models (`python3 selftest/independent/check.py`, needs ngspice, numpy
+and scipy): an ngspice circuit with six switches, their diodes, the motor, the bus capacitor, a brake resistor, the low-side
+shunts and the heat path of the MOSFETs gets the same duty cycles, and must give the same currents, speed, bus voltage,
+current readings, losses, temperatures and hall edges. Not compared there: an inductance that depends on the angle or on the
+current, switching losses, noise. Every run of the suites also checks that the model neither makes nor loses energy (event
+`energy_balance`).
+`python3 suite/idle.py <output directory>` finds the tests that test nothing: a motor that never turns, two scenarios with exactly
+the same run, a setting that the simulator never reads (accepted ones, with the reason: [tests/idle.yaml](tests/idle.yaml)).
+`python3 selftest/test_targeted.py` breaks the library on purpose too, for the targeted tests; `test_upstream_prs.py` and `test_replays.py` check the
 table of the pull requests and the replays on made-up results, `test_docs.py` the links of the documentation.
 
 ## Layout
 
 ```
 run_tests.sh      one command: build, run, report
-suite/            the three suites (run_suite.py, phased.py, targeted.py), measures, report, build, library fetch, PR workflow
+suite/            the three suites (run_suite.py, phased.py, targeted.py), tests that test nothing (idle.py), measures, report, build, library fetch, PR workflow
 sim/              simulated hardware (hal.cpp), Arduino API for the PC (arduino/), motor and board model (model/),
                   STM32 timer registers (stm32/)
 tests/            examples, motors, variants, scenarios, edge cases, random campaign, reference
