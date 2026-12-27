@@ -204,7 +204,8 @@ void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
 void yield() {}
 
 // ---------------------------------------------------------------- pins
-static std::map<int, void (*)()> g_isr;
+struct Isr { void (*call)(); int mode; };  // mode: CHANGE, RISING or FALLING
+static std::map<int, Isr> g_isr;
 static std::map<int, int> g_out;
 static int g_index = 0;  // encoder index level
 #include "magnetic.h"  // the magnetic angle sensors: SPI, I2C, analog, PWM
@@ -332,7 +333,7 @@ float _readADCVoltageLowSide(const int pinA, const void*) {
 void analogWrite(int, int) {}
 void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
-void attachInterrupt(int irq, void (*isr)(), int) { g_isr[irq] = isr; }
+void attachInterrupt(int irq, void (*isr)(), int mode) { g_isr[irq] = {isr, mode}; }
 void detachInterrupt(int irq) { g_isr.erase(irq); }
 unsigned long pulseIn(int pin, int state, unsigned long timeout) {
   return g_m && pin == P("pin_mag_pwm") ? magPulseIn(state, timeout) : 0;
@@ -345,7 +346,10 @@ void PciManagerClass::registerListener(PciListener* l) { g_pci.push_back(l); }
 
 static void pinEdge(int pin) {
   auto it = g_isr.find(pin);
-  if (it != g_isr.end() && it->second) it->second();
+  if (it != g_isr.end() && it->second.call) {
+    const Isr isr = it->second;
+    if (isr.mode == CHANGE || (isr.mode == RISING) == (digitalRead(pin) == HIGH)) isr.call();
+  }
   for (auto* l : g_pci) if (l->pciPin == pin) l->pciHandleChange(digitalRead(pin));
 }
 static void hallEdge(int k) {
