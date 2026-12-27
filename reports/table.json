@@ -3,6 +3,35 @@
  "repo": "simplefoc/Arduino-FOC",
  "rows": [
   {
+   "author": "KY-google",
+   "breaks": "1 example<br>56 end-to-end<br>1 low-side",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-27",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/FOCMotor.cpp"
+   ],
+   "fixes": "15 end-to-end<br>2 low-side",
+   "head": "3320b43cd855a869a21f9683b5a8a839ddb3065c",
+   "key": "d68f7d05f0d5679084c6616a28c9026166c62bf8",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 611,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52094011638#summary-161092482150",
+   "test_only": false,
+   "title": "Limit combined d/q voltage vector magnitude in loopFOC",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/611",
+   "verdict": "breaks"
+  },
+  {
    "author": "Candas1",
    "breaks": "2 low-side",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
@@ -768,6 +797,35 @@
    "verdict": "fixes"
   },
   {
+   "author": "KY-google",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-27",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/FOCMotor.cpp"
+   ],
+   "fixes": "",
+   "head": "95a6a6103cc03d29d145abaf4086de22b35e1183",
+   "key": "5429e6eb8c69029becc735476fd604ffd26c0905",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 613,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52094011638#summary-161092482139",
+   "test_only": false,
+   "title": "Add SIMPLEFOC_DISABLE_MONITOR to compile out monitor()",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/613",
+   "verdict": "same"
+  },
+  {
    "author": "Moddingear",
    "breaks": "",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
@@ -1043,6 +1101,54 @@
    "verdict": "same"
   },
   {
+   "author": "KY-google",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-27",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/current_sense/hardware_specific/esp32/esp32_mcpwm_mcu.cpp"
+   ],
+   "fixes": "",
+   "head": "9567d7268dfedd44dc4eb62cc1cccb5e59526a02",
+   "key": "a88289ae2de5f5323d003142b6946e57f4bc51ef",
+   "merge": "clean",
+   "played": [],
+   "pr": 614,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52094011638#summary-161092482152",
+   "test_only": false,
+   "title": "Return false from ESP32 MCPWM current-sense ISR callbacks",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/614",
+   "verdict": "not testable"
+  },
+  {
+   "author": "KY-google",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-27",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/drivers/hardware_specific/rp2040/rp2040_mcu.cpp"
+   ],
+   "fixes": "",
+   "head": "fcf563206803acff47a28ddecc4e8873e8821fc8",
+   "key": "c765f0f071069fbf7f009a05c3bfe993de23313b",
+   "merge": "clean",
+   "played": [],
+   "pr": 612,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52094011638#summary-161092482204",
+   "test_only": false,
+   "title": "Reject RP2040 PWM pins that share a slice/channel",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/612",
+   "verdict": "not testable"
+  },
+  {
    "author": "eps82-pitt",
    "breaks": "",
    "checks": "none",
@@ -1298,6 +1404,33 @@
    "title": "docs: add Chinese README translation (README_CN.md)",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/538",
    "verdict": "not testable"
+  },
+  {
+   "author": "KY-google",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [
+    "src/common/base_classes/FOCMotor.h"
+   ],
+   "date": "2026-12-27",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "README.md",
+    "src/common/base_classes/FOCMotor.h"
+   ],
+   "fixes": "",
+   "head": "532e840f13fd7dabbd09fdfe8e47dbd65eac3cf5",
+   "key": "6a396051018c3c8734700f29026139e8ecc9a7eb",
+   "merge": "conflict",
+   "played": [],
+   "pr": 610,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52094011638#summary-161092482177",
+   "test_only": false,
+   "title": "Initialize feed_forward_current and feed_forward_voltage to zero",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/610",
+   "verdict": "conflict"
   }
  ]
 }
