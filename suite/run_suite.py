@@ -647,6 +647,10 @@ def judge(s, a, ref, by_phase=False, unsure=()):
         for c in checks:
             not_compared(c)
     failed = [c for c in checks if not c["ok"]]
+    if any(c["name"] == "run" for c in failed):
+        # a crash or a run stopped before its end hides everything else: never excused by a known bug or by a reference
+        # that fails another check
+        return {"status": "fail", "checks": checks}
     known_only = s.get("known_checks") and (ref or {}).get("_status") == "known bug"  # the reference fails nothing else
     if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug") and not known_only:
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not

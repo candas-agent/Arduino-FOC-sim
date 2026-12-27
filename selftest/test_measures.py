@@ -60,6 +60,13 @@ class Measures(unittest.TestCase):
         self.assertAlmostEqual(m["ripple_rms"], 0.2 / math.sqrt(2), delta=0.002)
         self.assertLess(abs(m["mean_error"]), 0.002)
 
+    def test_short_stop_after_settling(self):
+        """The motor stops for 0.1 s, 0.6 s after it settled, 1 % too fast before: ripple, not a longer rise."""
+        t = [k * 0.001 for k in range(3000)]
+        x = [0.0 if ti < 1 else 0.0 if 1.6 <= ti < 1.7 else 5.05 if ti < 1.7 else 5.0 for ti in t]
+        m = measures.phase_measures(t, x, 1.0, 3.0, 5.0, 0.0, 0.05, 0.3, 0.3)
+        self.assertAlmostEqual(m["ripple_pp"], 5.05)
+
     def test_never_settles(self):
         """An oscillation wider than the band never settles."""
         t, x = sampled(lambda u: 1 + 0.5 * math.sin(2 * math.pi * 3 * u), 0, 2)
@@ -266,6 +273,9 @@ class FailedReference(unittest.TestCase):
 
     def test_still_there(self):
         self.assertEqual(self.judge("known bug", "exit")["status"], "known bug")
+
+    def test_crash_is_not_the_known_bug(self):
+        self.assertEqual(self.judge("known bug", "run")["status"], "fail")
 
     def test_good_reference_counts(self):
         self.assertEqual(self.judge("pass")["status"], "known bug")

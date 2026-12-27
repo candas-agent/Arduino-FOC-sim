@@ -45,11 +45,12 @@ def settle_time(t, x, t0, t1, target, band, hold):
     return None
 
 
-def rise_end(t, x, ts, t1, hold):
+def rise_end(t, x, ts, t1, hold, ref=None, band=math.inf):
     """End of the rise of a phase settled at ts: from there the signal stays for `hold` within the range that it covers
     during the second half of what is left (a jolt after that is ripple). At ts it has only just entered the settling
     band, and it may still cross that range while it swings: what is left of the rise would count as ripple, or not,
-    depending on where one sample falls."""
+    depending on where one sample falls. The rise is over at the latest when the settled signal leaves twice the band
+    around ref: a motor that stops for a moment after it settled is not still rising."""
     end = window(t, x, (ts + t1) / 2, t1)
     if not end:
         return ts
@@ -58,6 +59,8 @@ def rise_end(t, x, ts, t1, hold):
     for ti, xi in zip(t, x):
         if ti < ts or ti >= t1:
             continue
+        if ref is not None and abs(xi - ref) > 2 * band:
+            return start if start is not None else ts
         if not lo <= xi <= hi:
             start = None
         elif start is None:
@@ -118,7 +121,7 @@ def phase_measures(t, x, t0, t1, target, before, band_rel, band_abs, hold, min_s
         out.update(settled=False, reason="never settled within %.3g of %.4g" % (band, ref))
         return out
     s1 = t1 - end_guard
-    start = rise_end(t, x, ts, s1, hold)
+    start = rise_end(t, x, ts, s1, hold, ref, band)
     steady = window(t, x, start, s1)
     out["settled"] = True
     out["settling_time"] = ts - ts0
