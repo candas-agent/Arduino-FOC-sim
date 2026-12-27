@@ -125,6 +125,7 @@ def expand(examples, motors, spec):
         cfg.update(ex.get("model", {}))
         cfg.update(ex["wiring"])
         cfg.update({"loop_us": s["loop_us"], "pwm": s["pwm"], "tsim": s["tsim"], "rec_dt": s["rec_dt"],
+                    "calc_us": round(s["loop_us"] * s["calc_part"], 1),
                     "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                     "mon_w_max": s["monitors"]["w_max"]})
         if "i_max_setup" in s["monitors"]:
@@ -541,8 +542,9 @@ def step_of(c):
 
 def to_confirm(checks, ref):
     """{step: runs of spread.CONFIRM that must pass}: the steps of a failed scenario that may depend on details
-    (suite/spread.py). None if another check fails."""
+    (suite/spread.py). None if another check fails. In a scenario that the reference fails too: only what is new."""
     may = (ref or {}).get("_unstable", ())
+    checks = [c for c in checks if c.get("new")] or checks
     bad = {}
     for c in checks:
         if not c["ok"]:
@@ -557,6 +559,16 @@ def undecided(ref):
     apart, even played again (dev would fail all of them now and then). Never a crash or a monitor (overcurrent...)."""
     unstable = (ref or {}).get("_unstable") or {}
     return {step for step, n in unstable.items() if n >= spread.OFTEN and step != "run" and not step.startswith("monitor ")}
+
+
+def new_failures(failed, ref):
+    """In a scenario that the reference fails too (known bug or not): the failed checks with a limit of their own
+    (never settled, monitor, limit, wrong reply) that the reference passes. The measures compared with the reference say
+    nothing there. Nothing is known when the reference stopped before its end."""
+    was = (ref or {}).get("_failed")
+    if not was or "run" in was or ref.get("_status") not in FAILED_REF:
+        return []
+    return [c for c in failed if c.get("kind") != "reference" and c["name"] not in was]
 
 
 def judge(s, a, ref, by_phase=False, unsure=()):
@@ -652,6 +664,11 @@ def judge(s, a, ref, by_phase=False, unsure=()):
         # a crash or a run stopped before its end hides everything else: never excused by a known bug or by a reference
         # that fails another check
         return {"status": "fail", "checks": checks}
+    new = new_failures(failed, ref)
+    if new:
+        for c in new:
+            c["new"] = True
+        return {"status": "fail", "checks": checks, "note": "not failed by dev: " + ", ".join(sorted(c["name"] for c in new))}
     known_only = s.get("known_checks") and (ref or {}).get("_status") == "known bug"  # the reference fails nothing else
     if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug") and not known_only:
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
@@ -796,7 +813,7 @@ def run_library(spec, scen, args, out_dir, post=None):
 
 def reference_of(results, verdicts=None, failed=False):
     """Measures per scenario; "_status": the verdict of the reference run itself (health and limits only); "_failed":
-    its failed checks, for spread.add_spread."""
+    its failed checks (spread.add_spread, new_failures)."""
     ref = {sid: {k: ph["values"] for k, ph in a["measures"].items()} for sid, a in results.items()}
     for sid, v in (verdicts or {}).items():
         ref[sid]["_status"] = "no build" if v.get("no_build") else v["status"]
@@ -896,7 +913,7 @@ def main():
         if ref_lib.get("build_errors"):
             print("the reference %s does not compile: nothing to compare with" % args.against)
             return 2
-        ref = reference_of(ref_results, {s["id"]: judge(s, ref_results[s["id"]], None) for s in scen})
+        ref = reference_of(ref_results, {s["id"]: judge(s, ref_results[s["id"]], None) for s in scen}, failed=True)
         ref_info = {"source": "live run", "library": ref_lib}
     elif not args.no_reference and os.path.exists(args.reference):
         with open(args.reference) as f:

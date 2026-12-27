@@ -1,6 +1,7 @@
 // Targeted tests of a motor object with given readings, without a simulated motor (suite/targeted.py, docs/targeted.md):
 // the lines of motor.monitor() and its effect on the torque control; the Commander: targets with limits, commands of the
-// motor, lines that are too long; the feed-forward terms of the torque control; the angle and speed of the open loop. One group (sim_cfg "group") per run; same output as
+// motor, lines that are too long; the feed-forward terms of the torque control; the angle and speed of the open loop;
+// disable(), enable() and the limits of a torque target. One group (sim_cfg "group") per run; same output as
 // sketches/targeted:
 //   CHECK <ok|FAIL> <function>[: what] [<kind of value>] | <detail>
 #include <SimpleFOC.h>
@@ -438,6 +439,100 @@ static void open_loop() {
   }
 }
 
+// drivers that remember whether they are on and the largest duty cycle written since they were cut
+struct SwitchedLegs : FakeDriver {
+  bool on = true;
+  float most = 0;
+  void enable() override { on = true; }
+  void disable() override { on = false; most = 0; }
+  void setPwm(float Ua, float Ub, float Uc) override { most = max(most, max(Ua, max(Ub, Uc))); }
+};
+struct SwitchedCoils : TwoCoils {
+  bool on = true;
+  float most = 0;
+  void enable() override { on = true; }
+  void disable() override { on = false; most = 0; }
+  void setPwm(float Ua, float Ub) override { most = max(most, (float)max(fabs(Ua), fabs(Ub))); }
+};
+
+// disable() cuts the driver, and nothing is written afterwards; enable() switches it on, with controllers that have
+// forgotten what they did before (their integral would give a torque with no error)
+static void stop_restart() {
+  for (int stepper = 0; stepper < 2; stepper++) {
+    SwitchedLegs legs;
+    SwitchedCoils coils;
+    FakeSensor sensor;
+    BLDCMotor bldc(1);
+    StepperMotor two(1);
+    FOCMotor& motor = stepper ? (FOCMotor&)two : (FOCMotor&)bldc;
+    if (stepper) two.linkDriver(&coils);
+    else bldc.linkDriver(&legs);
+    motor.linkSensor(&sensor);
+    motor.voltage_limit = 12;
+    motor.sensor_direction = Direction::CW;
+    motor.zero_electric_angle = 0;
+    motor.controller = MotionControlType::torque;
+    motor.torque_controller = TorqueControlType::voltage;
+    motor.enabled = 1;
+    const char* const which = stepper ? "stepper" : "BLDC";
+    auto on = [&]() { return stepper ? coils.on : legs.on; };
+    auto most = [&]() { return stepper ? coils.most : legs.most; };
+    char name[120];
+    auto run = [&]() { for (int k = 0; k < 20; k++) { delayMicroseconds(100); motor.loopFOC(); motor.move(3); } };
+    run();
+    motor.disable();
+    snprintf(name, sizeof name, "disable(): %s, driver cut [usual]", which);
+    check(!on() && !motor.enabled, name, "driver %s, motor.enabled %d", on() ? "still on" : "off", (int)motor.enabled);
+    run();
+    snprintf(name, sizeof name, "disable(): %s, no voltage afterwards [usual]", which);
+    check(most() == 0, name, "largest voltage written %.3f V", most());
+    PIDController* const pid[] = {&motor.PID_velocity, &motor.PID_current_q, &motor.PID_current_d};
+    for (PIDController* p : pid) {
+      p->P = 1; p->I = 10; p->D = 0; p->output_ramp = 0; p->limit = 5;
+      for (int k = 0; k < 100; k++) { delay(1); (*p)(1); }
+    }
+    motor.enable();
+    float left = 0;
+    for (PIDController* p : pid) { delay(1); left = max(left, (float)fabs((*p)(0))); }
+    snprintf(name, sizeof name, "enable(): %s, driver on [usual]", which);
+    check(on() && motor.enabled, name, "driver %s, motor.enabled %d", on() ? "on" : "still off", (int)motor.enabled);
+    snprintf(name, sizeof name, "enable(): %s, controllers start again from 0 [usual]", which);
+    check(left < 1e-6, name, "largest output of the velocity and current controllers for an error of 0: %.3f", left);
+  }
+}
+
+// a torque target above the limit: current_limit, or voltage_limit in voltage mode. Proportional gain of 1 V/A and 2 Ohm:
+// the voltage shows the current asked for
+static void torque_limit() {
+  const struct { TorqueControlType type; const char* name; } modes[] = {
+    {TorqueControlType::voltage, "voltage"}, {TorqueControlType::estimated_current, "estimated_current"},
+    {TorqueControlType::dc_current, "dc_current"}, {TorqueControlType::foc_current, "foc_current"}};
+  const double iq = 0.5, id = 0.3, dc = sqrt(iq * iq + id * id);   // readings of FakeSense
+  for (auto& m : modes) for (double sign : {1.0, -1.0}) {
+    Bench b;
+    BLDCMotor& motor = b.motor;
+    motor.controller = MotionControlType::torque;
+    motor.torque_controller = m.type;
+    motor.phase_resistance = 2;
+    motor.current_limit = 2;
+    motor.voltage_limit = m.type == TorqueControlType::voltage ? 3 : 12;
+    motor.PID_current_q.P = motor.PID_current_d.P = 1;
+    motor.PID_current_q.I = motor.PID_current_d.I = 0;
+    motor.PID_current_q.output_ramp = motor.PID_current_d.output_ramp = 0;
+    motor.PID_current_q.limit = motor.PID_current_d.limit = 12;
+    motor.LPF_current_q.Tf = motor.LPF_current_d.Tf = 0;
+    for (int k = 0; k < 20; k++) { motor.move(5 * sign); delayMicroseconds(100); motor.loopFOC(); }
+    double q = 3 * sign;
+    if (m.type == TorqueControlType::estimated_current) q = 2 * 2 * sign;
+    else if (m.type == TorqueControlType::dc_current) q = 2 * sign - dc;
+    else if (m.type == TorqueControlType::foc_current) q = 2 * sign - iq;
+    char name[120];
+    snprintf(name, sizeof name, "torque target above the limit: %s [%s]", m.name, sign > 0 ? "usual" : "negative");
+    check(fabs(motor.voltage.q - q) < 0.022, name, "5 %s asked, limit %g: q voltage %.3f V, %.3f V expected",
+          m.type == TorqueControlType::voltage ? "V" : "A", m.type == TorqueControlType::voltage ? 3. : 2., motor.voltage.q, q);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   switch ((int)sim_cfg("group", 0)) {
@@ -450,6 +545,8 @@ void setup() {
     case 76: measure(); break;
     case 80: feed_forward(); break;
     case 81: open_loop(); break;
+    case 82: stop_restart(); break;
+    case 83: torque_limit(); break;
   }
   Serial.println("DONE");
   sim_end();

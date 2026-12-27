@@ -9,11 +9,11 @@ Plant::Plant(const PlantParams& p) : heat(p.heat), P(p) {
   tdf = (P.td + P.tsw) / Ts;
   th = P.locked ? 0 : P.th0;
   vb = P.vbus;
-  th_start = th;  // the encoder counts from the power-up position
   if (P.cog > 0 && !P.locked) {  // at rest the rotor sits in the nearest cogging detent (ncog*mech + cogph = pi)
     double k = std::round((P.ncog * th / P.pp + P.cogph - M_PI) / (2 * M_PI));
     th = (M_PI - P.cogph + 2 * M_PI * k) * P.pp / P.ncog;
   }
+  th_start = th;  // the encoder counts from the power-up position
   seed = P.seed ? P.seed : 1;
   updateHall();
 }
@@ -26,8 +26,14 @@ double Plant::gauss() {
 
 void Plant::setDuty(double a, double b, double c) { Dp[0] = a; Dp[1] = b; Dp[2] = c; }
 
+// sine and cosine of the rotor angle, computed once per angle
+void Plant::trig() const {
+  if (th != th_trig) { th_trig = th; cs_th = std::cos(th); sn_th = std::sin(th); }
+}
+
 void Plant::phaseCurrents(double& a, double& b, double& c) const {
-  double cs = std::cos(th), sn = std::sin(th);
+  trig();
+  const double cs = cs_th, sn = sn_th;
   a = id * cs - iq * sn;
   b = -a / 2 + S3 / 2 * (id * sn + iq * cs);
   c = -a - b;
@@ -69,23 +75,102 @@ void Plant::updateHall() {
   }
 }
 
-// phases whose MOSFETs are both off (driver disabled, not the dead time): the current only flows through a body
-// diode, so it decays to zero and stays there (below the back-EMF that would rectify into the bus: > V + 2 vf
-// line to line, ~46 rad/s here). Without this the explicit step lets the inductance ring with the node
-// capacitance and the current grows with the driver off.
-// Same in the dead time without node capacitance (the diode clamps at once): a current crossing zero would switch
-// the clamp from one rail to the other at each step and pump energy into the bus; it stops at zero instead (the node
-// floats, as the real one does once the diode stops conducting).
-void Plant::blockOff(const double* old, const int* st) {
-  double nw[3];
-  phaseCurrents(nw[0], nw[1], nw[2]);
-  bool ch = false;
-  for (int x = 0; x < 3; x++) {
-    if (!(en >> x & 1) && (old[x] * nw[x] <= 0 || std::fabs(nw[x]) > std::fabs(old[x]))) { nw[x] = 0; ch = true; }
-    else if ((en >> x & 1) && st[x] == 2 && P.coss <= 0 && old[x] * nw[x] <= 0 && nw[x] != 0) { nw[x] = 0; ch = true; }
+// electrical state equations at one instant, without the voltages of the terminals: did/dt = did + vd / Ld ...
+Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double th_, double we) const {
+  Elec e;
+  if (th_ == th) { trig(); e.cs = cs_th; e.sn = sn_th; }
+  else { e.cs = std::cos(th_); e.sn = std::sin(th_); }
+  const double psi = 1 / (P.kv * S3 * 0.104719755) / P.pp;
+  double Ld = P.Ld, Lq = P.Lq;
+  if (P.lsat > 0 && P.lsat < 1) {
+    const double x = (id_ * id_ + iq_ * iq_) / (P.isat * P.isat), f = 1 / (1 + x * P.lsat / (1 - P.lsat));
+    Ld *= f; Lq *= f;
   }
-  if (!ch) return;
-  const double al = (2 * nw[0] - nw[1] - nw[2]) / 3, be = (nw[1] - nw[2]) / S3, cs = std::cos(th), sn = std::sin(th);
+  // back-EMF per unit of we*psi in d/q (fundamental: 0, 1); harmonics 5, 7 in the phases
+  double gd = 0, gq = 1;
+  if (P.h5 != 0 || P.h7 != 0) {
+    double g[3];
+    for (int x = 0; x < 3; x++) { const double a = th_ - x * 2 * M_PI / 3; g[x] = -(std::sin(a) + P.h5 * std::sin(5 * a) + P.h7 * std::sin(7 * a)); }
+    const double ga = (2 * g[0] - g[1] - g[2]) / 3, gb = (g[1] - g[2]) / S3;
+    gd = ga * e.cs + gb * e.sn; gq = -ga * e.sn + gb * e.cs;
+  }
+  e.emd = we * psi * gd; e.emq = we * psi * gq;
+  if (P.ed > 0 || P.eq > 0) {
+    // series: R, the direct part (1 - e) L, and the part e L in parallel with R_e = 2 pi fe e L (current idl / iql in
+    // e L); flux psi_d = (1 - ed) Ld id + ed Ld idl, same on q
+    const double we_ = 2 * M_PI * P.fe, wq_ = 2 * M_PI * (P.feq > 0 ? P.feq : P.fe), eLd = P.ed * Ld, eLq = P.eq * Lq;
+    e.Ld = Ld - eLd; e.Lq = Lq - eLq;
+    const double fd = e.Ld * id_ + eLd * idl_, fq = e.Lq * iq_ + eLq * iql_;
+    e.did = (-P.R * id_ - we_ * eLd * (id_ - idl_) + we * fq - e.emd) / e.Ld;
+    e.diq = (-P.R * iq_ - wq_ * eLq * (iq_ - iql_) - we * fd - e.emq) / e.Lq;
+    e.didl = we_ * (id_ - idl_); e.diql = wq_ * (iq_ - iql_);
+    e.te = 1.5 * P.pp * (psi * (gd * id_ + gq * iq_) + fd * iq_ - fq * id_);
+  } else {
+    e.Ld = Ld; e.Lq = Lq;
+    e.did = (-P.R * id_ + we * Lq * iq_ - e.emd) / Ld;
+    e.diq = (-P.R * iq_ - we * Ld * id_ - e.emq) / Lq;
+    e.te = 1.5 * P.pp * (psi * (gd * id_ + gq * iq_) + (Ld - Lq) * id_ * iq_);
+  }
+  e.rd = -we * iq_; e.rq = we * id_;
+  return e;
+}
+
+// Voltage v[x] of the nodes without current (nofl[x]) whose MOSFETs are both off: the one that keeps their current at
+// zero, unless it leaves the rails by more than a diode drop. Then this diode conducts (nofl[x] cleared): the back-EMF is
+// rectified into the bus. clamp false: the diodes keep the state they have.
+void Plant::freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const {
+  const double lo = -P.vf, hi = vb + P.vf;
+  // unit vector of each phase in d/q: i_x = id c - iq s
+  const double c[3] = {e.cs, -e.cs / 2 + S3 / 2 * e.sn, -e.cs / 2 - S3 / 2 * e.sn};
+  const double s[3] = {e.sn, -e.sn / 2 - S3 / 2 * e.cs, -e.sn / 2 + S3 / 2 * e.cs};
+  auto m = [&](int x, int k) { return 2.0 / 3 * (c[x] * c[k] / e.Ld + s[x] * s[k] / e.Lq); };  // d(di_x/dt) / dv_k
+  // the rotation of the axes turns id, iq too
+  auto r = [&](int x) { return c[x] * (e.did + e.rd) - s[x] * (e.diq + e.rq); };
+  for (int pass = 0; pass < 4; pass++) {
+    int f[3], n = 0, o = -1;
+    for (int x = 0; x < 3; x++) if (nofl[x]) f[n++] = x; else o = x;
+    if (n == 0) return;
+    if (n == 3) {  // no current at all: the back-EMF of each phase around a common voltage
+      double em[3];
+      for (int x = 0; x < 3; x++) em[x] = e.emd * c[x] - e.emq * s[x];
+      const int a = (int)(std::max_element(em, em + 3) - em), b = (int)(std::min_element(em, em + 3) - em);
+      if (clamp && em[a] - em[b] > hi - lo) { v[a] = hi; v[b] = lo; nofl[a] = nofl[b] = false; continue; }
+      for (int x = 0; x < 3; x++) v[x] = em[x] + (lo + hi - em[a] - em[b]) / 2;
+      return;
+    }
+    if (n == 1) {
+      const int x = f[0], a = (x + 1) % 3, b = (x + 2) % 3;
+      v[x] = -(r(x) + m(x, a) * v[a] + m(x, b) * v[b]) / m(x, x);
+    } else {
+      const int x = f[0], y = f[1];
+      const double bx = -r(x) - m(x, o) * v[o], by = -r(y) - m(y, o) * v[o], det = m(x, x) * m(y, y) - m(x, y) * m(y, x);
+      v[x] = (bx * m(y, y) - by * m(x, y)) / det; v[y] = (by * m(x, x) - bx * m(y, x)) / det;
+    }
+    if (!clamp) return;
+    int worst = -1;
+    double most = 0;
+    for (int k = 0; k < n; k++) {
+      const double out = std::max(v[f[k]] - hi, lo - v[f[k]]);
+      if (out > most) { most = out; worst = f[k]; }
+    }
+    if (worst < 0) return;
+    v[worst] = v[worst] > hi ? hi : lo;
+    nofl[worst] = false;
+  }
+}
+
+// the current of the phases of the mask is exactly zero
+void Plant::zeroCurrents(const bool* z) {
+  const int n = z[0] + z[1] + z[2];
+  if (!n) return;
+  if (n > 1) { id = iq = 0; return; }
+  double i[3];
+  phaseCurrents(i[0], i[1], i[2]);
+  const int x = z[0] ? 0 : z[1] ? 1 : 2, a = (x + 1) % 3, b = (x + 2) % 3;
+  const double half = (i[a] - i[b]) / 2;
+  i[x] = 0; i[a] = half; i[b] = -half;
+  trig();
+  const double al = i[0], be = (i[1] - i[2]) / S3, cs = cs_th, sn = sn_th;
   id = al * cs + be * sn; iq = -al * sn + be * cs;
 }
 
@@ -174,64 +259,62 @@ void Plant::scopePush(const double* ii, const int* st) {
   scope.push_back(q);
 }
 
+// One step: midpoint rule for the currents (with the slope of the start of the step only, the current of a fast motor is a
+// few % wrong and the bus receives energy that does not exist).
 void Plant::sub(double h, const int* st) {
-  double cs = std::cos(th), sn = std::sin(th), ii[3], vv[3];
+  double ii[3], vv[3], rs[3] = {0, 0, 0};
   phaseCurrents(ii[0], ii[1], ii[2]);
   if (scope_on && scope.empty()) scopePush(ii, st);
   if (P.cbus <= 0) vb = P.vbus;
   const double V = vb, Cn = P.coss;
-  double ibus = 0;  // inverter input current: phases tied to the + rail (high side on or upper diode)
+  double ibus = 0;           // inverter input current
+  double on[3] = {0, 0, 0};  // part of the step that each phase is tied to the + rail (high side on or upper diode)
+  // Both MOSFETs off and no capacitance to charge (dead time without coss, or driver off, where it is charged at once):
+  // the current goes through a diode until it reaches zero, then the node is free
+  bool diode[3] = {false, false, false}, nofl[3] = {false, false, false};
   for (int x = 0; x < 3; x++) {
     if (st[x] == 1) {  // hard turn-on: the bus charges the node capacitance to V (half of that energy is lost)
       if (Cn > 0 && vn[x] < V) ibus += Cn * (V - vn[x]) / h;
-      vv[x] = V - ii[x] * P.rds; vn[x] = V; ibus += ii[x];
+      vv[x] = V; rs[x] = P.rds; vn[x] = V; on[x] = 1;
     }
-    else if (st[x] == 0) { vv[x] = -ii[x] * P.rds; vn[x] = 0; }
+    else if (st[x] == 0) { vv[x] = 0; rs[x] = P.rds; vn[x] = 0; }
+    else if (Cn <= 0 || !(en >> x & 1)) {
+      diode[x] = true;
+      if (std::fabs(ii[x]) < 1e-9) { nofl[x] = true; vv[x] = 0; }
+      else vv[x] = ii[x] > 0 ? -P.vf : V + P.vf;
+    }
     else {  // both off: the current charges the node capacitance until a body diode clamps it
-      double v0 = vn[x];
-      if (Cn <= 0) { vv[x] = vn[x] = ii[x] > 0 ? -P.vf : ii[x] < 0 ? V + P.vf : v0; if (ii[x] < 0) ibus += ii[x]; }
+      double v0 = vn[x], sl = -ii[x] / Cn;
+      if (sl == 0) vv[x] = v0;
       else {
-        double sl = -ii[x] / Cn;
-        if (sl == 0) vv[x] = v0;
-        else {
-          double vc = sl < 0 ? -P.vf : V + P.vf, tr = (vc - v0) / sl;  // clamp voltage
-          if (tr <= 0) { vv[x] = vn[x] = vc; if (sl > 0) ibus += ii[x]; }
-          else if (tr >= h) { vv[x] = v0 + sl * h / 2; vn[x] = v0 + sl * h; }
-          else { vv[x] = ((v0 + vc) / 2 * tr + vc * (h - tr)) / h; vn[x] = vc; if (sl > 0) ibus += ii[x] * (h - tr) / h; }
-        }
+        double vc = sl < 0 ? -P.vf : V + P.vf, tr = (vc - v0) / sl;  // clamp voltage
+        if (tr <= 0) { vv[x] = vn[x] = vc; if (sl > 0) on[x] = 1; }
+        else if (tr >= h) { vv[x] = v0 + sl * h / 2; vn[x] = v0 + sl * h; }
+        else { vv[x] = ((v0 + vc) / 2 * tr + vc * (h - tr)) / h; vn[x] = vc; if (sl > 0) on[x] = (h - tr) / h; }
       }
     }
   }
-  double al = (2 * vv[0] - vv[1] - vv[2]) / 3, be = (vv[1] - vv[2]) / S3;
-  double vd = al * cs + be * sn, vq = -al * sn + be * cs;
-  double psi = 1 / (P.kv * S3 * 0.104719755) / P.pp, we = w * P.pp;
-  double Ld = P.Ld, Lq = P.Lq;
-  if (P.lsat > 0 && P.lsat < 1) {
-    const double x = (id * id + iq * iq) / (P.isat * P.isat), f = 1 / (1 + x * P.lsat / (1 - P.lsat));
-    Ld *= f; Lq *= f;
-  }
-  // back-EMF per unit of we*psi in d/q (fundamental: 0, 1); harmonics 5, 7 in the phases
-  double gd = 0, gq = 1;
-  if (P.h5 != 0 || P.h7 != 0) {
-    double g[3];
-    for (int x = 0; x < 3; x++) { const double a = th - x * 2 * M_PI / 3; g[x] = -(std::sin(a) + P.h5 * std::sin(5 * a) + P.h7 * std::sin(7 * a)); }
-    const double ga = (2 * g[0] - g[1] - g[2]) / 3, gb = (g[1] - g[2]) / S3;
-    gd = ga * cs + gb * sn; gq = -ga * sn + gb * cs;
-  }
-  double did, diq, didl = 0, diql = 0;
-  if (P.ed > 0 || P.eq > 0) {
-    // series: R, the direct part (1 - e) L, and the part e L in parallel with R_e = 2 pi fe e L (current idl / iql in
-    // e L); flux psi_d = (1 - ed) Ld id + ed Ld idl, same on q
-    const double we_ = 2 * M_PI * P.fe, wq_ = 2 * M_PI * (P.feq > 0 ? P.feq : P.fe), eLd = P.ed * Ld, eLq = P.eq * Lq, Ldh = Ld - eLd, Lqh = Lq - eLq;
-    const double fd = Ldh * id + eLd * idl, fq = Lqh * iq + eLq * iql;
-    did = (vd - P.R * id - we_ * eLd * (id - idl) + we * fq - we * psi * gd) / Ldh;
-    diq = (vq - P.R * iq - wq_ * eLq * (iq - iql) - we * fd - we * psi * gq) / Lqh;
-    didl = we_ * (id - idl); diql = wq_ * (iq - iql);
-    te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + fd * iq - fq * id);
-  } else {
-    did = (vd - P.R * id + we * Lq * iq - we * psi * gd) / Ld; diq = (vq - P.R * iq - we * Ld * id - we * psi * gq) / Lq;
-    te = 1.5 * P.pp * (psi * (gd * id + gq * iq) + (Ld - Lq) * id * iq);
-  }
+  const double we = w * P.pp;
+  auto dq = [&](const Elec& e, const double* i, double& did, double& diq) {
+    double u[3];
+    for (int x = 0; x < 3; x++) u[x] = vv[x] - i[x] * rs[x];
+    const double al = (2 * u[0] - u[1] - u[2]) / 3, be = (u[1] - u[2]) / S3;
+    did = e.did + (al * e.cs + be * e.sn) / e.Ld; diq = e.diq + (-al * e.sn + be * e.cs) / e.Lq;
+  };
+  const bool any = diode[0] || diode[1] || diode[2];
+  double did, diq;
+  const Elec e1 = elec(id, iq, idl, iql, th, we);
+  if (any) freeNodes(e1, vv, nofl, true);
+  dq(e1, ii, did, diq);
+  const double idm = id + did * h / 2, iqm = iq + diq * h / 2;
+  const Elec e2 = elec(idm, iqm, idl + e1.didl * h / 2, iql + e1.diql * h / 2, th + we * h / 2, we);
+  if (any) freeNodes(e2, vv, nofl, false);
+  const double al = idm * e2.cs - iqm * e2.sn, be = idm * e2.sn + iqm * e2.cs;
+  const double im[3] = {al, -al / 2 + S3 / 2 * be, -al / 2 - S3 / 2 * be};
+  dq(e2, im, did, diq);
+  const double didl = e2.didl, diql = e2.diql;
+  te = e2.te;
+  for (int x = 0; x < 3; x++) if (diode[x]) { vn[x] = vv[x]; if (!nofl[x] && vv[x] > V) on[x] = 1; }
   double dw = 0;
   if (!P.locked) {
     double tl = t >= P.tload ? P.tl : 0, fr = P.tc + (P.brake ? tl : 0), net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0);
@@ -241,10 +324,18 @@ void Plant::sub(double h, const int* st) {
   }
   if (P.heat.on) heat.step(h, ii, st, V, P.rds, P.vf, P.heat);
   iq_acc += iq * h; i2_acc += (id * id + iq * iq) * h;
+  id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += (we + dw * h / 2 * P.pp) * h; w += dw * h; t += h;
+  double nw[3];
+  phaseCurrents(nw[0], nw[1], nw[2]);
+  if (any) {  // a diode stops the current when it reaches zero
+    bool z[3];
+    for (int x = 0; x < 3; x++) z[x] = nofl[x] || (diode[x] && std::fabs(ii[x]) >= 1e-9 && ii[x] * nw[x] <= 0);
+    zeroCurrents(z);
+    phaseCurrents(nw[0], nw[1], nw[2]);
+  }
+  for (int x = 0; x < 3; x++) ibus += on[x] * (ii[x] + nw[x]) / 2;
   busStep(h, ibus);
-  id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += we * h; w += dw * h; t += h;
   if (scope_on) scopePush(ii, st);
-  if (en != 7 || (Cn <= 0 && (st[0] == 2 || st[1] == 2 || st[2] == 2))) blockOff(ii, st);
   updateHall();
   if (P.ppr > 0) updateEnc();
   if (P.rec_dt > 0) while (t >= rec_next) {

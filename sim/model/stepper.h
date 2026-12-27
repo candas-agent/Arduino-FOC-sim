@@ -10,7 +10,7 @@
 // Perfect board: each H-bridge applies its signed duty x bus voltage, averaged over the PWM period (no ripple, no
 // dead time; the off-time of the duty recirculates through the low sides, slow decay). A coil whose bridge is
 // disabled (both sides of both legs off) only conducts through the body diodes: its current decays to zero against
-// the bus and stays there.
+// the bus and stays there, unless the back-EMF is higher than the bus and two diodes: it then flows back to the bus.
 #pragma once
 #include <cstdint>
 

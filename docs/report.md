@@ -8,7 +8,7 @@ column per motor / board variant, and the reason of a failure in one sentence:
 | pass | same behaviour as the reference (within 10 %) |
 | **FAIL** | worse than the reference, or a health check failed: the version under test changed something |
 | **DOES NOT COMPILE** | this sketch, or a library file it needs, does not compile: nothing ran. Counted as failed, even for a known bug |
-| *known bug* | a library bug already listed (`known_bug` and `known_bugs` in [tests/](../tests)), still there; does not fail the suite. "fixed?" when it passes |
+| *known bug* | a library bug already listed (`known_bug` and `known_bugs` in [tests/](../tests)), still there; does not fail the suite. "fixed?" when it passes. Another check that fails, one with its own limit that dev passes (never settled, monitor, limit, wrong reply), counts as failed |
 | *ref fails* | the reference version fails it too (e.g. under a variant it cannot handle): not a regression |
 
 **When something does not compile**, the report starts with the compiler errors, each one once (`file:line: error`), and
@@ -34,7 +34,8 @@ motor values different from the sketch, hall errors, dead time, slow MCU, curren
 Each command opens a phase, measured on the true model state: settling time, rise time (10 to 90 %, current steps only), overshoot, steady-state error, ripple,
 current ripple; the steady state starts at the end of the rise, when the signal stays within the range it keeps during the last part
 of the phase; in angle mode the move between two holds (error of 0.15 rad at most, and of half the move at most: a small move that is not
-made is a failure).
+made is a failure). The current is read once per ms, always at the start of a PWM period, as a current sense does: its
+value there is the mean one, so the current ripple shows what the control does and not the ripple of the PWM itself.
 
 A scenario fails on: a monitor (over-current, over-speed, NaN), `setup()` not ready, the sketch printing "failed" or
 "error", a reply not matching its `expect`, a phase that never settles, an absolute limit, or a measure worse than

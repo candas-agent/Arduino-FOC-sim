@@ -283,3 +283,21 @@ mutants:
     old: "_motor.KV_rating * _motor.pole_pairs * 2)"
     new: "_motor.KV_rating * _motor.pole_pairs * 4)"
     filter: "drivers_top_speed/*_observer_*"
+  - name: disable_keeps_the_driver
+    about: disable() writes 0 but leaves the driver on (the motor brakes)
+    file: src/BLDCMotor.cpp
+    old: "  driver->disable();\n"
+    new: ""
+    filter: "torque_loop/stop_restart"
+  - name: enable_keeps_the_integral
+    about: enable() of a stepper does not reset the controllers
+    file: src/StepperMotor.cpp
+    old: "  PID_velocity.reset();\n  P_angle.reset();\n  PID_current_q.reset();\n  PID_current_d.reset();\n"
+    new: ""
+    filter: "torque_loop/stop_restart"
+  - name: torque_target_not_limited
+    about: with foc_current a torque target above current_limit is not limited
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "      current_sp = _constrain(current_sp, -current_limit, current_limit) + feed_forward_current.q;\n      // read dq currents"
+    new: "      current_sp = current_sp + feed_forward_current.q;\n      // read dq currents"
+    filter: "torque_loop/torque_limit"

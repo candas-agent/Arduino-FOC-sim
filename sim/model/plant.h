@@ -2,6 +2,7 @@
 // 2026-11-18 (docs/test-log.md); other boards set their own values (benchfw: board profiles). Units: SI.
 #pragma once
 #include <vector>
+#include <cmath>
 #include <cstdint>
 #include "power.h"
 
@@ -166,7 +167,13 @@ class Plant {
   int ev_n = 0, ev_i = 0;
   void sub(double h, const int* st);
   void busStep(double h, double ibus);
-  void blockOff(const double* old, const int* st);
+  // state equations without the terminal voltages (d/dt of the currents), back-EMF, rotation of the axes, torque
+  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te; };
+  Elec elec(double id, double iq, double idl, double iql, double th, double we) const;
+  void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
+  void zeroCurrents(const bool* z);
+  void trig() const;
+  mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
   double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0};
   int en = 0, pend_en = 0;

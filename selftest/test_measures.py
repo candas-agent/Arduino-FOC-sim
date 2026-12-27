@@ -274,6 +274,19 @@ class FailedReference(unittest.TestCase):
     def test_still_there(self):
         self.assertEqual(self.judge("known bug", "exit")["status"], "known bug")
 
+    def test_another_failure_is_not_the_known_bug(self):
+        def verdict(was, *bad, **more):
+            a = {"health": [{"name": n, "ok": False} for n in bad], "measures": {}}
+            return rs.judge(dict({"limits": {}, "reference": {"rel": 0.1, "abs": {}}}, **more), a,
+                            {"_status": "fail", "_failed": was})
+        self.assertEqual(verdict(["p1"], "p1")["status"], "dev fails too")
+        self.assertEqual(verdict(["p1"], "p1", known_bug="x")["status"], "known bug")
+        for more in ({}, {"known_bug": "x"}):
+            got = verdict(["p1"], "p1", "p2", **more)
+            self.assertEqual((got["status"], [c["name"] for c in got["checks"] if c.get("new")]), ("fail", ["p2"]))
+            self.assertEqual(rs.to_confirm(got["checks"], {}), {})
+        self.assertEqual(verdict(["run"], "p2")["status"], "dev fails too")  # dev stopped before: nothing is known
+
     def test_crash_is_not_the_known_bug(self):
         self.assertEqual(self.judge("known bug", "run")["status"], "fail")
 
@@ -472,7 +485,8 @@ class Spread(unittest.TestCase):
             return {"a": {"p1 T5 speed": {"ripple_pp": 1.0}, "_status": "pass", "_failed": list(failed)}}
         got = spread.add_spread(ref(), [ref("p2 T0 speed"), ref()])["a"]
         self.assertEqual(got["_unstable"], {"p2 T0 speed": 1})
-        self.assertNotIn("_failed", got)
+        self.assertEqual(got["_failed"], ["p2 T0 speed"])
+        self.assertNotIn("_failed", spread.add_spread(ref(), [ref()])["a"])
         self.assertNotIn("_unstable", spread.add_spread(ref("x"), [ref("x")])["a"])
 
     def confirmed(self, replays, first=None, unstable=None):

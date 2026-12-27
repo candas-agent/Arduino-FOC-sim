@@ -99,7 +99,7 @@ and the coil inductance eats it).
 
 **Observer runs** get one ADC LSB of current sense noise (`observer_cs_noise_lsb`): a real current sense is never
 exactly 0 at rest, and with an exact 0 the observer flux stays at (0, 0), where `_atan2(0, 0)` is NaN on dev
-(simplefoc/Arduino-FOC#583; the main suite keeps a perfect-sense scenario for it).
+(simplefoc/Arduino-FOC#583; kept in the targeted test extremes/angles).
 
 **Hall sensors** (no angle interpolation in `HallSensor`; `hall_smooth` interpolates and keeps the strict current checks): the field turns by 60 electrical degrees at each edge. At
 speed the back-emf then drives phase current spikes of about 2.5 x the current limit through the inductance before the

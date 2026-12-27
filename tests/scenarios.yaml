@@ -16,6 +16,8 @@
 defaults:
   motor: gimbal
   loop_us: 100            # duration of one loop() on the simulated MCU [us]
+  calc_part: 0.6          # part of loop_us between the reading of the sensors and the new duty cycles: the calculations of
+                          # loopFOC() and move(), the longest part of loop() on a real board
   pwm: 25000              # PWM frequency if the sketch does not set one [Hz]
   tail: 1.5               # simulated time after the last step [s]
   rec_dt: 0.001           # trace sample period [s]
@@ -368,14 +370,11 @@ scenarios:
     motor: hub
     series: full
     variants: all
-    known_bug: >-
-      upstream PR simplefoc/Arduino-FOC#583 fixes it: _atan2(0, 0) is NaN; with a perfect
-      current sense the observer flux starts at exactly 0, its angle is NaN for ever and no current flows (with the
-      sense_errors variant, current noise, the flux is never exactly 0 and the bug does not show)
     about: >-
       The motor is spun open loop to 10 rad/s (AC3), then the loop is closed on the flux observer (AC1) and the speed
       changed to 11 and to 8 rad/s (the sketch voltage limit of 4 V caps the speed near 12.5 rad/s). The observer gives no
-      angle at standstill, so the closed loop starts at speed.
+      angle at standstill, so the closed loop starts at speed. The current sense has a noise of one ADC step: with a perfect
+      one, _atan2(0, 0) = NaN stops the observer for ever (simplefoc/Arduino-FOC#583, targeted test extremes/angles).
     override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
     steps:
       - {t: 0.0, send: AC3}

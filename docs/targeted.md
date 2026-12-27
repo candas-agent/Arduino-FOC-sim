@@ -139,6 +139,11 @@ regenerate. **The run stops at the first wrong check**: what follows would only 
   `loopFOC()` for each `move()`: the voltage must be the same. In open loop, `shaft_angle` and `shaft_velocity` must be those of
   the speed asked for, in both directions.
 
+- *Stop, restart and limit of the torque* (same sketch): after `disable()` the driver must be cut and no voltage written;
+  after `enable()` it must be on, and the velocity and current controllers give 0 for an error of 0 (nothing left of the
+  integral of before), BLDC and stepper. A torque target above `current_limit` (`voltage_limit` in voltage mode) must be
+  limited in the four torque modes, in both directions.
+
 One ADC step of noise is put on the current readings, as on any real board: with none, a measured phase reads exactly
 0 at times, which the library takes for a phase that is not measured. That defect has its own check in `math/clarke`.
 
@@ -393,7 +398,7 @@ What `monitor()` writes, and what the `Commander` does with a line it receives. 
 | <a name="serial-large"></a>large | long lines. 16 characters: taken. 28 characters, more than `MAX_COMMAND_LENGTH`: target and limits stay as they were |
 
 <a name="torque_loop"></a>
-### Feed-forward and open loop (`torque_loop`)
+### Feed-forward, open loop, stop and limits (`torque_loop`)
 
 The voltage for readings that do not change. One row per kind of feed-forward, with one or several `loopFOC()` for each `move()`.
 
@@ -484,5 +489,5 @@ only excuses the checks that fail on dev too.
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 38 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 49 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

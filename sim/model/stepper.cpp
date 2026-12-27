@@ -28,16 +28,19 @@ void StepperPlant::advance(double dt) {
 }
 
 void StepperPlant::step(double h) {
-  const double e = elAngle(), sn = std::sin(e), cs = std::cos(e);
-  const double emf[2] = {-P.kt * w * sn, P.kt * w * cs};
+  const double e = elAngle(), em = e + P.pp * w * h / 2;  // back-EMF of the middle of the step
+  const double emf[2] = {-P.kt * w * std::sin(em), P.kt * w * std::cos(em)}, sn = std::sin(e), cs = std::cos(e);
+  const double k = P.R * h / (2 * P.L);
+  auto next = [&](int x, double v) { return ((1 - k) * i[x] + h / P.L * (v - emf[x])) / (1 + k); };  // mean current in R
   for (int x = 0; x < 2; x++) {
-    if (en >> x & 1) {
-      i[x] += h / P.L * (u[x] * P.vbus - P.R * i[x] - emf[x]);
-    } else if (i[x] != 0) {  // bridge off: the current flows back to the bus through the body diodes until zero
-      const double v = -(P.vbus + 2 * P.vf) * (i[x] > 0 ? 1 : -1);
-      const double ni = i[x] + h / P.L * (v - P.R * i[x] - emf[x]);
+    if (en >> x & 1) { i[x] = next(x, u[x] * P.vbus); continue; }
+    // bridge off: the current flows back to the bus through the body diodes until zero. It starts again when the back-EMF
+    // is higher than the bus and two diodes
+    const double vc = P.vbus + 2 * P.vf;
+    if (i[x] != 0) {
+      const double ni = next(x, i[x] > 0 ? -vc : vc);
       i[x] = ni * i[x] <= 0 ? 0 : ni;
-    }
+    } else if (std::fabs(emf[x]) > vc) i[x] = next(x, emf[x] > 0 ? vc : -vc);
   }
   te = P.kt * (-i[0] * sn + i[1] * cs);
   const double tl = t >= P.tload ? P.tl : 0, fr = P.tc + tl;
