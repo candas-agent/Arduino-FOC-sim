@@ -28,7 +28,7 @@ defaults:
     i_t: 0.001            # ... exceeded for this long [s]
     w_max: 150            # mechanical speed limit [rad/s] (no-load speed of the gimbal motor at 12 V: ~125)
     severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail,
-               battery_cut: fail, bus_overvoltage: fail, mosfet_hot: fail}
+               battery_cut: fail, bus_overvoltage: fail, mosfet_hot: fail, bus_voltage_high: fail}
   serial_fail: ["(?i)failed", "(?i)PP check: fail", "(?i)error"]
   limits:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
@@ -134,6 +134,12 @@ known_bugs:
     processor: arm
     check: "p[34] * angle delta_error"
     about: *arm_sine
+
+  - match: "edge_hub_hall/braking_lab_supply"
+    check: "monitor bus_voltage_high"
+    about: >-
+      edge case H6: nothing in the library limits the bus voltage: braking the wheel charges the bus capacitor from 26 to
+      67 V when the supply takes nothing back
 
 # Hand-written scenarios: steps may send any command ("send") and say what to measure after it.
 scenarios:

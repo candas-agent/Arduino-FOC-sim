@@ -174,6 +174,8 @@ static void monitor() {
   if (wlim > 0 && std::fabs(g_m->speed()) > wlim) event("overspeed", g_m->speed(), "mechanical speed above mon_w_max");
   if (!g_plant) return;
   // power stage (docs/power.md): only with a bus capacitor or the MOSFET temperatures switched on
+  const double vlim = C("mon_vbus_max", 0);
+  if (vlim > 0 && g_plant->vb > vlim) event("bus_voltage_high", g_plant->vb, "bus voltage above mon_vbus_max [V]");
   if (g_plant->bms.trip) event("battery_cut", g_plant->bms.trip, "the protection board opened the battery");
   if (g_plant->P.vbr > 0 && g_plant->e_av > 0) event("bus_overvoltage", g_plant->e_av, "the bus reached the breakdown voltage of the MOSFETs (peak: energy they took [J])");
   if (g_plant->P.heat.on && g_plant->heat.hottest() > C("mon_tj_max", 175)) event("mosfet_hot", g_plant->heat.hottest(), "junction temperature above mon_tj_max");

@@ -35,7 +35,7 @@ values go in a `sim:` step.
 | Simulation | `model_div` model steps per PWM period (48; 8 for long runs), `seed` noise seed | |
 
 Monitors on the true model state, per scenario (`monitors:`): `i_max` / `i_t` phase current limit and duration,
-`i_max_setup` (during `setup()`), `w_max` speed limit; NaN duty cycle or model state always fails.
+`i_max_setup` (during `setup()`), `w_max` speed limit, `vbus_max` bus voltage limit [V] (needs `cbus`); NaN duty cycle or model state always fails.
 
 <a name="low-side"></a>
 ## Low-side current sense: time to measure
