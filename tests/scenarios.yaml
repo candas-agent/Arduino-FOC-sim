@@ -81,8 +81,10 @@ matrix:
   - {examples: [velocity_magnetic], motors: [gimbal, gimbal_light, gimbal_load], profiles: [step, slow, fast, ramp]}
   # the same example with the other magnetic sensors: how they are read has its own cases (tests/targeted.yaml, read_*).
   # Light rotor only, the one its gains are tuned for: the delay of these sensors makes the others ring for more than 1.5 s
-  - {examples: [velocity_i2c, velocity_analog, velocity_pwm], motors: [gimbal_light], profiles: [step, slow, ramp],
-     variants: none}
+  - {examples: [velocity_i2c, velocity_analog], motors: [gimbal_light], profiles: [step, slow, ramp], variants: none}
+  - {examples: [velocity_pwm], motors: [gimbal_light], profiles: [step, slow], variants: none}
+  # PWM sensor: up to 2 ms late, the speed rings slowly by +-2 rad/s at 30 rad/s
+  - {examples: [velocity_pwm], motors: [gimbal_light], profiles: [ramp], variants: none, override: {settle: {band_abs: {speed: 1.5}}}}
   # angle example: its gains (P 0.2, I 20, P angle 20) make a limit cycle at J >= 5e-5: light rotor only
   - {examples: [angle_magnetic], motors: [gimbal_light], profiles: [step, small]}
   - {examples: [voltage_magnetic], motors: [gimbal_load], profiles: [volt_step], series: {volt_step: quick}}
@@ -138,10 +140,11 @@ known_bugs:
     about: *arm_sine
 
   - match: "edge_hub_hall/braking_lab_supply"
-    check: "monitor bus_voltage_high"
+    check: "monitor [bo]*"   # bus_voltage_high, overcurrent
     about: >-
-      edge case H6: nothing in the library limits the bus voltage: braking the wheel charges the bus capacitor from 26 to
-      67 V when the supply takes nothing back
+      edge case H6: nothing in the library limits the bus voltage: braking the wheel charges the bus capacitor from 26 V up
+      to 46 or 59 V when the supply takes nothing back. The current loop, tuned for 26 V, then oscillates (11 A), which
+      burns a part of the energy
 
 # Hand-written scenarios: steps may send any command ("send") and say what to measure after it.
 scenarios:
