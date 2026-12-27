@@ -43,6 +43,10 @@ One build per motor, sensor and driver, and one more for the dead time variant, 
 time takes (`dead_time_loss()`), as its user would do (the drone has a shorter dead time, see `dead_time` in
 [tests/phased.yaml](../tests/phased.yaml)): the rest (variant, modulation, start phase) is set at run time.
 
+With the dead time variant, the sensorless runs of the gimbals and of the hub do not hold their low speeds, on `dev` too:
+the observer works with the voltage that was asked, and the dead time takes a part of it that is comparable to the
+back-emf there. The reference holds these failures.
+
 ## Phases
 
 The report has one foldable table per sensor (open when a run fails), one line per run. Each phase is a column title over
