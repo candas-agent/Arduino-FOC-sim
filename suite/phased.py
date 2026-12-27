@@ -248,8 +248,15 @@ def low_side(c):
     return bool(LOW_SIDE) and c["driver"].startswith("3pwm") and has_cs(c)
 
 
+def dead_time_loss(m, vbus, pwm):
+    """Voltage [V] that the dead time of a board (model keys m) takes from phase A driven against B and C (current sense
+    alignment): each leg loses dead time x PWM frequency x bus, with the sign of its current, so twice in the path."""
+    return 2 * (m.get("td", 0) + m.get("tsw", 0)) * pwm * vbus
+
+
 def build_key(c):
-    return "phased_%s_%s_%s" % (c["motor"], c["sensor"], c["driver"])
+    # the dead time variant has its own alignment voltage (make)
+    return "phased_%s_%s_%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "")
 
 
 def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=False):
@@ -260,6 +267,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     # current loop bandwidth at most a tenth of the loop rate (slow MCU variant: 2.5 kHz loop -> 250 Hz)
     var = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
     loop_us = var.get("settings", {}).get("loop_us", defaults()["loop_us"])
+    if c["variant"] == "dead_time":  # a motor can have its own dead time (tests/phased.yaml)
+        var = dict(var, model=dict(var["model"], **mp.get("dead_time", {})))
+    lost = dead_time_loss(var.get("model", {}), model["vbus"], mp.get("pwm", defaults()["pwm"]))
+    if lost and not model.get("stepper"):  # as a user would: raised until the alignments get a current
+        mp["align_v"] = float(num(mp["align_v"] + lost))
     mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
     if c["sensor"] == "hall":
         # the no-cascade PD stiffness is set by the friction error allowed: a hall sensor cannot resolve better
@@ -676,12 +688,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         # flux does not stay at exactly (0, 0), where _atan2(0, 0) is NaN (#583: kept in the main suite's
         # perfect-sense scenarios); the variants below may set their own noise
         cfg["cs_noise"] = spec["observer_cs_noise_lsb"] * 3.3 / 4096 / (mp["cs_mv_per_a"] / 1000.0)
-    v = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
-    cfg.update(v.get("model", {}))
-    for k, f in v.get("scale", {}).items():
+    cfg.update(var.get("model", {}))
+    for k, f in var.get("scale", {}).items():
         if k in cfg or k == "L":
             cfg[k] = cfg.get(k, 2e-3) * f
-    for k, val in v.get("settings", {}).items():
+    for k, val in var.get("settings", {}).items():
         s[k] = val
         cfg[k] = val
     if start_phase > 0 and sensor in ALIGNED:

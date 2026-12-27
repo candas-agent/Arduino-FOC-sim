@@ -162,6 +162,9 @@ motors:
     current_limit: 4
     cs_mv_per_a: 50
     pwm: 50000
+    # dead time variant: a drone controller switches in 0.2 us in all. With 1.2 us at 50 kHz the two alignments of the
+    # library, which use the same voltage, cannot both work on 0.06 Ohm: no current in one, above 10 A in the other
+    dead_time: {td: 0}
     bw_current: 500
     w_velocity: 30
     speeds: [30, -60, 10, 100]

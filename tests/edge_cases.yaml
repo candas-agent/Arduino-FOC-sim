@@ -147,11 +147,28 @@ scenarios:
     motor: hub
     series: full
     variants: all
+    without: [dead_time]
     about: >-
       Torque mode (MC0) at 0 A: after the start-up offset calibration the true current must stay at 0 (an offset
       error flows as a real current); then 0.3 A, below the breakaway torque (the rotor stays still). Run on every board variant, among them the 10-bit and 16-bit current
       sense ADCs (12 bits by default).
     override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    steps:
+      - {t: 0.0, send: MC0}
+      - {t: 0.0, send: M0, quantity: iq, target: 0}
+      - {t: 1.0, send: M0.3, quantity: iq, target: 0.3}
+
+  # The dead time variant of the test above cannot start: the alignment voltage of the sketch (0.8 V) is below the voltage
+  # lost in the dead time (1.04 V). Same test with the alignment voltage that such a board needs.
+  edge_hub_hall_dead_time/offsets_zero_current:
+    summary: "Current sense offsets, board with 1 us of dead time: torque mode at 0 A, then 0.3 A (below breakaway)"
+    example: edge_hub_hall_dead_time
+    motor: hub
+    series: full
+    about: Same as edge_hub_hall/offsets_zero_current, on a board with dead time and an alignment voltage raised by what it loses.
+    override:
+      monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}
+      model: {td: 1.0e-6, tsw: 0.2e-6}
     steps:
       - {t: 0.0, send: MC0}
       - {t: 0.0, send: M0, quantity: iq, target: 0}

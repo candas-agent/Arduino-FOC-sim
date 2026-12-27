@@ -1,4 +1,4 @@
-# edge_hub_hall
+# edge_hub_hall, edge_hub_hall_dead_time
 
 **Setup.** The hub motor with hall sensors and a current measurement.
 
