@@ -77,12 +77,53 @@ scenarios:
       - {t: 0.5, send: M5, quantity: speed, target: 5}
       - {t: 3.0, sim: hall_open=c, quantity: speed, target: 5}
 
+  # Braking sends the energy of the wheel back to the supply (H6, model: docs/power.md). The wheel stops from 30 rad/s,
+  # below the top speed at the 13 V limit (36 rad/s): 2.6 J, enough to bring 1000 uF from 26 to 77 V; friction and copper
+  # take a part. Then it starts again, on the bus as the braking left it. 60 V: below the 63 V of the usual bus
+  # capacitors of a 36 V board. The three scenarios differ only by what takes the energy.
+  edge_hub_hall/braking_lab_supply:
+    summary: "Speed 30, 0, then 10 rad/s, 1000 uF on the bus, supply that takes nothing back: bus voltage"
+    example: edge_hub_hall
+    motor: hub
+    about: >-
+      The wheel brakes from 30 to 0 rad/s on a lab supply, which takes no current back: the energy stays in the bus
+      capacitor. The bus must stay below 60 V, the current within its limit, and the wheel must start again.
+    override: &braking
+      monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0, vbus_max: 60}
+      model: {cbus: 1.0e-3, rsup: 0.1, isink: 0}
+    steps: &braking_steps
+      - {t: 0.0, send: MLU13}
+      - {t: 0.5, send: M30, quantity: speed, target: 30}
+      - {t: 3.5, send: M0, quantity: speed, target: 0}
+      - {t: 5.5, send: M10, quantity: speed, target: 10}
+
+  edge_hub_hall/braking_battery:
+    summary: "Speed 30, 0, then 10 rad/s, 1000 uF on the bus, battery that takes the energy back: bus voltage"
+    example: edge_hub_hall
+    motor: hub
+    about: Same braking on a battery, which takes the energy back. The bus must stay close to 26 V.
+    override:
+      <<: *braking
+      model: {cbus: 1.0e-3, rsup: 0.1, isink: 1000}
+    steps: *braking_steps
+
+  edge_hub_hall/braking_resistor:
+    summary: "Speed 30, 0, then 10 rad/s, 1000 uF on the bus, lab supply and a 4 Ohm brake resistor above 30 V: bus voltage"
+    example: edge_hub_hall
+    motor: hub
+    about: >-
+      Same braking on a lab supply with a brake resistor across the bus, switched on by its own circuit above 30 V. The
+      bus must stay close to 30 V.
+    override:
+      <<: *braking
+      model: {cbus: 1.0e-3, rsup: 0.1, isink: 0, rbrake: 4, vbrake: 30}
+    steps: *braking_steps
+
 # Not in the suite: edge cases this sketch does not show clearly. One lost hall interrupt (C2: the motor recovers
 # within one electrical turn at 2 and 10 rad/s here), enable() while turning (H1) and a 10 -> -10 rad/s reversal (M5):
 # phase current peaks of 4.0-4.3 A, against 3.3 A for a normal speed step with the same sketch. Sensorless (C1) needs
-# the Arduino-FOC-drivers library (MXLEMMING observer); wrong pole pairs with an encoder (H3), regenerative bus
-# overvoltage (H6, needs a bus capacitor model), gimbal with halls in current mode (H7), windup (M1) and bus sag (M2):
-# to add.
+# the Arduino-FOC-drivers library (MXLEMMING observer); wrong pole pairs with an encoder (H3), gimbal with halls in
+# current mode (H7), windup (M1) and bus sag (M2): to add.
 
   angle_magnetic/start_near_full_turn:
     summary: "Angle example (SPI magnetic), sensor at 0.9 turn at power-up: absolute angle targets 0, then 2 rad"

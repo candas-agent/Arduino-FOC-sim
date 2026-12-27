@@ -40,7 +40,7 @@ DEFAULT_DRIVERS = "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a
 
 # measures where lower is better (compared with the reference as value <= ref * (1 + rel) + abs)
 LOWER_IS_BETTER = ("abs_mean_error", "ripple_pp", "ripple_rms", "iq_rms", "overshoot_pct", "settling_time",
-                   "zero_error", "rise_time")
+                   "zero_error", "rise_time", "bus_max")
 # the current settles in a few ms: also recorded this finely [s] during this time after each command (fine.csv)
 FINE = {"fine_dt": 2e-5, "fine_t": 0.05}
 
@@ -129,6 +129,8 @@ def expand(examples, motors, spec):
                     "mon_w_max": s["monitors"]["w_max"]})
         if "i_max_setup" in s["monitors"]:
             cfg["mon_i_max_setup"] = s["monitors"]["i_max_setup"]
+        if "vbus_max" in s["monitors"]:
+            cfg["mon_vbus_max"] = s["monitors"]["vbus_max"]
         cfg.update(s.get("model", {}))
         s["cfg"] = cfg
         s["ino"] = [ex["path"]] + ex.get("old_paths", [])
@@ -402,6 +404,8 @@ def analyse(s, run_dir):
     t = tr["t"]
     fine = os.path.join(run_dir, "fine.csv")
     fine = read_trace(fine, info["t_setup"]) if os.path.exists(fine) else None
+    # the bus voltage, when the scenario has a bus capacitor (docs/power.md); without one the supply is ideal
+    bus = read_trace(os.path.join(run_dir, "power.csv"), info["t_setup"]) if s["cfg"].get("cbus", 0) > 0 else None
     series = {"speed": tr["w"], "iq": tr["iq"], "angle": tr["angle"], "id": tr.get("id")}
     if any(p.get("frame") == "sensor" for p in s["phases"]):
         # angle in the magnetic sensor's frame = the shaft angle a correct library reports: the sensor reading at
@@ -442,6 +446,8 @@ def analyse(s, run_dir):
             res.update(current_step(m, fine, p, t1))
         if q == "speed":
             res["iq_rms"] = measures.sd(measures.window(t, tr["iq"], m["steady_from"], t1))
+        if bus:
+            res["bus_max"] = max(measures.window(bus["t"], bus["vbus"], p["t"], t1))
         if p.get("delta") is not None:
             res["delta_error"] = (m["mean"] - prev_mean - p["delta"]) if prev_mean is not None else math.nan
         prev_mean = m["mean"]
@@ -449,6 +455,8 @@ def analyse(s, run_dir):
                     "delta": p.get("delta"), "values": res}
     out.update(align_out)
     a = {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
+    if bus:
+        a["bus"] = bus
     return dict(a, stopped=stop[0], not_reached=not_reached) if stop else a
 
 
@@ -639,7 +647,8 @@ def judge(s, a, ref, by_phase=False, unsure=()):
         for c in checks:
             not_compared(c)
     failed = [c for c in checks if not c["ok"]]
-    if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug"):
+    known_only = s.get("known_checks") and (ref or {}).get("_status") == "known bug"  # the reference fails nothing else
+    if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug") and not known_only:
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
         # counted as a regression
         return {"status": "dev fails too", "checks": checks}

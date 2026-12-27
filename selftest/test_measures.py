@@ -271,6 +271,30 @@ class FailedReference(unittest.TestCase):
         self.assertEqual(self.judge("pass")["status"], "known bug")
 
 
+class BusVoltage(unittest.TestCase):
+    """Braking on a supply that takes nothing back: the voltage limit is a known bug of dev, a higher peak is a failure."""
+
+    @staticmethod
+    def judge(bus_max, *failed):
+        s = {"limits": {"settling_time": 1.5}, "reference": {"rel": 0.1, "abs": {}},
+             "known_checks": [{"check": "monitor bus_voltage_high", "about": "x"}]}
+        ph = {"quantity": "speed", "values": {"bus_max": bus_max}}
+        return rs.judge(s, {"health": [{"name": n, "ok": False} for n in failed], "measures": {"p2 M0 speed": ph}},
+                        {"_status": "known bug", "p2 M0 speed": {"bus_max": 67.4}})["status"]
+
+    def test_as_dev(self):
+        self.assertEqual(self.judge(67.4, "monitor bus_voltage_high"), "known bug")
+
+    def test_higher(self):
+        self.assertEqual(self.judge(80.0, "monitor bus_voltage_high"), "fail")
+
+    def test_other_failure(self):
+        self.assertEqual(self.judge(67.4, "monitor bus_voltage_high", "monitor overcurrent"), "fail")
+
+    def test_fixed(self):
+        self.assertEqual(self.judge(50.0), "pass")
+
+
 class SmallMove(unittest.TestCase):
     """limits: delta_error_part of tests/scenarios.yaml: a small move that is not made is a failure."""
 

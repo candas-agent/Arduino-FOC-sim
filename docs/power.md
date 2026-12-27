@@ -3,7 +3,7 @@
 By default the supply is ideal: always `vbus`, whatever the current, and it takes back any braking energy. The MOSFETs
 never heat up. Two optional parts of the model ([sim/model/power.h](../sim/model/power.h)) show what a hard test does to
 the power stage: is the battery cut, how high does the bus go, how hot do the MOSFETs get. Both are **off by default**,
-so the results of the suites do not depend on them. Three phase motors only.
+so the results of the suites do not depend on them, except in the few scenarios that ask for them. Three phase motors only.
 
 **No value on this page was measured.** They come from data sheets or are estimates. Run a range, and read trends and
 margins, not exact temperatures.
@@ -68,4 +68,9 @@ tripped (sum of 1 discharge, 2 its second level, 4 charge, 8 voltage too high, 1
 into heat [J].
 
 Monitors in `events.csv`, which make a scenario fail: `battery_cut`, `bus_overvoltage` (the bus reached `vbr`), `mosfet_hot`
-(above `mon_tj_max`, 175 deg C).
+(above `mon_tj_max`, 175 deg C), `bus_voltage_high` (above `vbus_max`, set under `monitors:` of the scenario; the bus is not
+clamped there, so the event gives the highest voltage).
+
+With `cbus`, the examples suite also measures the highest bus voltage of each step (`bus_max`), compares it with the reference and
+draws the bus voltage. `edge_hub_hall/braking_*` ([tests/edge_cases.yaml](../tests/edge_cases.yaml)) brake the same wheel with a lab
+supply, a battery and a brake resistor.
