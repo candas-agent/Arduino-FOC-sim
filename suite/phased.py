@@ -1234,8 +1234,8 @@ def main():
             todo = spread.to_confirm(v, was, blocking(s))
             if todo:
                 left[s["id"]], passed[s["id"]] = (s, todo), dict.fromkeys(todo, 0)
-        for k, change in enumerate(spread.CONFIRM):
-            again = [spread.varied(s, change) for i, (s, need) in left.items() if spread.undecided(need, passed[i], k)]
+        for k in range(len(spread.CONFIRM)):
+            again = [spread.confirming(s, k) for i, (s, need) in left.items() if spread.undecided(need, passed[i], k)]
             if not again:
                 break
             _, more = play(again, "%s-varied%d" % (sub, k), keep_going=True)
@@ -1548,7 +1548,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     if unsure:
         lines += ["## Different from dev, but not every time", "",
                   "Not counted as failures: these runs depend on details (the phase passes when the run is played again with the inertia "
-                  "changed by 0.05 to 0.15 % and a start 2 to 25 us later).", ""]
+                  "changed by 0.05 to 0.15 % and a start 2 to 25 us later, 150 to 800 with a PWM sensor, and calculations 2 us shorter to 3 us longer).", ""]
         lines += ["- %s [%s] %s: %s" % (i, c.get("step") or c["phase"], c["name"], rs_describe(c)) for i, c in unsure] + [""]
     # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
     text = "\n".join(top + [shown(x) for x in lines]) + "\n"
