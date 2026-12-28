@@ -4,6 +4,7 @@
 //   2 the same, chopped to stay under BL<A>: low sides off as soon as the current is above it
 //   3 no cut: above BV<V> the current is turned into the d axis so that the windings burn what the wheel gives, BL<A>
 // M<target>) and the simulator injects the faults (lost hall interrupts, swapped or unplugged wires, blocking loops).
+//   4 the same, the braking current waits for the d current that burns its energy
 #include <SimpleFOC.h>
 
 #ifndef ALIGN_V
@@ -47,7 +48,7 @@ void tiedPhases() {
   on = want;
 }
 void burnInWindings() {
-  if (brake != 3) return;
+  if (brake != 3 && brake != 4) return;
   float v = readBus();
   float e = fabsf(motor.shaft_velocity) / (17.17f * _SQRT3) / _RPM_TO_RADS;
   if (!burning && v > brake_v) burning = true;
@@ -55,8 +56,10 @@ void burnInWindings() {
   motor.feed_forward_current.d = 0;
   if (!burning || e < 0.1f) return;
   float iq = min(min(0.155f * brake_a * brake_a / e, fabsf(motor.current_sp)), brake_a);
+  const float id = -sqrtf(brake_a * brake_a - iq * iq);
+  if (brake == 4) iq = min(iq, 0.155f * (motor.current.d * motor.current.d + motor.current.q * motor.current.q) / e);
   motor.current_sp = motor.shaft_velocity > 0 ? -iq : iq;
-  motor.feed_forward_current.d = -sqrtf(brake_a * brake_a - iq * iq);
+  motor.feed_forward_current.d = id;
 }
 
 void setup() {
