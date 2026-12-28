@@ -743,6 +743,8 @@ int main(int argc, char** argv) {
   pp.cog = C("cog", 0); pp.ncog = C("ncog", 132); pp.h5 = C("h5", 0); pp.h7 = C("h7", 0);
   pp.hea = C("hea", 0); pp.heb = C("heb", 0); pp.hec = C("hec", 0); pp.hjit = C("hjit", 0);
   pp.R = C("R", 5); pp.Ld = C("Ld", C("L", 2e-3)); pp.Lq = C("Lq", C("L", 2e-3)); pp.kv = C("kv", 100);
+  pp.lsat = C("lsat", 0); pp.isat = C("isat", 10);  // magnetic saturation, eddy currents (sim/model/plant.h)
+  pp.ed = C("ed", 0); pp.eq = C("eq", 0); pp.fe = C("fe", 3000); pp.feq = C("feq", 0);
   pp.pp = (int)C("pp", 11);
   pp.J = C("J", 1e-4); pp.tc = C("tc", 0.002); pp.B = C("B", 1e-5); pp.ts = C("ts", 0); pp.vs = C("vs", 0.05);
   pp.tl = C("tl", 0); pp.tload = C("tload", 0); pp.brake = C("brake", 1) != 0;
@@ -750,7 +752,7 @@ int main(int argc, char** argv) {
   pp.seed = (uint32_t)C("seed", 12345);
   pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
   // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
-  pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
+  pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.esr = C("esr", 0); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
   pp.rbrake = C("rbrake", 0); pp.vbrake = C("vbrake", 0); pp.vbrake_hyst = C("vbrake_hyst", pp.vbrake_hyst);
   BmsParams& bp = pp.bms;
   bp.idis = C("bms_idis", bp.idis); bp.tdis = C("bms_tdis", bp.tdis); bp.idis2 = C("bms_idis2", bp.idis2);

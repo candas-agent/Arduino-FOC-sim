@@ -6116,28 +6116,29 @@
      "settling_time": [0.0, 0.000999]
     },
     "p1 M30 speed": {
-     "abs_mean_error": [0.0375056, 0.0456481],
-     "iq_rms": [0.621184, 0.735219],
-     "overshoot_pct": [5.23467, 5.781],
-     "ripple_pp": [0.1515, 0.1811],
-     "ripple_rms": [0.0324111, 0.0387764],
+     "abs_mean_error": [0.0371628, 0.0448986],
+     "iq_rms": [0.620345, 0.729361],
+     "overshoot_pct": [5.27067, 5.79567],
+     "ripple_pp": [0.1517, 0.1806],
+     "ripple_rms": [0.0321481, 0.0381183],
      "settling_time": [0.268955, 0.290969]
     },
     "p2 M0 speed": {
-     "abs_mean_error": [0.0, 0.0511596],
-     "iq_rms": [0.00308676, 0.0994999],
-     "overshoot_pct": [16.4735, 17.5652],
-     "ripple_pp": [0.0, 0.243128],
-     "ripple_rms": [0.0, 0.0822333],
-     "settling_time": [0.792969, 1.16599]
+     "abs_mean_error": [0.0, 0.0013066],
+     "bus_max": [26.1614, 26.4694],
+     "iq_rms": [0.0018878, 0.0988579],
+     "overshoot_pct": [16.4825, 17.5817],
+     "ripple_pp": [0.0, 0.043658],
+     "ripple_rms": [0.0, 0.0061178],
+     "settling_time": [0.803969, 1.15799]
     },
     "p3 M10 speed": {
-     "abs_mean_error": [0.0232783, 0.054024],
-     "iq_rms": [0.19492, 0.276893],
-     "overshoot_pct": [0.0, 0.608],
-     "ripple_pp": [0.08353, 0.12879],
-     "ripple_rms": [0.0176835, 0.0302889],
-     "settling_time": [0.081955, 0.087969]
+     "abs_mean_error": [0.0257877, 0.0531294],
+     "iq_rms": [0.186881, 0.302207],
+     "overshoot_pct": [0.0, 0.364],
+     "ripple_pp": [0.08786, 0.12138],
+     "ripple_rms": [0.0187959, 0.0296514],
+     "settling_time": [0.082955, 0.086969]
     }
    },
    "_status": "pass",
@@ -6150,31 +6151,31 @@
     "settling_time": 0.0
    },
    "p1 M30 speed": {
-    "abs_mean_error": 0.0456480547550413,
-    "bus_max": 26.1508,
-    "iq_rms": 0.7296984144466432,
-    "overshoot_pct": 5.667999999999995,
-    "ripple_pp": 0.1811000000000007,
-    "ripple_rms": 0.03877638290062376,
+    "abs_mean_error": 0.0448985517740752,
+    "bus_max": 26.1258,
+    "iq_rms": 0.7265594326156904,
+    "overshoot_pct": 5.662999999999994,
+    "ripple_pp": 0.18060000000000187,
+    "ripple_rms": 0.0381183487768171,
     "settling_time": 0.27099899999999977
    },
    "p2 M0 speed": {
-    "abs_mean_error": 0.004163346543933054,
-    "bus_max": 26.2385,
-    "iq_rms": 0.003933717688652305,
-    "overshoot_pct": 17.5652,
-    "ripple_pp": 0.0750493,
-    "ripple_rms": 0.014070555970555914,
-    "settling_time": 1.0449990000000007
+    "abs_mean_error": 0.0,
+    "bus_max": 26.1972,
+    "iq_rms": 0.024171023044689814,
+    "overshoot_pct": 17.538899999999998,
+    "ripple_pp": 0.0,
+    "ripple_rms": 0.0,
+    "settling_time": 1.0349989999999991
    },
    "p3 M10 speed": {
-    "abs_mean_error": 0.03555172073342838,
-    "bus_max": 26.0159,
-    "iq_rms": 0.20265633232364977,
-    "overshoot_pct": 0.028000000000005798,
-    "ripple_pp": 0.10383999999999993,
-    "ripple_rms": 0.022998578428524884,
-    "settling_time": 0.08199899999999971
+    "abs_mean_error": 0.025787713498623077,
+    "bus_max": 26.0066,
+    "iq_rms": 0.18688094035473787,
+    "overshoot_pct": 0.3640000000000043,
+    "ripple_pp": 0.08786000000000094,
+    "ripple_rms": 0.01898282840123552,
+    "settling_time": 0.08299899999999916
    }
   },
   "edge_hub_hall/braking_lab_supply": {
@@ -6186,35 +6187,35 @@
      "settling_time": [0.0, 0.000999]
     },
     "p1 M30 speed": {
-     "abs_mean_error": [0.0365731, 0.0440086],
-     "iq_rms": [0.614585, 0.723263],
-     "overshoot_pct": [5.33633, 5.85433],
-     "ripple_pp": [0.1499, 0.177],
-     "ripple_rms": [0.0315213, 0.0373865],
-     "settling_time": [0.268955, 0.290969]
+     "abs_mean_error": [0.0365993, 0.0437347],
+     "iq_rms": [0.61488, 0.721079],
+     "overshoot_pct": [5.34933, 5.902],
+     "ripple_pp": [0.1488, 0.1781],
+     "ripple_rms": [0.0314221, 0.0376315],
+     "settling_time": [0.268955, 0.291935]
     },
     "p2 M0 speed": {
-     "abs_mean_error": [0.0, 8.86375e-08],
-     "bus_max": [46.1229, 58.8352],
-     "iq_rms": [0.00370793, 0.100525],
-     "overshoot_pct": [17.4803, 18.505],
-     "ripple_pp": [0.0, 1.95256e-05],
-     "ripple_rms": [0.0, 1.15439e-06],
-     "settling_time": [1.00997, 1.29999]
+     "abs_mean_error": [0.0, 1.0009e-05],
+     "bus_max": [45.8259, 58.5846],
+     "iq_rms": [0.0256912, 0.0974915],
+     "overshoot_pct": [17.0966, 18.8713],
+     "ripple_pp": [0.0, 0.000214997],
+     "ripple_rms": [0.0, 3.43648e-05],
+     "settling_time": [1.00397, 1.397]
     },
     "p3 M10 speed": {
-     "abs_mean_error": [0.0220779, 0.0555707],
-     "bus_max": [34.9588, 47.4904],
-     "iq_rms": [0.174957, 0.314177],
-     "overshoot_pct": [0.0, 0.437],
-     "ripple_pp": [0.07479, 0.13731],
-     "ripple_rms": [0.0164973, 0.0317342],
+     "abs_mean_error": [0.022635, 0.0589223],
+     "bus_max": [34.9272, 47.3692],
+     "iq_rms": [0.19371, 0.30525],
+     "overshoot_pct": [0.0, 0.382],
+     "ripple_pp": [0.07353, 0.13001],
+     "ripple_rms": [0.0168501, 0.0321162],
      "settling_time": [0.081955, 0.083945]
     }
    },
    "_status": "known bug",
    "_unstable": {
-    "monitor overcurrent": 6
+    "monitor overcurrent": 5
    },
    "p0 start speed": {
     "abs_mean_error": 0.0,
@@ -6225,31 +6226,31 @@
     "settling_time": 0.0
    },
    "p1 M30 speed": {
-    "abs_mean_error": 0.04400860058309064,
-    "bus_max": 26.4623,
-    "iq_rms": 0.7181481551604707,
-    "overshoot_pct": 5.735333333333337,
-    "ripple_pp": 0.1769999999999996,
-    "ripple_rms": 0.0372467698573377,
+    "abs_mean_error": 0.043343589743589206,
+    "bus_max": 26.4335,
+    "iq_rms": 0.7120161739239538,
+    "overshoot_pct": 5.725000000000004,
+    "ripple_pp": 0.16929999999999978,
+    "ripple_rms": 0.036678140093795865,
     "settling_time": 0.27099899999999977
    },
    "p2 M0 speed": {
     "abs_mean_error": 0.0,
-    "bus_max": 46.2402,
-    "iq_rms": 0.09220758103004667,
-    "overshoot_pct": 18.446033333333332,
+    "bus_max": 46.9473,
+    "iq_rms": 0.026787104038556556,
+    "overshoot_pct": 18.871333333333336,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 1.215999
+    "settling_time": 1.3969989999999992
    },
    "p3 M10 speed": {
-    "abs_mean_error": 0.0279007323943663,
-    "bus_max": 35.0391,
-    "iq_rms": 0.3141766753340465,
-    "overshoot_pct": 0.06199999999999761,
-    "ripple_pp": 0.09352999999999945,
-    "ripple_rms": 0.018665122193702664,
-    "settling_time": 0.08299899999999916
+    "abs_mean_error": 0.025276751054851943,
+    "bus_max": 34.9272,
+    "iq_rms": 0.19370980557424547,
+    "overshoot_pct": 0.1440000000000019,
+    "ripple_pp": 0.08553999999999995,
+    "ripple_rms": 0.018294526246107903,
+    "settling_time": 0.08199899999999971
    }
   },
   "edge_hub_hall/braking_resistor": {
@@ -6258,24 +6259,24 @@
      "settling_time": [0.0, 0.000999]
     },
     "p1 M30 speed": {
-     "abs_mean_error": [0.0365731, 0.0440086],
-     "iq_rms": [0.614585, 0.723263],
-     "overshoot_pct": [5.33633, 5.85433],
-     "ripple_pp": [0.1499, 0.177],
-     "ripple_rms": [0.0315213, 0.0373865],
-     "settling_time": [0.268955, 0.290969]
+     "abs_mean_error": [0.0365993, 0.0437347],
+     "iq_rms": [0.61488, 0.721079],
+     "overshoot_pct": [5.34933, 5.902],
+     "ripple_pp": [0.1488, 0.1781],
+     "ripple_rms": [0.0314221, 0.0376315],
+     "settling_time": [0.268955, 0.291935]
     },
     "p2 M0 speed": {
-     "iq_rms": [0.0190651, 0.103735],
-     "overshoot_pct": [16.0024, 18.7904],
-     "settling_time": [1.037, 1.195]
+     "iq_rms": [0.0184711, 0.101013],
+     "overshoot_pct": [16.5142, 17.5724],
+     "settling_time": [1.042, 1.20299]
     },
     "p3 M10 speed": {
-     "abs_mean_error": [0.0286031, 0.0464805],
-     "iq_rms": [0.181784, 0.306048],
-     "overshoot_pct": [0.0, 0.08],
-     "ripple_pp": [0.09007, 0.11953],
-     "ripple_rms": [0.0189712, 0.0270683],
+     "abs_mean_error": [0.0268063, 0.0480983],
+     "iq_rms": [0.180278, 0.297002],
+     "overshoot_pct": [0.0, 0.108],
+     "ripple_pp": [0.08583, 0.12057],
+     "ripple_rms": [0.0185679, 0.0278891],
      "settling_time": [0.081955, 0.085969]
     }
    },
@@ -6289,30 +6290,30 @@
     "settling_time": 0.0
    },
    "p1 M30 speed": {
-    "abs_mean_error": 0.04400860058309064,
-    "bus_max": 26.4623,
-    "iq_rms": 0.7181481551604707,
-    "overshoot_pct": 5.735333333333337,
-    "ripple_pp": 0.1769999999999996,
-    "ripple_rms": 0.0372467698573377,
+    "abs_mean_error": 0.043343589743589206,
+    "bus_max": 26.4335,
+    "iq_rms": 0.7120161739239538,
+    "overshoot_pct": 5.725000000000004,
+    "ripple_pp": 0.16929999999999978,
+    "ripple_rms": 0.036678140093795865,
     "settling_time": 0.27099899999999977
    },
    "p2 M0 speed": {
     "abs_mean_error": 0.0,
-    "bus_max": 29.9943,
-    "iq_rms": 0.08888854665717473,
-    "overshoot_pct": 16.835633333333337,
+    "bus_max": 29.9722,
+    "iq_rms": 0.08787372881175583,
+    "overshoot_pct": 16.872,
     "ripple_pp": 0.0,
     "ripple_rms": 0.0,
-    "settling_time": 1.1949989999999993
+    "settling_time": 1.183999
    },
    "p3 M10 speed": {
-    "abs_mean_error": 0.028995035260932056,
-    "bus_max": 26.2715,
-    "iq_rms": 0.22334669286495656,
-    "overshoot_pct": 0.04899999999999239,
-    "ripple_pp": 0.09006999999999898,
-    "ripple_rms": 0.019928909858041088,
+    "abs_mean_error": 0.029488519040903327,
+    "bus_max": 26.2604,
+    "iq_rms": 0.29700239712749904,
+    "overshoot_pct": 0.06999999999999673,
+    "ripple_pp": 0.09450999999999965,
+    "ripple_rms": 0.019629149884017965,
     "settling_time": 0.08299899999999916
    }
   },

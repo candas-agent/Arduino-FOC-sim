@@ -90,7 +90,7 @@ scenarios:
       capacitor. The bus must stay below 60 V, the current within its limit, and the wheel must start again.
     override: &braking
       monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0, vbus_max: 60}
-      model: {cbus: 1.0e-3, rsup: 0.1, isink: 0}
+      model: {cbus: 1.0e-3, esr: 0.04, rsup: 0.1, isink: 0}
     steps: &braking_steps
       - {t: 0.0, send: MLU13}
       - {t: 0.5, send: M30, quantity: speed, target: 30}
@@ -104,7 +104,7 @@ scenarios:
     about: Same braking on a battery, which takes the energy back. The bus must stay close to 26 V.
     override:
       <<: *braking
-      model: {cbus: 1.0e-3, rsup: 0.1, isink: 1000}
+      model: {cbus: 1.0e-3, esr: 0.04, rsup: 0.1, isink: 1000}
     steps: *braking_steps
 
   edge_hub_hall/braking_resistor:
@@ -116,7 +116,7 @@ scenarios:
       bus must stay close to 30 V.
     override:
       <<: *braking
-      model: {cbus: 1.0e-3, rsup: 0.1, isink: 0, rbrake: 4, vbrake: 30}
+      model: {cbus: 1.0e-3, esr: 0.04, rsup: 0.1, isink: 0, rbrake: 4, vbrake: 30}
     steps: *braking_steps
 
 # Not in the suite: edge cases this sketch does not show clearly. One lost hall interrupt (C2: the motor recovers

@@ -8,6 +8,9 @@
   duty cycles;
 - the low-side current measurement: a shunt under each low side and the filter of its amplifier, in that circuit;
 - the hall sensors: their edges against the zero crossings of the voltage that the turning motor gives in that circuit;
+- the protection board of a battery: comparators, timers and two MOSFETs back to back, in that circuit;
+- magnetic saturation and eddy currents of the motor: its flux linkages, in that circuit too;
+- the switching losses: one leg with transistor models and gate resistors (order of magnitude);
 - the stepper motor: its equations solved by scipy; on a three phase driver: another circuit.
 pins.py does the same for the sensors, seen from the pins.
 """
@@ -25,11 +28,13 @@ from scipy.integrate import solve_ivp
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL = os.path.join(HERE, "..", "..", "sim", "model")
-T, I, W, TH, TE, VB, DUTY, EN, HALL, LOSS, TJ, TS, ADC, Q = 0, 1, 4, 5, 6, 7, 8, 11, 12, 13, 19, 20, 21, 24  # columns of model_run.cpp; the last two: energy missing, energy from the bus and losses
-HUB = dict(vbus=26., cbus=0., rsup=0.1, td=0., vf=0.8, rds=0.005, fpwm=16000., R=0.155, L=0.4e-3, kv=17.17, pp=15, J=1e4,
+T, I, W, TH, TE, VB, DUTY, EN, HALL, LOSS, TJ, TS, ADC, Q, TRIP, VLOW = 0, 1, 4, 5, 6, 7, 8, 11, 12, 13, 19, 20, 21, 24, 25, 26  # columns of model_run.cpp; the last two: energy missing, energy from the bus and losses
+HUB = dict(vbus=26., cbus=0., rsup=0.1, esr=0., vbr=0., td=0., vf=0.8, rds=0.005, fpwm=16000., R=0.155, L=0.4e-3, kv=17.17, pp=15, J=1e4,
            tc=0., B=0., h5=0., h7=0., dta=0., dsb=0., uq=1., w0=0., n=200, rbrake=0., vbrake=0., vbrake_hyst=0.,
-           supply_open=0, shunts=0, tsamp=0., tconv=0., settle=0.3e-6, cj=1e-3, cc=5e-3, cs=0.05, cog=0., ncog=90, ts=0., vs=0.05)
+           supply_open=0, shunts=0, tsamp=0., tconv=0., settle=0.3e-6, cj=1e-3, cc=5e-3, cs=0.05, cog=0., ncog=90, ts=0., vs=0.05,
+           lsat=0., isat=1., ed=0., eq=0., fe=3000., feq=3000., idis=0., tdis=0., idis2=0., tdis2=0., ichg=0., tchg=0.)
 SHUNTS = dict(HUB, w0=20, fpwm=20000., td=0.8e-6, shunts=1, tsamp=0.14e-6, tconv=1.31e-6)
+BATTERY = dict(HUB, uq=12.5, w0=10, cbus=2e-3, rsup=0.1, idis=18, tdis=0.01, idis2=35, tdis2=3e-4, ichg=3, tchg=0.01)
 DRONE = dict(HUB, pp=7, R=0.06, L=15e-6, kv=1700., vbus=16.)
 # largest current error allowed [% of the peak]
 CASES = {
@@ -44,11 +49,27 @@ CASES = {
     "six_steps": (dict(HUB, uq=8, w0=20, six_steps=1, n=300), 2.5),
     "salient": (dict(HUB, uq=12, w0=30, Ld=0.3e-3, Lq=0.5e-3), 0.5),  # inductance that depends on the angle
     "salient_dead_time": (dict(HUB, uq=9, w0=10, Ld=0.3e-3, Lq=0.5e-3, td=0.8e-6, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
+    "saturated": (dict(HUB, uq=12, w0=10, lsat=0.3, isat=40), 0.5),
+    "saturated_salient": (dict(HUB, uq=14, w0=10, Ld=0.3e-3, Lq=0.5e-3, lsat=0.3, isat=40, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
+    "eddy_currents": (dict(HUB, uq=12, w0=30, ed=0.3, eq=0.4, fe=3000, feq=2000), 0.5),
+    "eddy_currents_step": (dict(HUB, uq=12, ed=0.3, eq=0.4, fe=3000, feq=2000, n=20), 0.5),
+    "eddy_currents_dead_time": (dict(HUB, uq=9, w0=10, ed=0.3, eq=0.4, td=0.8e-6, lsat=0.2, isat=30, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
     "cogging": (dict(HUB, uq=3, J=5.8e-3, tc=0.05, B=3e-3, cog=0.3, n=1200), 2.5),
     "held_by_friction": (dict(HUB, uq=0.13, J=5.8e-3, tc=0.1, ts=0.6, vs=0.5, B=3e-3, n=1200), 2.5),  # higher at rest
     "breakaway": (dict(HUB, uq=0.2, J=5.8e-3, tc=0.1, ts=0.6, vs=0.5, B=3e-3, n=1200), 2.5),
     "battery": (dict(HUB, uq=12, w0=30, cbus=1e-3, rsup=0.2, n=400), 1.),
+    "bus_ripple": (dict(HUB, uq=5, w0=10, cbus=1e-3, rsup=0.2, esr=0.04, td=0.8e-6, n=300), 2.5),
+    "bus_ripple_braking": (dict(HUB, uq=5, w0=25, cbus=1e-3, rsup=0.2, esr=0.04, n=300), 2.5),
+    "brake_resistor_with_esr": (dict(HUB, uq=10, w0=40, cbus=1e-3, esr=0.04, supply_open=1, rbrake=2, vbrake=30, vbrake_hyst=2, n=400), 2.5),
+    "bus_clamped": (dict(HUB, uq=6, w0=45, cbus=1e-3, supply_open=1, vbr=30, n=200), 2.5),  # MOSFETs in breakdown
+    "bus_clamped_with_esr": (dict(HUB, uq=6, w0=45, cbus=1e-3, esr=0.04, supply_open=1, vbr=30, n=200), 2.5),
     "brake_resistor": (dict(HUB, uq=10, w0=40, cbus=1e-3, supply_open=1, rbrake=2, vbrake=30, vbrake_hyst=2, n=400), 2.5),
+    # protection board of a battery: discharge too high for too long, with pauses, short circuit, braking; and what it lets through
+    "battery_cut": (dict(BATTERY, n=195), 2.5),
+    "battery_pauses": (dict(BATTERY, uq_less=4, more=64, less=5, n=500), 2.5),
+    "battery_short_circuit": (dict(BATTERY, w0=-10, n=46), 2.5),
+    "battery_braking": (dict(BATTERY, uq=6, w0=45, n=250), 2.5),
+    "battery_brakes_then_drives": (dict(BATTERY, uq=4, w0=30, uq_less=13, more=185, less=300, n=485), 2.5),
     "low_side_shunts": (dict(SHUNTS, uq=8), 2.5),
     "low_side_shunts_short_time": (dict(SHUNTS, uq=11.9), 2.5),  # some readings too late: as wrong in both
 }
@@ -86,7 +107,9 @@ def gate(c, rows, x, high):
 def circuit(c, rows, path):
     """The same case in ngspice, at the times of `rows`: {name: values}."""
     psi_w = 1 / (c["kv"] * sqrt(3) * 2 * pi / 60)  # back-EMF of a phase [V s/rad]; kv: rpm per volt of the line-to-line peak
-    salient = c.get("Ld", 0) != c.get("Lq", 0)
+    special = c.get("Ld", 0) != c.get("Lq", 0) or c["lsat"] or c["ed"] or c["eq"]
+    Ld, Lq = c.get("Ld", c["L"]), c.get("Lq", c["L"])
+    protected = c["idis"] or c["ichg"]
     end, edge = (len(rows) - 1) / c["fpwm"], 4e-9
     net = ["* " + os.path.basename(path)]
     for x in range(3):
@@ -105,7 +128,7 @@ def circuit(c, rows, path):
         an = "(V(th)-%.12g)" % (x * 2 * pi / 3)
         net += ["Bg%d s%d 0 V=-(sin%s+%g*sin(5*%s)+%g*sin(7*%s))" % (x, x, an, c["h5"], an, c["h7"], an),
                 "* winding"]
-        if not salient:
+        if not special:
             net += ["R%d r%d e%d %g" % (x, x, x, c["R"]), "L%d e%d f%d %g IC=0" % (x, x, x, c["L"]),
                     "Be%d f%d nn V=%.12g*V(w)*V(s%d)" % (x, x, psi_w, x)]
         else:
@@ -124,9 +147,20 @@ def circuit(c, rows, path):
         net += ["Bs%d a%d 0 V=V(p%d)<0.5*V(bus) ? I(Vi%d) : 0" % (x, x, x, x), "Rf%d a%d o%d 1k" % (x, x, x), "Cf%d o%d 0 %g" % (x, x, c["settle"] / 1e3)]
     net += ["Bqs 0 qs I=%s" % "+".join("(V(p%d)>0.5*V(bus) ? I(Vi%d) : 0)" % (x, x) for x in range(3)), "Cqs qs 0 1e-2 IC=0"]
     net += ["Rnn nn 0 1e8", ".model sw SW(VT=0.5 VH=0.1 RON=%g ROFF=1e7)" % c["rds"], ".model dd D(IS=1e-12 N=0.01 RS=1e-4)"]
+    if protected:
+        # protection board: two MOSFETs back to back, the open one still conducts the other way through its diode. Each
+        # protection is a timer that runs while its comparator is on, goes back to zero otherwise, and opens for good
+        net += ["Sdis pack mid on dq sb ON", "Ddis mid pack dd", "Schg mid bus on cq sb ON", "Dchg mid bus dd",
+                "Von on 0 1", "Bdq dq 0 V=V(d1q)+V(d2q)", ".model sb SW(VT=0.5 VH=0.1 RON=1e-4 ROFF=1e7)"]
+        for x, over, delay in (("d1", "I(Vib)>%g" % c["idis"], c["tdis"]), ("d2", "I(Vib)>%g" % c["idis2"], c["tdis2"]),
+                               ("c", "I(Vib)<-%g" % c["ichg"], c["tchg"])):
+            net += ["B%st 0 %st I=%s ? 1 : -2e5*V(%st)" % (x, x, over, x), "C%st %st 0 1 IC=0" % (x, x),
+                    "B%sq 0 %sq I=V(%st)>%g ? 1-V(%sq) : (V(%sq)>0.5 ? 1-V(%sq) : 0)" % (x, x, x, delay, x, x, x), "C%sq %sq 0 1e-7 IC=0" % (x, x)]
     if c["cbus"] > 0:
-        net += ["Vs vs 0 %g" % c["vbus"], "Rs vs bus %g" % (1e9 if c["supply_open"] else c["rsup"]),
-                "Cb bus 0 %g IC=%g" % (c["cbus"], c["vbus"])]
+        net += ["Vs vs 0 %g" % c["vbus"], "Vib vs vs1 0", "Rs vs1 %s %g" % ("pack" if protected else "bus", 1e9 if c["supply_open"] else c["rsup"]),
+                "Resr bus cb %g" % max(c["esr"], 1e-6), "Cb cb 0 %g IC=%g" % (c["cbus"], c["vbus"]), "Csmall bus 0 1e-7 IC=%g" % c["vbus"]]
+        if c["vbr"]:
+            net += ["Dbr bus kbr dd", "Vkbr kbr 0 %g" % (c["vbr"] - 0.006)]
         if c["rbrake"] > 0:
             net += ["Sb bus rb bus 0 br OFF", "Rb rb 0 %g" % c["rbrake"], ".model br SW(VT=%g VH=%g RON=1e-4 ROFF=1e9)" % (
                 c["vbrake"] - c["vbrake_hyst"] / 2, c["vbrake_hyst"] / 2)]
@@ -134,15 +168,25 @@ def circuit(c, rows, path):
         net.append("Vs bus 0 %g" % c["vbus"])
     net += ["Csink sink 0 %g IC=25" % c["cs"], "Rsa sink air 3", "Vair air 0 25"]
     te = "%.12g*(%s)" % (psi_w, "+".join("I(Vi%d)*V(s%d)" % (x, x) for x in range(3)))
-    if salient:
+    if special:
         # flux linkages in the axes of the stator (x 1e3, voltages of capacitors): their change is u - R i, the currents come
         # from them through the inductances of this angle, the torque is 3/2 pp (flux x current)
-        psi, m, d = psi_w / c["pp"], (1 / c["Ld"] + 1 / c["Lq"]) / 2, (1 / c["Ld"] - 1 / c["Lq"]) / 2
+        # (the part of the flux behind the eddy currents, which turns with the rotor, apart)
+        psi, d0, q0 = psi_w / c["pp"], Ld * (1 - c["ed"]), Lq * (1 - c["eq"])
+        m, d = (1 / d0 + 1 / q0) / 2, (1 / d0 - 1 / q0) / 2
+        co, si = "cos(V(th))", "sin(V(th))"
         net += ["Bfa 0 fa I=(2*V(r0)-V(r1)-V(r2))/3-%g*V(ia)" % c["R"], "Cfa fa 0 1e-3 IC=%.12g" % (1e3 * psi),
                 "Bfb 0 fb I=(V(r1)-V(r2))/%.12g-%g*V(ib)" % (sqrt(3), c["R"]), "Cfb fb 0 1e-3 IC=0",
-                "Bxa xa 0 V=V(fa)*1e-3-%.12g*cos(V(th))" % psi, "Bxb xb 0 V=V(fb)*1e-3-%.12g*sin(V(th))" % psi,
-                "Bia ia 0 V=(%.12g+%.12g*cos(2*V(th)))*V(xa)+%.12g*sin(2*V(th))*V(xb)" % (m, d, d),
-                "Bib ib 0 V=(%.12g-%.12g*cos(2*V(th)))*V(xb)+%.12g*sin(2*V(th))*V(xa)" % (m, d, d)]
+                "Bxa xa 0 V=V(fa)*1e-3-%.12g*%s-(V(ed)*%s-V(eq)*%s)*1e-3" % (psi, co, co, si),
+                "Bxb xb 0 V=V(fb)*1e-3-%.12g*%s-(V(ed)*%s+V(eq)*%s)*1e-3" % (psi, si, si, co),
+                "Bya ya 0 V=(%.12g+%.12g*cos(2*V(th)))*V(xa)+%.12g*sin(2*V(th))*V(xb)" % (m, d, d),
+                "Byb yb 0 V=(%.12g-%.12g*cos(2*V(th)))*V(xb)+%.12g*sin(2*V(th))*V(xa)" % (m, d, d),
+                # saturation: flux of 1 - lsat times inductance x current at isat, and a flux that never exceeds a limit
+                "Bg g 0 V=1/sqrt(1-%.12g*(V(xa)*V(ya)+V(xb)*V(yb)))" % ((1 / (1 - c["lsat"]) ** 2 - 1) * 2 / (d0 + q0) / c["isat"] ** 2),
+                "Bia ia 0 V=V(g)*V(ya)", "Bib ib 0 V=V(g)*V(yb)"]
+        # eddy currents: a resistance across a part of the inductance, on each axis: its voltage is the change of that flux
+        for x, i, k, L, f in (("ed", "V(ia)*%s+V(ib)*%s" % (co, si), c["ed"], Ld, c["fe"]), ("eq", "V(ib)*%s-V(ia)*%s" % (co, si), c["eq"], Lq, c["feq"])):
+            net += ["B%s 0 %s I=%.12g*(%.12g*(%s)-V(%s)*1e-3)" % (x, x, 2 * pi * f, k * L, i, x), "C%s %s 0 1e-3 IC=0" % (x, x)]
         te = "%g*1e-3*(V(fa)*V(ib)-V(fb)*V(ia))" % (1.5 * c["pp"])
     friction = "(%g+%g*exp(-(V(w)/%g)^2))" % (c["tc"], max(0, c["ts"] - c["tc"]) if c["ts"] else 0, c["vs"])
     net += ["Bte te 0 V=%s" % te,
@@ -151,8 +195,8 @@ def circuit(c, rows, path):
             ".options reltol=1e-4 abstol=1e-6 vntol=1e-5 method=gear maxord=2 itl4=100",
             ".tran %.6g %.9g 0 %.6g UIC" % (1 / c["fpwm"] / 50, end, 1 / c["fpwm"] / 100)]
     q = spice(net, ["i(Vi0)", "i(Vi1)", "i(Vi2)", "v(w)", "v(th)", "v(te)", "v(bus)", "v(j10)", "v(sink)"] +
-              ["v(q%d%d)" % (h, x) for x in range(3) for h in (1, 0)] + ["v(o0)", "v(o1)", "v(o2)", "v(qs)"], end, path)
-    return [np.interp(rows[:, T], q[:, 0], q[:, 2 * k + 1]) for k in range(19)], q
+              ["v(q%d%d)" % (h, x) for x in range(3) for h in (1, 0)] + ["v(o0)", "v(o1)", "v(o2)", "v(qs)"] + (["v(d1q)", "v(d2q)", "v(cq)"] if protected else []), end, path)
+    return [np.interp(rows[:, T], q[:, 0], q[:, 2 * k + 1]) for k in range(q.shape[1] // 2)], q
 
 
 def spice(net, out, end, path):
@@ -193,6 +237,16 @@ def compare(name, exe, tmp):
         tol = 0.02 * np.abs(s[6] - c["vbus"]).max()
         check("mean bus voltage", rows[:, VB].mean(), s[6].mean(), tol, "V")
         check("highest bus voltage", rows[:, VB].max(), s[6].max(), tol, "V")
+    if c["esr"]:  # lowest voltage in each period, but for the few ns of an edge: the drop that the capacitor alone does not give
+        t, k = q[:, 0], rows[:, T]
+        low = np.array([np.percentile(np.interp(np.linspace(a, b, 400), t, q[:, 13]), 1) for a, b in zip(k[:-1], k[1:])])
+        drop, want = (c["vbus"] - rows[1:, VLOW]).mean(), (c["vbus"] - low).mean()
+        check("mean drop of the bus at the lowest point of each period", drop, want, 0.05 * abs(want) + 0.01, "V")
+    if c["idis"]:  # the protections that opened the battery, and when
+        for x, (bit, what) in enumerate(((1, "discharge"), (2, "short circuit"), (4, "braking"))):
+            a, b = (float(rows[np.argmax(on), T]) if on.any() else None for on in (rows[:, TRIP].astype(int) & bit > 0, s[19 + x] > 0.5))
+            ok = a == b if None in (a, b) else abs(a - b) < 1.1e-4
+            out.append((ok, "%s: protection against %s after %s s, independent model %s (+- 0.1 ms)" % (name, what, a, b)))
     total = 1e-4 * sum(s[9 + k][-1] for k in range(6))
     check("energy lost in the MOSFETs", rows[-1, LOSS:LOSS + 6].sum(), total, 0.03 * total, "J")
     check("junction temperature", rows[-1, TJ], s[7][-1], 0.03 * (s[7][-1] - 25) + 0.05, "deg C")
@@ -281,6 +335,33 @@ def hybrid(name, exe, tmp):
                 name, np.abs(rows[:, 3] - s[2]).max(), np.abs(s[2]).max())), energy(name, rows)]
 
 
+def switching(exe, tmp):
+    """Losses at the edges of one leg, against two transistor models. 200 Ohm to turn on (a diode to turn off): the same loss as
+    in a circuit of the whole gate drive of the Gen 1 hoverboard mainboard, from which the times of sim/model/power.h come."""
+    out, v, ts, dead, rds, d = [], 26., 62.5e-6, 0.8e-6, 0.0055, 0.5
+    a, b, n = ts * (1 - d) / 2, ts * (1 + d) / 2, 4
+    for i in (-20, -10, 10, 20):
+        r = subprocess.run([exe, "leg=1", "i=%g" % i, "vbus=%g" % v, "rds=%g" % rds, "td=%g" % dead, "fpwm=%g" % (1 / ts)], capture_output=True, text=True, check=True)
+        got = [float(x) for x in r.stdout.split()]
+        net = ["* leg", "Vb bus 0 %g" % v, "Vdh bus dh 0", "Mh dh gh p mos", "Vdl p dl 0", "Ml dl gl 0 mos", "Ii p 0 %g" % i,
+               "Vh ih p PULSE(0 12 %.9g 20n 20n %.9g %g)" % (a + dead, b - a - dead, ts), "Rh ih gh 200", "Doh gh ih doff",
+               "Vl il 0 PULSE(12 0 %.9g 20n 20n %.9g %g)" % (a, b - a + dead, ts), "Rl il gl 200", "Dol gl il doff", ".model doff D(IS=1e-9 N=1.5 RS=5)",
+               ".model mos VDMOS(Vto=3.3 Kp=80 Rd=3.5m Rs=0.5m Rg=2 Cgs=8.9n Cgdmax=2n Cgdmin=0.2n Cjo=2n M=0.5 Vj=0.8 Is=1e-11 N=1.05 Rb=8m Tt=20n)",
+               ".options reltol=1e-3 method=gear maxord=2 itl4=200", ".tran 20n %.9g 0 5n UIC" % (n * ts)]
+        q = spice(net, ["v(p)", "i(Vdh)", "i(Vdl)"], n * ts, os.path.join(tmp, "leg%d" % i))
+        t, p = q[:, 0], q[:, 1]
+        last = t >= (n - 1) * ts
+        want = [np.trapezoid(e[last], t[last]) for e in ((v - p) * q[:, 3], p * q[:, 5])]
+        # without the conduction, on both sides: what the edges add
+        on, hard = [i * i * rds * (b - a - dead), i * i * rds * (ts - (b - a) - dead)], 0 if i > 0 else 1
+        diode = 0.8 * abs(i) * 2 * dead  # the slow gate adds up to about as much to the dead time
+        g, w = got[hard] - on[hard], want[hard] - on[hard]
+        out.append((0.6 * g < w < 1.3 * g, "switching, %d A: %.3g uJ per period in the MOSFET that drives the current, transistor models %.3g (0.6 to 1.3 times)" % (i, 1e6 * g, 1e6 * w)))
+        g, w = got[1 - hard] - on[1 - hard], want[1 - hard] - on[1 - hard]
+        out.append((abs(g - w) < 1.3 * diode, "switching, %d A: %.3g uJ in the other one, transistor models %.3g (+- %.2g)" % (i, 1e6 * g, 1e6 * w, 1.3e6 * diode)))
+    return out
+
+
 HYBRID = {
     "hybrid_held": (dict(duty=(0.6, 0.55, 0.45)), 2),
     "hybrid_turning": (dict(duty=(0.6, 0.45, 0.5), w0=20.), 2),
@@ -296,6 +377,14 @@ def build(source, exe):
     return exe
 
 
+def play(name, exe, tmp):
+    if name == "stepper":
+        return stepper(exe)
+    if name == "switching":
+        return switching(exe, tmp)
+    return (hybrid if name in HYBRID else compare)(name, exe, tmp)
+
+
 def broken(m, tmp):
     """[(ok, what)] of one broken model."""
     d = os.path.join(tmp, m["name"])
@@ -307,9 +396,9 @@ def broken(m, tmp):
         return [(False, "%s: the text to change is not found once in %s" % (m["name"], m["file"]))]
     with open(path, "w") as f:
         f.write(text.replace(m["old"], m["new"]))
-    failed = [what for ok, what in (hybrid if m["case"] in HYBRID else compare)(m["case"], build(d, os.path.join(d, "model_run")), d) if not ok]
+    failed = [what for ok, what in play(m["case"], build(d, os.path.join(d, "model_run")), d) if not ok]
     by_energy = [w for w in failed if "energy made or lost" in w]
-    out = [(len(failed) > len(by_energy), "broken model %s is seen: %s" % (m["name"], (failed or ["no"])[0]))]
+    out = [(len(failed) > len(by_energy) or bool(failed) and m.get("energy") == "only", "broken model %s is seen: %s" % (m["name"], (failed or ["no"])[0]))]
     if m.get("energy"):
         out.append((bool(by_energy), "broken model %s is seen by the balance of the energy" % m["name"]))
     return out
@@ -324,7 +413,7 @@ def main():
                 jobs = [pool.submit(broken, m, tmp) for m in yaml.safe_load(f)["mutants"]]
         else:
             exe = build(MODEL, os.path.join(tmp, "model_run"))
-            jobs = [pool.submit(hybrid if n in HYBRID else compare, n, exe, tmp) for n in args or list(CASES) + list(HYBRID)] + ([] if args else [pool.submit(stepper, exe)])
+            jobs = [pool.submit(play, n, exe, tmp) for n in args or list(CASES) + list(HYBRID) + ["stepper", "switching"]]
         for j in jobs:
             for ok, what in j.result():
                 print("%s  %s" % ("PASS" if ok else "FAIL", what), flush=True)

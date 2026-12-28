@@ -62,7 +62,7 @@ struct HeatParams {
   bool on = false;
   // losses: conduction rds (plant) x (1 + rds_tc (Tj - 25)), body diode vf (plant), switching V i t / 2 at each edge
   double rds_tc = 0.006;            // rise of the on resistance [1/K]
-  double ton = 400e-9, toff = 150e-9;  // voltage and current overlap at turn-on and turn-off [s]
+  double ton = 320e-9, toff = 100e-9;  // voltage and current overlap at turn-on and turn-off [s]
   double qrr = 34e-9;               // reverse recovery charge of the body diode [C]
   // heat path of each MOSFET: junction - case (tab) - heatsink shared by the six - air
   double rjc = 0.75, cj = 0.015;    // junction to case [K/W], die [J/K]

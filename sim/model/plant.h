@@ -11,6 +11,7 @@ struct PlantParams {
   // bus: capacitor cbus fed by the supply through rsup; the supply sources up to isrc (0: no limit) and absorbs at
   // most isink (a lab supply absorbs ~nothing: braking energy charges the capacitor). cbus = 0: ideal bus at vbus
   double cbus = 0, rsup = 0.1, isink = 0, isrc = 0;
+  double esr = 0;            // series resistance of that capacitor [Ohm] (electrolytic: tens of mOhm): most of the PWM ripple of the bus
   bool supply_open = false;  // battery unplugged (needs cbus > 0)
   double vbr = 0;            // breakdown voltage of the MOSFETs: they clamp the bus there (0: never), energy in e_av
   // brake resistor across the bus (needs cbus > 0): its switch closes above vbrake and opens vbrake_hyst below
@@ -40,8 +41,10 @@ struct PlantParams {
   double qboot = 0;
   double R = 0.48;           // real phase resistance incl. wiring (fitted, calibration gives ~0.50)
   double Ld = 0.36858e-3, Lq = 0.36858e-3;
-  // magnetic saturation: both inductances drop by the fraction lsat at the current isat [A] (L / (1 + x lsat /
-  // (1 - lsat)), x = (|i| / isat)^2: smooth, keeps falling above isat), lsat = 0: linear
+  // magnetic saturation: at the current isat [A] the flux of the windings (inductance x current) is lower by the fraction
+  // lsat; it keeps growing above, slower and slower. The slope of the flux, which sets how fast the current changes, falls
+  // more: (1 - lsat)^3 at isat on the axis that has the current. lsat = 0: linear; below 1. With eddy currents, only the
+  // part of the inductance without them saturates.
   double lsat = 0, isat = 10;
   // eddy currents (laminations, magnets): the fraction ed (d axis) / eq (q axis) of the inductance sits in parallel
   // with a resistance R_e = 2 pi fe x that part, so the apparent inductance falls from Ld (low frequency, as an LCR
@@ -141,6 +144,7 @@ class Plant {
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
   double vper[3] = {0, 0, 0};  // node voltages averaged over the last PWM period (a filtered phase divider reads this)
+  double vc = 0;  // voltage of the bus capacitor behind its series resistance
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
   bool braking = false;  // the brake resistor conducts
@@ -148,7 +152,7 @@ class Plant {
   Energy energy;
   double energyMissing() const { return energy.missing() - e_brake - e_av; }  // 0 in a right model
   // false: settings whose losses the account does not hold
-  bool energyKnown() const { return P.coss <= 0 && P.lsat <= 0 && P.ed <= 0 && P.eq <= 0; }
+  bool energyKnown() const { return P.coss <= 0; }
   Bms bms;
   Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
@@ -182,12 +186,16 @@ class Plant {
   double ev_t[3] = {0, 0, 0}, d_prev[3] = {.5, .5, .5}, adc_hold = 0;
   int ev_n = 0, ev_i = 0;
   void sub(double h, const int* st);
+  double busNode(double h, double ibus);
   void busStep(double h, double ibus);
   double stored() const;
   void account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr);
   // state equations without the terminal voltages (d/dt of the currents), back-EMF, rotation of the axes, torque
-  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te; };
+  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te, gdd = 0, gdq = 0, gqq = 0; };
   Elec elec(double id, double iq, double idl, double iql, double th, double we) const;
+  double saturate(Elec& e, double id_, double iq_) const;
+  double satK(double Ld, double Lq) const { return (1 / square(1 - std::min(P.lsat, 0.99)) - 1) * 2 / ((Ld + Lq) * P.isat * P.isat); }
+  static double square(double x) { return x * x; }
   void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
   void zeroCurrents(const bool* z);
   void trig() const;

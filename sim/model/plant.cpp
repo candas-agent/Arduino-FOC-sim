@@ -8,7 +8,7 @@ Plant::Plant(const PlantParams& p) : heat(p.heat), P(p) {
   Ts = 1.0 / P.fpwm;
   tdf = (P.td + P.tsw) / Ts;
   th = P.locked ? 0 : P.th0;
-  vb = P.vbus;
+  vb = vc = P.vbus;
   if (P.cog > 0 && !P.locked) {  // at rest the rotor sits in the nearest cogging detent (ncog*mech + cogph = pi)
     double k = std::round((P.ncog * th / P.pp + P.cogph - M_PI) / (2 * M_PI));
     th = (M_PI - P.cogph + 2 * M_PI * k) * P.pp / P.ncog;
@@ -81,11 +81,7 @@ Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double
   if (th_ == th) { trig(); e.cs = cs_th; e.sn = sn_th; }
   else { e.cs = std::cos(th_); e.sn = std::sin(th_); }
   const double psi = 1 / (P.kv * S3 * 0.104719755) / P.pp;
-  double Ld = P.Ld, Lq = P.Lq;
-  if (P.lsat > 0 && P.lsat < 1) {
-    const double x = (id_ * id_ + iq_ * iq_) / (P.isat * P.isat), f = 1 / (1 + x * P.lsat / (1 - P.lsat));
-    Ld *= f; Lq *= f;
-  }
+  const double Ld = P.Ld, Lq = P.Lq;
   // back-EMF per unit of we*psi in d/q (fundamental: 0, 1); harmonics 5, 7 in the phases
   double gd = 0, gq = 1;
   if (P.h5 != 0 || P.h7 != 0) {
@@ -100,10 +96,17 @@ Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double
     // e L); flux psi_d = (1 - ed) Ld id + ed Ld idl, same on q
     const double we_ = 2 * M_PI * P.fe, wq_ = 2 * M_PI * (P.feq > 0 ? P.feq : P.fe), eLd = P.ed * Ld, eLq = P.eq * Lq;
     e.Ld = Ld - eLd; e.Lq = Lq - eLq;
-    const double fd = e.Ld * id_ + eLd * idl_, fq = e.Lq * iq_ + eLq * iql_;
+    const double f = saturate(e, id_, iq_);
+    const double fd = f * e.Ld * id_ + eLd * idl_, fq = f * e.Lq * iq_ + eLq * iql_;
     e.did = (-P.R * id_ - we_ * eLd * (id_ - idl_) + we * fq - e.emd) / e.Ld;
     e.diq = (-P.R * iq_ - wq_ * eLq * (iq_ - iql_) - we * fd - e.emq) / e.Lq;
     e.didl = we_ * (id_ - idl_); e.diql = wq_ * (iq_ - iql_);
+    e.te = 1.5 * P.pp * (psi * (gd * id_ + gq * iq_) + fd * iq_ - fq * id_);
+  } else if (P.lsat > 0) {
+    e.Ld = Ld; e.Lq = Lq;
+    const double f = saturate(e, id_, iq_), fd = f * Ld * id_, fq = f * Lq * iq_;
+    e.did = (-P.R * id_ + we * fq - e.emd) / e.Ld;
+    e.diq = (-P.R * iq_ - we * fd - e.emq) / e.Lq;
     e.te = 1.5 * P.pp * (psi * (gd * id_ + gq * iq_) + fd * iq_ - fq * id_);
   } else {
     e.Ld = Ld; e.Lq = Lq;
@@ -111,8 +114,24 @@ Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double
     e.diq = (-P.R * iq_ - we * Ld * id_ - e.emq) / Lq;
     e.te = 1.5 * P.pp * (psi * (gd * id_ + gq * iq_) + (Ld - Lq) * id_ * iq_);
   }
+  if (P.lsat > 0) {  // the slopes of both axes depend on both currents: voltages over the linear inductances -> di/dt
+    const double ud = e.did * e.Ld, uq = e.diq * e.Lq;
+    e.did = e.gdd * ud + e.gdq * uq; e.diq = e.gdq * ud + e.gqq * uq;
+  }
   e.rd = -we * iq_; e.rq = we * id_;
   return e;
+}
+
+// Magnetic saturation. Flux of an axis = f L i, f = 1 / sqrt(1 + s): it always grows with the current. s holds both currents
+// weighted by their inductance, so that both fluxes come from one magnetic energy. Returns f; in e: the inverse of the
+// slopes d(flux) / d(current), smaller than f L.
+double Plant::saturate(Elec& e, double id_, double iq_) const {
+  if (P.lsat <= 0) return 1;
+  const double k = satK(e.Ld, e.Lq), f = 1 / std::sqrt(1 + k * (e.Ld * id_ * id_ + e.Lq * iq_ * iq_)), c = k * f * f * f;
+  const double md = e.Ld * f - c * e.Ld * e.Ld * id_ * id_, mq = e.Lq * f - c * e.Lq * e.Lq * iq_ * iq_;
+  const double mx = -c * e.Ld * e.Lq * id_ * iq_, det = md * mq - mx * mx;
+  e.gdd = mq / det; e.gqq = md / det; e.gdq = -mx / det;
+  return f;
 }
 
 // Voltage v[x] of the nodes without current (nofl[x]) whose MOSFETs are both off: the one that keeps their current at
@@ -123,7 +142,10 @@ void Plant::freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const {
   // unit vector of each phase in d/q: i_x = id c - iq s
   const double c[3] = {e.cs, -e.cs / 2 + S3 / 2 * e.sn, -e.cs / 2 - S3 / 2 * e.sn};
   const double s[3] = {e.sn, -e.sn / 2 - S3 / 2 * e.cs, -e.sn / 2 + S3 / 2 * e.cs};
-  auto m = [&](int x, int k) { return 2.0 / 3 * (c[x] * c[k] / e.Ld + s[x] * s[k] / e.Lq); };  // d(di_x/dt) / dv_k
+  auto m = [&](int x, int k) {  // d(di_x/dt) / dv_k
+    if (P.lsat > 0) return 2.0 / 3 * (e.gdd * c[x] * c[k] - e.gdq * (c[x] * s[k] + s[x] * c[k]) + e.gqq * s[x] * s[k]);
+    return 2.0 / 3 * (c[x] * c[k] / e.Ld + s[x] * s[k] / e.Lq);
+  };
   // the rotation of the axes turns id, iq too
   auto r = [&](int x) { return c[x] * (e.did + e.rd) - s[x] * (e.diq + e.rq); };
   for (int pass = 0; pass < 4; pass++) {
@@ -276,6 +298,11 @@ void Plant::sub(double h, const int* st) {
   phaseCurrents(ii[0], ii[1], ii[2]);
   if (scope_on && scope.empty()) scopePush(ii, st);
   if (P.cbus <= 0) vb = P.vbus;
+  else if (P.esr > 0) {  // the current of the capacitor jumps at each edge, and the bus voltage with it
+    double ib = 0;
+    for (int x = 0; x < 3; x++) if (st[x] == 1 || (st[x] == 2 && ii[x] < 0)) ib += ii[x];
+    vb = busNode(0, ib);
+  }
   const double V = vb, Cn = P.coss;
   double ibus = 0;           // inverter input current
   double on[3] = {0, 0, 0};  // part of the step that each phase is tied to the + rail (high side on or upper diode)
@@ -318,7 +345,9 @@ void Plant::sub(double h, const int* st) {
     double u[3];
     for (int x = 0; x < 3; x++) u[x] = vv[x] - i[x] * rs[x];
     const double al = (2 * u[0] - u[1] - u[2]) / 3, be = (u[1] - u[2]) / S3;
-    did = e.did + (al * e.cs + be * e.sn) / e.Ld; diq = e.diq + (-al * e.sn + be * e.cs) / e.Lq;
+    const double ud = al * e.cs + be * e.sn, uq = -al * e.sn + be * e.cs;
+    if (P.lsat > 0) { did = e.did + e.gdd * ud + e.gdq * uq; diq = e.diq + e.gdq * ud + e.gqq * uq; }
+    else { did = e.did + ud / e.Ld; diq = e.diq + uq / e.Lq; }
   };
   const bool any = diode[0] || diode[1] || diode[2];
   double did, diq;
@@ -349,6 +378,9 @@ void Plant::sub(double h, const int* st) {
   }
   if (P.heat.on) heat.step(h, ii, st, V, P.rds, P.vf, P.heat);
   iq_acc += iq * h; i2_acc += (id * id + iq * iq) * h;
+  if (P.ed > 0 || P.eq > 0)  // heat of the eddy currents
+    energy.out += 1.5 * 2 * M_PI * h * (P.fe * P.ed * P.Ld * square(id - idl + (did - didl) * h / 2) +
+                                        (P.feq > 0 ? P.feq : P.fe) * P.eq * P.Lq * square(iq - iql + (diq - diql) * h / 2));
   id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += (we + dw * h / 2 * P.pp) * h; w += dw * h; t += h;
   double nw[3];
   phaseCurrents(nw[0], nw[1], nw[2]);
@@ -372,25 +404,41 @@ void Plant::sub(double h, const int* st) {
   }
 }
 
-// bus capacitor: C dvb/dt = isup - ibus, isup = (vbus - vb) / rsup (implicit: rsup * cbus can be shorter than h),
-// the brake resistor takes vb / rbrake while its switch is closed; isup is clamped to [-isink, isrc]; the protection
-// board of a battery (or its plug pulled out) closes one way or both
+// bus capacitor: C dvc/dt = ic, vb = vc + esr ic, ic = isup - ibus, isup = (vbus - vb) / rsup (implicit: rsup * cbus can be
+// shorter than h), the brake resistor takes vb / rbrake while its switch is closed; isup is clamped to [-isink, isrc]; the
+// protection board of a battery (or its plug pulled out) closes one way or both; above vbr the MOSFETs take the current.
+// Bus voltage after h seconds of ibus (h = 0: now), the supply current is left in isup.
+double Plant::busNode(double h, double ibus) {
+  const double rs = std::max(P.rsup, 1e-4), k = h / P.cbus + P.esr, gb = braking ? 1 / P.rbrake : 0;
+  const double hi = P.supply_open || !bms.canDischarge() ? 0 : P.isrc > 0 ? P.isrc : INFINITY;
+  const double lo = P.supply_open || !bms.canCharge() ? 0 : -P.isink;
+  auto supply = [&](double v) { return std::min(hi, std::max(lo, (P.vbus - v) / rs)); };
+  double v = (vc + k * (P.vbus / rs - ibus)) / (1 + k / rs + k * gb);
+  isup = (P.vbus - v) / rs;
+  if (isup > hi || isup < lo) {
+    isup = isup > hi ? hi : lo;
+    v = (vc + k * (isup - ibus)) / (1 + k * gb);
+  }
+  if (P.esr > 0 && P.vbr > 0 && v > P.vbr) { v = P.vbr; isup = supply(v); }
+  return std::max(0.0, v);
+}
+
 void Plant::busStep(double h, double ibus) {
   if (P.cbus <= 0) { isup = ibus; vb = P.vbus; }
   else {
-    const double rs = std::max(P.rsup, 1e-4), k = h / P.cbus;
     if (P.rbrake > 0) braking = vb > (braking ? P.vbrake - P.vbrake_hyst : P.vbrake);
-    const double gb = braking ? 1 / P.rbrake : 0;
-    double vn = (vb + k * (P.vbus / rs - ibus)) / (1 + k / rs + k * gb), is = (P.vbus - vn) / rs;
-    const double hi = P.supply_open || !bms.canDischarge() ? 0 : P.isrc > 0 ? P.isrc : INFINITY;
-    const double lo = P.supply_open || !bms.canCharge() ? 0 : -P.isink;
-    if (is > hi || is < lo) {
-      is = is > hi ? hi : lo;
-      vb = std::max(0.0, (vb + k * (is - ibus)) / (1 + k * gb));
-    } else vb = std::max(0.0, vn);
-    isup = is;
-    e_brake += vb * vb * gb * h;
-    if (P.vbr > 0 && vb > P.vbr) { e_av += P.cbus * (vb * vb - P.vbr * P.vbr) / 2; vb = P.vbr; }
+    vb = busNode(h, ibus);
+    const double ib = braking ? vb / P.rbrake : 0;
+    e_brake += vb * ib * h;
+    if (P.esr > 0) {
+      const double ic = (vb - vc) / (h / P.cbus + P.esr);
+      if (P.vbr > 0 && vb >= P.vbr) e_av += vb * std::max(0.0, isup - ibus - ib - ic) * h;
+      vc += ic * h / P.cbus;
+      energy.out += P.esr * ic * ic * h;
+    } else {
+      if (P.vbr > 0 && vb > P.vbr) { e_av += P.cbus * (vb * vb - P.vbr * P.vbr) / 2; vb = P.vbr; }
+      vc = vb;
+    }
     if (!P.supply_open) bms.step(h, t, isup, vb, P.bms);
   }
   isup_acc += isup * h;
@@ -398,8 +446,13 @@ void Plant::busStep(double h, double ibus) {
 
 // kinetic, magnetic and capacitor energy; the cogging torque comes from the angle, so it is stored too
 double Plant::stored() const {
-  double e = P.J * w * w / 2 + 0.75 * (P.Ld * id * id + P.Lq * iq * iq);
-  if (P.cbus > 0) e += P.cbus * vb * vb / 2;
+  const double Ld = (1 - P.ed) * P.Ld, Lq = (1 - P.eq) * P.Lq, li2 = Ld * id * id + Lq * iq * iq;
+  double e = P.J * w * w / 2 + 0.75 * (P.ed * P.Ld * idl * idl + P.eq * P.Lq * iql * iql);
+  if (P.lsat > 0) {  // flux x current less the integral of the flux over the current
+    const double k = satK(Ld, Lq), g = std::sqrt(1 + k * li2);
+    e += 1.5 * (li2 / g - (g - 1) / k);
+  } else e += 0.75 * li2;
+  if (P.cbus > 0) e += P.cbus * vc * vc / 2;
   if (P.cog != 0) e += P.cog / P.ncog * std::cos(P.ncog * th / P.pp + P.cogph);
   if (P.cog2 != 0) e += P.cog2 / P.ncog2 * std::cos(P.ncog2 * th / P.pp + P.cogph2);
   if (P.cog3 != 0) e += P.cog3 / P.ncog3 * std::cos(P.ncog3 * th / P.pp + P.cogph3);

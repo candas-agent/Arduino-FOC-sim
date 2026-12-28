@@ -1,6 +1,6 @@
 # Deliberately broken motor models (check.py --mutants): the named case must fail on each of them, otherwise the comparison
 # does not see that kind of defect. Each change replaces `old` by `new` in sim/model/; `old` must appear exactly once.
-# energy: true: the balance of the energy, checked in every run of the test suite, must see it too.
+# energy: true: the balance of the energy, checked in every run of the test suite, must see it too (only: nothing else can).
 mutants:
   - name: dead_time_ignored
     case: dead_time
@@ -57,3 +57,48 @@ mutants:
     file: plant.cpp
     old: "fr += (P.ts - P.tc) * std::exp(-x * x);"
     new: ""
+  - name: battery_current_filtered
+    about: 1 ms filter in front of the timers of the protection board (the simulator had this defect)
+    case: battery_pauses
+    file: power.h
+    old: "  void step(double h, double t, double i, double v, const BmsParams& p) {"
+    new: "  double f = 0; void step(double h, double t, double i0, double v, const BmsParams& p) { f += (i0 - f) * h / 1e-3; const double i = f;"
+  - name: battery_open_both_ways
+    about: a cut in charge also stops the discharge
+    case: battery_brakes_then_drives
+    file: power.h
+    old: "return !(trip & (DIS | DIS2 | VMIN)); }"
+    new: "return !trip; }"
+  - name: saturation_without_its_slope
+    about: the change of the current from flux / current instead of the slope of the flux (the simulator had this defect)
+    case: saturated
+    energy: true
+    file: plant.cpp
+    old: "const double md = e.Ld * f - c * e.Ld * e.Ld * id_ * id_, mq = e.Lq * f - c * e.Lq * e.Lq * iq_ * iq_;"
+    new: "const double md = e.Ld * f, mq = e.Lq * f;"
+  - name: eddy_currents_of_q_like_d
+    case: eddy_currents
+    file: plant.cpp
+    old: "e.diql = wq_ * (iq_ - iql_);"
+    new: "e.diql = we_ * (iq_ - iql_);"
+  - name: eddy_currents_without_heat
+    case: eddy_currents_step
+    energy: only
+    file: plant.cpp
+    old: "if (P.ed > 0 || P.eq > 0)  // heat"
+    new: "if (false)  // heat"
+  - name: switching_losses_in_the_other_mosfet
+    case: switching
+    file: power.h
+    old: "const int hard = i[x] > 0 ? hi : lo;"
+    new: "const int hard = i[x] > 0 ? lo : hi;"
+  - name: no_series_resistance_in_the_bus_capacitor
+    case: bus_ripple
+    file: plant.cpp
+    old: "k = h / P.cbus + P.esr, gb"
+    new: "k = h / P.cbus + 1e-9, gb"
+  - name: switching_losses_twice_as_high
+    case: switching
+    file: power.h
+    old: "(turn_on ? p.ton : p.toff) / 2"
+    new: "(turn_on ? p.ton : p.toff)"
