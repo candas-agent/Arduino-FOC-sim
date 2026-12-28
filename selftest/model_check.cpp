@@ -167,13 +167,27 @@ int main() {
     }
     p.bms.idis = 0.8 * ib; p.bms.tdis = 0.02;
     {
-      Plant m(p);
+      PlantParams q = p;
+      q.fpwm = 100000;  // little PWM ripple: at 16 kHz it goes back under the limit at each period and delays the cut
+      Plant m(q);
       start(m);
       m.advance(0.2);
       check("protection board: discharge fault", m.bms.trip, Bms::DIS, 1e-9);
-      // the current, 1 - exp(-t R / L), passes 0.8 of its end value at ln(5) L / R, the filter of the board comes on top
-      check("protection board: time of the cut", m.bms.t_trip, p.bms.tdis + std::log(5.0) * p.Ld / p.R + p.bms.tau, 0.03);
+      // the current, 1 - exp(-t R / L), passes 0.8 of its end value at ln(5) L / R, then the delay runs
+      check("protection board: time of the cut", m.bms.t_trip, p.bms.tdis + std::log(5.0) * p.Ld / p.R, 0.03);
       check("protection board: the bus is empty (+ 1 V)", m.vb + 1, 1, 0.05);
+    }
+    {  // the class alone, 200 A pulses against 120 A during 0.3 ms: same decisions as an ngspice circuit of such a board
+      BmsParams b;
+      b.idis2 = 120; b.tdis2 = 0.3e-3;
+      auto cut = [&](double on, double off) {  // time of the cut [s], 0: none, for pulses of `on` s, `off` s apart
+        Bms board;
+        for (int k = 0; k < 5000; k++) board.step(1e-6, (k + 1) * 1e-6, std::fmod(k * 1e-6, on + off) < on ? 200 : 0, 36, b);
+        return board.t_trip;
+      };
+      check("protection board: short circuit cut after its delay", cut(1, 0), b.tdis2, 0.01);
+      check("protection board: a peak shorter than the delay does not cut", cut(0.2e-3, 1) + 1, 1, 1e-9);
+      check("protection board: a break starts the delay again", cut(0.2e-3, 0.1e-3) + 1, 1, 1e-9);
     }
     p.bms.idis = 0; p.bms.vmax = 30; p.bms.tvmax = 0.02;  // a charge fault: the load goes on
     {

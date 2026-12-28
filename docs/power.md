@@ -27,12 +27,17 @@ Switched on by a bus capacitor, `cbus`. Values go under `model:` ([faults.md](fa
 | `bms_vmax` / `bms_tvmax` | voltage too high | 0: none / 1 |
 | `bms_vmin` / `bms_tvmin` | voltage too low | 0: none / 1 |
 
+The delays start when the current or the voltage passes its limit and start again after any break; the current is not filtered
+beforehand (a filter of 1 ms, there up to release 0.5.0, made every cut 1 ms late). A real board may have a filter
+of its own. The PWM ripple left by the bus capacitor counts: a mean current just above a limit is cut later, or not at all, if the
+ripple brings it back under the limit at each period.
+
 After a discharge fault the battery gives nothing any more but still takes braking current, after a charge fault the
 opposite (the body diodes of the two MOSFETs of the board). It stays so until the end of the run. The fault
 `battery_open=1` closes both ways: the plug came off.
 
 Not modelled: state of charge (the open-circuit voltage stays `vbus`), the microcontroller that stops when the bus is
-empty, a fuse.
+empty, a fuse, a protection board that closes again by itself, the voltage peak on its MOSFETs when it cuts.
 
 Two boards sold for 10 cells in series, from their data sheets:
 
