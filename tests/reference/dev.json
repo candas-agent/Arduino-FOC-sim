@@ -6702,37 +6702,6 @@
     "settling_time": 0.00730000000000075
    }
   },
-  "edge_hub_hall/offsets_zero_current@hall_errors": {
-   "_range": {
-    "p1 M0 iq": {
-     "abs_mean_error": [2.90073e-260, 4.31421e-260],
-     "ripple_pp": [4.72061e-258, 7.02088e-258]
-    },
-    "p2 M0.3 iq": {
-     "abs_mean_error": [0.00241886, 0.00587276],
-     "overshoot_pct": [145.91, 163.571],
-     "ripple_pp": [0.013981, 0.016919],
-     "ripple_rms": [0.00317063, 0.00331],
-     "rise_time": [0.0001, 0.000125],
-     "settling_time": [0.005525, 0.007388]
-    }
-   },
-   "_status": "pass",
-   "p1 M0 iq": {
-    "abs_mean_error": 4.3142061414516716e-260,
-    "ripple_pp": 7.02088e-258,
-    "ripple_rms": 0.0,
-    "settling_time": 0.0
-   },
-   "p2 M0.3 iq": {
-    "abs_mean_error": 0.0032488262711864446,
-    "overshoot_pct": 163.55700000000002,
-    "ripple_pp": 0.014695999999999987,
-    "ripple_rms": 0.0032641183629477087,
-    "rise_time": 0.00012000000000078614,
-    "settling_time": 0.007388000000000616
-   }
-  },
   "edge_hub_hall/offsets_zero_current@motor_values": {
    "_range": {
     "p1 M0 iq": {
@@ -11090,29 +11059,6 @@
     "ripple_pp": 0.03739999999999988,
     "ripple_rms": 0.009229830980450538,
     "settling_time": 0.03299900000000022
-   }
-  },
-  "mxlemming_hub/velocity@dead_time": {
-   "_failed": [
-    "p1 ramp to 10 speed",
-    "p2 AC1 speed",
-    "p3 A11 speed",
-    "p4 A8 speed",
-    "serial",
-    "setup"
-   ],
-   "_range": {
-    "p0 start speed": {
-     "settling_time": [0.0, 0.000993]
-    }
-   },
-   "_status": "fail",
-   "p0 start speed": {
-    "iq_rms": 0.0,
-    "mean": 0.0,
-    "ripple_pp": 0.0,
-    "ripple_rms": 0.0,
-    "settling_time": 0.0
    }
   },
   "mxlemming_hub/velocity@motor_values": {

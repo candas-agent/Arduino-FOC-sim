@@ -64,6 +64,8 @@ runs:
           if [ "$REPORT" != yes ]; then args+=(--plots fail); fi
           python3 suite/run_suite.py "${args[@]}"
           rc=$?
+          # dev only: a change of the library can stop a motor or make two runs the same, the report shows it
+          if [ "$LIB" = dev ]; then python3 suite/idle.py results || rc=1; fi
           rm -rf results/lib/bin results/against/bin
           if [ "$REPORT" != yes ]; then rm -rf results/lib results/against; fi   # traces: only for one library
         else

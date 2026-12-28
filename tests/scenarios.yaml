@@ -30,7 +30,8 @@ defaults:
     i_t: 0.001            # ... exceeded for this long [s]
     w_max: 150            # mechanical speed limit [rad/s] (no-load speed of the gimbal motor at 12 V: ~125)
     severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail,
-               battery_cut: fail, bus_overvoltage: fail, mosfet_hot: fail, bus_voltage_high: fail}
+               battery_cut: fail, bus_overvoltage: fail, mosfet_hot: fail, bus_voltage_high: fail,
+               energy_balance: fail}
   serial_fail: ["(?i)failed", "(?i)PP check: fail", "(?i)error"]
   limits:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
@@ -373,6 +374,9 @@ scenarios:
     motor: hub
     series: full
     variants: all
+    # with dead time the alignment voltage of the sketch (0.8 V) is too weak and initFOC() says so: the motor never turns.
+    # The phased suite plays the sensorless control with dead time, at a voltage raised by what it loses
+    without: [dead_time]
     about: >-
       The motor is spun open loop to 10 rad/s (AC3), then the loop is closed on the flux observer (AC1) and the speed
       changed to 11 and to 8 rad/s (the sketch voltage limit of 4 V caps the speed near 12.5 rad/s). The observer gives no

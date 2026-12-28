@@ -46,6 +46,20 @@ class Bms {
   }
 };
 
+// Energy account of a model, from the states at the start and end of each step only, apart from its equations: what comes
+// from the supply is lost, used by the shaft or stored. Checked at the end of every run (sim/hal.cpp).
+struct Energy {
+  double in = 0, out = 0;       // from the supply; lost in the windings, transistors, diodes, friction and load [J]
+  double first = 0, most = 0;   // stored at the start; the most ever stored [J]
+  bool begun = false;
+  void store(double e) { if (!begun) { first = e; begun = true; } most = std::max(most, e); now = e; }
+  double missing() const { return in - out - (now - first); }
+  double size() const { return std::fabs(in) + std::fabs(out) + most; }
+
+ private:
+  double now = 0;
+};
+
 struct HeatParams {
   bool on = false;
   // losses: conduction rds (plant) x (1 + rds_tc (Tj - 25)), body diode vf (plant), switching V i t / 2 at each edge
