@@ -8,13 +8,13 @@
 #include <cmath>
 
 struct BmsParams {
-  // each protection: limit (0: none) and time it must last [s]. Currents at the battery, + = discharge
+  // each protection: limit (0: none) and time it must last without a break [s]; no other filter, so close to a limit the PWM
+  // ripple left by the bus capacitor counts. Currents at the battery, + = discharge
   double idis = 0, tdis = 0.1;     // discharge over-current
   double idis2 = 0, tdis2 = 0.01;  // second level, higher and faster
   double ichg = 0, tchg = 0.5;     // charge over-current (braking energy)
   double vmax = 0, tvmax = 1;      // voltage of the pack too high
   double vmin = 0, tvmin = 1;      // ... too low
-  double tau = 1e-3;               // the current is measured through this filter: the PWM ripple does not count
 };
 
 class Bms {
@@ -22,13 +22,11 @@ class Bms {
   enum { DIS = 1, DIS2 = 2, CHG = 4, VMAX = 8, VMIN = 16 };
   int trip = 0;       // protections that tripped, for the rest of the run
   double t_trip = 0;  // first one [s]
-  double i = 0;       // filtered current
   // the two MOSFETs of the protection board are back to back: a discharge fault still lets the current in through the
   // body diode of the open one, a charge fault still lets it out (diode drop not modelled)
   bool canDischarge() const { return !(trip & (DIS | DIS2 | VMIN)); }
   bool canCharge() const { return !(trip & (CHG | VMAX)); }
-  void step(double h, double t, double ibat, double v, const BmsParams& p) {
-    i += (ibat - i) * std::min(1.0, h / std::max(p.tau, h));
+  void step(double h, double t, double i, double v, const BmsParams& p) {
     test(0, DIS, p.idis > 0 && i > p.idis, p.tdis, h, t);
     test(1, DIS2, p.idis2 > 0 && i > p.idis2, p.tdis2, h, t);
     test(2, CHG, p.ichg > 0 && -i > p.ichg, p.tchg, h, t);
