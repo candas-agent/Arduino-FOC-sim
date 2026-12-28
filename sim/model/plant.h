@@ -22,6 +22,14 @@ struct PlantParams {
   // 0: all legs alike. A leg whose dead time becomes negative conducts through both MOSFETs: not modelled, keep
   // td + tsw + dtx >= 0.
   double dta = 0, dtb = 0, dtc = 0, dsa = 0, dsb = 0, dsc = 0;
+  // gate drives slower to turn one side on than the other (all legs, seen in the circuit simulation of the Gen 1
+  // hoverboard board): the high side turns on tasym earlier and the low side tasym later, so the dead time is
+  // td + tsw - tasym at the rising edge of the node and td + tsw + tasym at the falling one [s]. Keep td + tsw >= tasym.
+  // The loss then has a part that does not follow the current sign (3rd harmonic of the current while turning).
+  double tasym = 0;
+  // bootstrap diode of the high side supply, slow to recover: a current that enters the leg first removes the charge
+  // qboot D / (1 - D) [C] (D: duty) before the node can rise, during the dead time of the rising edge
+  double qboot = 0;
   double R = 0.48;           // real phase resistance incl. wiring (fitted, calibration gives ~0.50)
   double Ld = 0.36858e-3, Lq = 0.36858e-3;
   // magnetic saturation: both inductances drop by the fraction lsat at the current isat [A] (L / (1 + x lsat /
@@ -145,6 +153,7 @@ class Plant {
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;
   size_t si = 0;
+  double low_ok[3] = {0, 0, 0}, qres[3] = {0, 0, 0};  // tasym: end of a dead time that runs into the next period; qboot: charge left
   uint32_t seed;
   double gauss();
   int hall = -1;

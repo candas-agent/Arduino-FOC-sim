@@ -111,7 +111,7 @@ void Plant::newPeriod() {
     if (P.tset > 0) {  // the sample is taken (1 - D - tdf) Ts / 2 after the low side turned on (previous duties)
       double* ph[3] = {&a, &b, &c};
       for (int x = 0; x < 3; x++) {
-        const double ton = (1 - D[x] - tdf) * Ts / 2;  // duty 0: low side on all along, settled
+        const double ton = (1 - D[x] - tdf) * Ts / 2 - P.tasym;  // duty 0: low side on all along, settled
         *ph[x] *= D[x] <= 0 ? 1 : ton > 0 ? 1 - std::exp(-ton / P.tset) : 0;
       }
     }
@@ -141,6 +141,8 @@ void Plant::newPeriod() {
     // duty exactly 0 or 1: the compare never matches, no edge, so no dead time either: one side on all period
     if (D[x] <= 0) { hh[x] = -1; ll[x] = -1; } else if (D[x] >= 1) { hh[x] = 2; ll[x] = 2; }
     for (double v : {hh[x], ll[x]}) if (v > 0 && v < 1) { pts.push_back((1 - v) * Ts / 2); pts.push_back((1 + v) * Ts / 2); }
+    if (P.tasym != 0) for (double v : {(1 - hh[x]) * Ts / 2 - P.tasym, (1 + ll[x]) * Ts / 2 + P.tasym, low_ok[x] - t0}) if (v > 0 && v < Ts) pts.push_back(v);
+    qres[x] = P.qboot > 0 && D[x] > 0 && D[x] < 1 ? P.qboot * D[x] / (1 - D[x]) : 0;
   }
   std::sort(pts.begin(), pts.end());
   segs.clear(); si = 0;
@@ -150,8 +152,14 @@ void Plant::newPeriod() {
     double tm = (s0 + s1) / 2, cm = tm < Ts / 2 ? 1 - 2 * tm / Ts : 2 * tm / Ts - 1;
     Seg g{t0 + s0, t0 + s1, {0, 0, 0}};
     for (int x = 0; x < 3; x++) g.st[x] = !(en >> x & 1) ? 2 : cm < hh[x] ? 1 : cm > ll[x] ? 0 : 2;
+    if (P.tasym != 0) for (int x = 0; x < 3; x++) {
+      const bool high = tm > (1 - hh[x]) * Ts / 2 - P.tasym && tm < (1 + hh[x]) * Ts / 2;
+      const bool low = (tm < (1 - ll[x]) * Ts / 2 && t0 + tm > low_ok[x]) || tm > (1 + ll[x]) * Ts / 2 + P.tasym;
+      g.st[x] = high && (en >> x & 1) ? 1 : low && (en >> x & 1) ? 0 : 2;
+    }
     segs.push_back(g);
   }
+  for (int x = 0; x < 3; x++) low_ok[x] = ll[x] > 0 && ll[x] < 2 ? t0 + (1 + ll[x]) * Ts / 2 + P.tasym : 0;
   if (scope_req) {
     scope_req = false; scope_on = true; scope_ready = false; scope.clear();
     for (int x = 0; x < 3; x++) scope_D[x] = D[x];
@@ -175,6 +183,13 @@ void Plant::sub(double h, const int* st) {
   const double V = vb, Cn = P.coss;
   double ibus = 0;  // inverter input current: phases tied to the + rail (high side on or upper diode)
   for (int x = 0; x < 3; x++) {
+    // the current first empties the bootstrap diode (qboot), the node stays at 0 for that part of the step
+    double hold = 0;
+    if (st[x] == 2 && qres[x] > 0 && ii[x] < 0 && (en >> x & 1) && per_end - t > Ts / 2) {
+      hold = std::min(h, -qres[x] / ii[x]); qres[x] += ii[x] * hold;
+      if (hold >= h) { vv[x] = vn[x] = 0; continue; }
+    }
+    const double hr = h - hold;  // time left for the node to rise
     if (st[x] == 1) {  // hard turn-on: the bus charges the node capacitance to V (half of that energy is lost)
       if (Cn > 0 && vn[x] < V) ibus += Cn * (V - vn[x]) / h;
       vv[x] = V - ii[x] * P.rds; vn[x] = V; ibus += ii[x];
@@ -182,16 +197,17 @@ void Plant::sub(double h, const int* st) {
     else if (st[x] == 0) { vv[x] = -ii[x] * P.rds; vn[x] = 0; }
     else {  // both off: the current charges the node capacitance until a body diode clamps it
       double v0 = vn[x];
-      if (Cn <= 0) { vv[x] = vn[x] = ii[x] > 0 ? -P.vf : ii[x] < 0 ? V + P.vf : v0; if (ii[x] < 0) ibus += ii[x]; }
+      if (Cn <= 0) { vn[x] = ii[x] > 0 ? -P.vf : ii[x] < 0 ? V + P.vf : v0; vv[x] = hold > 0 ? vn[x] * hr / h : vn[x]; if (ii[x] < 0) ibus += hold > 0 ? ii[x] * hr / h : ii[x]; }
       else {
         double sl = -ii[x] / Cn;
         if (sl == 0) vv[x] = v0;
         else {
           double vc = sl < 0 ? -P.vf : V + P.vf, tr = (vc - v0) / sl;  // clamp voltage
           if (tr <= 0) { vv[x] = vn[x] = vc; if (sl > 0) ibus += ii[x]; }
-          else if (tr >= h) { vv[x] = v0 + sl * h / 2; vn[x] = v0 + sl * h; }
-          else { vv[x] = ((v0 + vc) / 2 * tr + vc * (h - tr)) / h; vn[x] = vc; if (sl > 0) ibus += ii[x] * (h - tr) / h; }
+          else if (tr >= hr) { vv[x] = v0 + sl * hr / 2; vn[x] = v0 + sl * hr; }
+          else { vv[x] = ((v0 + vc) / 2 * tr + vc * (hr - tr)) / hr; vn[x] = vc; if (sl > 0) ibus += ii[x] * (hr - tr) / h; }
         }
+        if (hold > 0) vv[x] *= hr / h;
       }
     }
   }
@@ -297,8 +313,8 @@ void Plant::adcSample(int k) {
     // the low side turned on one dead time after the compare edge of the previous period
     const double dead = tdf * Ts;
     // duty 0: the low side stays on (no compare edge); previous duty 0: it was already on
-    const double off0 = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2, hon = off0 + dead;
-    const double lon = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead;
+    const double off0 = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2, hon = off0 + dead - P.tasym;
+    const double lon = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead + P.tasym;
     const double ws = now - P.adc_tsamp;
     // valid input: the phase current with the settling and the switching transient since the low side turn-on
     const double ton = std::max(0.0, std::min(now, off0) - lon);
