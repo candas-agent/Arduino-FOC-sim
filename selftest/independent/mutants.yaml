@@ -23,8 +23,8 @@ mutants:
   - name: brake_resistor_twice_as_strong
     case: brake_resistor
     file: plant.cpp
-    old: "const double gb = braking ? 1 / P.rbrake : 0;"
-    new: "const double gb = braking ? 2 / P.rbrake : 0;"
+    old: "gb = braking ? 1 / P.rbrake : 0;"
+    new: "gb = braking ? 2 / P.rbrake : 0;"
   - name: diode_losses_ignored
     about: in the heating of the MOSFETs
     case: driver_off_fast
