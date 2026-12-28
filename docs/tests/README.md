@@ -107,7 +107,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Extreme values and accuracy](targeted_extremes.md)
 - [Macros with integers](targeted_integer_macros.md)
 - [Monitoring and commands](targeted_serial.md)
-- [Feed-forward and open loop](targeted_torque_loop.md)
+- [Feed-forward, open loop, stop and limits](targeted_torque_loop.md)
 - [Sensorless observer](targeted_observer.md), [Sensorless observer, position and speed](targeted_observer_motion.md)
 - [SmoothingSensor](targeted_smoothing.md)
 

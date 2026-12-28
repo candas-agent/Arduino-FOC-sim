@@ -17,6 +17,9 @@
 //  11. MOSFET losses and steady temperatures against the data sheet formulas
 // and of the low-side current sense, locked rotor, DC vector on phase A:
 //  12. reading of a shunt whose low side is on long enough, not settled, off too early, and in the dead time
+// and of the driver off at high speed (the back-EMF is higher than the bus voltage: the body diodes rectify it):
+//  13. speed and largest current against the same circuit in ngspice; bus capacitor charged by it; stepper coils
+//  14. energy of the bus while the motor is driven: copper losses + mechanical work, nothing else
 // Exit code 0 when every check is within its tolerance.
 #include "plant.h"
 #include "stepper.h"
@@ -272,6 +275,71 @@ int main() {
     check("low-side sense: dead time, current out of the leg", r[0], r[1], 0.001);
     r = reading(1.0, 0);
     check("low-side sense: duty cycle 1", r[0], -2, 0.001);
+  }
+  {  // 13. wheel hub turned at 80 rad/s, driver off: line-to-line back-EMF peak 44 V on a 26 V bus
+    PlantParams p = perfect();
+    p.vbus = 26; p.R = 0.155; p.Ld = p.Lq = 0.4e-3; p.kv = 17.17; p.pp = 15; p.J = 5.8e-3; p.tc = 0.17; p.B = 3e-3;
+    auto coast = [&](Plant& m) {
+      double most = 0;
+      m.w = 80;
+      for (int k = 0; k < 10000; k++) {
+        double i[3];
+        m.advance(1e-5);
+        m.phaseCurrents(i[0], i[1], i[2]);
+        for (double x : i) most = std::max(most, std::fabs(x));
+      }
+      return most;
+    };
+    {
+      Plant m(p);
+      const double most = coast(m);
+      check("driver off at 80 rad/s: speed after 0.1 s (ngspice)", m.w, 48.62, 0.01);
+      check("driver off at 80 rad/s: largest phase current (ngspice)", most, 21.8, 0.02);
+    }
+    p.cbus = 1e-3; p.isink = 0; p.rsup = 0.15;  // a supply that takes nothing back
+    {
+      Plant m(p);
+      coast(m);
+      // no current any more: the capacitor is at the largest line-to-line back-EMF there was with it, less two diodes
+      const double emf = m.w / (p.kv * 0.104719755);
+      check("driver off: the capacitor is above the back-EMF, less two diodes", m.vb > emf - 2 * p.vf, 1, 1e-9);
+      check("driver off: bus voltage", m.vb, 43.4, 0.01);
+      check("driver off: the supply took nothing (+ 1 As)", m.isup_acc + 1, 1, 0.001);
+    }
+    StepperParams s;
+    s.R = 1.5; s.L = 2.8e-3; s.kt = 0.17; s.det = 0; s.pp = 50; s.J = 1; s.B = 0; s.tc = 0; s.vbus = 12;
+    for (double emf : {13.0, 40.0}) {  // speed held by the inertia: below, then above 12 V + 2 diodes
+      StepperPlant m(s);
+      m.w = emf / s.kt;
+      double most = 0;
+      for (int k = 0; k < 2000; k++) {
+        double a, b;
+        m.advance(1e-5);
+        m.coilCurrents(a, b);
+        most = std::max(most, std::max(std::fabs(a), std::fabs(b)));
+      }
+      check(emf < 13.6 ? "stepper: bridges off below the bus voltage: no current" : "stepper: bridges off above the bus voltage: current",
+            most > 0, emf > 13.6, 1e-9);
+    }
+  }
+  {  // 14. drone motor at high speed, ideal FOC: energy taken from the bus over 0.5 s
+    PlantParams p = perfect();
+    p.vbus = 16; p.R = 0.06; p.Ld = p.Lq = 15e-6; p.kv = 1700; p.pp = 7; p.J = 1e-5; p.tc = 2e-4; p.B = 1e-7; p.fpwm = 50000;
+    p.th0 = 0.35;
+    Plant m(p);
+    m.setEnabled(true);
+    double in = 0, copper = 0, work = 0;
+    for (int k = 0; k < 50000; k++) {
+      const double th = m.th + m.w * p.pp * 20e-6, al = -std::sin(th) * 1.5, be = std::cos(th) * 1.5;
+      m.setDuty(0.5 + al / p.vbus, 0.5 + (-0.5 * al + std::sqrt(3) / 2 * be) / p.vbus, 0.5 + (-0.5 * al - std::sqrt(3) / 2 * be) / p.vbus);
+      const double q = m.isup_acc, i2 = m.i2_acc, w = m.w;
+      m.advance(20e-6);
+      if (k < 25000) continue;
+      in += (m.isup_acc - q) * p.vbus;
+      copper += 1.5 * (p.R + p.rds) * (m.i2_acc - i2);
+      work += (p.tc + p.B * w) * w * 20e-6 + p.J / 2 * (m.w * m.w - w * w);  // friction and speed
+    }
+    check("energy from the bus = copper losses + mechanical work", in, copper + work, 0.005);
   }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;

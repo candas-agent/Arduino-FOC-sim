@@ -43,6 +43,7 @@ ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
 LOW_SIDE = None  # --low-side: "margin" or "no-margin"
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
+ADC_RANGE = 5.0  # [V] of the simulated ADC (cs_vref of sim/hal.cpp), whatever its number of bits
 FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
 CTRL = {"torque": 0, "velocity": 1, "angle": 2, "velocity_openloop": 3, "angle_openloop": 4, "angle_nocascade": 5}
 HALLS = ("hall", "hall_smooth")  # hall_smooth: the same hall sensor behind the SmoothingSensor (Arduino-FOC-drivers)
@@ -661,11 +662,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["limits"] = dict(s["limits"], delta_error=tol)
     s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], angle=max(s["settle"]["band_abs"]["angle"], tol))
     # current sense errors (offset drift, gain, coarse ADC): the true current is off by up to ~30 mA
-    # (10-bit ADC: at least one step, 64 mA on the drone's 50 mV/A sense: the current loop holds a 58 mA offset at 0)
+    # (10-bit ADC: at least one step, 98 mA on the drone's 50 mV/A sense: the current loop holds an offset of that size at 0)
     if c["variant"] in ("sense_errors", "adc_10bit"):
         extra_i = 0.03
         if c["variant"] == "adc_10bit":
-            extra_i = max(extra_i, 3.3 / 1024 / (mp["cs_mv_per_a"] / 1000.0))
+            extra_i = max(extra_i, ADC_RANGE / 1024 / (mp["cs_mv_per_a"] / 1000.0))
         s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + extra_i)
     tag = "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"],
                     c["fault"]])
@@ -678,16 +679,16 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     if stepper:
         cfg.setdefault("th0", 0)  # the stepper model's own default (the sensor truth defaults to 20 deg otherwise)
     cfg.update(wiring)
-    cfg.update({"loop_us": s["loop_us"], "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
+    cfg.update({"loop_us": s["loop_us"], "calc_us": round(s["loop_us"] * s["calc_part"], 1), "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
                 "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                 "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
     if low_side(c):  # without margin the readings are wrong at the highest duty cycles: not an error by itself
         cfg.update(spec["low_side"], **({} if LOW_SIDE == "margin" else {"mon_ls_err": 0}))
     if sensor == "observer" and spec.get("observer_cs_noise_lsb"):
-        # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits, 3.3 V) so that the observer's
+        # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits) so that the observer's
         # flux does not stay at exactly (0, 0), where _atan2(0, 0) is NaN (#583: kept in the main suite's
         # perfect-sense scenarios); the variants below may set their own noise
-        cfg["cs_noise"] = spec["observer_cs_noise_lsb"] * 3.3 / 4096 / (mp["cs_mv_per_a"] / 1000.0)
+        cfg["cs_noise"] = spec["observer_cs_noise_lsb"] * ADC_RANGE / 4096 / (mp["cs_mv_per_a"] / 1000.0)
     cfg.update(var.get("model", {}))
     for k, f in var.get("scale", {}).items():
         if k in cfg or k == "L":

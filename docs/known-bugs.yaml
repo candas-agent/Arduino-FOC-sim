@@ -164,7 +164,7 @@ bugs:
   - severity: medium
     title: "`_atan2(0, 0)` is not a number"
     what: With a perfect current measurement, the MXLEMMING observer then never gives an angle and the motor never starts.
-    tests: [mxlemming_hub, targeted_extremes]
+    tests: [targeted_extremes]
     prs: [583]
   - severity: medium
     title: "MXLEMMING observer: no angle when KV is set after the constructor"

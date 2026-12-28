@@ -35,7 +35,8 @@ def add_spread(ref, others):
     _range: {phase key: {measure: [min, max]}}, only where it moves by more than 1 %;
     _optional: the phase keys that are not measured every time (a speed that does not always settle);
     _unstable: the phases that pass or fail depending on the variation; without phases (examples suite), the checks with
-    a limit of their own that fail in some of the runs only (_failed: those of each run). With how many runs fail."""
+    a limit of their own that fail in some of the runs only. With how many runs fail;
+    _failed: every check with a limit of its own that fails in one run or more (examples suite)."""
     for sid, r in ref.items():
         same = [o[sid] for o in others if sid in o]
         rng, optional = {}, []
@@ -55,6 +56,8 @@ def add_spread(ref, others):
         else:
             lists = [set(o.pop("_failed", ())) for o in [r] + same]
             unstable = {c: sum(c in x for x in lists) for c in sorted(set().union(*lists) - set.intersection(*lists))}
+            if set().union(*lists):
+                r["_failed"] = sorted(set().union(*lists))
         for k, x in (("_range", rng), ("_optional", sorted(optional)), ("_unstable", unstable)):
             r.pop(k, None)
             if x:

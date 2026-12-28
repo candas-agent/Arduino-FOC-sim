@@ -189,12 +189,13 @@ families:
     axes:
       group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure]
   torque_loop:
-    title: Feed-forward and open loop
-    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop
+    title: Feed-forward, open loop, stop and limits
+    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop; disable()
+      cuts the driver, enable() resets the controllers; torque target above its limit
     sketch: targeted_control
     motors: [gimbal]
     axes:
-      group: [feed_forward, open_loop]
+      group: [feed_forward, open_loop, stop_restart, torque_limit]
   observer:
     title: Sensorless observer
     about: >-

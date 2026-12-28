@@ -416,6 +416,9 @@ static void encEdge(int k) {
 // ---------------------------------------------------------------- SimpleFOC hardware_api (overrides the weak generic ones)
 struct SimPwm { long freq; };
 static SimPwm g_pwm;
+// Time that the board needs between the reading of the sensors and the new duty cycles (calc_us), in loop() only: the
+// motor turns and its current changes meanwhile. The PWM timer then takes the duty cycles at its next update.
+static void calculate() { if (g_t_loop >= 0 && C("calc_us", 0) > 0) advance(C("calc_us", 0) * 1e-6); }
 static void configureStepper(long f);
 static void writeCoils(float ua, float ub);
 static void configure3(long f) {
@@ -470,17 +473,17 @@ static double dirSign(const char* pin) { return P(pin) < -999 || digitalRead(P(p
 
 #ifndef SIM_HWAPI_V22
 void* _configure2PWM(long f, const int, const int) { configureStepper(f); return &g_pwm; }
-void _writeDutyCycle2PWM(float a, float b, void*) { writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
+void _writeDutyCycle2PWM(float a, float b, void*) { calculate(); writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
 void* _configure4PWM(long f, const int, const int, const int, const int) { configureStepper(f); return &g_pwm; }
-void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { writeCoils(b1 - a1, b2 - a2); }
+void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { calculate(); writeCoils(b1 - a1, b2 - a2); }
 #endif
 
 #ifndef SIM_HWAPI_V22
 void* _configure3PWM(long f, const int, const int, const int) { configure3(f); return &g_pwm; }
-void _writeDutyCycle3PWM(float a, float b, float c, void*) { writeDuty3(a, b, c); }
+void _writeDutyCycle3PWM(float a, float b, float c, void*) { calculate(); writeDuty3(a, b, c); }
 #else  // library versions before v2.3.0: no driver parameter structure
 void _configure3PWM(long f, const int, const int, const int) { configure3(f); }
-void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(a, b, c); }
+void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { calculate(); writeDuty3(a, b, c); }
 #endif
 
 // ---------------------------------------------------------------- 6PWM driver: the six MOSFETs commanded one by one
@@ -525,6 +528,7 @@ void* _configure6PWM(long f, float dead_zone, const int ah, const int al, const 
   return &g_pwm;
 }
 void _writeDutyCycle6PWM(float a, float b, float c, PhaseState* ps, void*) {
+  calculate();
   const float in[3] = {a, b, c};
   float d[3];
   g_six_hi = g_six_lo = 0;
