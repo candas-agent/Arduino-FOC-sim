@@ -9,9 +9,8 @@ causes:
     short: "less torque when the voltage is at its limit: q is reduced together with d"
     text:
       - "Dev limits d and q separately, so the total voltage can reach 1.41 times `voltage_limit`. This change scales both down to the limit, always, without an option. A motor that needed the extra voltage loses torque or speed: this is a consequence of the change, not a coding error."
-      - "The 56 end-to-end runs are fast moves of a loaded stepper with `estimated_current`. At high speed the d voltage, which compensates the delay of the current, is large. Scaling d and q together leaves too little of it, and the motor settles about twice as late (0.15 s for 0.08 s)."
+      - "Most of the end-to-end runs are fast moves of a stepper, often loaded and with `estimated_current`. At high speed the d voltage, which compensates the delay of the current, is large. Scaling d and q together leaves too little of it, and the motor settles about twice as late (0.15 s for 0.08 s)."
       - "In `edge_hub_hall/limits` the wheel is asked for a speed it cannot reach: it stops at a lower speed than on dev. In the low-side run the speed error is just above the limit (0.051 for 0.05)."
-      - "The 15 runs of the NEMA 17 with `dc_current` that pass now fail on dev because the angle runs away. The lower voltage only keeps the speed under the limit of the test; the cause is still there."
     checked: "with d served first and q given the voltage that is left, still within `voltage_limit`, all the runs of the loaded stepper pass. `edge_hub_hall/limits` and the low-side run still fail: they come from the limit itself. The low-side run also fails with a start 7 or 23 microseconds later and passes on dev in the same conditions."
   609:
     head: 84502170b7
@@ -21,6 +20,7 @@ causes:
       - "The defect itself is on dev too: the same change after an alignment in `Trapezoid_120` stops the hub motor there."
       - "The alignment is now right (it was about 30 electrical degrees off on dev), which is what this change is for."
       - "The test that shows it, `trapezoidal_alignment/hub/Trapezoid_150`, is listed under *fails on dev too, in another way*: dev fails it on the alignment angle. In steady speed the current is 11 to 15 % lower than on dev and the speed ripple smaller. The gain is larger with a back-EMF that is not a sine: at 10 rad/s the speed ripple goes from 2.1 to 0.04 rad/s and the current from 0.38 to 0.20 A."
+      - "`trapezoid_150/gimbal_load/step@dead_time` is at the limit, not worse: its speed overshoot is 15.5 % for 10.8 % on dev, where the same test with other settings gives 17 to 22 %, with this change too."
       - "The zero angle found with `Trapezoid_150` changes: a value saved in a sketch must be measured again."
     checked: "with the three phases switched on again in `SinePWM` and `SpaceVectorPWM`, both alignment tests pass (they change to `SinePWM`). On dev, with a larger tolerance on the angle, the hub motor turns after the change from `Trapezoid_150` and not from `Trapezoid_120`."
   604:
@@ -28,7 +28,7 @@ causes:
     short: "probably a false alarm: the board starts 10 ms later"
     text:
       - "The change is a wait of 10 ms before the calibration of the current offsets. The simulated ADC has no wrong first reading, so the offsets are the same as on dev: only the instant at which everything after it happens moves."
-      - "The two runs that fail have a PWM magnetic sensor, read by measuring a pulse of about 1 ms: their current ripple depends on where the control loop falls in that pulse. The two runs that pass with this change and fail on dev are 2 % above a limit on dev."
+      - "The two runs that fail have a PWM magnetic sensor, read by measuring a pulse of about 1 ms: their current ripple depends on where the control loop falls in that pulse."
     checked: "with a wait of 9 or 12 ms in place of 10, the two runs pass; with 11 ms they fail as with 10."
   602:
     head: d1258c6121

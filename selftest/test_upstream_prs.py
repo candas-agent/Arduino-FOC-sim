@@ -57,6 +57,12 @@ def main():
     r = up.result_examples(os.path.join(d, "pr-1"))
     check(list(r["breaks"]) == [ok[1]] and list(r["fixes"]) == [known], "examples: one broken, one fixed")
     check(r["changed"] == 2, "examples: the numbers equal to those of dev are recognised")
+    check(up.by_chance({"_failed": ["a"], "_unstable": {"a": 3, "b": 1}}) and not up.by_chance({"_failed": ["a", "c"], "_unstable": {"a": 3}})
+          and not up.by_chance({"_failed": ["a"]}) and not up.by_chance({}), "examples: a failure of dev that comes and goes is told apart")
+    lucky = next(i for i, v in ref["dev"].items() if v["_status"] == "fail" and up.by_chance(v))
+    up.write(os.path.join(d, "pr-8", "examples", "results.json"), {
+        "meta": {"library": {}}, "verdicts": {lucky: {"status": "pass", "checks": []}}, "results": {lucky: {"measures": {}}}})
+    check(not up.result_examples(os.path.join(d, "pr-8"))["fixes"], "examples: one that dev fails now and then is not fixed")
     arm, other = "angle_openloop/gimbal/half", "mxlemming_hub/velocity@sense_errors"  # both pass in the reference
     gone = {"status": "pass", "checks": [], "note": "known bug not reproduced: fixed?"}
     up.write(os.path.join(d, "pr-7", "examples", "results.json"), {

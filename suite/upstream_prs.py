@@ -276,6 +276,11 @@ def not_as_on_a_pc():
         return {k["match"].split("/")[0] for k in yaml.safe_load(f)["known_bugs"] if k.get("processor") == "arm"}
 
 
+def by_chance(ref):
+    """dev fails this scenario only on checks that it passes when it is a little varied: one more pass says nothing."""
+    return bool(ref.get("_failed")) and set(ref["_failed"]) <= set(ref.get("_unstable") or ())
+
+
 def result_examples(d, dev=None):
     """dev: the folder of dev itself, played in the same run because it is newer than the stored reference."""
     res, ref = read(os.path.join(d, "examples", "results.json")), reference("dev.json")["scenarios"]
@@ -292,7 +297,8 @@ def result_examples(d, dev=None):
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
             r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
-        elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" or group in skip and v.get("note")):  # a known bug of ARM is gone
+        elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" and not by_chance(was)
+                                        or group in skip and v.get("note")):  # a known bug of ARM is gone
             r["fixes"][sid] = {"group": group, "why": "failed on dev"}
         if group in skip:
             continue
