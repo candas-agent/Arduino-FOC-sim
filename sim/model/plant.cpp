@@ -193,6 +193,7 @@ void Plant::gates(int x, double& high, double& low, double& dead) const {
 
 // start of a PWM period: update event (new duties), ADC sample (old model: at the top, here), switching segments
 void Plant::newPeriod() {
+  if (vsum_t > 0) { for (int x = 0; x < 3; x++) { vper[x] = vsum[x] / vsum_t; vsum[x] = 0; } vsum_t = 0; }
   if (scope_on) { scope_on = false; scope_ready = true; }
   double a, b, c;
   const bool win = adcWindow();
@@ -201,7 +202,7 @@ void Plant::newPeriod() {
     if (P.tset > 0) {  // the sample is taken (1 - D - tdf) Ts / 2 after the low side turned on (previous duties)
       double* ph[3] = {&a, &b, &c};
       for (int x = 0; x < 3; x++) {
-        const double ton = (1 - D[x] - tdf) * Ts / 2;  // duty 0: low side on all along, settled
+        const double ton = (1 - D[x] - tdf) * Ts / 2 - P.tasym;  // duty 0: low side on all along, settled
         *ph[x] *= D[x] <= 0 ? 1 : ton > 0 ? 1 - std::exp(-ton / P.tset) : 0;
       }
     }
@@ -233,6 +234,8 @@ void Plant::newPeriod() {
     if (split_compare) {} else if (D[x] <= 0) { hh[x] = -1; ll[x] = -1; } else if (D[x] >= 1) { hh[x] = 2; ll[x] = 2; }
     g_hh[x] = hh[x]; g_ll[x] = ll[x];
     for (double v : {hh[x], ll[x]}) if (v > 0 && v < 1) { pts.push_back((1 - v) * Ts / 2); pts.push_back((1 + v) * Ts / 2); }
+    if (P.tasym != 0) for (double v : {(1 - hh[x]) * Ts / 2 - P.tasym, (1 + ll[x]) * Ts / 2 + P.tasym, low_ok[x] - t0}) if (v > 0 && v < Ts) pts.push_back(v);
+    qres[x] = P.qboot > 0 && D[x] > 0 && D[x] < 1 ? P.qboot * D[x] / (1 - D[x]) : 0;
   }
   std::sort(pts.begin(), pts.end());
   segs.clear(); si = 0;
@@ -242,8 +245,14 @@ void Plant::newPeriod() {
     double tm = (s0 + s1) / 2, cm = tm < Ts / 2 ? 1 - 2 * tm / Ts : 2 * tm / Ts - 1;
     Seg g{t0 + s0, t0 + s1, {0, 0, 0}};
     for (int x = 0; x < 3; x++) g.st[x] = cm < hh[x] && (en_hi >> x & 1) ? 1 : cm > ll[x] && (en_lo >> x & 1) ? 0 : 2;
+    if (P.tasym != 0) for (int x = 0; x < 3; x++) {
+      const bool high = tm > (1 - hh[x]) * Ts / 2 - P.tasym && tm < (1 + hh[x]) * Ts / 2;
+      const bool low = (tm < (1 - ll[x]) * Ts / 2 && t0 + tm > low_ok[x]) || tm > (1 + ll[x]) * Ts / 2 + P.tasym;
+      g.st[x] = high && (en_hi >> x & 1) ? 1 : low && (en_lo >> x & 1) ? 0 : 2;
+    }
     segs.push_back(g);
   }
+  for (int x = 0; x < 3; x++) low_ok[x] = ll[x] > 0 && ll[x] < 2 ? t0 + (1 + ll[x]) * Ts / 2 + P.tasym : 0;
   if (scope_req) {
     scope_req = false; scope_on = true; scope_ready = false; scope.clear();
     for (int x = 0; x < 3; x++) scope_D[x] = D[x];
@@ -274,11 +283,19 @@ void Plant::sub(double h, const int* st) {
   // the current goes through a diode until it reaches zero, then the node is free
   bool diode[3] = {false, false, false}, nofl[3] = {false, false, false};
   for (int x = 0; x < 3; x++) {
+    // the current first empties the bootstrap diode (qboot), the node stays at 0 for that part of the step
+    double hold = 0;
+    if (st[x] == 2 && qres[x] > 0 && ii[x] < 0 && (en >> x & 1) && per_end - t > Ts / 2) {
+      hold = std::min(h, -qres[x] / ii[x]); qres[x] += ii[x] * hold;
+      if (hold >= h) { vv[x] = vn[x] = 0; continue; }
+    }
+    const double hr = h - hold;  // time left for the node to rise
     if (st[x] == 1) {  // hard turn-on: the bus charges the node capacitance to V (half of that energy is lost)
       if (Cn > 0 && vn[x] < V) ibus += Cn * (V - vn[x]) / h;
       vv[x] = V; rs[x] = P.rds; vn[x] = V; on[x] = 1;
     }
     else if (st[x] == 0) { vv[x] = 0; rs[x] = P.rds; vn[x] = 0; }
+    else if (Cn <= 0 && hold > 0) { vn[x] = V + P.vf; vv[x] = vn[x] * hr / h; on[x] = hr / h; }
     else if (Cn <= 0 || !(en >> x & 1)) {
       diode[x] = true;
       if (std::fabs(ii[x]) < 1e-9) { nofl[x] = true; vv[x] = 0; }
@@ -290,8 +307,9 @@ void Plant::sub(double h, const int* st) {
       else {
         double vc = sl < 0 ? -P.vf : V + P.vf, tr = (vc - v0) / sl;  // clamp voltage
         if (tr <= 0) { vv[x] = vn[x] = vc; if (sl > 0) on[x] = 1; }
-        else if (tr >= h) { vv[x] = v0 + sl * h / 2; vn[x] = v0 + sl * h; }
-        else { vv[x] = ((v0 + vc) / 2 * tr + vc * (h - tr)) / h; vn[x] = vc; if (sl > 0) on[x] = (h - tr) / h; }
+        else if (tr >= hr) { vv[x] = v0 + sl * hr / 2; vn[x] = v0 + sl * hr; }
+        else { vv[x] = ((v0 + vc) / 2 * tr + vc * (hr - tr)) / hr; vn[x] = vc; if (sl > 0) on[x] = (hr - tr) / h; }
+        if (hold > 0) vv[x] *= hr / h;
       }
     }
   }
@@ -315,13 +333,16 @@ void Plant::sub(double h, const int* st) {
   dq(e2, im, did, diq);
   const double didl = e2.didl, diql = e2.diql;
   te = e2.te;
+  for (int x = 0; x < 3; x++) vsum[x] += (vv[x] - im[x] * rs[x]) * h;
+  vsum_t += h;
   for (int x = 0; x < 3; x++) if (diode[x]) { vn[x] = vv[x]; if (!nofl[x] && vv[x] > V) on[x] = 1; }
   double dw = 0, fr = 0;
   const double w0 = w;
   if (!P.locked) {
     double tl = t >= P.tload ? P.tl : 0;
     fr = P.tc + (P.brake ? tl : 0);
-    const double net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0);
+    const double net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0)
+        + (P.cog2 != 0 ? P.cog2 * std::sin(P.ncog2 * th / P.pp + P.cogph2) : 0) + (P.cog3 != 0 ? P.cog3 * std::sin(P.ncog3 * th / P.pp + P.cogph3) : 0);
     if (P.ts > P.tc) { const double x = P.vs > 0 ? w / P.vs : 1e9; fr += (P.ts - P.tc) * std::exp(-x * x); }
     if (std::fabs(w) < 1e-4) { if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J; }
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }
@@ -380,6 +401,8 @@ double Plant::stored() const {
   double e = P.J * w * w / 2 + 0.75 * (P.Ld * id * id + P.Lq * iq * iq);
   if (P.cbus > 0) e += P.cbus * vb * vb / 2;
   if (P.cog != 0) e += P.cog / P.ncog * std::cos(P.ncog * th / P.pp + P.cogph);
+  if (P.cog2 != 0) e += P.cog2 / P.ncog2 * std::cos(P.ncog2 * th / P.pp + P.cogph2);
+  if (P.cog3 != 0) e += P.cog3 / P.ncog3 * std::cos(P.ncog3 * th / P.pp + P.cogph3);
   return e;
 }
 
@@ -419,9 +442,9 @@ double Plant::shuntReading(int k, double i) const {
   if (!(en_lo >> k & 1)) return P.adc_off;
   const double t0 = per_end - Ts, dead = tdf * Ts;  // edges: as in adcSample
   auto settled = [&](double dt) { return dt <= 0 ? 0 : P.tset > 0 ? 1 - std::exp(-dt / P.tset) : 1; };
-  const double on = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead;
+  const double on = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead + P.tasym;
   // out of the leg: the body diode of the low side keeps the current in the shunt until the high side turns on
-  const double off = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2 + (i > 0 ? dead : 0);
+  const double off = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2 + (i > 0 ? dead - P.tasym : 0);
   return P.adc_off + (i - P.adc_off) * settled(std::min(t, off) - on) * (1 - settled(t - off));
 }
 
@@ -440,8 +463,8 @@ void Plant::adcSample(int k) {
     // the low side turned on one dead time after the compare edge of the previous period
     const double dead = tdf * Ts;
     // duty 0: the low side stays on (no compare edge); previous duty 0: it was already on
-    const double off0 = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2, hon = off0 + dead;
-    const double lon = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead;
+    const double off0 = D[k] <= 0 ? 1e30 : t0 + (1 - D[k]) * Ts / 2, hon = off0 + dead - P.tasym;
+    const double lon = d_prev[k] <= 0 ? -1e30 : t0 - (1 - d_prev[k]) * Ts / 2 + dead + P.tasym;
     const double ws = now - P.adc_tsamp;
     // valid input: the phase current with the settling and the switching transient since the low side turn-on
     const double ton = std::max(0.0, std::min(now, off0) - lon);

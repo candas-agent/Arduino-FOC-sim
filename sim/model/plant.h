@@ -30,6 +30,14 @@ struct PlantParams {
   // 0: all legs alike. A leg whose dead time becomes negative conducts through both MOSFETs: not modelled, keep
   // td + tsw + dtx >= 0.
   double dta = 0, dtb = 0, dtc = 0, dsa = 0, dsb = 0, dsc = 0;
+  // gate drives slower to turn one side on than the other (all legs, seen in the circuit simulation of the Gen 1
+  // hoverboard board): the high side turns on tasym earlier and the low side tasym later, so the dead time is
+  // td + tsw - tasym at the rising edge of the node and td + tsw + tasym at the falling one [s]. Keep td + tsw >= tasym.
+  // The loss then has a part that does not follow the current sign (3rd harmonic of the current while turning).
+  double tasym = 0;
+  // bootstrap diode of the high side supply, slow to recover: a current that enters the leg first removes the charge
+  // qboot D / (1 - D) [C] (D: duty) before the node can rise, during the dead time of the rising edge
+  double qboot = 0;
   double R = 0.48;           // real phase resistance incl. wiring (fitted, calibration gives ~0.50)
   double Ld = 0.36858e-3, Lq = 0.36858e-3;
   // magnetic saturation: both inductances drop by the fraction lsat at the current isat [A] (L / (1 + x lsat /
@@ -51,6 +59,9 @@ struct PlantParams {
   // cogging: torque cog * sin(ncog * mechanical angle + cogph) [Nm], zero mean, holds the rotor at rest up to its
   // amplitude (on top of the dry friction). ncog = LCM(slots, poles) per turn: 270 for 27 slots / 30 poles
   double cog = 0, ncog = 270, cogph = 0;
+  // two more cogging lines, same form (cog2 * sin(ncog2 * mech + cogph2)...), 0 = none: a measured profile has several
+  // (Phoque2 5065 motor: 14, 28 and 12 per turn); the rest position uses the first line only
+  double cog2 = 0, ncog2 = 0, cogph2 = 0, cog3 = 0, ncog3 = 0, cogph3 = 0;
   double tl = 0, tload = 0;  // load torque [Nm] from time tload [s]
   bool brake = true;         // load opposes the motion (true) or constant torque (false)
   bool locked = false;       // rotor held (calibration, static vector)
@@ -129,6 +140,7 @@ class Plant {
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
+  double vper[3] = {0, 0, 0};  // node voltages averaged over the last PWM period (a filtered phase divider reads this)
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
   bool braking = false;  // the brake resistor conducts
@@ -181,7 +193,7 @@ class Plant {
   void trig() const;
   mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
-  double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0};
+  double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0}, vsum[3] = {0, 0, 0}, vsum_t = 0;
   int en = 0, pend_en = 0;
   int en_hi = 0, en_lo = 0, pend_hi = 0, pend_lo = 0;
   bool split_compare = false;
@@ -189,6 +201,7 @@ class Plant {
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;
   size_t si = 0;
+  double low_ok[3] = {0, 0, 0}, qres[3] = {0, 0, 0};  // tasym: end of a dead time that runs into the next period; qboot: charge left
   uint32_t seed;
   double gauss();
   int hall = -1;

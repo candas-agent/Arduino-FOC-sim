@@ -20,6 +20,8 @@
 // and of the driver off at high speed (the back-EMF is higher than the bus voltage: the body diodes rectify it):
 //  13. speed and largest current against the same circuit in ngspice; bus capacitor charged by it; stepper coils
 //  14. energy of the bus while the motor is driven: copper losses + mechanical work, nothing else
+// and of the edges of a leg, locked rotor, mean voltage of the node:
+//  15. unequal dead times (tasym): each current sign loses its own dead time; charge of the bootstrap diode (qboot)
 // Exit code 0 when every check is within its tolerance.
 #include "plant.h"
 #include "stepper.h"
@@ -38,6 +40,16 @@ static PlantParams perfect() {
   p.vbus = 12; p.cbus = 0; p.td = 0; p.tsw = 0; p.coss = 0; p.noise = 0;
   p.R = 5; p.Ld = p.Lq = 2e-3; p.kv = 100; p.pp = 11; p.J = 1e-4; p.tc = 0.002; p.B = 1e-5; p.fpwm = 25000;
   return p;
+}
+
+// mean node voltage of phase A in steady state, current of phase A about amps (sign included)
+static double nodeA(const PlantParams& p, double amps, double duty) {
+  Plant m(p);
+  const double d = amps * p.R / p.vbus;
+  m.setDuty(duty, duty - 1.5 * d, duty - 1.5 * d);
+  m.setEnabled(true);
+  m.advance(0.05);
+  return m.vper[0];
 }
 
 int main() {
@@ -354,6 +366,19 @@ int main() {
       work += (p.tc + p.B * w) * w * 20e-6 + p.J / 2 * (m.w * m.w - w * w);  // friction and speed
     }
     check("energy from the bus = copper losses + mechanical work", in, copper + work, 0.005);
+  }
+  {  // 15. locked rotor, 3 A in or out of leg A, no drop in the MOSFETs and diodes
+    PlantParams p = perfect();
+    p.locked = true; p.vf = 0; p.rds = 0; p.R = 1; p.td = 1e-6; p.tasym = 0.3e-6;
+    const double k = p.vbus * p.fpwm;
+    check("unequal dead times, current out of the leg: 0.7 us lost", 6 - nodeA(p, 3, 0.5), 0.7e-6 * k, 0.01);
+    check("unequal dead times, current into the leg: 1.3 us gained", nodeA(p, -3, 0.5) - 6, 1.3e-6 * k, 0.01);
+    p.tasym = 0; p.qboot = 0.3e-6;  // charge gone in 0.3 uC / |i| (i: read in the model), within the dead time of 1 us
+    Plant m(p);
+    m.setDuty(0.5, 0.95, 0.95); m.setEnabled(true); m.advance(0.05);
+    double a, b, c;
+    m.phaseCurrents(a, b, c);
+    check("bootstrap diode charge: rising edge later by q / i", (6 + 1e-6 * k - m.vper[0]) / k, 0.3e-6 / -a, 0.05);
   }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;

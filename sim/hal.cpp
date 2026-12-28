@@ -736,7 +736,7 @@ int main(int argc, char** argv) {
   // perfect board: ideal bus, no dead time, no switching delay, no current sense error or noise
   PlantParams pp;
   // perfect board by default; the variants of tests/variants.yaml set the imperfections
-  pp.vbus = C("vbus", 12); pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = 0; pp.noise = 0;
+  pp.vbus = C("vbus", 12); pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = C("coss", 0); pp.tasym = C("tasym", 0); pp.qboot = C("qboot", 0); pp.noise = 0;
   pp.vf = C("vf", 0.8); pp.rds = C("rds", 0.005);
   pp.dta = C("dta", 0); pp.dtb = C("dtb", 0); pp.dtc = C("dtc", 0);  // per leg dead time and edge shift [s]
   pp.dsa = C("dsa", 0); pp.dsb = C("dsb", 0); pp.dsc = C("dsc", 0);

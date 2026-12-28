@@ -18,7 +18,7 @@ values go in a `sim:` step.
 
 | Element | Variant / model value | Injected fault (`sim:` step) |
 |---|---|---|
-| Inverter (PWM driver) | `td` dead time [s], `tsw` extra switching delay [s], per leg (half-bridge) `dta` / `dtb` / `dtc` extra dead time [s] and `dsa` / `dsb` / `dsc` edge shift [s per period, + = less high side time], `vf` diode drop [V], `rds` MOSFET resistance [Ohm], `pwm` frequency [Hz]; 6PWM driver: `six_pwm_software: 1` dead time made by the code instead of the timer | |
+| Inverter (PWM driver) | `td` dead time [s], `tsw` extra switching delay [s], per leg (half-bridge) `dta` / `dtb` / `dtc` extra dead time [s] and `dsa` / `dsb` / `dsc` edge shift [s per period, + = less high side time], `tasym` unequal dead times of every leg [s] (the high side turns on that much earlier, the low side that much later), `coss` capacitance of the phase node [F], `qboot` charge of the bootstrap diode [C], `vf` diode drop [V], `rds` MOSFET resistance [Ohm], `pwm` frequency [Hz]; 6PWM driver: `six_pwm_software: 1` dead time made by the code instead of the timer | |
 | Supply | `vbus` [V]; bus capacitor `cbus` [F], battery and its protection board: [power.md](power.md) | `vbus=<V>`: supply change; `battery_open=1/0`: battery unplugged / plugged back |
 | MOSFETs | `heat: 1` losses and temperatures: [power.md](power.md) | |
 | Stepper motor (`stepper: 1`) | `R`, `L` per coil, `kt` torque constant, `det` detent torque [N m], `pp`, `J`, `B`, `tc`, `th0`; `scale:` multiplies R, L, kt, det | `coil_open=a/b/none`: coil unplugged; `load=<N m>` |
