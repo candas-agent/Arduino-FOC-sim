@@ -306,7 +306,14 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
-int analogRead(int pin) { return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
+int analogRead(int pin) {
+  // bus voltage behind a divider by vbus_div (needs cbus, else the supply voltage)
+  if (g_plant && pin == P("pin_vbus")) {
+    const double v = C("cbus", 0) > 0 ? g_plant->vb : g_plant->P.vbus;
+    return (int)std::max(0.0, std::min(4095.0, v / C("vbus_div", 20) / C("cs_vref", 5) * 4096));
+  }
+  return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false);
+}
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
