@@ -5,6 +5,7 @@
 //   3 no cut: above BV<V> the current is turned into the d axis so that the windings burn what the wheel gives, BL<A>
 // M<target>) and the simulator injects the faults (lost hall interrupts, swapped or unplugged wires, blocking loops).
 //   4 the same, the braking current waits for the d current that burns its energy
+//   5 one id for field weakening and braking, BL<A> in all: BW<V> phase voltage kept by field weakening (0 off), BV<V> as in 3
 #include <SimpleFOC.h>
 
 #ifndef ALIGN_V
@@ -24,6 +25,7 @@ float readBus() { return analogRead(17) * (20.0f * 5.0f / 4096); }
 int brake = 0;
 float brake_a = 10, brake_v = 30;
 bool burning = false;
+float fw_v = 0, id_fw = 0;
 Commander command = Commander(Serial);
 void doMotor(char* cmd) { command.motor(&motor, cmd); }
 
@@ -35,6 +37,7 @@ void doR(char* c) { float v = atof(c); motor.bus_brake_limit = v > 0 ? v : NOT_S
 void doB(char* c) {
   if (c[0] == 'L') brake_a = atof(c + 1);
   else if (c[0] == 'V') brake_v = atof(c + 1);
+  else if (c[0] == 'W') fw_v = atof(c + 1);
   else brake = atoi(c);
 }
 void tiedPhases() {
@@ -59,6 +62,32 @@ void burnInWindings() {
   const float id = -sqrtf(brake_a * brake_a - iq * iq);
   if (brake == 4) iq = min(iq, 0.155f * (motor.current.d * motor.current.d + motor.current.q * motor.current.q) / e);
   motor.current_sp = motor.shaft_velocity > 0 ? -iq : iq;
+  motor.feed_forward_current.d = id;
+}
+
+
+void oneId() {
+  if (brake != 5) return;
+  static unsigned long last = _micros();
+  const unsigned long now = _micros();
+  const float dt = min((now - last) * 1e-6f, 0.002f);
+  last = now;
+  const float w = motor.shaft_velocity, e = fabsf(w) / (17.17f * _SQRT3) / _RPM_TO_RADS;
+  if (!motor.enabled) { id_fw = 0; motor.feed_forward_current.d = 0; return; }
+  // field weakening: the voltage asked for is kept at fw_v
+  const float u = sqrtf(motor.voltage.q * motor.voltage.q + motor.voltage.d * motor.voltage.d);
+  id_fw = fw_v > 0 ? _constrain(id_fw + 60 * (fw_v - u) * dt, -0.95f * brake_a, 0.0f) : 0;
+  float id = id_fw, iq = min(fabsf(motor.current_sp), sqrtf(brake_a * brake_a - id * id));
+  // braking on a bus that rises: only the current whose energy the windings burn, the rest in the d axis
+  const bool braking = motor.current_sp * w < 0;
+  const float v = readBus();
+  if (!burning && v > brake_v) burning = true;
+  if (burning && v < brake_v - 1) burning = false;
+  if (burning && braking && e > 0.1f) {
+    iq = min(iq, 0.155f * brake_a * brake_a / e);
+    id = min(id, -sqrtf(brake_a * brake_a - iq * iq));
+  }
+  motor.current_sp = motor.current_sp > 0 ? iq : -iq;
   motor.feed_forward_current.d = id;
 }
 
@@ -104,5 +133,6 @@ void loop() {
   motor.move();
   tiedPhases();
   burnInWindings();
+  oneId();
   command.run();
 }
