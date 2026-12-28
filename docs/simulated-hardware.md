@@ -19,7 +19,7 @@ the examples is changed:
 | Serial | `Serial` | commands written by the scenario at given times; replies recorded |
 | Clock | `micros`, `delay` | simulated time: each `loop()` lasts 100 us, each `micros()` call 1 us |
 | Motor | (none) | dq model: R, L, kv, pole pairs, inertia, friction, cogging, back-EMF harmonics ([sim/model](../sim/model)) |
-| Stepper motor | (none) | two coils 90 electrical degrees apart: R, L, torque constant, detent torque (one period per full step), pole pairs, inertia, friction ([sim/model/stepper.h](../sim/model/stepper.h)); motors with `stepper: 1` in [tests/motors.yaml](../tests/motors.yaml). Driven by a `BLDCDriver3PWM`, it is a hybrid stepper: coil voltages = leg A - leg C and leg B - leg C, leg C current = -(coil A + coil B) |
+| Stepper motor | (none) | two coils 90 electrical degrees apart: R, L, torque constant, detent torque (one period per full step), pole pairs, inertia, friction ([sim/model/stepper.h](../sim/model/stepper.h)); motors with `stepper: 1` in [tests/motors.yaml](../tests/motors.yaml). Driven by a `BLDCDriver3PWM`, it is a hybrid stepper: coil voltages = leg A - leg C and leg B - leg C, leg C current = -(coil A + coil B); driver off, the diodes of the three legs decide together |
 
 Simulator monitors check the true model state at every step (phase current, speed, NaN duty cycle or state) and a
 scenario can inject faults: lost hall interrupts, swapped or unplugged hall wires, a blocking loop, a supply change,

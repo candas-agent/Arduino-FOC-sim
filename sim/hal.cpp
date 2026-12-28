@@ -428,7 +428,7 @@ static void calculate() { if (g_t_loop >= 0 && C("calc_us", 0) > 0) advance(C("c
 static void configureStepper(long f);
 static void writeCoils(float ua, float ub);
 static void configure3(long f) {
-  if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = true; configureStepper(f); return; }
+  if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = g_stepper->P.hybrid = true; configureStepper(f); return; }
   if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
   g_pwm = {f};
   g_plant->configure((double)f, C("td", 0));  // 3PWM: the driver chip makes the dead time (perfect board: none)

@@ -166,8 +166,10 @@ hall speed, current sense gain, stepper inverse Park sign) that the suite must f
 The same workflow compares the motor model with other models (`python3 selftest/independent/check.py`, needs ngspice, numpy
 and scipy): an ngspice circuit with six switches, their diodes, the motor, the bus capacitor, a brake resistor, the low-side
 shunts and the heat path of the MOSFETs gets the same duty cycles, and must give the same currents, speed, bus voltage,
-current readings, losses, temperatures and hall edges. Not compared there: an inductance that depends on the angle or on the
-current, switching losses, noise. Every run of the suites also checks that the model neither makes nor loses energy (event
+current readings, losses, temperatures and hall edges; cogging, friction, inductances that depend on the angle and stepper
+motors too. `pins.py` in the same folder reads the encoder, hall and magnetic sensors and the current amplifiers from their
+pins, without the library, and compares them with the formulas of the data sheets. Not compared: saturation, eddy currents,
+switching losses, the protection board of a battery. Every run of the suites also checks that the model neither makes nor loses energy (event
 `energy_balance`).
 `python3 suite/idle.py <output directory>` finds the tests that test nothing: a motor that never turns, two scenarios with exactly
 the same run, a setting that the simulator never reads (accepted ones, with the reason: [tests/idle.yaml](tests/idle.yaml)).

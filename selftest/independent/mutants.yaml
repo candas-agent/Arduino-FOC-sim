@@ -41,3 +41,19 @@ mutants:
     file: plant.cpp
     old: "{30 + P.hoff + P.hea"
     new: "{35 + P.hoff + P.hea"
+  - name: shared_leg_of_a_stepper_forgotten
+    about: stepper motor on a three phase driver switched off, each coil on its own (the simulator had this defect)
+    case: hybrid_switched_off
+    file: stepper.cpp
+    old: "const bool shared = P.hybrid && en == 0;"
+    new: "const bool shared = false;"
+  - name: reluctance_torque_sign
+    case: salient_dead_time
+    file: plant.cpp
+    old: "(Ld - Lq) * id_ * iq_);"
+    new: "(Lq - Ld) * id_ * iq_);"
+  - name: friction_at_rest_ignored
+    case: held_by_friction
+    file: plant.cpp
+    old: "fr += (P.ts - P.tc) * std::exp(-x * x);"
+    new: ""

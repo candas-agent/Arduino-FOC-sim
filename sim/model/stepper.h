@@ -11,6 +11,7 @@
 // dead time; the off-time of the duty recirculates through the low sides, slow decay). A coil whose bridge is
 // disabled (both sides of both legs off) only conducts through the body diodes: its current decays to zero against
 // the bus and stays there, unless the back-EMF is higher than the bus and two diodes: it then flows back to the bus.
+// With a three phase driver (hybrid) the coils share leg C: with the driver off the diodes of the three legs decide together.
 #pragma once
 #include <cstdint>
 #include "power.h"
@@ -28,6 +29,7 @@ struct StepperParams {
   double th0 = 0;            // initial electrical angle [rad] (the rotor then settles on the nearest detent)
   double ppr = 0;            // incremental encoder lines per turn (0: none)
   double hdiv = 16;          // integration steps per PWM period
+  bool hybrid = false;       // three phase driver: coil A between legs A and C, coil B between legs B and C (ua = duty A - C...)
 };
 
 class StepperPlant {
@@ -57,6 +59,7 @@ class StepperPlant {
 
  private:
   void step(double h);
+  void sharedLegOff(const double* e, double* v) const;
   double stored() const;
   void updateEnc();
   double t = 0, Ts, per_end = 0;
