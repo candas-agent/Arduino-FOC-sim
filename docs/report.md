@@ -52,8 +52,11 @@ Some runs depend on details: one more `micros()` in the library moves everything
 side of a hall edge. So the reference holds what dev covers when it is a little varied, and a scenario that fails
 is played again with three more variations. What fails only by comparison with dev is not a failure when it passes once, what fails a
 limit when it passes twice: the scenario is a pass with a note.
-A check that dev itself fails in 3 or more of its 7 runs cannot tell two versions apart: it is not judged, and the note says so (never a crash or a
-monitor such as the overcurrent)
+These replays also change the time of the calculations by 2 to 3 us, and with a PWM sensor they start up to 0.8 ms later (its pulses come every
+1.09 ms).
+A check that dev itself fails in 3 or more of its 7 runs says nothing on a single run (never a crash or a monitor such as the overcurrent): the
+scenario is played 20 times with other starts, and it fails when this version fails clearly more often than dev (Fisher's exact test, 1 chance in 1000).
+The note gives both numbers.
 ([suite/spread.py](../suite/spread.py), [phased.md](phased.md)).
 
 **Reproducible:** no random input (fixed seeds), the same compiler and flags give bit-identical results; the workflows

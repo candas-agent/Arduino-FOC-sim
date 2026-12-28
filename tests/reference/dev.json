@@ -1879,6 +1879,10 @@
     "p2 T0 angle settling_time",
     "p3 T-3.1416 angle delta_error"
    ],
+   "_often": {
+    "p2 T0 angle settling_time": 20,
+    "p3 T-3.1416 angle delta_error": 19
+   },
    "_range": {
     "p0 start angle": {
      "mean": [-0.062157, -0.0519872],
@@ -7285,6 +7289,9 @@
    "_failed": [
     "p3 T0 speed"
    ],
+   "_often": {
+    "p3 T0 speed": 6
+   },
    "_optional": [
     "p3 T0 speed"
    ],
@@ -18734,6 +18741,9 @@
     "p1 T0.2 iq",
     "p2 T-0.2 iq"
    ],
+   "_often": {
+    "p1 T0.2 iq": 5
+   },
    "_optional": [
     "p1 T0.2 iq",
     "p2 T-0.2 iq"
@@ -27887,6 +27897,9 @@
    "_failed": [
     "p3 T0 speed"
    ],
+   "_often": {
+    "p3 T0 speed": 12
+   },
    "_optional": [
     "p3 T0 speed"
    ],
@@ -35746,6 +35759,9 @@
    "_failed": [
     "p2 T-2 speed settling_time"
    ],
+   "_often": {
+    "p2 T-2 speed settling_time": 3
+   },
    "_range": {
     "p0 start speed": {
      "abs_mean_error": [0.0, 0.000637852],

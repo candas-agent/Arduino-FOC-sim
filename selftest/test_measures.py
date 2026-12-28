@@ -1,5 +1,6 @@
 """Unit tests of suite/measures.py on signals whose answer is known, of the stop rule of suite/phased.py and of
 suite/split.py."""
+import math
 import json
 import math
 import os
@@ -534,6 +535,30 @@ class Spread(unittest.TestCase):
         todo = iter(replays)
         rs.confirm([s], ref, results, verdicts, lambda batch, sub: {"a": run_(next(todo))})
         return verdicts["a"]["status"], len(list(todo))
+
+    def test_how_often(self):
+        n = len(spread.MANY)
+        self.assertFalse(set(spread.MANY) & set(spread.REFERENCE + spread.CONFIRM))
+        self.assertAlmostEqual(spread.rarer(0, n, n) * math.comb(2 * n, n), 1)
+        self.assertEqual([spread.compare_often({"c": 10}, {"c": m}) for m in (0, 10, 15, n)],
+                         [{"c": "better"}, {}, {}, {"c": "worse"}])
+        name = "p2 T0 speed"
+        s, ref = dict(self.S, id="a", cfg={"J": 1.0}), {"a": {"_status": "pass", "_often": {name: 10}}}
+        for bad, status, better in ((0, "pass", [name]), (10, "pass", []), (n, "fail", [])):
+            runs = iter([True] * bad + [False] * (n - bad))
+
+            def play(batch, sub):
+                return {"a": {"health": [{"name": name, "ok": not next(runs)}], "measures": {}}}
+            v = {"a": {"status": "pass", "checks": []}}
+            rs.judge_often([s], ref, v, play)
+            self.assertEqual((v["a"]["status"], v["a"]["better"]), (status, better))
+
+    def test_later_start_with_a_pwm_sensor(self):
+        for k in range(len(spread.CONFIRM)):
+            self.assertEqual(spread.confirming({"cfg": {"J": 1.0}}, k)["cfg"]["start_us"], spread.CONFIRM[k][1])
+            self.assertEqual(spread.confirming({"cfg": {"J": 1.0, "pin_mag_pwm": 2}}, k)["cfg"]["start_us"], spread.CONFIRM_PULSE[k])
+            self.assertEqual(spread.confirming({"cfg": {"J": 1.0, "calc_us": 60}}, k)["cfg"]["calc_us"], 60 + spread.CONFIRM_CALC[k])
+            self.assertNotIn("calc_us", spread.confirming({"cfg": {"J": 1.0}}, k)["cfg"])
 
     def test_played_again(self):
         self.assertEqual(self.confirmed([2.0, 1.0, 2.0], first=2.0), ("pass", 1))  # passes once: no third replay

@@ -23,13 +23,6 @@ causes:
       - "`trapezoid_150/gimbal_load/step@dead_time` is at the limit, not worse: its speed overshoot is 15.5 % for 10.8 % on dev, where the same test with other settings gives 17 to 22 %, with this change too."
       - "The zero angle found with `Trapezoid_150` changes: a value saved in a sketch must be measured again."
     checked: "with the three phases switched on again in `SinePWM` and `SpaceVectorPWM`, both alignment tests pass (they change to `SinePWM`). On dev, with a larger tolerance on the angle, the hub motor turns after the change from `Trapezoid_150` and not from `Trapezoid_120`."
-  604:
-    head: ddd124ac1c
-    short: "probably a false alarm: the board starts 10 ms later"
-    text:
-      - "The change is a wait of 10 ms before the calibration of the current offsets. The simulated ADC has no wrong first reading, so the offsets are the same as on dev: only the instant at which everything after it happens moves."
-      - "The two runs that fail have a PWM magnetic sensor, read by measuring a pulse of about 1 ms: their current ripple depends on where the control loop falls in that pulse."
-    checked: "with a wait of 9 or 12 ms in place of 10, the two runs pass; with 11 ms they fail as with 10."
   602:
     head: d1258c6121
     short: "the timer checks are skipped for 6 pins"

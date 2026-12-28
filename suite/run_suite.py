@@ -555,10 +555,48 @@ def to_confirm(checks, ref):
 
 
 def undecided(ref):
-    """The checks that dev itself fails in a good part of its varied runs (spread.OFTEN): they cannot tell two versions
-    apart, even played again (dev would fail all of them now and then). Never a crash or a monitor (overcurrent...)."""
+    """The checks that dev itself fails in a good part of its varied runs (spread.OFTEN): one run does not tell two
+    versions apart, only how often it fails (count_often). Never a crash or a monitor (overcurrent...)."""
     unstable = (ref or {}).get("_unstable") or {}
     return {step for step, n in unstable.items() if n >= spread.OFTEN and step != "run" and not step.startswith("monitor ")}
+
+
+def failures(batches, names):
+    """{check: runs of these batches of judged results that fail it}; a run that stopped before its end fails them all."""
+    out = dict.fromkeys(names, 0)
+    for checks in batches:
+        bad = {c["name"] for c in checks if not c["ok"]} | {step_of(c) for c in checks if not c["ok"]}
+        for n in names:
+            out[n] += n in bad or "run" in bad
+    return out
+
+
+def count_often(scen, names, play):
+    """{scenario: {check: runs that fail it, out of spread.MANY}} for the checks `names` ({scenario: checks})."""
+    todo, seen = [s for s in scen if names.get(s["id"])], {}
+    for k, change in enumerate(spread.MANY if todo else ()):
+        for sid, a in play([spread.varied(s, change) for s in todo], "often%d" % k).items():
+            s = next(x for x in todo if x["id"] == sid)
+            seen.setdefault(sid, []).append(judge(s, a, None)["checks"])
+    return {sid: failures(x, names[sid]) for sid, x in seen.items()}
+
+
+def judge_often(scen, ref, verdicts, play):
+    """The checks that dev fails now and then: fails when this version fails them clearly more often (spread.CHANCE)."""
+    names = {s["id"]: (ref.get(s["id"]) or {}).get("_often") for s in scen
+             if verdicts[s["id"]]["status"] in ("pass", "dev fails too") and not verdicts[s["id"]].get("no_build")}
+    for sid, now in count_often(scen, names, play).items():
+        v, dev = verdicts[sid], names[sid]
+        found = spread.compare_often(dev, now)
+        v["often"] = {c: [dev[c], now[c]] for c in sorted(dev)}
+        v["note"] = "failures in %d varied runs, dev and this version: " % len(spread.MANY) + ", ".join(
+            "%s %d / %d" % (c, *x) for c, x in v["often"].items())
+        v["better"] = sorted(c for c, x in found.items() if x == "better")
+        worse = [c for c, x in found.items() if x == "worse"]
+        if worse:
+            v["status"] = "fail"
+            v["checks"] = v["checks"] + [{"name": c, "ok": False, "kind": "often", "detail": "fails in %d of %d varied runs (dev: %d)" % (
+                now[c], len(spread.MANY), dev[c])} for c in sorted(worse)]
 
 
 def new_failures(failed, ref):
@@ -683,7 +721,7 @@ def judge(s, a, ref, by_phase=False, unsure=()):
                 "note": None if failed else "known bug not reproduced: fixed?"}
     often = sorted({c["name"] for c in checks if c.get("unsure")} if not by_phase and not unsure - undecided(ref) else ())
     return dict({"status": "fail" if failed else "pass", "checks": checks},
-                **({"note": "not judged, dev fails it as often: " + ", ".join(often)} if often and not failed else {}))
+                **({"note": "dev fails it now and then: " + ", ".join(often)} if often and not failed else {}))
 
 
 # ------------------------------------------------------------------------------------------------ running
@@ -831,8 +869,8 @@ def confirm(scen, ref, results, verdicts, play):
             todo = to_confirm(verdicts[s["id"]]["checks"], ref.get(s["id"]))
             if todo:
                 left[s["id"]] = (s, todo, dict.fromkeys(todo, 0))
-    for k, change in enumerate(spread.CONFIRM):
-        again = [spread.varied(s, change) for s, need, passed in left.values() if spread.undecided(need, passed, k)]
+    for k in range(len(spread.CONFIRM)):
+        again = [spread.confirming(s, k) for s, need, passed in left.values() if spread.undecided(need, passed, k)]
         if not again:
             break
         for sid, a in play(again, "varied%d" % k).items():
@@ -934,6 +972,7 @@ def main():
         return run_library(args.lib, batch, args, os.path.join(args.out, sub))[1]
     if ref is not None:
         confirm(scen, ref, results, verdicts, again)
+        judge_often(scen, ref, verdicts, again)
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
             "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
@@ -948,6 +987,9 @@ def main():
         # the same runs a little varied: what this version covers by itself
         refd = spread.add_spread(stored(results), [stored(again([spread.varied(s, c) for s in scen], "varied%d" % k))
                                                    for k, c in enumerate(spread.REFERENCE)])
+        # what it fails now and then: how often
+        for sid, n in count_often(scen, {s["id"]: undecided(refd[s["id"]]) for s in scen if not s.get("known_bug")}, again).items():
+            refd[sid]["_often"] = n
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
             "scenarios": refd})

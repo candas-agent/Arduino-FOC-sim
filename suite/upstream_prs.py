@@ -297,6 +297,8 @@ def result_examples(d, dev=None):
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
             r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
+        elif v.get("better"):  # dev fails it now and then, this change clearly less often
+            r["fixes"][sid] = {"group": group, "why": v["note"]}
         elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" and not by_chance(was)
                                         or group in skip and v.get("note")):  # a known bug of ARM is gone
             r["fixes"][sid] = {"group": group, "why": "failed on dev"}
