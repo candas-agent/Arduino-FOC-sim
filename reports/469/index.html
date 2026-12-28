@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/469">#469</a> Fix hall sensor velocity estimation</h1>
-<p>By ahughesattomra. Commit <code>248f9fea2c</code>, tested on 2026-12-26.</p>
+<p>By ahughesattomra. Commit <code>248f9fea2c</code>, tested on 2026-12-28.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,28 +29,47 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md">examples</a></td>
-<td>877</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/README.md">examples</a></td>
+<td>878</td>
 <td>0</td>
-<td>0</td>
+<td>2</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md">targeted</a></td>
-<td>673</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/targeted.md">targeted</a></td>
+<td>675</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
-<td>0</td>
-<td>6</td>
+<td>1</td>
+<td>5</td>
 </tr>
 </tbody>
 </table></div>
-<p>687 of the 846 simulations of the examples compared give the same numbers as dev.</p>
+<p>685 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td>1</td>
+<td><code>phased/drone-hall_smooth-3pwm_cs-foc_current-cascade_ff-sine-motor_values-none</code></td>
+<td>p10 P4 move 6.2832 angle ripple_rms 0.01731 (dev 0)</td>
+</tr>
+</tbody>
+</table></div>
 <h2>What fails on dev and passes with this change</h2>
 <div class="t"><table>
 <thead>
@@ -64,25 +83,39 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_hall.md">angle_hall</a></td>
+<td>1</td>
+<td><code>angle_hall/gimbal_load/half@dead_time</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/fuzz.md">fuzz</a></td>
+<td>1</td>
+<td><code>fuzz/edge_hub_hall/29</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/targeted_sensors.md">Position and speed of the sensors</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/targeted_sensors.md">Position and speed of the sensors</a></td>
 <td>1</td>
 <td><code>sensors/hall</code></td>
 <td>a part of it: Hall: speed [long standstill], Hall, no interrupts: speed [long standstill]</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
 <td>4</td>
-<td><code>phased/gimbal-hall_smooth-3pwm_cs-estimated_current-nocascade-svpwm-hall_errors-none</code></td>
+<td><code>phased/drone-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-hall_errors-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/sensor_hall.md">hall</a></td>
-<td>2</td>
-<td><code>phased/drone-hall-3pwm_cs-dc_current-cascade-sine-motor_values-none</code></td>
-<td>a part of it: limits</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/sensor_hall.md">hall</a></td>
+<td>1</td>
+<td><code>phased/drone-hall-3pwm-voltage-cascade_ff-sine-hall_errors-none</code></td>
+<td>failed on dev</td>
 </tr>
 </tbody>
 </table></div>

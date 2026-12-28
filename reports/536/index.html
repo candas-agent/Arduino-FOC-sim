@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/536">#536</a> fix: HybridStepper: center around supply voltage</h1>
-<p>By schnili. Commit <code>406dc48b1c</code>, tested on 2026-12-26.</p>
+<p>By schnili. Commit <code>406dc48b1c</code>, tested on 2026-12-28.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: pass</li>
@@ -29,32 +29,32 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/README.md">examples</a></td>
-<td>877</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/README.md">examples</a></td>
+<td>878</td>
 <td>1</td>
-<td>1</td>
+<td>2</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/targeted.md">targeted</a></td>
-<td>673</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/targeted.md">targeted</a></td>
+<td>675</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
 <td>0</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>837 of the 846 simulations of the examples compared give the same numbers as dev.</p>
+<p>833 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>Likely cause</h2>
 <p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
 <p>The title is about the hybrid stepper, but the change also adds <code>BLDCMotor::updateVoltageLimit()</code>, which caps the limit at the driver's limit divided by the square root of 3. A limit of 12 V sent by Commander becomes 6.93 V, and the motor settles more slowly.</p>
@@ -73,7 +73,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/full_control_encoder.md">full_control_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/full_control_encoder.md">full_control_hall</a></td>
 <td>1</td>
 <td><code>full_control_hall/commander</code></td>
 <td>reply to ALU: unexpected reply 'Limits/ volt: 6.928' (expected /^Limits\/ volt: 12.000\s*$/)</td>
@@ -94,7 +94,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/e71ff9dd439074db77329512dd23809eeb42c912/docs/tests/hybrid_openloop.md">hybrid_voltage_limit</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_hall.md">angle_hall</a></td>
+<td>1</td>
+<td><code>angle_hall/gimbal_load/half@dead_time</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/hybrid_openloop.md">hybrid_voltage_limit</a></td>
 <td>1</td>
 <td><code>hybrid_voltage_limit/top_speed</code></td>
 <td>failed on dev</td>
