@@ -1,5 +1,5 @@
 // Protections of the library (overcurrent_limit, overvoltage_limit, sensor_protection) on the hub motor of edge_hub_hall.
-// O<A> / V<V> / H<0|1> set them, 0 = off. B<n>: what follows an overvoltage, tried here in the sketch, not in the library:
+// O<A> / V<V> / D<A> / R<A> (bus current taken, sent back) / H<0|1> set them, 0 = off. B<n>: what follows an overvoltage, tried here in the sketch, not in the library:
 //   0 nothing, the motor is off   1 phases tied together (three low sides on)
 //   2 the same, chopped to stay under BL<A>: low sides off as soon as the current is above it
 //   3 no cut: above BV<V> the current is turned into the d axis so that the windings burn what the wheel gives, BL<A>
@@ -29,6 +29,8 @@ void doMotor(char* cmd) { command.motor(&motor, cmd); }
 void doO(char* c) { float v = atof(c); motor.overcurrent_limit = v > 0 ? v : NOT_SET; }
 void doV(char* c) { float v = atof(c); motor.overvoltage_limit = v > 0 ? v : NOT_SET; }
 void doH(char* c) { motor.sensor_protection = atoi(c); }
+void doD(char* c) { float v = atof(c); motor.bus_drive_limit = v > 0 ? v : NOT_SET; }
+void doR(char* c) { float v = atof(c); motor.bus_brake_limit = v > 0 ? v : NOT_SET; }
 void doB(char* c) {
   if (c[0] == 'L') brake_a = atof(c + 1);
   else if (c[0] == 'V') brake_v = atof(c + 1);
@@ -86,6 +88,8 @@ void setup() {
   command.add('M', doMotor, "motor");
   command.add('O', doO, "overcurrent [A]");
   command.add('V', doV, "overvoltage [V]");
+  command.add('D', doD, "current taken from the bus [A]");
+  command.add('R', doR, "current sent back to the bus [A]");
   command.add('H', doH, "sensor fault");
   command.add('B', doB, "after an overvoltage");
   Serial.println(F("Motor ready."));
