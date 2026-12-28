@@ -62,6 +62,9 @@ jobs:
       - run: pip install PyYAML==6.0.2 numpy==2.5.3 scipy==1.18.1
       - name: Motor model against independent models
         run: python3 selftest/independent/check.py
+      - name: Sensors against the formulas of their data sheets
+        if: always()
+        run: python3 selftest/independent/pins.py
       - name: Broken motor models must be seen
         if: always()
         run: python3 selftest/independent/check.py --mutants

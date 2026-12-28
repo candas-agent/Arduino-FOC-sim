@@ -15,7 +15,7 @@ static double C(const char* k, double d) { return cfg.count(k) ? cfg[k] : d; }
 static void stepper() {  // constant coil duties, then the bridges off
   StepperParams p;
   p.vbus = C("vbus", 24); p.fpwm = C("fpwm", 25000); p.vf = C("vf", 0.8); p.pp = 50; p.R = C("R", 1.5); p.L = C("L", 2.8e-3);
-  p.kt = C("kt", 0.17); p.det = C("det", 0.01); p.J = C("J", 1e-4); p.B = C("B", 1e-3); p.tc = 0; p.th0 = C("th0", 0);
+  p.kt = C("kt", 0.17); p.det = C("det", 0.01); p.J = C("J", 1e-4); p.B = C("B", 1e-3); p.tc = 0; p.th0 = C("th0", 0); p.hybrid = C("hybrid", 0) != 0; p.hdiv = C("hdiv", 16);
   StepperPlant m(p);
   m.w = C("w0", 0);
   const int n = (int)C("n", 1000), off = (int)C("off", 1 << 30);
@@ -39,8 +39,10 @@ int main(int n, char** a) {
   p.vbus = C("vbus", 26); p.cbus = C("cbus", 0); p.rsup = C("rsup", 0.1); p.isink = C("isink", 1e9); p.supply_open = C("supply_open", 0);
   p.rbrake = C("rbrake", 0); p.vbrake = C("vbrake", 0); p.vbrake_hyst = C("vbrake_hyst", 0);
   p.td = C("td", 0); p.tsw = 0; p.coss = 0; p.noise = 0; p.vf = C("vf", 0.8); p.rds = C("rds", 0.005); p.fpwm = C("fpwm", 16000);
-  p.R = C("R", 0.155); p.Ld = p.Lq = C("L", 0.4e-3); p.kv = C("kv", 17.17); p.pp = (int)C("pp", 15); p.J = C("J", 1e4);
-  p.tc = C("tc", 0); p.B = C("B", 0); p.h5 = C("h5", 0); p.h7 = C("h7", 0); p.dta = C("dta", 0); p.dsb = C("dsb", 0); p.th0 = 0;
+  p.R = C("R", 0.155); p.Ld = C("Ld", C("L", 0.4e-3)); p.Lq = C("Lq", C("L", 0.4e-3)); p.kv = C("kv", 17.17); p.pp = (int)C("pp", 15); p.J = C("J", 1e4);
+  p.tc = C("tc", 0); p.ts = C("ts", 0); p.vs = C("vs", 0.05); p.cog = C("cog", 0); p.ncog = C("ncog", 90); p.cogph = C("cogph", 0); p.B = C("B", 0); p.h5 = C("h5", 0); p.h7 = C("h7", 0); p.dta = C("dta", 0); p.dsb = C("dsb", 0); p.th0 = 0;
+  p.hoff = C("hoff", 0); p.hea = C("hea", 0); p.heb = C("heb", 0); p.hec = C("hec", 0); p.hda = C("hda", 0); p.hdb = C("hdb", 0);
+  p.hdc = C("hdc", 0); p.hhyst = C("hhyst", 0); p.hjit = C("hjit", 0);
   p.heat.on = true; p.heat.rds_tc = p.heat.ton = p.heat.toff = p.heat.qrr = 0;  // conduction only: what the circuit has
   p.heat.cj = C("cj", 1e-3); p.heat.cc = C("cc", 5e-3); p.heat.cs = C("cs", 0.05);
   p.adc_shunt = p.adc3 = C("shunts", 0) != 0;
