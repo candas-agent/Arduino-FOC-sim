@@ -7,11 +7,18 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 - `suite/`: runner (`run_suite.py`), measures, report, build, library fetch, random campaign, upstream PR workflow
 - `sim/`: simulated hardware (`hal.cpp`: strong versions of the library's weak hardware functions, faults, monitors),
-  Arduino API for the PC (`arduino/`), motor and inverter model (`model/`)
+  Arduino API for the PC (`arduino/`), motor and inverter model (`model/`; battery and MOSFET temperatures:
+  [docs/power.md](docs/power.md)), STM32 timer registers (`stm32/`, only for
+  `sketches/targeted_stm32`)
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
-  `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`
+  `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:
+  the phased suite (`suite/phased.py`, sketch `sketches/phased`, [docs/phased.md](docs/phased.md))
+- `suite/targeted.py`, `tests/targeted.yaml`, `sketches/targeted*`: short cases on one calibration or calculation each,
+  judged against the true state of the model, no stored reference ([docs/targeted.md](docs/targeted.md))
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
+- `.github/workflows/library-pr.yml`, `library-pr-comment.yml`, `suite/pr_result.py`: called by the repository of the library for each of
+  its pull requests ([docs/check-each-pr.md](docs/check-each-pr.md)); `github.*` is then the repository of the library, not this one
 
 ## Rules
 
@@ -23,6 +30,13 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   the same scenario) plus the absolute limits of `scenarios.yaml`. After adding or changing scenarios, or after a
   deliberate change of dev, regenerate it:
   `./run_tests.sh --series full --no-reference --save-reference tests/reference/dev.json`.
+  Phased suite: `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (about 40 min
+  on 4 cores).
+- The suite looks for library bugs only, not usage mistakes, physical limits of a motor or sensor, or poor tuning
+  of the scenarios. Before calling a failure a bug, show it is none of those (true motor values, gains from them,
+  same failure on other sensors or tunings); relax a check only for a limit shown that way, and document it in
+  `docs/phased.md` or the scenario. A limit (current, voltage, speed) that does not hold is a bug even with a poor
+  setting.
 - A reported library bug stays in the suite with `known_bug: "<issue>: <what happens>"`; it does not fail the suite.
 - Public repository: English only; no private links or names.
 
@@ -39,10 +53,17 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 ```
 ./run_tests.sh                                   # quick series, dev
-./run_tests.sh --series full                     # everything (~7 min on 4 cores)
+./run_tests.sh --series full                     # everything (~13 min on 4 cores)
 ./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
 ./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
+python3 suite/targeted.py                        # targeted tests (~1 min on 4 cores)
+python3 suite/upstream_prs.py --prs 123          # a pull request merged into dev, report and table (docs/pull-requests.md)
 python3 selftest/run_selftests.py                # tests of the tool
+python3 selftest/test_targeted.py                # tests of the targeted tests
+python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
+python3 suite/replays.py 123                     # page that replays what this pull request changes (docs/replays.md)
+python3 selftest/test_replays.py                 # tests of the replays
+python3 selftest/test_docs.py                    # links of the documentation, a page for each test
 ```
 
 Report: `out/report.md` (one line per test, summary at the end), `out/details.md` (measures, plots). See
@@ -52,6 +73,8 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 
 - Results are bit-identical for the same compiler and flags (`suite/build.py`): the stored reference was made with
   `g++-13`; another compiler can shift values slightly.
+- An x86 PC hides what an ARM processor does (a negative float converted to unsigned gives 0): on GitHub the three suites are
+  compiled as for an STM32 (`--build stm32`, [docs/phased.md](docs/phased.md)).
 - `micros()` costs 1 us of simulated time per call: without it, loops that wait on `micros()` never end.
 - Examples marked `arch: 32` are built as 32-bit code (needs `g++-multilib`).
 - Library versions before v2.3 have another hardware API (`SIM_HWAPI_V22`, detected in `suite/build.py`).
@@ -61,5 +84,5 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 
 ## Before a pull request
 
-Run `python3 selftest/run_selftests.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
+Run `python3 selftest/run_selftests.py`, `python3 suite/targeted.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
 changed, and say so in the pull request.

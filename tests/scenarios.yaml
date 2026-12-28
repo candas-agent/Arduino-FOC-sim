@@ -5,17 +5,19 @@
 # (settling time counted from the end of the ramp).
 # Everything not given takes the defaults.
 #
-# Pass / fail (see README "How a test passes"):
+# Pass / fail (see docs/report.md, "How a test passes"):
 #   health     always fails: a monitor marked fail (over-current, NaN...), setup() failed, a phase never settled
 #   limits     absolute limits, the same for every library version
 #   reference  compared with the reference run of the same scenario (dev): value <= ref * (1 + rel) + abs for
 #              "lower is better" measures (error, ripple, overshoot, settling time); |value - ref| <= rel |ref| + abs
 #              for free values (e.g. the speed reached in torque mode)
-# series: quick (every pull request, a few minutes) or full (by hand, before a release). A generated scenario is
+# series: quick (every pull request, about a minute) or full (by hand, before a release). A generated scenario is
 # quick when both its profile and its motor are marked quick, unless its matrix entry says otherwise.
 defaults:
   motor: gimbal
   loop_us: 100            # duration of one loop() on the simulated MCU [us]
+  calc_part: 0.6          # part of loop_us between the reading of the sensors and the new duty cycles: the calculations of
+                          # loopFOC() and move(), the longest part of loop() on a real board
   pwm: 25000              # PWM frequency if the sketch does not set one [Hz]
   tail: 1.5               # simulated time after the last step [s]
   rec_dt: 0.001           # trace sample period [s]
@@ -27,18 +29,27 @@ defaults:
     i_max: 2.0            # phase current limit [A] ...
     i_t: 0.001            # ... exceeded for this long [s]
     w_max: 150            # mechanical speed limit [rad/s] (no-load speed of the gimbal motor at 12 V: ~125)
-    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail}
+    severity: {overcurrent: fail, overspeed: fail, nan_duty: fail, model_nan: fail, setup_timeout: fail, wrong_driver: fail,
+               battery_cut: fail, bus_overvoltage: fail, mosfet_hot: fail, bus_voltage_high: fail,
+               energy_balance: fail}
   serial_fail: ["(?i)failed", "(?i)PP check: fail", "(?i)error"]
   limits:
     overshoot_pct: 150    # [% of the step] (sanity bound: the example gains on these estimated motors overshoot ~95 %)
     settling_time: 1.5    # [s]
     delta_error: 0.15     # angle move vs the commanded move [rad] (~1.5 hall steps)
+    delta_error_part: 0.5 # and at most this part of the move: a small move that is not made is a failure
     zero_error: 0.15      # zero electric angle found by the alignment vs the model [electrical rad] (~9 deg): the dry
                           # friction stops the rotor a few degrees short of the field (gimbal_load: ~6 deg)
     zero_error_hall: 0.6  # same with hall sensors: half a sector (30 deg) + 4 deg
   reference:
     rel: 0.10
-    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, settling_time: 0.02, zero_error: 0.01}
+    abs: {speed: 0.02, iq: 0.005, angle: 0.005, overshoot_pct: 2.0, zero_error: 0.01}
+    # settling time of a speed or an angle: the margin is the range that dev covers (suite/spread.py), at least so many
+    # samples of the trace
+    trace_samples: 2
+    # steps of the current: the margin is the range that dev covers (suite/spread.py), at least this resolution
+    abs_iq: {abs_mean_error: 0.001, ripple_pp: 0.001, ripple_rms: 0.0005, overshoot_pct: 0.5, mean: 0.001}
+    iq_loops: 2           # ... and for its rise and settling times, so many control loops
 
 profiles:
   speed:
@@ -69,6 +80,12 @@ matrix:
   - {examples: [velocity_hall], motors: [gimbal], profiles: [step, fast, ramp]}
   - {examples: [velocity_openloop], motors: [gimbal, gimbal_load], profiles: [ol_step, slow, ol_ramp]}
   - {examples: [velocity_magnetic], motors: [gimbal, gimbal_light, gimbal_load], profiles: [step, slow, fast, ramp]}
+  # the same example with the other magnetic sensors: how they are read has its own cases (tests/targeted.yaml, read_*).
+  # Light rotor only, the one its gains are tuned for: the delay of these sensors makes the others ring for more than 1.5 s
+  - {examples: [velocity_i2c, velocity_analog], motors: [gimbal_light], profiles: [step, slow, ramp], variants: none}
+  - {examples: [velocity_pwm], motors: [gimbal_light], profiles: [step, slow], variants: none}
+  # PWM sensor: up to 2 ms late, the speed rings slowly by +-2 rad/s at 30 rad/s
+  - {examples: [velocity_pwm], motors: [gimbal_light], profiles: [ramp], variants: none, override: {settle: {band_abs: {speed: 1.5}}}}
   # angle example: its gains (P 0.2, I 20, P angle 20) make a limit cycle at J >= 5e-5: light rotor only
   - {examples: [angle_magnetic], motors: [gimbal_light], profiles: [step, small]}
   - {examples: [voltage_magnetic], motors: [gimbal_load], profiles: [volt_step], series: {volt_step: quick}}
@@ -108,6 +125,27 @@ matrix:
      override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
   - {examples: [hybrid_velocity_magnetic], motors: [nema17_load], profiles: [step, slow],
      override: {monitors: {i_max: 4.5}, settle: {band_abs: {speed: 1.0}}}}
+
+# Reported bugs of some checks only (docs/scenarios.md). processor: arm: only where the program runs as ARM code; the stored
+# reference is made on a PC, where they do not show. Another failed check of the same scenario is a failure.
+known_bugs:
+  - match: "angle_openloop/*/*"
+    processor: arm
+    check: "p[34] * angle delta_error"   # the move below zero and the one back from there
+    about: &arm_sine >-
+      open loop, move to a negative angle: _sin() of a negative angle is 0 on an ARM processor (float converted to
+      unsigned int), so the three phases get the same voltage and the rotor does not move (open pull request 524)
+  - match: "stepper_openloop_position/*/*"
+    processor: arm
+    check: "p[34] * angle delta_error"
+    about: *arm_sine
+
+  - match: "edge_hub_hall/braking_lab_supply"
+    check: "monitor [bo]*"   # bus_voltage_high, overcurrent
+    about: >-
+      edge case H6: nothing in the library limits the bus voltage: braking the wheel charges the bus capacitor from 26 V up
+      to 46 or 59 V when the supply takes nothing back. The current loop, tuned for 26 V, then oscillates (11 A), which
+      burns a part of the energy
 
 # Hand-written scenarios: steps may send any command ("send") and say what to measure after it.
 scenarios:
@@ -336,14 +374,14 @@ scenarios:
     motor: hub
     series: full
     variants: all
-    known_bug: >-
-      upstream PR simplefoc/Arduino-FOC#583 fixes it: _atan2(0, 0) is NaN; with a perfect
-      current sense the observer flux starts at exactly 0, its angle is NaN for ever and no current flows (with the
-      sense_errors variant, current noise, the flux is never exactly 0 and the bug does not show)
+    # with dead time the alignment voltage of the sketch (0.8 V) is too weak and initFOC() says so: the motor never turns.
+    # The phased suite plays the sensorless control with dead time, at a voltage raised by what it loses
+    without: [dead_time]
     about: >-
       The motor is spun open loop to 10 rad/s (AC3), then the loop is closed on the flux observer (AC1) and the speed
       changed to 11 and to 8 rad/s (the sketch voltage limit of 4 V caps the speed near 12.5 rad/s). The observer gives no
-      angle at standstill, so the closed loop starts at speed.
+      angle at standstill, so the closed loop starts at speed. The current sense has a noise of one ADC step: with a perfect
+      one, _atan2(0, 0) = NaN stops the observer for ever (simplefoc/Arduino-FOC#583, targeted test extremes/angles).
     override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
     steps:
       - {t: 0.0, send: AC3}
@@ -379,7 +417,9 @@ scenarios:
     measure: false
     known_bug: >-
       not reported yet: on the perfect simulated hub motor characteriseMotor(0.4) reads R 0.215 Ohm (+39 %) and
-      L 0.31 mH (-22 %); cause not investigated (method or convention of the library, or the simulation)
+      L 0.31 mH (-22 %). Cause (library formula): FOCMotor::characteriseMotor divides by the BLDC correction factor
+      1.5 and stores twice the result, R = 4/3 of the phase resistance; the same /1.5 in the inductance formula gives
+      L about 0.77 x; the voltage ramp ends at 99 % but is divided as 100 %
     about: >-
       setup() runs motor.characteriseMotor(0.4) after initFOC(). The Commander then reads the phase resistance and
       the d / q inductances (6 decimals, #6): they must be within 20 % of the simulated motor (R 0.155 Ohm, L 0.4 mH).

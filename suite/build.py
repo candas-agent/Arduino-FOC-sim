@@ -8,6 +8,7 @@ Same compiler + same flags + same sources = the same binary: results are reprodu
 import hashlib
 import re
 import os
+import platform
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
@@ -20,11 +21,53 @@ FLAGS = ["-O2", "-std=c++17", "-ffp-contract=off", "-ffunction-sections", "-fdat
 
 # "32": unsigned long and pointers of 32 bits as on the MCUs (micros() wraps after 71.6 min); SSE floats as the FPU
 ARCH_FLAGS = {"64": [], "32": ["-m32", "-msse2", "-mfpmath=sse"]}
+# "checked": the compiler reports reads outside a table and float to integer conversions that do not fit, to two
+# functions that the sketch must define (sketches/targeted_limits)
+ARCH_FLAGS["checked"] = ["-fsanitize=bounds,float-cast-overflow"]
+# "stm32": 32-bit ARM code. The library and the sketch get the options of the STM32 Arduino core (platform.txt) for a
+# Cortex-M4 with FPU (STM32G4 / F4): the compiler then writes the same instructions as for the board. The simulator keeps
+# FLAGS. One difference, on purpose: the core lets the compiler fuse multiply and add (one rounding instead of two), here
+# -ffp-contract=off keeps the numbers of the PC, so one reference serves both. Runs on an ARM machine that accepts 32-bit
+# programs, or through qemu-user (about 25 times slower)
+STM32_CXX = os.environ.get("STM32_CXX", "arm-linux-gnueabihf-g++-13")
+STM32_ABI = ["-fshort-enums", "-fno-pie"]  # the same for the simulator: both exchange enums
+ARCH_FLAGS["stm32"] = STM32_ABI + [
+    "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb", "-Os", "-std=gnu++17", "-fno-threadsafe-statics",
+    "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit", "--param", "max-inline-insns-single=500", "-DNDEBUG",
+    "-fno-stack-protector", "-U_FORTIFY_SOURCE"]
+ARCH_FLAGS["stm32_checked"] = ARCH_FLAGS["stm32"] + ARCH_FLAGS["checked"]
 
 
-def compiler_version():
+def on_arm(target):
+    """The programs run as ARM code: --build stm32, or an ARM computer."""
+    return target.startswith("stm32") or platform.machine() in ("aarch64", "arm64")
+
+
+def compiler(arch):
+    return STM32_CXX if arch.startswith("stm32") else CXX
+
+
+def compile_command(src, obj, more, arch="64"):
+    """The command that compiles one file; more: include paths and defines."""
+    simulator = src.startswith(SIM + os.sep)
+    return [compiler(arch)] + FLAGS + \
+        (STM32_ABI if arch.startswith("stm32") and simulator else ARCH_FLAGS[arch]) + more + ["-c", src, "-o", obj]
+
+
+def compile_file(src, obj, more, arch="64"):
+    """Compiles one file. Returns None or the compiler error."""
+    r = subprocess.run(compile_command(src, obj, more, arch), capture_output=True, text=True)
+    if r.returncode == 0 and arch.startswith("stm32"):
+        # the linker refuses to mix microcontroller (M) and Linux (A) code, which share these instructions: without the
+        # attributes it does not know
+        r = subprocess.run([re.sub(r"g\+\+(-\d+)?$", "objcopy", STM32_CXX), "--remove-section", ".ARM.attributes", obj],
+                           capture_output=True, text=True)
+    return None if r.returncode == 0 else r.stderr or "%s: the compiler failed (exit code %d)" % (src, r.returncode)
+
+
+def compiler_version(arch="64"):
     try:
-        return subprocess.run([CXX, "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+        return subprocess.run([compiler(arch), "--version"], capture_output=True, text=True).stdout.splitlines()[0]
     except (OSError, IndexError):
         return "unknown"
 
@@ -39,7 +82,8 @@ def api_flags(lib):
 
 
 def includes(lib):
-    return ["-I", os.path.join(SIM, "arduino"), "-I", os.path.join(SIM, "model"), "-I", os.path.join(lib, "src")] + \
+    return ["-I", os.path.join(SIM, "arduino"), "-I", os.path.join(SIM, "model"), "-I", os.path.join(SIM, "stm32"),
+            "-I", os.path.join(lib, "src")] + \
         api_flags(lib)
 
 
@@ -56,19 +100,33 @@ def library_sources(lib):
     return sorted(p for p in out if os.path.exists(p))
 
 
+def build_error(text, lib):
+    """A build failure for the reports: {"line": the first error on one line, file:line first, "text": the whole
+    message}, with paths relative to the library or to this repository."""
+    for root in (lib, ROOT):
+        text = text.replace(os.path.join(os.path.abspath(root), ""), "").replace(os.path.join(root, ""), "")
+    text = text.strip()
+    lines = text.splitlines() or ["unknown build error"]
+    first = next((ln for ln in lines if re.search(r"\berror: ", ln)), lines[0])
+    m = re.search(r"undefined reference to [`'\u2018\"](.*)['\u2019]", text)
+    if m and first.startswith("collect2"):  # the linker names the symbol on another line
+        first = "link error: undefined reference to %s" % m.group(1)
+    return {"line": " ".join(first.split()), "text": text}
+
+
 def _compile(args):
     src, obj, inc, reuse, arch = args
     if reuse and os.path.exists(obj) and os.path.getmtime(obj) >= os.path.getmtime(src):
         return None
-    r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-c", src, "-o", obj], capture_output=True, text=True)
-    return None if r.returncode == 0 else "%s\n%s" % (src, r.stderr)
+    return compile_file(src, obj, inc, arch)
 
 
 def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
-    """Compiles the library and the simulator once; returns the object files. reuse: keep object files of an
+    """Compiles the library and the simulator once. Returns the object files and {source file: build_error} for the
+    files that do not compile: they are left out, so the sketches that do not need them still build and run. reuse: keep object files of an
     earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
     # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
-    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, CXX, FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
+    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, compiler(arch), FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
     for d in ("arduino", "model"):
         for f in sorted(os.listdir(os.path.join(SIM, d))):
             if f.endswith(".h"):
@@ -85,10 +143,12 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), inc, False, arch))
     with ThreadPoolExecutor(jobs) as ex:
-        errors = [e for e in ex.map(_compile, work) if e]
-    if errors:
-        raise RuntimeError("library build failed:\n" + "\n".join(errors[:3]))
-    return [w[1] for w in work]
+        errors = list(ex.map(_compile, work))
+    failed = {}
+    for w, e in zip(work, errors):
+        if e:
+            failed[os.path.relpath(w[0], ROOT if w[0].startswith(SIM + os.sep) else lib)] = build_error(e, lib)
+    return [w[1] for w, e in zip(work, errors) if not e], failed
 
 
 def driver_sources(drivers, dirs):
@@ -107,49 +167,56 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     obj = out + ".sketch.o"
     inc = includes(lib) + (["-I", os.path.join(drivers, "src")] if drivers else [])
     dflags = ["-D%s=%s" % (k, v) for k, v in sorted((defines or {}).items())]  # sketch settings (tests/examples.yaml)
-    r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + dflags + ["-include", "Arduino.h", "-x", "c++", "-c", ino, "-o", obj],
-                       capture_output=True, text=True)
-    if r.returncode:
-        return r.stderr
+    err = compile_file(ino, obj, inc + dflags + ["-include", "Arduino.h", "-x", "c++"], arch)
+    if err:
+        return err
     objs = list(objs)
     for k, src in enumerate(driver_sources(drivers, driver_dirs) if drivers else []):
         o = "%s.drivers%d.o" % (out, k)
-        r = subprocess.run([CXX] + FLAGS + ARCH_FLAGS[arch] + inc + ["-c", src, "-o", o], capture_output=True, text=True)
-        if r.returncode:
-            return "%s\n%s" % (src, r.stderr)
+        err = compile_file(src, o, inc, arch)
+        if err:
+            return "%s\n%s" % (src, err)
         objs.append(o)
     # --gc-sections: library functions the sketch never reaches are dropped, so a hardware function an old library
     # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
-    r = subprocess.run([CXX] + ARCH_FLAGS[arch] + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
+    # checked: without the run-time library of the compiler; stm32: a complete program, no ARM library to install
+    link = [] if arch == "checked" else ["-static", "-no-pie"] if arch.startswith("stm32") else ARCH_FLAGS[arch]
+    r = subprocess.run([compiler(arch)] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None
 
 
-# "derive: stepper" (tests/examples.yaml): the library examples carry the stepper motor lines commented out under the
-# BLDC ones (//StepperMotor motor = ...; //StepperDriver4PWM driver = ...). The stepper version of such an example is
-# made at build time from the tested library version: the BLDC motor and driver lines are commented out and the
-# stepper lines used, nothing else changes (same line numbers, compiler messages point to the example itself).
-STEPPER_SWAP = [
-    (re.compile(r"^(\s*)(BLDCMotor\s+motor\s*=.*)$"), r"\1//\2"),
-    (re.compile(r"^(\s*)(BLDCDriver3PWM\s+driver\s*=.*)$"), r"\1//\2"),
-    (re.compile(r"^(\s*)//\s*(StepperMotor\s+motor\s*=.*)$"), r"\1\2"),
-    (re.compile(r"^(\s*)//\s*(StepperDriver4PWM\s+driver\s*=.*)$"), r"\1\2"),
-]
+# "derive:" (tests/examples.yaml): the library examples carry other hardware commented out under the lines they use
+# (//StepperMotor motor = ...; //StepperDriver4PWM driver = ...; //MagneticSensorI2C sensor = ...). The version of an
+# example with this hardware is made at build time from the tested library version: the lines used are commented out
+# and the others used instead, nothing else changes (same line numbers, compiler messages point to the example itself).
+def _swap(used, other):
+    return [(re.compile(r"^(\s*)(%s\s*=.*)$" % used), r"\1//\2"),
+            (re.compile(r"^(\s*)//\s*(%s\s*=.*)$" % other), r"\1\2")]
 
 
-def derive_stepper(src, dst):
-    """Writes the stepper version of example src to dst. Returns None or an error (lines not found exactly once)."""
+DERIVE = {
+    "stepper": _swap(r"BLDCMotor\s+motor", r"StepperMotor\s+motor") +
+    _swap(r"BLDCDriver3PWM\s+driver", r"StepperDriver4PWM\s+driver"),
+    "i2c": _swap(r"MagneticSensorSPI\s+sensor", r"MagneticSensorI2C\s+sensor"),
+    "analog": _swap(r"MagneticSensorSPI\s+sensor", r"MagneticSensorAnalog\s+sensor"),
+}
+
+
+def derive(kind, src, dst):
+    """Writes the version of example src for this hardware to dst. Returns None or an error (lines not found exactly
+    once)."""
     with open(src) as f:
         lines = f.read().split("\n")
-    count = [0] * len(STEPPER_SWAP)
+    swaps = DERIVE[kind]
+    count = [0] * len(swaps)
     for i, ln in enumerate(lines):
-        for k, (pat, rep) in enumerate(STEPPER_SWAP):
+        for k, (pat, rep) in enumerate(swaps):
             if pat.match(ln):
                 lines[i] = pat.sub(rep, ln)
                 count[k] += 1
                 break
-    if count != [1] * len(STEPPER_SWAP):
-        return "%s: stepper version not made, expected each of the BLDC motor / driver lines and the commented " \
-               "stepper motor / driver lines once, found %s" % (src, count)
+    if count != [1] * len(swaps):
+        return "%s: %s version not made, expected each of the lines to swap once, found %s" % (src, kind, count)
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     with open(dst, "w") as f:
         f.write('#line 1 "%s"\n' % src + "\n".join(lines))

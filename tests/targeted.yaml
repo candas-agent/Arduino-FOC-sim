@@ -1,0 +1,668 @@
+# Targeted tests: many short independent cases, each on one calibration or calculation of the library
+# (suite/targeted.py, docs/targeted.md). The hardware is connected in every way the library says it corrects; nothing
+# here is a user mistake or a broken part (those are in edge_cases.yaml).
+#
+# motors: simulator model (tests/motors.yaml) + what the sketch needs for this motor. cs_noise: one ADC step of noise on
+#   the current readings, as any real board has: without it a measured phase reads exactly 0 at times, which the library
+#   takes for a phase that is not measured (a case of its own in math/clarke)
+# families: one case per motor and per combination of the axes. Axes:
+#   cs_order   leg really measured by each pin given to the library, in its order ("BCA": the pin given as phase A
+#              measures leg B...); cs_slots: which of the library's phases A, B, C are given a pin (others: _NC)
+#   cs_sign    amplifier of each pin wired straight (+) or the other way round (-)
+#   wires      motor phase connected to each leg of the driver ("ACB": legs B and C swapped)
+#   halls      hall sensor connected to each of the pins given to HallSensor
+#   reversed   sensor mounted the other way round
+#   any other name: a simulator value (th0 start angle [electrical deg], enc_index [turn], mag_offset [turn]...)
+# columns: the report has one row per case and one column per step; each step holds the checks whose names match its
+#   patterns, in the order they are made. The math cases have one row per function and one column per kind of value
+#   instead, both taken from the names of the checks. title: short name in the report
+# known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
+#   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
+#   failed check in the same case is a failure. processor: arm: only where the program runs as ARM code. Patterns as in the shell.
+settings:
+  # pwm, model_div, sim_h: coarser steps than the scenarios, 3 to 4 times faster, same verdicts
+  model: {pwm: 10000, model_div: 12, sim_h: 0.0001, setup_max: 12, rec_dt: 0.002, mon_i_t: 0.002, cs_zero_a: 0.03, cs_zero_b: -0.05, cs_zero_c: 0.08}
+
+motors:
+  gimbal:
+    model: gimbal
+    set: {align_v: 3, index_speed: 3, voltage_limit: 6, current_limit: 2, vel_p: 0.2, vel_i: 2, speed: 10,
+          cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 0.4, torque_a: 0.3, mon_i_max: 3}
+  hub:
+    model: hub
+    set: {align_v: 1.2, index_speed: 3, voltage_limit: 4, current_limit: 2, vel_p: 0.2, vel_i: 5, speed: 4,
+          cs_gain: 0.1, cs_noise: 0.012, cur_p: 0.4, cur_i: 100, cs_check_a: 5, torque_a: 2, mon_i_max: 18}
+  drone:
+    model: drone
+    set: {align_v: 0.2, index_speed: 3, voltage_limit: 2, current_limit: 4, vel_p: 0.001, vel_i: 0.02, speed: 50, pwm: 50000,
+          cs_gain: 0.05, cs_noise: 0.024, cur_p: 0.02, cur_i: 50, cs_check_a: 2, torque_a: 1, mon_i_max: 12}
+  stepper:
+    model: nema17
+    set: {kind: 1, align_v: 2, voltage_limit: 6, current_limit: 2, cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 1.4,
+          torque_a: 0.5, mon_i_max: 4}
+  hybrid:   # two coils on a 3PWM driver: coil A between legs A and C, coil B between legs B and C
+    model: nema17
+    set: {kind: 2, align_v: 2, voltage_limit: 6, current_limit: 2, cs_gain: 0.5, cs_noise: 0.0024, cur_p: 3, cur_i: 300, cs_check_a: 1.4,
+          torque_a: 0.5, mon_i_max: 4}
+
+labels:   # names of the axes in the report
+  cs_order: legs measured
+  cs_sign: signs
+  cs_slots: given as
+  cs_noise: noise [A]
+  enc_index: index at [turn]
+  th0: rotor at [deg]
+columns:
+  current:
+    start-up: [current sense init, initFOC]
+    zero: [offsets after init, zero current after alignment]
+    phase A: [current of phase A*]
+    phase B: [current of phase B*]
+    phase C: [current of phase C*]
+    torque current: [torque current *]
+  position:
+    start-up: [initFOC]
+    direction: [sensor direction]
+    angle at rest: [electrical angle at rest]
+    angle turning: [electrical angle turning *]
+    speed: [speed *]
+
+families:
+  current_sense_3:
+    title: Current sense, 3 sensors
+    columns: current
+    about: current sense alignment, three sensors, every order and sign of the amplifiers
+    set: {cs: 1}
+    motors: [gimbal, hub]
+    axes:
+      cs_order: [ABC, ACB, BAC, BCA, CAB, CBA]
+      cs_sign: ["+++", "++-", "+-+", "+--", "-++", "-+-", "--+", "---"]
+  current_sense_2:
+    title: Current sense, 2 sensors
+    columns: current
+    about: current sense alignment, two sensors on any two legs, given to the library as any two phases, every order and sign
+    set: {cs: 1}
+    motors: [gimbal, hub]
+    axes:
+      cs_slots: [AB, AC, BC]
+      cs_order: [AB, BA, AC, CA, BC, CB]
+      cs_sign: ["++", "+-", "-+", "--"]
+  current_sense_stepper:
+    title: Current sense, stepper
+    columns: current
+    about: current sense alignment, stepper motor, both coils, every order and sign
+    set: {cs: 1}
+    motors: [stepper]
+    axes:
+      cs_order: [AB, BA]
+      cs_sign: ["++", "+-", "-+", "--"]
+  current_sense_hybrid_3:
+    title: Current sense, hybrid stepper, 3 sensors
+    columns: current
+    about: current sense alignment, stepper motor on a 3PWM driver, three sensors, every order and sign of the amplifiers
+    set: {cs: 1}
+    motors: [hybrid]
+    axes:
+      cs_order: [ABC, ACB, BAC, BCA, CAB, CBA]
+      cs_sign: ["+++", "++-", "+-+", "+--", "-++", "-+-", "--+", "---"]
+  current_sense_hybrid_2:
+    title: Current sense, hybrid stepper, 2 sensors
+    columns: current
+    about: >-
+      current sense alignment, stepper motor on a 3PWM driver, two sensors on any two legs, given to the library as any
+      two phases, every order and sign
+    set: {cs: 1}
+    motors: [hybrid]
+    axes:
+      cs_slots: [AB, AC, BC]
+      cs_order: [AB, BA, AC, CA, BC, CB]
+      cs_sign: ["++", "+-", "-+", "--"]
+  current_sense_noise:
+    title: Current sense, noisy readings
+    columns: current
+    about: current sense offsets with noisy readings (sd in A), three sensors
+    set: {cs: 1, cs_order: ABC, cs_sign: "+++"}
+    motors: [gimbal, hub]
+    axes:
+      cs_noise: [0.01, 0.03]
+      seed: [1, 2, 3]
+  motor_wires_magnetic:
+    title: Motor wires, magnetic sensor
+    columns: position
+    about: sensor alignment, magnetic sensor, every order of the three motor wires, sensor mounted either way round
+    set: {sensor: 0}
+    motors: [gimbal, hub, drone]
+    axes:
+      wires: [ABC, ACB, BAC, BCA, CAB, CBA]
+      reversed: [0, 1]
+  sensor_reversed:
+    title: Sensor alignment, I2C, analog and PWM
+    columns: position
+    about: sensor alignment, magnetic sensors on I2C, analog and PWM, mounted either way round
+    # slow: the angle of a PWM sensor is up to 2 ms old
+    set: {speed: 4}
+    motors: [gimbal]
+    axes:
+      sensor: [I2C_AS5600, I2C_AS5048B, analog, PWM, PWM_pulseIn]
+      reversed: [0, 1]
+  motor_wires_hall:
+    title: Hall and motor wires
+    columns: position
+    about: sensor alignment, hall sensors, every order of the hall wires, motor wires straight or two of them swapped
+    set: {sensor: 3}
+    motors: [gimbal, hub, drone]
+    axes:
+      halls: [ABC, ACB, BAC, BCA, CAB, CBA]
+      wires: [ABC, BAC]
+  encoder_index:
+    title: Encoder index search
+    columns: position
+    about: index search and sensor alignment, encoder index anywhere on the turn, encoder mounted either way round
+    set: {sensor: 2, ppr: 2048}
+    motors: [gimbal, hub]
+    axes:
+      enc_index: [0.01, 0.2, 0.5, 0.8, 0.99]
+      reversed: [0, 1]
+  start_angle:
+    title: Rotor angle at power-up
+    columns: position
+    about: sensor alignment from any rotor position at power-up (electrical deg)
+    motors: [gimbal, hub, drone]
+    axes:
+      sensor: [magnetic, encoder, hall]
+      th0: [0, 60, 90, 120, 180, 240, 270, 300]
+  math:
+    title: Calculations
+    about: control calculations without a motor
+    sketch: targeted_math
+    motors: [gimbal]
+    axes:
+      group: [clarke, park, modulation, pid, filter]
+  serial:
+    title: Monitoring and commands
+    about: >-
+      lines of monitor(), its effect on the control, Commander targets with limits, special lines, limits that make no sense,
+      measurement of the resistance
+    sketch: targeted_control
+    motors: [gimbal]
+    set: {setup_max: 120}   # measure: long pauses
+    axes:
+      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure]
+  torque_loop:
+    title: Feed-forward, open loop, stop and limits
+    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop; disable()
+      cuts the driver, enable() resets the controllers; torque target above its limit
+    sketch: targeted_control
+    motors: [gimbal]
+    axes:
+      group: [feed_forward, open_loop, stop_restart, torque_limit]
+  observer:
+    title: Sensorless observer
+    about: >-
+      angle of the MXLEMMING observer of Arduino-FOC-drivers from exact voltages and currents, the values of the motor given
+      before or after its constructor
+    sketch: targeted_observer
+    drivers: [encoders/MXLEMMING_observer]
+    motors: [gimbal]
+    set: {setup_max: 60}
+    axes:
+      group: [mxlemming]
+  observer_motion:
+    title: Sensorless observer, position and speed
+    about: >-
+      angle, position and speed of the MXLEMMING observer over a whole movement: slow, back and forth, up to 24 000 rpm, fast
+      and slow loop, overflow of the clock, 20 minutes without a stop
+    sketch: targeted_observer
+    drivers: [encoders/MXLEMMING_observer]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 10000, rec_dt: 1}
+    axes:
+      group: [mxlemming_motion]
+  smoothing:
+    title: SmoothingSensor
+    about: >-
+      angle of the SmoothingSensor of Arduino-FOC-drivers from known movements, behind hall sensors and behind a sensor read
+      once in 10 calls
+    sketch: targeted_smoothing
+    drivers: [encoders/smoothing]
+    arch: "32"
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      group: [smoothing_halls, smoothing_slow_sensor]
+  drivers_top_speed:
+    title: SmoothingSensor and observer, top speed
+    about: >-
+      a motor driven up to its top speed, then speed control, on the angle of the SmoothingSensor (halls) or of the MXLEMMING
+      observer, both ways. The start is made with a magnetic sensor
+    sketch: targeted_top_speed
+    drivers: [encoders/smoothing, encoders/MXLEMMING_observer]
+    motors: [hub]
+    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    axes:
+      top_speed_of: [wheel, outrunner, drone]
+      group: [smoothing_top_speed, observer_top_speed]
+      way: [1, -1]
+  extremes:
+    title: Extreme values and accuracy
+    about: >-
+      basic functions, modulation and controllers with extreme values (0, tiny, huge, infinite, NaN); accuracy of the
+      approximations
+    sketch: targeted_limits
+    arch: checked   # reads outside a table and conversions that do not fit are reported (suite/build.py)
+    motors: [gimbal]
+    axes:
+      group: [angles, basic, extreme_modulation, bad_input, accuracy]
+  integer_macros:
+    title: Macros with integers
+    about: _sign and _constrain with integers
+    sketch: targeted_integers
+    motors: [gimbal]
+    axes:
+      group: [integers]
+  six_pwm_driver:
+    title: 6PWM driver outputs
+    about: >-
+      6PWM driver, dead time made by the timer or by the code: what the six MOSFETs do (duty, dead time, enable, one
+      phase off, trapezoidal modulation)
+    sketch: targeted_six_pwm
+    motors: [gimbal]
+    axes:
+      dead_time: [hardware, software]
+      group: [outputs, phase_states, trapezoidal]
+  six_pwm_motor:
+    title: 6PWM driver, motor running
+    columns: position
+    about: 6PWM driver, sensor alignment then speed control both ways, every modulation (chosen after the alignment)
+    set: {sensor: 0}
+    motors: [gimbal, hub]
+    axes:
+      dead_time: [hardware, software]
+      modulation: [SinePWM, SpaceVectorPWM, Trapezoid_120, Trapezoid_150]
+  trapezoidal_alignment:
+    title: Sensor alignment, trapezoidal modulation
+    columns: position
+    about: sensor alignment with a trapezoidal modulation already chosen, 6PWM driver
+    set: {sensor: 0, dead_time: hardware}
+    motors: [gimbal, hub]
+    axes:
+      modulation_align: [Trapezoid_120, Trapezoid_150]
+  six_pwm_current:
+    title: 6PWM driver, current sense
+    columns: current
+    about: 6PWM driver, current sense alignment then torque control
+    set: {cs: 1, cs_order: ABC, cs_sign: "+++"}
+    motors: [gimbal, hub]
+    axes:
+      dead_time: [hardware, software]
+  current_sense_low_side:
+    title: Current sense, low side
+    columns: current
+    about: >-
+      low-side current sense read by the ADC when the low sides are on (times of an STM32F103), alignment then torque
+      control, three sensors, orders and signs of the amplifiers
+    set: &low_side {cs: 1, low_side: 1, pwm: 20000, ls_tsamp: 0.14e-6, ls_tconv: 1.31e-6, ls_settle: 0.3e-6}
+    motors: [gimbal, hub]
+    axes:
+      cs_order: [ABC, BCA, CBA]
+      cs_sign: ["+++", "-+-", "---"]
+  low_side_window:
+    title: Low-side current sense, time to measure
+    about: >-
+      low-side current sense at the highest voltages, rotor held: what the library reads when the settings leave the low
+      sides on long enough, and when they do not
+    sketch: targeted_low_side
+    motors: [gimbal]
+    # mon_ls_err 0: two groups go without enough time on purpose, the sketch judges
+    set: {<<: *low_side, cs_order: ABC, cs_sign: "+++", dead_time: hardware, mon_ls_err: 0}
+    axes:
+      group: [limit, pulled_to_0, no_margin]
+  low_side_enable:
+    title: Low-side current sense, enable
+    about: >-
+      6PWM driver enabled again, 2 low-side sensors: the last reading was made with the low sides off, 0 A with shunts, a
+      wrong value (here -2 A) on a board that measures the voltage of the MOSFETs
+    sketch: targeted_low_side
+    motors: [gimbal]
+    set: {<<: *low_side, cs_order: AB, cs_sign: "++", dead_time: hardware, mon_ls_err: 0, group: enable}
+    axes:
+      ls_off: [0, -2]
+  low_side_top_speed:
+    title: Low-side current sense, top speed
+    about: >-
+      current control with a low-side current sense on motors of low resistance, from standstill to the top speed and back
+      the other way: the true current must stay at the target when the voltage runs out
+    sketch: targeted_low_side
+    motors: [hub]
+    set: {<<: *low_side, cs_order: ABC, cs_sign: "+++", dead_time: hardware, mon_ls_err: 0, sim_h: 0.00001, model_div: 24}
+    axes:
+      load: [wheel, outrunner]
+      group: [top_speed, top_speed_no_margin]
+  stm32_six_pwm:
+    title: 6PWM on STM32 timers
+    about: >-
+      6PWM code of the library for STM32 on simulated timer registers: choice of the timers (hardware or software
+      6PWM, refused pins), then what the six outputs do
+    sketch: targeted_stm32
+    motors: [gimbal]
+    axes:
+      group: [timer_choice, timer_outputs]
+  sensors:
+    title: Position and speed of the sensors
+    about: position and speed computed by the sensor classes from known pulses and angles
+    sketch: targeted_sensors
+    arch: "32"      # as on the boards: long has 32 bits, the clock overflows after 71.6 min
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      group: [hall, encoder, encoder_index, magnetic]
+  read_i2c:
+    title: I2C sensor
+    about: angle read by MagneticSensorI2C from three chips
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: &reading {micros_us: 0, setup_max: 1000, rec_dt: 1, group: i2c}
+    axes:
+      chip: [AS5600, AS5048B, MT6701]
+  read_spi:
+    title: SPI sensor
+    about: angle read by MagneticSensorSPI, one sensor, then two sensors with different resolutions
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: spi}
+    axes:
+      two: [0, 1]
+  read_i2c_faults:
+    title: I2C sensor, faults
+    about: MagneticSensorI2C, reading not answered, bus held low
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, i2c_chip: 1}
+    axes:
+      group: [i2c_faults]
+  read_i2c_bus:
+    title: I2C bus check
+    about: MagneticSensorI2C::checkBus with a free bus, a blocked chip, a chip blocked for good, a clock line held low
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: i2c_bus, i2c_chip: 1, pin_sda: 18, pin_scl: 19}
+    axes:
+      bus: [free, blocked, for_good, clock_held]
+  read_analog:
+    title: Analog sensor
+    about: angle read by MagneticSensorAnalog, whole range, part of the range, noise
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: analog, pin_mag_analog: 15}
+    axes:
+      output: [usual, part, noise]
+  read_pwm:
+    title: PWM sensor
+    about: angle read by MagneticSensorPWM, with interrupts and with pulseIn
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: pwm, pin_mag_pwm: 2}
+    axes:
+      interrupts: [1, 0]
+      mp_freq: [920, 115]
+  read_pwm_faults:
+    title: PWM sensor, faults
+    about: MagneticSensorPWM, one pulse missing, interrupt served late
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, group: pwm_faults, pin_mag_pwm: 2}
+    axes:
+      interrupts: [1, 0]
+  read_pwm_clock:
+    title: PWM sensor, clock overflow
+    about: MagneticSensorPWM, overflow of the clock while the magnet turns
+    sketch: targeted_reading
+    arch: "32"
+    motors: [gimbal]
+    set: {<<: *reading, pin_mag_pwm: 2}
+    axes:
+      group: [pwm_clock]
+
+known_bugs:
+  - about: >-
+      pins of phases A and B exchanged by the alignment ("Switch A-B"), but not the two readings the sign of phase A
+      is then judged on: phase A inverted by mistake, or not inverted when it should be (simplefoc/Arduino-FOC#556)
+    cases: [current_sense_3/*/BAC_*, current_sense_3/*/CAB_*, current_sense_2/*/AB_BA_*, current_sense_2/*/AB_CA_*,
+            current_sense_2/*/BC_AB_*, current_sense_2/*/BC_AC_*]
+    check: current of phase A, voltage on A
+    passing: some
+  - about: >-
+      stepper, coils A and B exchanged by the alignment ("Switch A-B"): the sign of coil A is judged on the reading
+      from before the exchange, which is the noise of the other coil (alignStepperDriver)
+    cases: [current_sense_stepper/stepper/BA_*]
+    check: current of phase A, voltage on A
+    passing: some
+  - about: >-
+      hybrid stepper, three sensors with A and B exchanged once C is found, or one sensor on leg B given as A: the
+      comparison of the currents A and C (alignHybridDriver) lacks an absolute value, a phase A that reads about 0 is
+      accepted, "Switch A-B" is not done and the alignment returns a success
+    cases: [current_sense_hybrid_3/*/BAC_*, current_sense_hybrid_3/*/BCA_*, current_sense_hybrid_3/*/CAB_*,
+            current_sense_hybrid_2/*/AB_BC_*, current_sense_hybrid_2/*/AC_BC_*, current_sense_hybrid_2/*/AC_CB_*]
+    check: current of phase A, voltage on A
+  - about: >-
+      hybrid stepper, three sensors with A and B exchanged once C is found, or one sensor on leg B given as A: the
+      comparison of the currents A and C (alignHybridDriver) lacks an absolute value, a phase A that reads about 0 is
+      accepted, "Switch A-B" is not done and the alignment returns a success
+    cases: [current_sense_hybrid_3/*/BAC_*, current_sense_hybrid_3/*/BCA_*, current_sense_hybrid_3/*/CAB_*]
+    check: current of phase B, voltage on A
+  - about: >-
+      hybrid stepper, sensors on legs B and C, B given as B: with a voltage on A, the alignment compares A (not
+      measured) with C in place of B with C (alignHybridDriver): B, about 0, is taken for phase A and exchanged with it
+    cases: [current_sense_hybrid_2/*/AB_CB_*, current_sense_hybrid_2/*/BC_BC_*, current_sense_hybrid_2/*/BC_CB_*]
+    check: current of phase A, voltage on A
+  - about: >-
+      getABCurrents takes a measured phase that reads exactly 0 for a phase that is not measured: wrong currents for
+      that reading, with two sensors one of which is on phase C
+    cases: [math/clarke]
+    check: "Clarke, sensors ? C: a measured phase [[]0]"
+  - about: >-
+      getABCurrents, hybrid stepper: a measured phase A or B that reads exactly 0 is taken for a phase that is not
+      measured: wrong currents for that reading, with two sensors one of which is on phase A
+    cases: [math/clarke]
+    check: "Hybrid stepper currents, sensors A ?: a measured phase [[]0]"
+  - about: >-
+      monitor() of the currents passes the measured values through LPF_current_q and LPF_current_d, the filters of the
+      torque control itself: with estimated_current or dc_current, showing the currents changes the voltage of the motor
+    cases: [serial/monitor_effect]
+    check: "monitor() of the currents, no effect on the control: *_current [[]usual]"
+  - about: >-
+      Commander, `MWT` with a number that is no modulation: it is taken, unlike a wrong motion mode (`MC`) or torque mode
+      (`MT`); setPhaseVoltage() then calculates nothing and the motor keeps the last voltage
+    cases: [serial/motor_commands]
+    check: "Commander, a mode that does not exist: modulation *"
+  - about: >-
+      loopFOC() adds feed_forward_current.q to the current set by move() and keeps the sum: with several loopFOC() for one
+      move() (motion_downsample, or a move() called less often) it is added again each time, up to current_limit plus the
+      feed-forward
+    cases: [torque_loop/feed_forward]
+    check: "feed_forward_current, several loopFOC() per move(): *"
+  - about: angleOpenloop() gives shaft_velocity the value of velocity_limit, also when the motor turns backward
+    cases: [torque_loop/open_loop]
+    check: "angle_openloop: speed [[]negative]"
+  - about: >-
+      MagneticSensorSPI::read() keeps the mask of the angle bits in a static variable, shared by all the sensors: after a
+      sensor of 12 bits, a sensor of 14 bits loses its two highest bits and gives a wrong angle
+    cases: [read_spi/two1]
+    check: "SPI, second sensor (14 bits): *"
+  - about: Commander, `MM#` without a number, which should only read the decimals of the monitoring, sets them to 0
+    cases: [serial/motor_commands]
+    check: "Commander, monitoring: decimals read *"
+  - about: >-
+      Commander, `MLC` and `MLU` (current and voltage limit) take a negative value: the controllers then give their limit
+      whatever the error, a motor asked to stand still gets a torque. `nan` is taken too: there is no limit any more
+    cases: [serial/bad_limits]
+    check: "Commander, * limit: *[[]NaN]"
+  - about: >-
+      Commander, `MLC` and `MLU` (current and voltage limit) take a negative value: the controllers then give their limit
+      whatever the error, a motor asked to stand still gets a torque. `nan` is taken too: there is no limit any more
+    cases: [serial/bad_limits]
+    check: "Commander, * limit: *[[]negative]"
+  - about: >-
+      Commander, `MFP` calls characteriseMotor() with the factor 1.5 of a BLDC motor for every motor: a stepper motor, whose own
+      function uses 1, gets a resistance a third too low
+    cases: [serial/measure]
+    check: "Commander, resistance measured as by characteriseMotor(): stepper *"
+  - about: >-
+      trapezoidal modulation with modulation_centered = 0 and a negative voltage: the phases are moved by Uq, which is
+      negative, all of them end at 0 V and the motor gets nothing (fixed by simplefoc/Arduino-FOC PR 580)
+    cases: [math/modulation]
+    check: "Trapezoid_1?0 pulled to 0: *"
+  - about: >-
+      PIDController::reset() does not reset the time of the last call: when the sampling time is measured, the first step after
+      it integrates over the whole pause (up to 0.5 s). enable() resets the controllers: a motor disabled for 0.4 s starts with a
+      peak of current far above its limit
+    cases: [math/pid]
+    check: "PID, first output after * and reset() [[]usual]"
+  - about: >-
+      MXLEMMINGObserverSensor computes the flux of the motor in its constructor only: with a KV given later it stays at 0 and
+      update() does nothing, the angle never moves (Arduino-FOC-drivers PR 109)
+    cases: [observer/mxlemming]
+    check: "MXLEMMING observer, motor values given after its constructor: *"
+  - about: >-
+      MXLEMMINGObserverSensor: more than 72 electrical degrees between two calls is taken for a turn backward (the limit is 0.8
+      turn where half a turn would do): the electrical angle is right, but a turn is lost and the speed is wrong, with the wrong sign
+    cases: [observer_motion/*]
+    check: "MXLEMMING observer: * [[]large steps]"
+  - about: >-
+      MXLEMMINGObserverSensor adds up the changes of its angle and never puts the sum back on the angle it calculates: a rounding
+      error of each mechanical turn stays. The angle given to the control moves away, 13 degrees after 140 000 turns one way
+      (7 pole pairs, 20 minutes at 7000 rpm). None with 1, 2, 4 or 8 pole pairs
+    cases: [observer_motion/*]
+    check: "MXLEMMING observer: electrical angle [[]many turns]"
+  - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
+    cases: [math/park]
+    check: "getDCCurrent: sign of iq [[]0]"
+  - about: >-
+      _sin and _cos convert the angle to an unsigned integer: a negative angle (or one beyond 411 000 rad) does not fit.
+      The PC still gives the right sine, an STM32 gives 0: no voltage for a negative target in angle_openloop
+      (simplefoc/Arduino-FOC#505, fixed for negative angles by simplefoc/Arduino-FOC PR 524)
+    cases: [extremes/angles, extremes/extreme_modulation]
+    check: "[_S]*[[]negative]"   # not the trapezoidal modulation
+  - about: >-
+      _sin and _cos of a negative angle are 0 on an ARM processor (see above): wrong currents and voltages when the angle given to
+      the Park transform or to setPhaseVoltage() is negative
+    processor: arm
+    cases: [math/park, math/modulation]
+    check: "[PSg]*[[]negative angle]"   # not the trapezoidal modulation
+  - about: >-
+      _sin and _cos beyond 411 000 rad: the angle does not fit in the unsigned integer it is converted to
+    cases: [extremes/angles]
+    check: "_*[[]very large]"
+  - about: _atan2(0, 0) is NaN (fixed by simplefoc/Arduino-FOC PR 583)
+    cases: [extremes/angles]
+    check: "_atan2 [[]0]"
+  - about: >-
+      trapezoidal modulation reads outside its table: for a few negative angles just below a multiple of the turn less
+      30 degrees (_normalizeAngle then gives exactly 2 pi), and for an angle that is not a number
+    cases: [extremes/extreme_modulation]
+    check: "Trapezoid_1?0, extreme angle [[]*]"
+  - about: >-
+      one NaN input stays in the PID or in the low-pass filter: its output is never a number again until reset(), and
+      the filter has no reset() (see simplefoc/Arduino-FOC#446)
+    cases: [extremes/bad_input]
+    check: "*: one bad input [[]NaN]"
+  - about: >-
+      a new low-pass filter starts from 0 instead of its first input (simplefoc/Arduino-FOC#433, fixed by
+      simplefoc/Arduino-FOC PR 608). Hidden in a running motor: with a measured sampling time, a filter not called for
+      0.3 s starts again from its input, and the start of the motor takes longer; not with a fixed sampling time
+    cases: [math/filter]
+    check: "low-pass, *: first output [[]usual]"
+  - about: one infinite input stays in the low-pass filter
+    cases: [extremes/bad_input]
+    check: "low-pass: one bad input [[]infinite]"
+  - about: >-
+      SinePWM and SpaceVectorPWM never switch the phases on again (setPhaseState): when the modulation is changed at run
+      time after a trapezoidal one, the phase that was floating stays floating
+    cases: [six_pwm_driver/*_trapezoidal]
+    check: "SinePWM after Trapezoid_120: three phases on"
+  - about: >-
+      sensor alignment with a trapezoidal modulation: the alignment angle (3/2 pi) is on the limit of two sectors, the
+      field is about 30 electrical degrees away from it and the zero angle is wrong by as much
+    cases: [trapezoidal_alignment/*]
+    check: electrical angle at rest
+  - about: >-
+      STM32, 6PWM: the three low sides are fully on from init() until the first enable() or disable() (compare registers
+      at 0, which is 100 % for a low side)
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "*: all off after init"
+  - about: >-
+      STM32, software 6PWM: a phase switched off, or with only its high side on, has its low side fully on (compare
+      register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "software, *: one phase off"
+  - about: >-
+      STM32, software 6PWM: a phase switched off, or with only its high side on, has its low side fully on (compare
+      register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
+    cases: [stm32_six_pwm/timer_outputs]
+    check: "software, *: high side only"
+  - about: >-
+      HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
+      standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min
+    cases: [sensors/hall]
+    check: "Hall*: speed [[]long standstill]"
+  - about: >-
+      HallSensor: a pulse of noise that puts the three signals at the same level (000 or 111, no such position) counts as
+      a movement: when it lasts until the next position, the angle stays wrong by one electrical turn, and the
+      mechanical angle by one pole pair
+    cases: [sensors/hall]
+    check: "Hall: position [[]invalid state]"
+  - about: >-
+      HallSensor: each interrupt reads its own pin only. After an interrupt that is not served, the state of that pin stays
+      wrong until it changes again, three steps later: the angle is up to 5 steps off, although the interrupts in between
+      could read the three pins
+    cases: [sensors/hall]
+    check: "Hall: position [[]missed interrupt]"
+  - about: >-
+      HallSensor::init() compares the first state with the position 0: for 2 of the 6 positions of the rotor it counts an
+      electrical turn that was not made, the angle starts one electrical turn too low (fixed by simplefoc/Arduino-FOC PR 577)
+    cases: [sensors/hall]
+    check: "Hall: position [[]power-up]"
+  - about: >-
+      MagneticSensorI2C constructor with lsb_right_aligned = false (MT6701 written with its own values): the mask of the
+      low byte is not moved to the bits it should keep, 2 of the 6 low bits are lost (simplefoc/Arduino-FOC#402). The
+      preset MT6701_I2C is right
+    cases: [read_i2c/MT6701]
+    check: "I2C MT6701, own values: angle*"
+  - about: >-
+      MagneticSensorI2C: a reading that the chip does not answer is taken for the largest angle (the two bytes read as
+      -1), currWireError is set but not used: the angle jumps for one reading, and one turn is lost for good when it
+      happens around 0.2 turn
+    cases: [read_i2c_faults/*]
+    check: "I2C: angle* [[]one reading not answered]"
+  - about: >-
+      MagneticSensorPWM without interrupt, constructor with the frequency: the timeout of pulseIn() stays at 1200 us
+      (simplefoc/Arduino-FOC#582 changes it). It covers the end of a pulse already there, the wait and the next pulse, so
+      up to two periods: at 115 Hz nearly no reading succeeds, at 920 Hz a reading that starts during a long pulse fails,
+      and a failed reading is taken for the angle 0
+    cases: [read_pwm/interrupts0_*]
+    check: "PWM, no interrupt, constructor with the frequency: *"
+  - about: >-
+      MagneticSensorPWM without interrupt: the time of the angle is taken when pulseIn() is called, not at the rising
+      edge. When the angle passes from the end to the start of the turn, two calls are much closer than the two angles: a
+      speed 2 (920 Hz) to 15 (115 Hz) times too high for one reading, at each turn
+    cases: [read_pwm/interrupts0_*]
+    check: "PWM, no interrupt: speed turning forward *"
+  - about: >-
+      MagneticSensorPWM without interrupt: a missing pulse (pulseIn() returns 0) is taken for the angle 0: the angle
+      jumps for one reading, and one turn is lost for good when it happens around 0.8 turn
+    cases: [read_pwm_faults/interrupts0]
+    check: "PWM, no interrupt: angle* [[]one pulse missing]"
+  - about: >-
+      MagneticSensorPWM, constructor with the frequency: when the chip is within 0.1 % of this frequency, the time between
+      two pulses, in whole us, is at times just under min_elapsed_time (1 / frequency). This pulse is left out of the
+      speed, always the same one in the rounding of the pulse: the mean speed is 0.1 rad/s off, a motor asked to stand
+      still turns slowly. Most chips are further from their nominal frequency
+    cases: [read_pwm/interrupts1_mp_freq920]
+    check: "PWM, constructor with the frequency: mean speed at rest *"

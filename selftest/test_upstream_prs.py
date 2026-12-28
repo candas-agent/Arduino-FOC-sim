@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Tests of the table of the pull requests (suite/upstream_prs.py) on made-up results: no network, no simulation."""
+import os
+import re
+import shutil
+import sys
+import tempfile
+from types import SimpleNamespace
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
+import phased  # noqa: E402
+import pr_result  # noqa: E402
+import pr_site  # noqa: E402
+import targeted  # noqa: E402
+import upstream_prs as up  # noqa: E402
+
+os.environ.pop("GITHUB_RUN_ID", None)  # no request to GitHub from here: refused at random without a token (rate limit)
+bad = []
+
+
+def check(ok, what):
+    print("   %s: %s" % ("PASS" if ok else "FAIL", what))
+    if not ok:
+        bad.append(what)
+
+
+def pr(n, files, merge="clean"):
+    suites = up.suites_for(files, True)
+    return {"pr": n, "title": "change | %d" % n, "author": "someone", "draft": False, "head": "b" * 40, "url": "u%d" % n,
+            "merge": merge, "conflicts": files if merge == "conflict" else [], "files": files, "suites": suites,
+            "checks": "pass", "key": "k%d" % n, "lib": "simplefoc/Arduino-FOC@dev+x"}
+
+
+def main():
+    check(up.suites_for(["src/BLDCMotor.cpp"], True) == ["examples", "targeted", "phased", "low_side"], "about the current: low-side sense too")
+    check(up.suites_for(["src/sensors/HallSensor.cpp"], True) == ["examples", "targeted", "phased"], "library code: three suites")
+    check(up.suites_for(["src/BLDCMotor.cpp"], False) == ["examples", "targeted"], "without the end-to-end suite")
+    check(up.suites_for(["src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["targeted"], "STM32 driver: targeted")
+    check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
+
+    check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
+          "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")
+
+    d = tempfile.mkdtemp()
+    ref = {f: up.reference(f + ".json")["scenarios"] for f in ("dev", "phased", "low_side")}
+    inline = {i for i in ref["phased"] if "~from" not in i}
+    low = {i for i in ref["low_side"] if "~from" not in i}
+    check(low <= inline and up.reference("low_side.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
+          "low-side reference: same runs and same library as the end-to-end one (docs/phased.md, --low-side)")
+    ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]
+    known = next(i for i, v in ref["dev"].items() if v["_status"] == "known bug")
+    same = {k: {"values": x} for k, x in ref["dev"][ok[0]].items() if not k.startswith("_")}
+    fail = {"status": "fail", "checks": [{"name": "exit", "ok": False, "detail": "stopped"}]}
+    up.write(os.path.join(d, "pr-1", "examples", "results.json"), {
+        "meta": {"library": {}}, "verdicts": {ok[0]: {"status": "pass", "checks": []}, ok[1]: fail, known: {"status": "pass", "checks": []}},
+        "results": {ok[0]: {"measures": same}, ok[1]: {"measures": {}}, known: {"measures": {}}}})
+    r = up.result_examples(os.path.join(d, "pr-1"))
+    check(list(r["breaks"]) == [ok[1]] and list(r["fixes"]) == [known], "examples: one broken, one fixed")
+    check(r["changed"] == 2, "examples: the numbers equal to those of dev are recognised")
+    arm, other = "angle_openloop/gimbal/half", "mxlemming_hub/velocity@sense_errors"  # both pass in the reference
+    gone = {"status": "pass", "checks": [], "note": "known bug not reproduced: fixed?"}
+    up.write(os.path.join(d, "pr-7", "examples", "results.json"), {
+        "meta": {"library": {}, "build": "stm32"}, "verdicts": {arm: gone, other: gone},
+        "results": {arm: {"measures": {}}, other: {"measures": {}}}})
+    r7 = up.result_examples(os.path.join(d, "pr-7"))
+    check(list(r7["fixes"]) == [arm] and r7["compared"] == 1, "examples: a bug that only shows on ARM is seen as fixed")
+    runs = [i for i, v in ref["phased"].items() if v["_status"] == "pass"][:2]
+    up.write(os.path.join(d, "pr-1", "phased", "summary.json"), {
+        runs[0]: {"status": "fail", "phases": {}, "stopped_by": "prologue", "first_fail": "prologue", "init": {"index": "fail"}},
+        runs[1]: {"status": "pass", "phases": {}}, runs[1] + "~from3": {"status": "fail", "phases": {}}})
+    p = up.result_phased(os.path.join(d, "pr-1"))
+    check(p["n"] == 2 and [x["group"][:15] for x in p["breaks"].values()] == ["start-up, index"], "end-to-end: named after the step that fails")
+    both = [i for i, v in ref["low_side"].items() if v["_status"] == "pass"][:2]
+    stop = {"status": "fail", "phases": {}, "stopped_by": "3 velocity", "first_fail": "3 velocity"}
+    up.write(os.path.join(d, "pr-10", "low_side", "summary.json"), {i: stop for i in both})
+    w = up.result_phased(os.path.join(d, "pr-10"), suite="low_side")
+    text = up.overview(pr(10, ["src/BLDCMotor.cpp"]), "a" * 40, {"phased": dict(w, breaks={both[0]: w["breaks"][both[0]]}), "low_side": w})
+    check(list(w["breaks"]) == both and "1 of the 2 low-side runs that break do not" in text and "docs/tests/low_side.md" in text,
+          "low-side: what only this sense shows is told apart")
+    dead = next(i for i, v in ref["phased"].items() if "~from" not in i and v["_status"] == "known bug" and
+                "pass" not in [x for k, x in v["_phases"].items() if k != "prologue"])
+    up.write(os.path.join(d, "pr-6", "phased", "summary.json"), {
+        dead: {"status": "fail", "phases": {}, "stopped_by": "prologue", "first_fail": "prologue", "init": {"current": "fail"}}})
+    q = up.result_phased(os.path.join(d, "pr-6"))
+    check(list(q["differs"]) == [dead] and not q["breaks"], "end-to-end: a run where nothing worked on dev is not broken by the change")
+    gain = {"name": "gain", "ok": False, "phase": "1 tune", "detail": "2, expected 1"}
+    v = {"stopped_by": "1 tune", "checks": [{"name": "trace", "ok": False, "phase": "prologue", "detail": "x"}, gain, dict(gain, name="b")]}
+    check(phased.why(v) == "gain: 2, expected 1 +1 more" and phased.why({"checks": [dict(gain, ok=True)]}) == "",
+          "end-to-end: the reason is what was measured in the phase that failed")
+
+    case = {"known": None, "messages": [], "t": 1}
+    no = [[False, "initFOC", "returned 0"]]
+    up.write(os.path.join(d, "pr-6", "targeted", "results.json"), {"cases": [
+        dict(case, id="read_i2c/AS5600", status="fail", checks=no, dev_failed=[]),
+        dict(case, id="read_i2c/MT6701", status="fail", checks=no, dev_failed=["angle"])]})
+    t = up.result_targeted(os.path.join(d, "pr-6"))
+    check(list(t["breaks"]) == ["read_i2c/AS5600"] and list(t["differs"]) == ["read_i2c/MT6701"], "targeted: what dev fails too is apart")
+    check(up.verdict(pr(6, ["src/BLDCMotor.cpp"]), {"targeted": dict(t, breaks={}), "examples": t, "phased": q, "low_side": dict(q)}) == "breaks" and
+          up.verdict(dict(pr(6, []), suites=["targeted"]), {"targeted": dict(t, breaks={})}) == "differs", "verdict: fails differently")
+    names = {"targeted": {"n": 0, "breaks": {}, "fixes": {}, "errors": ["sketches/targeted_stm32/targeted_stm32.ino:83: error: x"]}}
+    check(up.verdict(dict(pr(6, []), suites=["targeted"]), names) == "not testable", "a test sketch that does not compile says nothing on the change")
+
+    up.write(os.path.join(d, "pr-8", "targeted", "results.json"), {"cases": [
+        dict(case, id="extremes/angles", status="known bug", checks=no, dev_failed=["_atan2", "initFOC"], broken=[], repaired=["_atan2"]),
+        dict(case, id="math/park", status="fail", checks=no + [[False, "q", "2"]], dev_failed=["initFOC"], broken=["q"], repaired=[])]})
+    t = up.result_targeted(os.path.join(d, "pr-8"))
+    check(list(t["fixes"]) == ["extremes/angles"] and t["breaks"]["math/park"]["why"].startswith("q: 2"),
+          "targeted: one of several bugs fixed, a new failure in a group that already fails on dev")
+    c = {"dev": [[True, "a", ""], [False, "b", ""]], "checks": [[False, "a", ""], [True, "b", ""], [False, "c", ""]]}
+    check(targeted.changed_checks(c, {}) == {"broken": ["a"], "repaired": ["b"]} and
+          targeted.changed_checks(c, {"columns": "current"})["broken"] == [], "targeted: the checks that change")
+    up.write(os.path.join(d, "pr-8", "phased", "summary.json"), {
+        dead: {"status": "known bug", "phases": {}, "repaired": ["4 angle"]}, runs[0]: {"status": "pass", "phases": {}, "repaired": []}})
+    check(up.result_phased(os.path.join(d, "pr-8"))["fixes"][dead]["why"] == "a part of it: angle", "end-to-end: one of two bugs fixed")
+    check(up.suites_for(["examples/motion_control/x.ino", "src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["examples", "targeted"],
+          "an example and an STM32 driver: both suites")
+
+    # dev is newer than the stored reference: what it breaks by itself is not in the report of a pull request
+    p9 = dict(pr(9, ["src/BLDCMotor.cpp"]), suites=["examples"])
+    for n in (0, 9):
+        up.write(os.path.join(d, "pr-%d" % n, "examples", "results.json"), {
+            "meta": {"library": {}}, "verdicts": {ok[0]: {"status": "pass", "checks": []}, ok[1]: fail},
+            "results": {ok[0]: {"measures": {"p": {"values": {"x": 1.0}}}}, ok[1]: {"measures": {}}}})
+    up.write(os.path.join(d, "plan.json"), {"prs": [dict(p9, pr=0), p9]})
+    up.replays = lambda: {}
+    up.make_report(SimpleNamespace(out=d), p9, "a" * 40)
+    r9 = up.read(os.path.join(d, "pr-9", "result.json"))["examples"]
+    check(not r9["breaks"] and r9["changed"] == 0, "report: what dev breaks by itself is not counted")
+    for n in (0, 9):
+        shutil.rmtree(os.path.join(d, "pr-%d" % n))
+
+    base = {"breaks": {ok[1]: {}}, "fixes": {}}
+    check(not up.without_dev(dict(r), base)["breaks"], "what dev breaks by itself is not counted")
+
+    prs = [pr(1, ["src/BLDCMotor.cpp"]), pr(2, ["README.md"]), pr(3, ["src/BLDCMotor.cpp"], "conflict"), pr(4, ["src/BLDCMotor.cpp"])]
+    prs.append(dict(pr(5, ["src/BLDCMotor.cpp"]), kept={"key": "k5", "verdict": "same", "breaks": "", "fixes": "", "date": "2026-01-01",
+                                                      "errors": [], "report": "old", "played": ["examples"], "merge": "clean"}))
+    up.write(os.path.join(d, "pr-1", "result.json"), {"examples": r, "phased": p, "targeted": {"n": 1, "breaks": {}, "fixes": {}, "errors": []},
+                                                          "low_side": {"n": 1, "breaks": {}, "fixes": {}, "errors": []}})
+    args = SimpleNamespace(out=d, state=os.path.join(d, "state.json"))
+    up.replays = lambda: {1: "https://x/pr/1/"}
+    up.notes = lambda: {"causes": {1: {"head": "b" * 10, "short": "a sign", "text": ["The sign is lost."], "checked": "yes."},
+                                   4: {"head": "c" * 10, "short": "old cause", "text": ["Old."], "checked": "yes."}}, "known_checks": {}}
+    up.make_table(args, {"repo": "a/b", "dev": "a" * 40, "prs": prs})
+    got = {x["pr"]: x["verdict"] for x in up.read(os.path.join(d, "summary.json"))["rows"]}
+    check(got == {1: "breaks", 2: "not testable", 3: "conflict", 4: "error", 5: "same"}, "one result per pull request: %s" % got)
+    check(set(up.read(args.state)) == {"1", "2", "3"}, "one without a result is played again next time")
+    rows = [x for x in open(os.path.join(d, "summary.md")).read().splitlines() if x.startswith("| [#")]
+    check(len({x.count("|") for x in rows}) == 1, "a title with | keeps the table in one piece")
+    check(re.sub(r"\]\(\S+?\)|\[", "", rows[0]).endswith("| **1** example<br>**1** end-to-end | **1** example | a sign |"), "the table has the numbers only")
+    page = open(os.path.join(d, "summary.md")).read()
+    check("| a sign |" in rows[0] and "old cause" not in page and page.count("▶ replay") == 1, "a cause only for the commit it was written for, a replay only if there is one")
+    text = up.overview(prs[0], "a" * 40, {"examples": r})
+    noted = up.with_notes(text, prs[0], up.replays())
+    check(noted.index("## Likely cause") < noted.index(up.BREAKS) and "Written by an AI" in noted and "pr/1/" in noted
+          and up.with_notes(text, dict(prs[0], head="d" * 40), {}) == text, "report: cause and replay added apart from the results")
+
+    site = os.path.join(d, "site")
+    up.write(os.path.join(d, "pr-1", "overview.md"), up.overview(dict(prs[0], title="[x](javascript:1) <b>"), "a" * 40, {"examples": r}))
+    up.write(os.path.join(d, "plan.json"), {"all": True})
+    pr_site.update(d, site, up.replays())
+    web = open(os.path.join(site, "index.html")).read()
+    one = open(os.path.join(site, "reports", "1", "index.html")).read()
+    check('href="reports/1/"' in web and "a sign" in web and "Likely cause" in one and "javascript:" not in one and "<b>" not in one, "web pages: table and report")
+    summ = up.read(os.path.join(d, "summary.json"))
+    up.write(os.path.join(d, "summary.json"), dict(summ, rows=[dict(x, head="d" * 40) for x in summ["rows"] if x["pr"] == 1]))
+    up.write(os.path.join(d, "plan.json"), {"all": False})
+    left = pr_site.update(d, site, {})["rows"]
+    web = open(os.path.join(site, "index.html")).read()
+    check(len(left) == 5 and "a sign" not in web and "Likely cause</h2>" not in open(os.path.join(site, "reports", "1", "index.html")).read(),
+          "web pages: a run on one pull request keeps the others, a cause goes when the commit changes")
+    up.write(os.path.join(d, "plan.json"), {"all": True})
+    check(len(pr_site.update(d, site, {})["rows"]) == 1, "web pages: closed pull requests are removed")
+    before = open(os.path.join(site, "reports", "1", "report.md")).read()
+    up.write(os.path.join(d, "summary.json"), dict(summ, rows=[dict(x, verdict="error") for x in summ["rows"] if x["pr"] == 1]))
+    up.write(os.path.join(d, "pr-1", "overview.md"), "# no result")
+    left = pr_site.update(d, site, {})["rows"]
+    check(left[0]["verdict"] == "breaks" and open(os.path.join(site, "reports", "1", "report.md")).read() == before,
+          "web pages: a run without result keeps the last result and its report")
+    check('href="bugs/"' in web and os.path.exists(os.path.join(site, "bugs", "index.html")), "web pages: the known bugs, linked from the table")
+    one = {"severity": "minor", "what": "w", "seen": "here"}
+    api, up.api = up.api, lambda path: {"merged_at": "x" if path.endswith("/8") else None, "state": "closed"}
+    text = pr_site.bugs_text({"checked": "today", "bugs": [dict(one, title="A"), dict(one, title="B", prs=[7]), dict(one, title="C", prs=[8]),
+                                                          dict(one, title="D", prs=["drivers#9"]), dict(one, title="E", prs=[8], part="p")]}, "a/b", {7})
+    up.api = api
+    check("**2 not reported**" not in text and "**1 not reported**" in text and "1 with a fix" in text and "](../reports/7/)" in text
+          and text.index("### C") > text.index("Fixed in dev (1)") > text.index("### E") and "a/b-drivers/pull/9" in text,
+          "known bugs: not reported, fix proposed, fixed when the pull request is merged")
+    check("<img" not in pr_site.web("![x](https://x/y.png)", "t", "report"), "web pages: no picture in a title")
+    kept = [(prs[0], dict(up.read(args.state)["1"], breaks="**148 examples**: velocity_encoder 52, ...<br>**126 targeted**: x 44"))]
+    check("**148** [examples](" in up.table_text("a/b", "a" * 40, kept) and "velocity_encoder" not in up.table_text("a/b", "a" * 40, kept), "a result kept from an older version: numbers only")
+    page += up.overview(prs[0], "a" * 40, {"examples": r})
+    check("| Failed tests | Failing test |" in page and "| Fixed tests | Fixed test |" in page, "a number says what it counts")
+    check("| Pull request | Result | Breaks | Fixes |" in page and "docs/phased.md)" in page, "a suite links to its description")
+    groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("low_side", "torque (hall)"), ("phased", "start-up, index (encoder)")]
+    with open(os.path.join(up.ROOT, "tests", "phased.yaml")) as f:  # what is fixed is grouped by sensor
+        y = up.yaml.safe_load(f)
+        groups += [("phased", k) for a in [y["axes"]] + y["added_values"] for k in a.get("sensor", [])]
+    with open(os.path.join(up.ROOT, "tests", "targeted.yaml")) as f:
+        groups += [("targeted", x.get("title", k)) for k, x in up.yaml.safe_load(f)["families"].items()]
+    lost = {g for g in groups if not up.described(*g)}
+    lost |= {g for g in groups if up.described(*g) and not os.path.exists(os.path.join(up.ROOT, up.described(*g)))}
+    check(not lost, "every group of tests has a description: %s" % (sorted(lost) or "yes"))
+    check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
+    check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
+
+    # the short result, for the check and the comment of library-pr.yml
+    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")
+    f = os.path.join(d, "short.json")
+    up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q, "low_side": q}))
+    s = pr_result.load(f)
+    text = pr_result.comment(s, "https://x/run", "c" * 40)
+    check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 test that passes on dev fails") and
+          "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
+    x = {"n": 9, "breaks": {"velocity (hall)": 2}, "fixes": {}}
+    up.write(f, {"verdict": "breaks", "errors": 0, "suites": {"phased": x, "low_side": x}})
+    check(pr_result.comment(pr_result.load(f), "R", "c" * 40).count("velocity (hall)") == 1, "short result: one line for the same tests of two suites")
+    up.write(f, {"verdict": "@all", "errors": "x", "suites": {"examples": {"n": "[x](y)", "breaks": {
+        "@simplefoc": 2, "www.bad.com` <b>": 3, "x](http://bad)": 1, "a": "many"}, "fixes": ["@x"]}, "@other": {}}})
+    text = pr_result.comment(pr_result.load(f), "R", "c" * 40)
+    check(not any(x in text for x in ("@", "bad", "<b>", "http://", "many")) and "no result" in text, "short result: nothing copied from a forged file")
+    check(not up.home(p1) and up.home(dict(p1, lib="simplefoc/Arduino-FOC@dev+b")) and "--repo a/fork" in up.overview(p1, "a" * 40, {"examples": r}),
+          "a fork: neither the causes nor the replays of simplefoc/Arduino-FOC")
+    print("pull request table: %s" % ("FAILED" if bad else "all passed"))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

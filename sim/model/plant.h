@@ -2,13 +2,21 @@
 // 2026-11-18 (docs/test-log.md); other boards set their own values (benchfw: board profiles). Units: SI.
 #pragma once
 #include <vector>
+#include <cmath>
 #include <cstdint>
+#include "power.h"
 
 struct PlantParams {
   double vbus = 25.8;        // supply voltage (the firmware assumes SUPPLY_VOLTAGE 26)
   // bus: capacitor cbus fed by the supply through rsup; the supply sources up to isrc (0: no limit) and absorbs at
   // most isink (a lab supply absorbs ~nothing: braking energy charges the capacitor). cbus = 0: ideal bus at vbus
   double cbus = 0, rsup = 0.1, isink = 0, isrc = 0;
+  bool supply_open = false;  // battery unplugged (needs cbus > 0)
+  double vbr = 0;            // breakdown voltage of the MOSFETs: they clamp the bus there (0: never), energy in e_av
+  // brake resistor across the bus (needs cbus > 0): its switch closes above vbrake and opens vbrake_hyst below
+  double rbrake = 0, vbrake = 0, vbrake_hyst = 1;  // rbrake 0: none
+  BmsParams bms;             // protection board of a battery (needs cbus > 0)
+  HeatParams heat;           // temperatures of the MOSFETs
   double fpwm = 16000;       // center-aligned PWM
   double td = 0.83e-6;       // dead time (DEAD_ZONE, 60 cycles)
   double tsw = 0.75e-6;      // turn-on minus turn-off delay, adds to the dead time (fitted)
@@ -78,6 +86,12 @@ struct PlantParams {
   // [s]: additive error after the low side turn-on decaying exp(-t / ring_t) (switching transient, recovery of the
   // amplifier from its rail): an offset that depends on the duty, not seen by a calibration at 50 %.
   double adc_sp = 1, adc_tsamp = 0, adc_tconv = 0, adc_tau = 0, adc_rail = 80, adc_ring = 0, adc_ring_t = 1e-6;
+  // adc_shunt: one shunt under each low side MOSFET (B-G431B-ESC1, most low-side boards), instead of the voltage of the
+  // MOSFET itself (above). No current goes through it once the low side is off (nor its body diode, which takes the
+  // current that flows out of the leg during the dead time): the amplifier goes back to adc_off [A] with the time constant
+  // tset (0; another value for a board that measures on the MOSFET itself, whose node leaves 0 V); adc_tau and adc_ring are not used. Also samples at the top of the carrier with adc_tsamp = 0.
+  bool adc_shunt = false;
+  double adc_off = 0;
   bool adc3 = false;         // 3rd phase current measured too (adc_c)
   uint32_t seed = 12345;
   // hall sensors (GD32 bench alignment: zero_electric_angle 2.09, CCW, sequence 2-6-4-5-1-3 forward)
@@ -97,8 +111,17 @@ class Plant {
  public:
   explicit Plant(const PlantParams& p);
   void setDuty(double a, double b, double c);  // applied at the next PWM update event
-  void setEnabled(bool e) { pend_en = e ? 7 : 0; }
-  void setPhaseEnable(int mask) { pend_en = mask & 7; }  // bit x: phase x switching (0: both MOSFETs off)
+  void setEnabled(bool e) { pend_en = pend_hi = pend_lo = e ? 7 : 0; }
+  void setPhaseEnable(int mask) { pend_en = pend_hi = pend_lo = mask & 7; }  // bit x: phase x switching (0: both MOSFETs off)
+  // 6PWM driver: the two MOSFETs of a phase are commanded apart. Bit x of hi / lo: the high / low side of phase x
+  // switches with its duty; 0: it stays off (with only one of them, its body diode does the rest).
+  void setGates(int hi, int lo) { pend_hi = hi & 7; pend_lo = lo & 7; pend_en = pend_hi | pend_lo; }
+  // dead time made by two compare values (duty - td and duty + td) instead of the timer's dead time generator: it is
+  // still there at duty 0 and 1, where the generator has no edge to delay
+  void setSplitCompare(bool on) { split_compare = on; }
+  // what each MOSFET of phase x does in the current period: share of the period it conducts, and the shortest time
+  // between one switching off and the other switching on [s] (0: only one of them switches)
+  void gates(int x, double& high, double& low, double& dead) const;
   bool enabled() const { return en != 0; }
   bool phaseEnabled(int x) const { return en >> x & 1; }
   double duty(int x) const { return D[x]; }    // duty applied in the current period (0..1)
@@ -109,6 +132,9 @@ class Plant {
   double time() const { return t; }
   // current sense: phase currents sampled at the start of the period (low sides on) + noise
   double adc_a = 0, adc_b = 0, adc_c = 0;
+  // last complete set of conversions, as the end of conversion interrupt copies it (adc window or adc_shunt only):
+  // reading, and true current of the phase at the instant of its sample
+  double adc_last[3] = {0, 0, 0}, adc_true[3] = {0, 0, 0};
   long nconv = 0;  // ADC conversions made so far (one per period, or one per adc window event)
   // true state
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
@@ -116,6 +142,15 @@ class Plant {
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
   double vper[3] = {0, 0, 0};  // node voltages averaged over the last PWM period (a filtered phase divider reads this)
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
+  double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
+  bool braking = false;  // the brake resistor conducts
+  double e_brake = 0;    // energy it turned into heat [J]
+  Energy energy;
+  double energyMissing() const { return energy.missing() - e_brake - e_av; }  // 0 in a right model
+  // false: settings whose losses the account does not hold
+  bool energyKnown() const { return P.coss <= 0 && P.lsat <= 0 && P.ed <= 0 && P.eq <= 0; }
+  Bms bms;
+  Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
   double mechAngle() const { return th / P.pp; }
   int hallCode() const { return hall; }      // bits A=4, B=2, C=1
@@ -140,16 +175,29 @@ class Plant {
  private:
   void newPeriod();
   void scopePush(const double* ii, const int* st);
-  bool adcWindow() const { return P.adc_sp < 1 || P.adc_tsamp > 0 || P.adc_tconv > 0 || P.adc_tau > 0 || P.adc_ring != 0; }
+  bool adcWindow() const { return P.adc_shunt || P.adc_sp < 1 || P.adc_tsamp > 0 || P.adc_tconv > 0 || P.adc_tau > 0 || P.adc_ring != 0; }
   void adcSample(int k);
+  double shuntReading(int k, double i) const;
+  double adc_i[3] = {0, 0, 0};
   double ev_t[3] = {0, 0, 0}, d_prev[3] = {.5, .5, .5}, adc_hold = 0;
   int ev_n = 0, ev_i = 0;
   void sub(double h, const int* st);
   void busStep(double h, double ibus);
-  void blockOff(const double* old, const int* st);
+  double stored() const;
+  void account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr);
+  // state equations without the terminal voltages (d/dt of the currents), back-EMF, rotation of the axes, torque
+  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te; };
+  Elec elec(double id, double iq, double idl, double iql, double th, double we) const;
+  void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
+  void zeroCurrents(const bool* z);
+  void trig() const;
+  mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
   double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0}, vsum[3] = {0, 0, 0}, vsum_t = 0;
   int en = 0, pend_en = 0;
+  int en_hi = 0, en_lo = 0, pend_hi = 0, pend_lo = 0;
+  bool split_compare = false;
+  double g_hh[3] = {0, 0, 0}, g_ll[3] = {1, 1, 1};  // compare values of the current period (newPeriod)
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;
   size_t si = 0;

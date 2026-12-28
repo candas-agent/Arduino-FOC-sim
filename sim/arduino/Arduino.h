@@ -68,8 +68,10 @@ class Print {
  public:
   virtual ~Print() {}
   virtual size_t write(uint8_t c) { char b[2] = {(char)c, 0}; sim_out(b); return 1; }
+  // everything printed goes through here, as on Arduino: a class that writes elsewhere overrides write(uint8_t) only
+  virtual size_t write(const uint8_t* x, size_t n) { for (size_t i = 0; i < n; i++) write(x[i]); return n; }
   size_t write(const char* x) { return print(x); }
-  size_t print(const char* x) { sim_out(x); return strlen(x); }
+  size_t print(const char* x) { return write(reinterpret_cast<const uint8_t*>(x), strlen(x)); }
   size_t print(const __FlashStringHelper* x) { return print(reinterpret_cast<const char*>(x)); }
   size_t print(const String& x) { return print(x.c_str()); }
   size_t print(char x) { char b[2] = {x, 0}; return print(b); }
@@ -102,7 +104,11 @@ class Stream : public Print {
   void setTimeout(unsigned long) {}
   explicit operator bool() const { return true; }
 };
-class HardwareSerial : public Stream {};
+class HardwareSerial : public Stream {
+ public:
+  using Print::write;
+  size_t write(const uint8_t* x, size_t n) override { sim_out(std::string(reinterpret_cast<const char*>(x), n).c_str()); return n; }
+};
 extern HardwareSerial Serial;
 
 inline bool isDigit(int c) { return isdigit(c) != 0; }

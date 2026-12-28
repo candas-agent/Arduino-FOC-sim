@@ -81,7 +81,9 @@ examples:
 
 matrix:
   - {examples: [angle_encoder], motors: [gimbal_light], profiles: [half, small]}
-  - {examples: [angle_hall], motors: [gimbal, gimbal_load], profiles: [half, small], series: {half: full}}
+  # the small move is about one hall step: it can be missed by nearly all of it, only the common limit applies
+  - {examples: [angle_hall], motors: [gimbal, gimbal_load], profiles: [half, small], series: {half: full},
+     override: {limits: {delta_error_part: 1.5}}}
   - {examples: [voltage_encoder, voltage_hall], motors: [gimbal_load], profiles: [volt_step]}
   - {examples: [angle_openloop], motors: [gimbal], profiles: [half, small]}
   # loaded rotor: the example's 3 V gives 0.6 A; with the motor_values variant (R x 1.3) the rotor slips (physics)
