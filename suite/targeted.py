@@ -75,6 +75,8 @@ MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_
 BUS_SENSORS = ["AS5047", "MA730", "AS5047_and_encoder", "AS5600", "AS5600_400_kHz_before_init", "AS5600_400_kHz", "AS5600_unplugged", "AS5600_bus_stuck"]
 # sketches/targeted_stm32_serial: number of each use there
 SERIAL_USES = ["sending", "receiving", "100_commands_per_s", "no_pause_no_answer", "no_pause", "no_pause_LF", "monitor"]
+# sketches/targeted_stm32_protect: number of each use there
+PROTECTIONS = ["pin", "pin_before_init", "comparator_A", "comparator_B", "comparator_C", "loop", "loop_stops"]
 # sketches/targeted_stm32_pwm_input: number of each signal there
 PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
@@ -155,6 +157,9 @@ def wiring(v):
         v["use"] = BUS_SENSORS.index(v.pop("bus_sensor"))
     if "serial_use" in v:  # sketches/targeted_stm32_serial
         v["use"] = SERIAL_USES.index(v.pop("serial_use"))
+    for k in ("protection", "watchdog_use"):  # sketches/targeted_stm32_protect
+        if k in v:
+            v["use"] = PROTECTIONS.index(v.pop(k))
     if "pwm_signal" in v:  # sketches/targeted_stm32_pwm_input
         v["use"] = PWM_SIGNALS.index(v.pop("pwm_signal"))
     if "group" in v:

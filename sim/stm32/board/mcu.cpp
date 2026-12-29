@@ -264,6 +264,8 @@ static void gates(int64_t now) {  // starts and stops the counters
   }
 }
 static bool timClock(const TIM_TypeDef* t);
+static void breakWritten(uintptr_t a, int64_t now);  // protect.h
+static void breakCheck();
 static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
   TIM_TypeDef* t = T.t;
   if (!timClock(t)) { simEvent("mcu_no_clock", timNumber(t), "write to a timer whose clock is off: lost"); return; }
@@ -273,7 +275,7 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
     if (v & TIM_EGR_UG) { T.pos = 0; T.was_down = false; T.h = now; T.update(true); }
     return;
   }
-  if (a == (uintptr_t)&t->SR) { at(a) &= v; return; }
+  if (a == (uintptr_t)&t->SR) { at(a) &= v; breakCheck(); return; }
   if (a == (uintptr_t)&t->CNT) {
     const bool down = T.centre() && (T.running ? T.pos >= T.arr : T.was_down);
     if (v > T.arr) unsupported("count written above the auto-reload value");  // a real one goes on up to 65535
@@ -298,6 +300,7 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
     gates(now);
   }
   if (a == (uintptr_t)&t->SMCR) gates(now);
+  breakWritten(a, now);
   if (a == (uintptr_t)&t->RCR) return;  // taken at the next update
   T.load(false);
 }
@@ -365,6 +368,7 @@ bool simPinHigh(PinName pin, double time) {
 
 #include "io.h"
 #include "bus.h"
+#include "protect.h"
 
 // ---------------------------------------------------------------- interrupts
 static std::map<int, uint32_t> g_prio;   // priority given by the program: a lower number interrupts a higher one
@@ -998,6 +1002,7 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   else if (Adc* a = adc(p)) adcWrite(*a, p, v, now);
   else if (GPIO_TypeDef* g = gpio(p)) gpioWrite(g, p, v);
   else if (busWrite(p, v, g_byte, now)) {}
+  else if (isDog(p)) dogWrite(p, v, now);
   else if (p == (uintptr_t)&EXTI_PENDING) at(p) &= ~v;
   else if ((p & ~1023u) == RCC_BASE) {
     rccWrite(p, v);
@@ -1020,6 +1025,7 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   else {
     if (IS_TIM_INSTANCE((TIM_TypeDef*)(p & ~1023u))) unsupported("timer that is not simulated");
     at(p) = v;
+    breakWritten(p, now);
   }
   serve();
 }
@@ -1029,7 +1035,7 @@ double simMcuNext() {  // time of the next event, for advance() of sim/hal.cpp
   clocks();
   for (auto& x : g_tim) n = std::min(n, x.second.next());
   for (const Adc& x : g_adc) n = std::min(n, x.next());
-  n = std::min(n, busNext());
+  n = std::min(n, std::min(busNext(), protectNext()));
   double t = std::min(n == INT64_MAX ? 1e30 : toS(n), g_tick0 + 1e-3);
   if (!g_edges.empty()) t = std::min(t, g_edges.begin()->first);
   return g_next = t;
@@ -1095,7 +1101,7 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
     Adc* A = nullptr;
     for (auto& x : g_tim) if (x.second.next() < n) { n = x.second.next(); T = &x.second; }
     for (Adc& x : g_adc) if (x.next() < n) { n = x.next(); T = nullptr; A = &x; }
-    const int64_t bus = busNext();
+    const int64_t bus = std::min(busNext(), protectNext());
     if (bus < n) { n = bus; T = nullptr; A = nullptr; }
     const int64_t tick = toH(g_tick0 + 1e-3), edge = g_edges.empty() ? INT64_MAX : toH(g_edges.begin()->first);
     if (std::min(n, std::min(tick, edge)) > now) return;
@@ -1108,7 +1114,8 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
     }
     else if (T) T->boundary();
     else if (A) A->event(n);
-    else busEvent(n);
+    else if (busNext() <= n) busEvent(n);
+    else protectEvent(n);
     serve();
   }
 }
@@ -1203,6 +1210,7 @@ void simMcuStart() {
   SystemCoreClock = 16000000;
 #endif
   busStart();
+  protectStart();
   { Model m; SystemClock_Config(); }
   g_clk.ok = false;
   g_fsys = clocks().sys;

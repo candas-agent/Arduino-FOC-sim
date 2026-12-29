@@ -157,6 +157,12 @@ mutants:
     old: "call_list[i](&user_input[1]);"
     new: "call_list[i](&user_input[1]); call_list[i](&user_input[1]);"
     filter: "stm32_serial/f103_100_commands_per_s"
+  - name: stm32_enable_after_stop
+    about: STM32, setPwm() switches the outputs on again after an emergency stop
+    file: src/drivers/hardware_specific/stm32/stm32_mcu.cpp
+    old: "void _writeDutyCycle6PWM(float dc_a, float dc_b, float dc_c, PhaseState* phase_state, void* params){"
+    new: "void _writeDutyCycle6PWM(float dc_a, float dc_b, float dc_c, PhaseState* phase_state, void* params){ TIM1->BDTR |= TIM_BDTR_MOE;"
+    filter: "stm32_break/f103_pin"
   - name: esc1_wrong_result
     about: B-G431B-ESC1, phase C takes the result of phase B
     file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp

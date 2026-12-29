@@ -103,6 +103,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
 - [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
 - [Serial port of an STM32](targeted_stm32_serial.md)
+- [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md)
 - [Current sense, low side](targeted_current_sense_low_side.md)
 - [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
 

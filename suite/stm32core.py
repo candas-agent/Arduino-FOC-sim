@@ -14,7 +14,7 @@ REPO = "https://github.com/stm32duino/Arduino_Core_STM32"
 TAG, SHA = "2.7.1", "08ab4549b71076c8fc80ee0b1d0e557f099e6e55"  # the version of PlatformIO's ststm32 19 and of the pins of targeted_stm32
 F1 = "variants/STM32F1xx/F103R(C-D-E)T"
 G4 = "variants/STM32G4xx/G431C(6-8-B)U_G441CBU"
-PATHS = ["/cores/arduino/*.h", "/cores/arduino/*.c", "/cores/arduino/*.cpp", "/libraries/SPI/src/", "/libraries/Wire/src/", "/cores/arduino/stm32/*.h", "/cores/arduino/stm32/LL/", "/libraries/SrcWrapper/"]
+PATHS = ["/cores/arduino/*.h", "/cores/arduino/*.c", "/cores/arduino/*.cpp", "/libraries/SPI/src/", "/libraries/Wire/src/", "/libraries/IWatchdog/src/", "/cores/arduino/stm32/*.h", "/cores/arduino/stm32/LL/", "/libraries/SrcWrapper/"]
 F4 = "variants/STM32F4xx/F446R(C-E)T"
 F7 = "variants/STM32F7xx/F745Z(E-G)T_F746Z(E-G)(T-Y)_F750Z8T_F756ZG(T-Y)"
 L4 = "variants/STM32L4xx/L475R(C-E-G)T_L476R(C-E-G)T_L486RGT"
@@ -66,7 +66,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-18" % SHA[:12]  # last number: version of _prepare
+    return "%s-20" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -106,6 +106,7 @@ def _prepare(root):
             with open(path, encoding="latin-1", newline="") as fh:
                 text = fh.read()
             new = re.sub(r"\b__IO(\s+)uint32_t\b", r"SimReg\1", text)
+            new = re.sub(r"\b__IO const uint32_t\b", "const SimReg", new)
             new = re.sub(r"\buint32_t(\s+)__IO\b", r"SimReg\1", new)  # H7, same thing
             new = re.sub(r"register uint32_t \*pReg = \(uint32_t \*\)", "register SimReg *pReg = (SimReg *)", new)  # F1, same thing
             new = new.replace("volatile uint32_t *CRxRegister;", "SimReg *CRxRegister;")  # F1, same thing
@@ -140,7 +141,7 @@ def flags(core, board, sim):
     b = BOARDS[board]
     fam = "STM32%sxx" % b["family"]
     j = lambda *x: os.path.join(core, *x)
-    inc = [os.path.join(sim, "stm32", "board"), j("libraries/SPI/src"), j("libraries/SPI/src/utility"), j("libraries/Wire/src"), j("libraries/Wire/src/utility"), os.path.join(sim, "arduino"), j(b["variant"]), j("cores/arduino/stm32"), j("cores/arduino/stm32/LL"), j("system", fam),
+    inc = [os.path.join(sim, "stm32", "board"), j("libraries/SPI/src"), j("libraries/SPI/src/utility"), j("libraries/Wire/src"), j("libraries/Wire/src/utility"), j("libraries/IWatchdog/src"), os.path.join(sim, "arduino"), j(b["variant"]), j("cores/arduino/stm32"), j("cores/arduino/stm32/LL"), j("system", fam),
            j("system/Drivers", fam + "_HAL_Driver", "Inc"), j("system/Drivers", fam + "_HAL_Driver", "Src"),
            j("system/Drivers/CMSIS/Device/ST", fam, "Include"), j("libraries/SrcWrapper/inc"), j("cores/arduino")]
     return [x for p in inc for x in ("-I", p)] + ["-D" + x for x in b["defines"]] + [
@@ -154,4 +155,4 @@ def sources(core, board):
     return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"] + _EX.get(b["family"], [])] + \
         [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c", "interrupt.cpp", "uart.c")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
         [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp", "HardwareSerial.cpp")] + \
-        [j("libraries", s) for s in ("SPI/src/SPI.cpp", "SPI/src/utility/spi_com.c", "Wire/src/Wire.cpp", "Wire/src/utility/twi.c")]
+        [j("libraries", s) for s in ("SPI/src/SPI.cpp", "SPI/src/utility/spi_com.c", "Wire/src/Wire.cpp", "Wire/src/utility/twi.c", "IWatchdog/src/IWatchdog.cpp")]

@@ -387,6 +387,32 @@ stand-in, a wait of 205 us at each loop (measured on a GD32F103 at 64 MHz). Case
 
 The longest loop with `monitor()` is written in the report and is not a failure: the library says that monitoring slows the program down.
 
+<a name="stm32_break"></a>
+### Emergency stop of an STM32 (`stm32_break`, `stm32_comparator`)
+
+The timer of the motor has an input that switches its outputs off without the program (break). The library does not use it: the test sets it with the drivers of ST, next to
+`BLDCDriver6PWM` on TIM1, and checks that the library leaves it alone. `pin`: the pin BKIN (PB12), set after `driver.init()`; `pin_before_init`: before;
+`comparator_A` to `_C` (STM32G431): a comparator of the processor on the shunt of a phase, against a limit set with the DAC3.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_break-start"></a>start | `driver.init()`, `enable()`, `setPwm()` | the six pins | no output switches |
+| <a name="stm32_break-stop"></a>stop | the input goes up, or the current of the phase goes over the limit, while the program does nothing | the instant of the cause | an output is still on 2 us later, or the flag of the timer is not set |
+| <a name="stm32_break-stays-off"></a>stays off | `setPwm()` again, `disable()` then `enable()`, outputs allowed again (`MOE`) while the cause is still there, then the cause goes away | outputs off | one of them switches |
+| <a name="stm32_break-again"></a>again | the cause is gone, the program sets `MOE` | outputs that switch | none does |
+
+After such a stop, only the program can start the outputs again: `driver.enable()` does not, and the library gives no sign that they are off.
+
+<a name="stm32_watchdog"></a>
+### Watchdog of an STM32 (`stm32_watchdog`)
+
+The `IWatchdog` library of the STM32 Arduino core resets the processor when the program has not come back for 100 ms. It is started after `initFOC()`.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_watchdog-reset"></a>reset | loop of a motor that reloads the watchdog at each turn, then (`loop_stops`) a program that stops | no reset, then one 100 ms after the last reload | a reset while the loop runs, none when it stops, or 2 % too early or too late |
+| <a name="stm32_watchdog-start-up"></a>start-up | `initFOC()` with a rotor that follows the voltages | it must succeed | it fails. Its duration, about 3 s, is written in the report: a watchdog started before must be longer |
+
 <a name="stm32_bus"></a>
 ### Magnetic sensors on the SPI and I2C of an STM32 (`stm32_bus`)
 

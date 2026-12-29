@@ -179,6 +179,7 @@ static void pinChange(int key, bool high, int64_t now) {
   if (same) return;
   extiEdge(key, high);
   busFreed(now);
+  breakCheck();
   const auto m = g_pin_tim.find(key);
   if (m == g_pin_tim.end()) return;
   if (Timer* T = timer((uintptr_t)m->second->peripheral)) timInput(*T, STM_PIN_CHANNEL(m->second->function) - 1, high, now);

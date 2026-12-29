@@ -64,6 +64,8 @@ labels:   # names of the axes in the report
   pwm_signal: signal
   bus_sensor: sensor
   serial_use: what the port does
+  protection: what stops the outputs
+  watchdog_use: what the program does
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -114,6 +116,14 @@ columns:
     duty cycle: ["duty cycle*", "period*"]
     position: ["position [[]*"]
     short pulse: ["short pulse*"]
+  stm32_break:
+    start: ["starts*"]
+    stop: ["stop*"]
+    stays off: ["stays off*"]
+    again: ["again*"]
+  stm32_watchdog:
+    reset: ["reset*"]
+    start-up: ["initFOC*"]
   stm32_serial:
     bytes: ["bytes*"]
     time: ["time to write*", "speed*"]
@@ -537,6 +547,39 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       pwm_signal: [1_kHz, 200_Hz, short_pulse]
+  stm32_break:
+    title: Emergency stop input of an STM32 timer
+    columns: stm32_break
+    no_motor: true
+    about: >-
+      an input of the timer (BKIN) switches the outputs of BLDCDriver6PWM off without the program
+    sketch: targeted_stm32_protect
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      protection: [pin, pin_before_init]
+  stm32_comparator:
+    title: Emergency stop by the comparators of an STM32G4
+    columns: stm32_break
+    no_motor: true
+    about: >-
+      a comparator of the processor compares the voltage of a shunt with a limit and switches the outputs of BLDCDriver6PWM off without the program
+    sketch: targeted_stm32_protect
+    motors: [gimbal]
+    axes:
+      mcu: [g431]
+      protection: [comparator_A, comparator_B, comparator_C]
+  stm32_watchdog:
+    title: Watchdog of an STM32
+    columns: stm32_watchdog
+    no_motor: true
+    about: >-
+      the watchdog of the processor (IWatchdog library) with the loop of a motor, and the time that initFOC() keeps the program
+    sketch: targeted_stm32_protect
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      watchdog_use: [loop, loop_stops]
   stm32_serial:
     title: Serial port of an STM32
     columns: stm32_serial

@@ -12,6 +12,7 @@ extern std::vector<SimSample> sim_samples;              // the last ones (at mos
 extern double (*sim_analog)(int adc, int channel, double t);  // voltage of an input of the ADC, given by the sketch
 // STM32G4: voltage of a pin wired to an input of an op-amp of the processor, given by the sketch. When it is set, the op-amps are
 // computed from their registers, and the ADC reads their outputs; else every channel comes from sim_analog
+// (they also reach the comparators)
 extern double (*sim_opamp_pin)(PinName pin, double t);
 extern void (*sim_on_error)(const char* text, int value);     // _Error_Handler of the core; nullptr: the run ends there
 PinName simAdcPin(int adc, int channel);  // the pin (without its ALT bits) behind a channel of an ADC, NC: none
@@ -46,6 +47,7 @@ double simI2cClock(int n);    // [Hz] I2C1 or I2C2 as the program has set it
 void simUartIn(uint8_t c, double t);                // USART2: a byte whose stop bit is received at t
 extern void (*sim_uart_out)(uint8_t c, double t);   // USART2: a byte whose stop bit has been sent at t
 double simUartBaud();                               // USART2, as the program has set it
+extern void (*sim_on_reset)(double t);              // the watchdog resets the processor, the timers are stopped; the run ends there
 #include "HardwareSerial.h"                         // the serial port of the core, under the name CoreSerial (Serial is the output of the test)
 struct SimSerial : CoreSerial {
   using CoreSerial::CoreSerial;
