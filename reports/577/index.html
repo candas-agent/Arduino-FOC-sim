@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/577">#577</a> fix(hall sensor): initialise the state and don't fake a rotation at start-up</h1>
-<p>By stijncarelsbergh. Commit <code>e2990da046</code>, tested on 2026-12-28.</p>
+<p>By stijncarelsbergh. Commit <code>e2990da046</code>, tested on 2026-12-29.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,21 +29,21 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>29</td>
-<td>1</td>
+<td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/targeted.md">targeted</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
 <td>675</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
-<td>16</td>
+<td>17</td>
 <td>5</td>
 </tr>
 </tbody>
@@ -68,35 +68,35 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_hall.md">angle_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/angle_hall.md">angle_hall</a></td>
 <td>28</td>
 <td><code>angle_hall/gimbal/half</code></td>
 <td>p0 start angle settling_time 0.06 (dev 0.023)</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/trapezoid_150.md">trapezoid_150</a></td>
 <td>1</td>
 <td><code>trapezoid_150/gimbal_load/slow@cogging</code></td>
 <td>p3 T0 speed settling_time 0.202 (dev 0.098)</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_angle.md">angle (hall)</a></td>
-<td>8</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_angle.md">angle (hall)</a></td>
+<td>9</td>
 <td><code>phased/gimbal-hall-3pwm_cs_ac-dc_current-cascade-svpwm-motor_values-none</code></td>
 <td>p10 P4 move 6.2832 angle ripple_pp 0.172 (dev 0) +2 more</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_velocity.md">velocity (hall)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_velocity.md">velocity (hall)</a></td>
 <td>7</td>
 <td><code>phased/gimbal-hall-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
 <td>3 velocity mean speed -10 -0.2337 (limit 0.2)</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_velocity.md">velocity (hall_smooth)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_velocity.md">velocity (hall_smooth)</a></td>
 <td>1</td>
 <td><code>phased/drone-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-hall_errors-none</code></td>
 <td>3 velocity mean speed 30 -0.617 (limit 0.6)</td>
@@ -116,29 +116,22 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/fuzz.md">fuzz</a></td>
-<td>1</td>
-<td><code>fuzz/edge_hub_hall/29</code></td>
-<td>failed on dev</td>
-</tr>
-<tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/targeted_sensors.md">Position and speed of the sensors</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/targeted_sensors.md">Position and speed of the sensors</a></td>
 <td>1</td>
 <td><code>sensors/hall</code></td>
 <td>a part of it: Hall: position [power-up]</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
 <td>4</td>
 <td><code>phased/drone-hall_smooth-3pwm-estimated_current-nocascade-sine-hall_errors-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/sensor_hall.md">hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/sensor_hall.md">hall</a></td>
 <td>1</td>
 <td><code>phased/hub-hall-3pwm-estimated_current-cascade-sine-hall_errors-none</code></td>
 <td>failed on dev</td>

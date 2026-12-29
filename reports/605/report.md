@@ -1,13 +1,13 @@
 # [#605](https://github.com/simplefoc/Arduino-FOC/pull/605) open_loop_position example: V command sets the velocity limit
 
-By candas-agent. Commit `8a56a97928`, tested on 2026-12-28.
+By candas-agent. Commit `8a56a97928`, tested on 2026-12-29.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: yes
 
 | Suite | Played | Breaks | Fixes |
 |---|---|---|---|
-| [examples](https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/README.md) | 878 | 0 | 2 |
+| [examples](https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md) | 878 | 0 | 1 |
 
 842 of the 847 simulations of the examples compared give the same numbers as dev.
 
@@ -19,8 +19,7 @@ Nothing.
 
 | Suite | Tests | Fixed tests | Fixed test | Why |
 |---|---|---|---|---|
-| examples | [angle_hall](https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_hall.md) | 1 | `angle_hall/gimbal_load/half@dead_time` | failed on dev |
-| examples | [angle_openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_openloop.md) | 1 | `angle_openloop/velocity_command` | failed on dev |
+| examples | [angle_openloop](https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/angle_openloop.md) | 1 | `angle_openloop/velocity_command` | failed on dev |
 
 ## Files changed
 

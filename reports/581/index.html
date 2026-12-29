@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/581">#581</a> fix(open loop): store the signed shaft velocity in angleOpenloop()</h1>
-<p>By stijncarelsbergh. Commit <code>482ba92920</code>, tested on 2026-12-28.</p>
+<p>By stijncarelsbergh. Commit <code>482ba92920</code>, tested on 2026-12-29.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,25 +29,25 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
-<td>1</td>
+<td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/targeted.md">targeted</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
 <td>675</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>6</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
 <td>4</td>
 <td>0</td>
@@ -75,14 +75,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_angle.md">angle (openloop)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_angle.md">angle (openloop)</a></td>
 <td>6</td>
 <td><code>phased/hub-openloop-3pwm-estimated_current-cascade-sine-perfect-none</code></td>
 <td>p5 P4 move -1.8 angle delta_error 1.763 (limit 0.25) +3 more</td>
 </tr>
 <tr>
 <td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_angle.md">angle (openloop)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_angle.md">angle (openloop)</a></td>
 <td>4</td>
 <td><code>phased/hub-openloop-3pwm_cs-estimated_current-cascade-sine-perfect-none</code></td>
 <td>p5 P4 move -1.8 angle delta_error 1.763 (limit 0.25) +3 more</td>
@@ -102,15 +102,8 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_hall.md">angle_hall</a></td>
-<td>1</td>
-<td><code>angle_hall/gimbal_load/half@dead_time</code></td>
-<td>failed on dev</td>
-</tr>
-<tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/targeted_torque_loop.md">Feed-forward, open loop, stop and limits</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/targeted_torque_loop.md">Feed-forward, open loop, stop and limits</a></td>
 <td>1</td>
 <td><code>torque_loop/open_loop</code></td>
 <td>angleOpenloop() gives shaft_velocity the value of velocity_limit, also when the motor turns backward</td>

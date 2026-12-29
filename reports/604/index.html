@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/604">#604</a> LowsideCurrentSense: wait for the first ADC conversion before calibrating the offsets</h1>
-<p>By Candas1. Commit <code>ddd124ac1c</code>, tested on 2026-12-28.</p>
+<p>By Candas1. Commit <code>ddd124ac1c</code>, tested on 2026-12-29.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,80 +29,36 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
-<td>1</td>
+<td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/targeted.md">targeted</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
 <td>675</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
-<td>2</td>
+<td>0</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
 <p>842 of the 847 simulations of the examples compared give the same numbers as dev.</p>
-<p>2 of the 2 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
-<h2>Likely cause</h2>
-<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
-<p>The change is a wait of 10 ms before the calibration of the current offsets. The simulated ADC has no wrong first reading, so the offsets are the same as on dev: only the instant at which everything after it happens moves.</p>
-<p>The two runs that fail have a PWM magnetic sensor, read by measuring a pulse of about 1 ms: their current ripple depends on where the control loop falls in that pulse. The two runs that pass with this change and fail on dev are 2 % above a limit on dev.</p>
-<p>Checked: with a wait of 9 or 12 ms in place of 10, the two runs pass; with 11 ms they fail as with 10.</p>
 <h2>What passes on dev and fails with this change</h2>
-<div class="t"><table>
-<thead>
-<tr>
-<th>Suite</th>
-<th>Tests</th>
-<th>Failed tests</th>
-<th>Failing test</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/step_tune.md">tune (magnetic_pwm)</a></td>
-<td>2</td>
-<td><code>phased/gimbal_light-magnetic_pwm-3pwm_cs-foc_current-cascade-sine-sense_errors-none</code></td>
-<td>p1 P1 iq 0 iq overshoot_pct 40.03 (dev 19.3)</td>
-</tr>
-</tbody>
-</table></div>
+<p>Nothing.</p>
 <h2>What fails on dev and passes with this change</h2>
-<div class="t"><table>
-<thead>
-<tr>
-<th>Suite</th>
-<th>Tests</th>
-<th>Fixed tests</th>
-<th>Fixed test</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/7762738a87469bc1b17025510e2232d365eebd6c/docs/tests/angle_hall.md">angle_hall</a></td>
-<td>1</td>
-<td><code>angle_hall/gimbal_load/half@dead_time</code></td>
-<td>failed on dev</td>
-</tr>
-</tbody>
-</table></div>
+<p>Nothing.</p>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/current_sense/LowsideCurrentSense.cpp</code></li>
