@@ -43,3 +43,11 @@ struct SimI2c {         // what is on the I2C buses; each function is called at 
 };
 extern SimI2c* sim_i2c;       // nullptr: nothing answers
 double simI2cClock(int n);    // [Hz] I2C1 or I2C2 as the program has set it
+void simUartIn(uint8_t c, double t);                // USART2: a byte whose stop bit is received at t
+extern void (*sim_uart_out)(uint8_t c, double t);   // USART2: a byte whose stop bit has been sent at t
+double simUartBaud();                               // USART2, as the program has set it
+#include "HardwareSerial.h"                         // the serial port of the core, under the name CoreSerial (Serial is the output of the test)
+struct SimSerial : CoreSerial {
+  using CoreSerial::CoreSerial;
+  const char* newline() const override { return "\r\n"; }  // as the Print of the core
+};

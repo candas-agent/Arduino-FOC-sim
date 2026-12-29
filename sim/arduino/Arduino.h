@@ -80,7 +80,8 @@ class Print {
   size_t print(long x, int base = DEC) { return printNum(x, base); }
   size_t print(unsigned long x, int base = DEC) { return printNum((long)x, base); }
   size_t print(double x, int d = 2) { char b[64]; snprintf(b, 64, "%.*f", d, x); return print(b); }
-  size_t println() { return print("\n"); }
+  virtual const char* newline() const { return "\n"; }
+  size_t println() { return print(newline()); }
   template <class T> size_t println(T x) { size_t n = print(x); return n + println(); }
   template <class T> size_t println(T x, int d) { size_t n = print(x, d); return n + println(); }
  private:

@@ -63,6 +63,7 @@ labels:   # names of the axes in the report
   mcu_sensor: sensor
   pwm_signal: signal
   bus_sensor: sensor
+  serial_use: what the port does
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -113,6 +114,11 @@ columns:
     duty cycle: ["duty cycle*", "period*"]
     position: ["position [[]*"]
     short pulse: ["short pulse*"]
+  stm32_serial:
+    bytes: ["bytes*"]
+    time: ["time to write*", "speed*"]
+    loop: ["longest loop*"]
+    commands: ["commands*"]
   stm32_bus:
     position: ["position [[]*"]
     signals: ["signals*", "encoder*"]
@@ -531,6 +537,17 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       pwm_signal: [1_kHz, 200_Hz, short_pulse]
+  stm32_serial:
+    title: Serial port of an STM32
+    columns: stm32_serial
+    no_motor: true
+    about: >-
+      Commander and monitor() with the serial port of the STM32 Arduino core, each byte taking its time on the wire
+    sketch: targeted_stm32_serial
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      serial_use: [sending, receiving, 100_commands_per_s, no_pause_no_answer, no_pause, no_pause_LF, monitor]
   stm32_bus:
     title: Magnetic sensors on the SPI and I2C of an STM32
     columns: stm32_bus
@@ -975,6 +992,11 @@ known_bugs:
       happens around 0.2 turn
     cases: [read_i2c_faults/*]
     check: "I2C: angle* [[]one reading not answered]"
+  - about: >-
+      Commander::run() reads as long as bytes are available. When the answers are longer than the commands, the serial port waits for room in
+      its buffer, new bytes arrive meanwhile, and run() never returns while they come
+    cases: [stm32_serial/*_no_pause, stm32_serial/*_no_pause_LF]
+    check: "longest loop*"
   - about: >-
       MagneticSensorI2C: a reading that the chip does not answer is taken for the largest angle (see read_i2c_faults)
     cases: [stm32_bus/*_unplugged, stm32_bus/*_bus_stuck]

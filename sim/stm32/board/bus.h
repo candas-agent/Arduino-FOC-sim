@@ -1,3 +1,4 @@
+#include "serial_port.h"
 // SPI and I2C of the simulated STM32, as a master: part of mcu.cpp, which includes it once.
 //
 //   SPI  SPI1, 8 bits at a time: clock, mode, FIFO, flags. What the device answers comes from the sketch (sim_spi)
@@ -415,6 +416,7 @@ static void busFreed(int64_t now) {  // SDA or SCL has changed: a start that wai
 #endif
 }
 static bool busLevel(int irq) {
+  if (irq == USART2_IRQn) return uartLevel();
   for (const I2c& x : g_i2c) {
     if (irq == (x.n == 1 ? I2C1_EV_IRQn : I2C2_EV_IRQn)) return i2cLevel(x, false);
     if (irq == (x.n == 1 ? I2C1_ER_IRQn : I2C2_ER_IRQn)) return i2cLevel(x, true);
@@ -424,6 +426,7 @@ static bool busLevel(int irq) {
 extern "C" { void I2C1_EV_IRQHandler(void); void I2C1_ER_IRQHandler(void); void I2C2_EV_IRQHandler(void); void I2C2_ER_IRQHandler(void); }
 static bool busHandler(int irq) {
   switch (irq) {
+    case USART2_IRQn: USART2_IRQHandler(); return true;
     case I2C1_EV_IRQn: I2C1_EV_IRQHandler(); return true;
     case I2C1_ER_IRQn: I2C1_ER_IRQHandler(); return true;
     case I2C2_EV_IRQn: I2C2_EV_IRQHandler(); return true;
@@ -432,26 +435,30 @@ static bool busHandler(int irq) {
   return false;
 }
 static int64_t busNext() {
-  int64_t n = spiNext();
+  int64_t n = std::min(spiNext(), uartNext());
   for (const I2c& x : g_i2c) n = std::min(n, x.at_h);
   return n;
 }
 static void busEvent(int64_t now) {
   if (spiNext() <= now) { spiEvent(now); return; }
+  if (uartNext() <= now) { uartEvent(now); return; }
   for (I2c& x : g_i2c) if (x.at_h <= now) { i2cEvent(x, now); return; }
 }
 static bool busWrite(uintptr_t p, uint32_t v, bool byte, int64_t now) {
   if (isSpi(p)) { spiWrite(p, v, byte, now); return true; }
+  if (isUart(p)) { uartWrite(p, v, now); return true; }
   if (I2c* x = i2c(p)) { i2cWrite(*x, p, v, now); return true; }
   return false;
 }
 static bool busRead(uintptr_t p, uint32_t& v, int64_t now) {
   if (isSpi(p)) { v = spiRead(p); return true; }
+  if (isUart(p)) { v = uartRead(p); return true; }
   if (I2c* x = i2c(p)) { v = i2cRead(*x, p, now); return true; }
   return false;
 }
 static void busStart() {
   spiReset();
+  uartReset();
   g_i2c.push_back(I2c{I2C1, 1});
   g_i2c.push_back(I2c{I2C2, 2});
 }

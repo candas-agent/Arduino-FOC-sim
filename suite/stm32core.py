@@ -26,10 +26,10 @@ for _f in ("F1", "F4", "F7", "G4", "H7", "L4"):
 PATHS += ["/%s/" % v for v in (F1, F4, F7, G4, H7, H72, L4)]
 
 # the simulated boards. files: of the HAL (drivers of ST) and of the variant that are compiled
-_HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio", "spi", "i2c"]
+_HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio", "spi", "i2c", "uart"]
 
 
-_EX = {"F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex"], "H7": ["i2c_ex", "spi_ex"], "L4": ["i2c_ex", "spi_ex"]}  # files that only some families have
+_EX = {"F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex", "uart_ex"], "H7": ["i2c_ex", "spi_ex", "uart_ex"], "L4": ["i2c_ex", "spi_ex", "uart_ex"]}  # files that only some families have
 
 
 def _generic(family, variant, chip, board, more):
@@ -66,7 +66,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-15" % SHA[:12]  # last number: version of _prepare
+    return "%s-18" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -119,6 +119,15 @@ def _prepare(root):
                 new = re.sub(r"\bcase \(uint32_t\)(TIM\d+):", r"case \1_BASE:", new)
             if f == "twi.c":  # Wire.setClock() before Wire.begin(): the clock is 0, and a division by 0 gives 0 on these processors
                 new = new.replace("uint32_t valid_timing_nbr = 0;", "uint32_t valid_timing_nbr = 0;\n  if (!clkSrcFreq) return 0;", 1)
+            if f in ("HardwareSerial.h", "HardwareSerial.cpp"):  # the simulator has a class of this name, the output of the tests
+                new = re.sub(r"\bHardwareSerial\b(?!\.h)", "CoreSerial", new)
+                # loops that wait for an interrupt by looking at the memory only: time must pass there
+                new = re.sub(r"(int CoreSerial::available\w*\(void\)\n\{)", r"\1\n  simWaitTurn();", new)
+                new = new.replace("while ((_serial.tx_head != _serial.tx_tail)) {", "while ((_serial.tx_head != _serial.tx_tail)) {\n      simWaitTurn();")
+            # L4, registers of the USART in 16 bits followed by 16 bits not used
+            new = re.sub(r"__IO uint16_t (RDR|TDR|RQR|GTPR);([^\n]*)\n\s*uint16_t\s+RESERVED\w*;", r"SimReg \1;\2\n", new)
+            if f == "uart.c":  # for the low-power serial port, not simulated
+                new = '#include "clock.h"\n' + new
             if "_spi." in f:  # data written by the byte
                 new = re.sub(r"\b__IO uint8_t(\s*)\*", r"SimReg8\1*", new)
             if new != text:
@@ -135,7 +144,7 @@ def flags(core, board, sim):
            j("system/Drivers", fam + "_HAL_Driver", "Inc"), j("system/Drivers", fam + "_HAL_Driver", "Src"),
            j("system/Drivers/CMSIS/Device/ST", fam, "Include"), j("libraries/SrcWrapper/inc"), j("cores/arduino")]
     return [x for p in inc for x in ("-I", p)] + ["-D" + x for x in b["defines"]] + [
-        "-DSIM_BOARD=\"%s\"" % board, "-DARDUINO_ARCH_STM32", "-DHAL_DAC_MODULE_DISABLED", "-DUSE_FULL_LL_DRIVER", "-DVARIANT_H=\"%s\"" % b["variant_h"], "-DBOARD_NAME=\"sim\""]
+        "-DSIM_BOARD=\"%s\"" % board, "-DARDUINO_ARCH_STM32", "-DHAL_DAC_MODULE_DISABLED", "-DHAL_UART_MODULE_ENABLED", "-DHAVE_HWSERIAL2", "-DUSE_FULL_LL_DRIVER", "-DVARIANT_H=\"%s\"" % b["variant_h"], "-DBOARD_NAME=\"sim\""]
 
 
 def sources(core, board):
@@ -143,6 +152,6 @@ def sources(core, board):
     fam = "stm32%sxx" % b["family"].lower()
     j = lambda *x: os.path.join(core, *x)
     return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"] + _EX.get(b["family"], [])] + \
-        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c", "interrupt.cpp")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
-        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp")] + \
+        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c", "interrupt.cpp", "uart.c")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
+        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp", "HardwareSerial.cpp")] + \
         [j("libraries", s) for s in ("SPI/src/SPI.cpp", "SPI/src/utility/spi_com.c", "Wire/src/Wire.cpp", "Wire/src/utility/twi.c")]

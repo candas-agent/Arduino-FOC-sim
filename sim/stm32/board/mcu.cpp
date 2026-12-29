@@ -380,6 +380,7 @@ void __set_PRIMASK(uint32_t x) { g_primask = x; serve(); }
 void HAL_NVIC_SetPriority(IRQn_Type n, uint32_t preempt, uint32_t) { g_prio[n] = preempt; }
 void HAL_NVIC_EnableIRQ(IRQn_Type n) { g_irqs.emplace(n, 0); }
 void HAL_NVIC_DisableIRQ(IRQn_Type n) { g_irqs.erase(n); }
+void HAL_NVIC_ClearPendingIRQ(IRQn_Type) {}  // an interrupt waits here as long as its flag is set
 #if defined(ADC_F47) || defined(STM32H7xx)
 __attribute__((weak)) void ADC_IRQHandler(void) { unsupported("interrupt of the ADC without a handler"); g_irqs.erase(ADC_IRQn); }
 #else

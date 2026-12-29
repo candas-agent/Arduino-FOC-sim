@@ -151,6 +151,12 @@ bugs:
     what: >-
       It uses a register field that these processors do not have (`RCC_CFGR_PPRE1`).
     tests: [targeted_stm32_pwm_input]
+  - severity: severe
+    title: "`Commander::run()` can keep the program for as long as commands come in"
+    what: >-
+      It reads as long as there is something to read. When the answers take longer to send than the commands to receive, new ones arrive meanwhile, and the
+      motor is not controlled any more. Measured on a GD32F103 at 115200 bauds: 1.5 s, until the commands stop. Safe: `VerboseMode::nothing`, or pauses between commands.
+    tests: [targeted_stm32_serial]
   - severity: medium
     title: "STM32, I2C sensor: `Wire.setClock(400000)` before `sensor.init()` has no effect"
     what: >-

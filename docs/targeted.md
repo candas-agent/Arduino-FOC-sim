@@ -370,6 +370,23 @@ is given to the constructor), and pulses 0.5 us shorter than the one of the angl
 | <a name="stm32_pwm_input-position"></a>position | `STM32MagneticSensorPWM`, five angles | the length of the pulses | off by more than 0.5 % of a turn |
 | <a name="stm32_pwm_input-short-pulse"></a>short pulse | the same, pulse a little shorter than `min_ticks` | the angle 0 | off by more than 0.03 rad |
 
+<a name="stm32_serial"></a>
+### Serial port of an STM32 (`stm32_serial`)
+
+`Commander` and `monitor()` run with the real `HardwareSerial` of the STM32 Arduino core, on a simulated serial port at 115200 bauds
+([docs/stm32.md](stm32.md)). Each byte takes 87 us on the wire, and the core keeps 63 of them at most in each direction: writing more stops the program. The motor is a
+stand-in, a wait of 205 us at each loop (measured on a GD32F103 at 64 MHz). Cases: `sending`, `receiving`, `100_commands_per_s`, commands `no_pause`
+(`T0.800`, lines that end with `\r\n`), `no_pause_LF` (`T1`, with `\n`), `no_pause_no_answer` (`VerboseMode::nothing`), and `monitor` (7 values every 10 loops).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_serial-bytes"></a>bytes | sends and receives texts | the same texts at the other end | a byte is lost or wrong |
+| <a name="stm32_serial-time"></a>time | writes 1 to 190 bytes, from ten places in the buffer of the core | the times measured on a GD32F103 with a later version of the core | the measured time is out of the range found, by more than 0.1 ms; the speed is off by 2 % |
+| <a name="stm32_serial-loop"></a>loop | loop of the motor with `command.run()` or `monitor()`, commands coming for 0.5 s | the longest loop | over 1 ms at 100 commands per second, over 20 ms without pause |
+| <a name="stm32_serial-commands"></a>commands | the same | the number of commands sent | one is lost, at 100 per second or without answers |
+
+The longest loop with `monitor()` is written in the report and is not a failure: the library says that monitoring slows the program down.
+
 <a name="stm32_bus"></a>
 ### Magnetic sensors on the SPI and I2C of an STM32 (`stm32_bus`)
 

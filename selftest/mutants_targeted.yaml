@@ -151,6 +151,12 @@ mutants:
     old: "(readArray[1] & _conf.lsb_mask) >> _conf.lsb_shift"
     new: "(readArray[1] & _conf.lsb_mask & ~3) >> _conf.lsb_shift"
     filter: "stm32_bus/g431_AS5600"
+  - name: stm32_serial_answer_twice
+    about: Commander carries out each command twice
+    file: src/communication/Commander.cpp
+    old: "call_list[i](&user_input[1]);"
+    new: "call_list[i](&user_input[1]); call_list[i](&user_input[1]);"
+    filter: "stm32_serial/f103_100_commands_per_s"
   - name: esc1_wrong_result
     about: B-G431B-ESC1, phase C takes the result of phase B
     file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
