@@ -316,6 +316,7 @@ void Plant::sub(double h, const int* st) {
   }
   const double V = vb, Cn = P.coss;
   double ibus = 0;           // inverter input current
+  for (int x = 0; x < 3; x++) t_diode[x] = 0; e_coss = 0;
   double on[3] = {0, 0, 0};  // part of the step that each phase is tied to the + rail (high side on or upper diode)
   // Both MOSFETs off and no capacitance to charge (dead time without coss, or driver off, where it is charged at once):
   // the current goes through a diode until it reaches zero, then the node is free
@@ -330,12 +331,13 @@ void Plant::sub(double h, const int* st) {
     const double hr = h - hold;  // time left for the node to rise
     if (st[x] == 1) {  // hard turn-on: the bus charges the node capacitance to V (half of that energy is lost)
       if (Cn > 0 && vn[x] < V) ibus += Cn * (V - vn[x]) / h;
+      if (Cn > 0) e_coss += vn[x] < V ? Cn * (V - vn[x]) * (V - vn[x]) / 2 : Cn * (vn[x] * vn[x] - V * V) / 2;
       vv[x] = V; rs[x] = P.rds; vn[x] = V; on[x] = 1;
     }
-    else if (st[x] == 0) { vv[x] = 0; rs[x] = P.rds; vn[x] = 0; }
-    else if (Cn <= 0 && hold > 0) { vn[x] = V + P.vf; vv[x] = vn[x] * hr / h; on[x] = hr / h; }
+    else if (st[x] == 0) { if (Cn > 0) e_coss += Cn * vn[x] * vn[x] / 2; vv[x] = 0; rs[x] = P.rds; vn[x] = 0; }
+    else if (Cn <= 0 && hold > 0) { t_diode[x] = 1; vn[x] = V + P.vf; vv[x] = vn[x] * hr / h; on[x] = hr / h; }
     else if (Cn <= 0 || !(en >> x & 1)) {
-      diode[x] = true;
+      diode[x] = true; t_diode[x] = 1;
       if (std::fabs(ii[x]) < 1e-9) { nofl[x] = true; vv[x] = 0; }
       else vv[x] = ii[x] > 0 ? -P.vf : V + P.vf;
     }
@@ -344,9 +346,9 @@ void Plant::sub(double h, const int* st) {
       if (sl == 0) vv[x] = v0;
       else {
         double vc = sl < 0 ? -P.vf : V + P.vf, tr = (vc - v0) / sl;  // clamp voltage
-        if (tr <= 0) { vv[x] = vn[x] = vc; if (sl > 0) on[x] = 1; }
+        if (tr <= 0) { vv[x] = vn[x] = vc; t_diode[x] = 1; if (sl > 0) on[x] = 1; }
         else if (tr >= hr) { vv[x] = v0 + sl * hr / 2; vn[x] = v0 + sl * hr; }
-        else { vv[x] = ((v0 + vc) / 2 * tr + vc * (hr - tr)) / hr; vn[x] = vc; if (sl > 0) on[x] = (hr - tr) / h; }
+        else { vv[x] = ((v0 + vc) / 2 * tr + vc * (hr - tr)) / hr; vn[x] = vc; t_diode[x] = (hr - tr) / h; if (sl > 0) on[x] = (hr - tr) / h; }
         if (hold > 0) vv[x] *= hr / h;
       }
     }
@@ -463,6 +465,7 @@ double Plant::stored() const {
     e += 1.5 * (li2 / g - (g - 1) / k);
   } else e += 0.75 * li2;
   if (P.cbus > 0) e += P.cbus * vc * vc / 2;
+  if (P.coss > 0) for (int x = 0; x < 3; x++) e += P.coss * vn[x] * vn[x] / 2;
   if (P.cog != 0) e += P.cog / P.ncog * std::cos(P.ncog * th / P.pp + P.cogph);
   if (P.cog2 != 0) e += P.cog2 / P.ncog2 * std::cos(P.ncog2 * th / P.pp + P.cogph2);
   if (P.cog3 != 0) e += P.cog3 / P.ncog3 * std::cos(P.ncog3 * th / P.pp + P.cogph3);
@@ -474,12 +477,12 @@ void Plant::account(double h, const double* i0, const double* i1, const int* st,
   double p = 0;
   for (int x = 0; x < 3; x++) {
     const double i = (i0[x] + i1[x]) / 2;
-    p += P.R * i * i + (st[x] == 2 ? P.vf * std::fabs(i) : P.rds * i * i);
+    p += P.R * i * i + (st[x] == 2 ? t_diode[x] * P.vf * std::fabs(i) : P.rds * i * i);
   }
   const double wm = (w0 + w) / 2;
   if (!P.locked) p += fr * std::fabs(wm) + P.B * wm * wm + (P.brake || t < P.tload ? 0 : P.tl * wm);
   energy.in += isup * (v0 + vb) / 2 * h;
-  energy.out += p * h;
+  energy.out += p * h + e_coss;
 }
 
 void Plant::advance(double dt) {

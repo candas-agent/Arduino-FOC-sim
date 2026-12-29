@@ -152,8 +152,6 @@ class Plant {
   double e_brake = 0;    // energy it turned into heat [J]
   Energy energy;
   double energyMissing() const { return energy.missing() - e_brake - e_av; }  // 0 in a right model
-  // false: settings whose losses the account does not hold
-  bool energyKnown() const { return P.coss <= 0; }
   Bms bms;
   Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
@@ -201,6 +199,7 @@ class Plant {
   void zeroCurrents(const bool* z);
   void trig() const;
   double cogging(double x) const;
+  double t_diode[3] = {0, 0, 0}, e_coss = 0;  // last step: share with a body diode conducting; energy lost by charging the nodes hard [J]
   mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
   double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0}, vsum[3] = {0, 0, 0}, vsum_t = 0;
