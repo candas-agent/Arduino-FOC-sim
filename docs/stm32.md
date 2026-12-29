@@ -1,14 +1,14 @@
 # The simulated STM32
 
-For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)) and `stm32_two_motors`
-([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
+For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), `stm32_analog_read` ([docs/targeted.md](targeted.md#stm32_analog)), `stm32_sensors`,
+`stm32_pwm_input` ([docs/targeted.md](targeted.md#stm32_sensors)), `stm32_bus` ([docs/targeted.md](targeted.md#stm32_bus)), `stm32_serial` ([docs/targeted.md](targeted.md#stm32_serial)), `stm32_break`, `stm32_comparator` ([docs/targeted.md](targeted.md#stm32_break)) `stm32_watchdog` ([docs/targeted.md](targeted.md#stm32_watchdog)) and `stm32_two_motors` ([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
 and sensors: it is an STM32, at the level of its registers. What runs on it is what runs on a real board, unchanged:
 
-- a sketch: driver, `LowsideCurrentSense`, `getPhaseCurrents()`;
+- a sketch: driver, `LowsideCurrentSense`, `InlineCurrentSense`, `getPhaseCurrents()`;
 - the library, with its files of `hardware_specific/stm32`;
-- the drivers of ST (HAL and LL) and the pin tables of the STM32 Arduino core, version 2.7.1, downloaded the first time
+- the drivers of ST (HAL and LL), the pin tables, the timers and the `analogRead()`, `digitalRead()`, `attachInterrupt()`, `pulseIn()`, `SPI`, `Wire` and `HardwareSerial` of the STM32 Arduino core, version 2.7.1, downloaded the first time
   into `.cache/` ([suite/stm32core.py](../suite/stm32core.py), about 200 MB). In this copy each register becomes an object that tells the
-  simulator when it is read or written; nothing else changes.
+  simulator when it is read or written; nothing else changes, except `Wire.setClock()` (below), the waiting loops of the serial port, and its name (`CoreSerial`, for `Serial` is the output of the tests).
 
 One processor of each family for which the library has its own code: STM32F103RE, F446RE, F746ZG, G431CB, H723ZG, H743ZI and L476RG, and the
 B-G431B-ESC1. Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743).
@@ -23,13 +23,25 @@ RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from t
 - **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
   gated slave, PWM outputs with their dead time, channel 4 as a start of the ADC (not used by the library, see below);
 - **ADC**: regular and injected sequences, sampling and conversion times, start by a timer, an injected sequence that interrupts a
-  regular one, flags, calibration;
+  regular one, flags, calibration, 6 to 12 bits (8 to 16 on the H7), reset and clock by the RCC;
 - **op-amps** of the STM32G431 (OPAMP1 to 3): input pins, gain, follower, bias on the - input, output inside to the ADC or on a pin,
   clock, limits of 0 and 3.3 V. On the B-G431B-ESC1 the test gives the voltages of the shunts, behind the resistors of the board, and the
   registers written by the library do the rest: a wrong gain, input or output gives a wrong current;
 - **DMA** of the ADC results on the STM32G4, and **interrupts** of the ADC and of the DMA;
+- **pins** ([io.h](../sim/stm32/board/io.h)): levels given by the test at exact instants, interrupts of the pins (a second edge before the first is
+  served is lost), inputs of the timers: capture, counter reset by an input, encoder mode;
+- **SPI1 and I2C1/I2C2** as master ([bus.h](../sim/stm32/board/bus.h)): each byte takes its time on the bus, the test answers as the sensor. The I2C has its two
+  kinds, F1/F4 and the later one, with its interrupts, a chip that does not answer, and a line held low;
+- **USART2** ([serial_port.h](../sim/stm32/board/serial_port.h)): each byte takes its time in both directions, with the interrupts and the byte lost when the one before has not
+  been read. The loops of the core that wait for room in its buffer take the time of a waiting loop;
+- **emergency stop** ([protect.h](../sim/stm32/board/protect.h)): the break input of TIM1 (pin BKIN) and, on the STM32G4, its comparators against the DAC3 or the internal
+  reference, which switch the outputs off without the program;
+- **watchdog** (IWDG): the run ends when it resets the processor;
+- **priorities of the interrupts**: one of higher priority interrupts another;
+- **the clock of the program**: `micros()` depends on an interrupt every millisecond, and goes back by 1 ms when it is held up, as on a board;
 - **time taken by the program**: 17 cycles for each access to a register and 24 for the entry in an interrupt. With these, the first
   result is read about 1 us after the start of the interrupt on an STM32G431 at 170 MHz, as counted on the instructions of the compiled code.
+  The waiting loops of ST count 11 cycles per turn, an estimate from their instructions.
 
 A register or a function that the code uses and that is not simulated is a failed check (`mcu_unsupported`), never a silent pass.
 
@@ -45,6 +57,16 @@ cases of `stm32_two_motors`. No real chip was measured for the channel 4.
 
 - The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
+- The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:
+  0.06 ms for one on a GD32F103.
+- The second break input, its filters and its interrupt; the blanking and the delay of the comparators (tens of ns); the window watchdog; the error of the clock of the
+  watchdog, up to 50 % on an STM32F1.
+- SPI with other than 8 bits, as a slave or by DMA; I2C as a slave, clock stretching by the sensor. The rise time of the I2C lines, which
+  depends on the pull-up resistors, slows a real bus a little more.
+- In the downloaded copy, `Wire.setClock()` before `Wire.begin()` returns at once instead of dividing by 0. On the processors simulated here the division gives 0; on a PC it stops the program.
+- The filters of the timer inputs, and the few clock cycles that an edge takes to get through.
+- The code between two accesses to a register is free. The interrupts of the pins are shorter than on a board (function calls, search of the
+  pin): the highest speed of an encoder cannot be read from these tests.
 - The exact time of each instruction: a defect that needs two events within a few cycles can be missed.
 - The time counted is that of a Cortex-M4 (G4). The F7 and H7 (Cortex-M7) may be faster or slower: on them, a defect that depends on the
   length of an interrupt is only a warning.

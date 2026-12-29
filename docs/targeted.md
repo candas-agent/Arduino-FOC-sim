@@ -192,6 +192,11 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-pins-and-timer"></a>pins and timer | timer of the PWM pins given to the driver, three sensors on usual pins. `two_sensors`: TIM1, phases B and C only. `channel_0`: TIM1, a sensor on a pin that is channel 0 of the ADC. `two_motors`: on TIM1 and TIM4. `read_first`: TIM1, another pin of the same ADC is read before `current_sense.init()` |
 | <a name="case-timers-of-the-two-motors"></a>timers of the two motors | timer of the PWM pins of motor 1, then of motor 2. `TIM8_TIM1`, `TIM4_TIM1`, `TIM1_TIM8_6PWM`: both drivers start before the two current senses; the others: one motor after the other. `TIM1_PC6`: PC6, PC7 and PC8 (PB4, PB5 and PB0 on the STM32G431) for motor 2, the library chooses the timer, TIM3 or TIM8; in the cases with TIM8 the program keeps TIM3 for itself (`stm32_reserveTimer()`). `TIM1_TIM3+4`: motor 2 on two timers |
 | <a name="case-sensor"></a>sensor | position sensor used |
+| <a name="case-what-is-read"></a>what is read | readings made with the ADC: `inline` the in-line current sense, `inline_two_motors` the one of two motors, `low_side_and_...` a low-side current sense with a pin, an analog magnetic sensor or the in-line current sense of another motor, `inline_and_regular` the in-line current sense with `_readRegularADCVoltage()` |
+| <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, or `short_pulse`, a pulse a little shorter than the one of the angle 0 |
+| <a name="case-what-the-port-does"></a>what the port does | text on the serial port: `sending`, `receiving`, `100_commands_per_s`, commands without a pause (`no_pause` with the default answers and `\r\n`, `no_pause_LF` with `\n`, `no_pause_no_answer`), or `monitor` |
+| <a name="case-what-stops-the-outputs"></a>what stops the outputs | emergency stop of the timer: `pin` its input BKIN, set after `driver.init()`, `pin_before_init` set before, `comparator_A` to `comparator_C` the comparator on the shunt of that phase |
+| <a name="case-what-the-program-does"></a>what the program does | with the watchdog: `loop` the loop of a motor goes on, `loop_stops` the program stops |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
 | <a name="case-modulation-align"></a>modulation_align | modulation used during the alignment |
 
@@ -323,6 +328,114 @@ B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them
 | <a name="stm32_adc-instant"></a>instant | instant of the first conversion of each period, 20 periods | the middle of the time when the low side conducts | not one conversion with the low side on per period, or more than 0.3 us from the middle (plus half of the dead time) |
 | <a name="stm32_adc-age"></a>age | the currents change at 12 instants of the PWM period | the time until all are read right | more than 1.2 PWM period |
 | <a name="stm32_adc-other-pins"></a>other pins | one, then two other pins (temperature, battery) read 300 times in between, at every instant of the period; then the currents again | the voltage of these pins, the currents | a reading is off by more than 3 steps, a current by more than 2.5 |
+
+<a name="stm32_analog"></a>
+### analogRead() on STM32 (`stm32_analog_read`)
+
+The in-line current sense of the library reads its pins with `analogRead()`. The one of the STM32 Arduino core runs here, on the simulated ADC
+([docs/stm32.md](stm32.md)). Same currents and amplifiers as above; one step of 10 bits is 3.2 mV. One case per processor and per use of the ADC:
+`inline`, `inline_two_motors`, `low_side_and_pin` (a battery voltage read with `analogRead()`), `low_side_and_sensor`
+(`MagneticSensorAnalog`), `low_side_and_inline` (one motor each), `inline_and_regular` (another pin read with `_readRegularADCVoltage()`).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_analog-start"></a>start | `driver.init()`, `current_sense.init()` of each motor | both must work | one of them fails, or the program stops for ever |
+| <a name="stm32_analog-zero"></a>zero | the zeros found by the calibration of the library, in-line only | the voltage of the amplifiers without current | off by 1.5 steps of 10 bits or more |
+| <a name="stm32_analog-currents"></a>currents | four sets of currents, each phase read five times by `getPhaseCurrents()` | the current given to this phase | off by more than 2.5 steps of 10 bits |
+| <a name="stm32_analog-currents-with-analogread"></a>currents with analogRead | the same with another pin read in between; low-side sense: after one `analogRead()` of another pin, with a `MagneticSensorAnalog` read in between, or with the in-line sense of another motor | the same | the same |
+| <a name="stm32_analog-12-bits"></a>12 bits | in-line sense: the same after `analogReadResolution(12)` | the same | the same |
+| <a name="stm32_analog-other-pin"></a>other pin | the other pin or the angle of the sensor, read between the currents | its voltage, the angle | off by more than 2 steps, or 0.02 rad |
+
+The report of the in-line cases also gives the time that one reading of the three phases takes, and the time between the first and the last phase. They
+follow from an estimate of the waiting loops of ST (11 cycles per turn), not from a measurement on a board.
+
+<a name="stm32_sensors"></a>
+### Position sensors with interrupts on STM32 (`stm32_sensors`)
+
+The sensors of the library run with the real `attachInterrupt()`, `digitalRead()`, `pulseIn()` and `micros()` of the STM32 Arduino core, and
+`STM32HWEncoder` of the drivers library with a simulated timer ([docs/stm32.md](stm32.md)). The signals change at exact instants. One case per
+processor and per sensor: `encoder` (4096 counts per turn), `encoder_index`, `encoder_and_low_side` (with a low-side current sense read by
+interrupts, which take precedence), `hall` (15 pole pairs), `pwm_pulse_in`, `pwm_interrupts` (1 kHz), `hw_encoder`, `hw_encoder_80000`
+(80000 counts per turn on a timer that counts to 65535).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_sensors-start"></a>start | `init()` of the driver, of the current sense and of `STM32HWEncoder` | all must work | one of them fails |
+| <a name="stm32_sensors-speed"></a>speed | both directions, 300 to 1000000 signals per second, `update()` and `getVelocity()` each millisecond | the speed of the signals | off by more than 2 % |
+| <a name="stm32_sensors-position"></a>position | the angle at the end; for the PWM sensors, five lengths of pulse | the number of signals given, the length of the pulse | off by more than 1 % of a count, or 0.5 % of a turn (PWM) |
+| <a name="stm32_sensors-index"></a>index | the index comes once per turn, the program starts 100 counts after it | `needsSearch()`, then the angle counted from the index | the index is not seen, or the angle is off |
+
+<a name="stm32_pwm_input"></a>
+### PWM sensors measured by a timer of an STM32 (`stm32_pwm_input`)
+
+`STM32PWMInput` and `STM32MagneticSensorPWM` of the drivers library: a timer measures the pulses alone. Signals of 1 kHz, of 200 Hz (the frequency
+is given to the constructor), and pulses 0.5 us shorter than the one of the angle 0.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_pwm_input-duty-cycle"></a>duty cycle | `STM32PWMInput` reads pulses of 40 % of the period | the signal | off by more than 0.5 %; at 200 Hz, also a period off by more than 1 % |
+| <a name="stm32_pwm_input-position"></a>position | `STM32MagneticSensorPWM`, five angles | the length of the pulses | off by more than 0.5 % of a turn |
+| <a name="stm32_pwm_input-short-pulse"></a>short pulse | the same, pulse a little shorter than `min_ticks` | the angle 0 | off by more than 0.03 rad |
+
+<a name="stm32_serial"></a>
+### Serial port of an STM32 (`stm32_serial`)
+
+`Commander` and `monitor()` run with the real `HardwareSerial` of the STM32 Arduino core, on a simulated serial port at 115200 bauds
+([docs/stm32.md](stm32.md)). Each byte takes 87 us on the wire, and the core keeps 63 of them at most in each direction: writing more stops the program. The motor is a
+stand-in, a wait of 205 us at each loop (measured on a GD32F103 at 64 MHz). Cases: `sending`, `receiving`, `100_commands_per_s`, commands `no_pause`
+(`T0.800`, lines that end with `\r\n`), `no_pause_LF` (`T1`, with `\n`), `no_pause_no_answer` (`VerboseMode::nothing`), and `monitor` (7 values every 10 loops).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_serial-bytes"></a>bytes | sends and receives texts | the same texts at the other end | a byte is lost or wrong |
+| <a name="stm32_serial-time"></a>time | writes 1 to 190 bytes, from ten places in the buffer of the core | the times measured on a GD32F103 with a later version of the core | the measured time is out of the range found, by more than 0.1 ms; the speed is off by 2 % |
+| <a name="stm32_serial-loop"></a>loop | loop of the motor with `command.run()` or `monitor()`, commands coming for 0.5 s | the longest loop | over 1 ms at 100 commands per second, over 20 ms without pause |
+| <a name="stm32_serial-commands"></a>commands | the same | the number of commands sent | one is lost, at 100 per second or without answers |
+
+The longest loop with `monitor()` is written in the report and is not a failure: the library says that monitoring slows the program down.
+
+<a name="stm32_break"></a>
+### Emergency stop of an STM32 (`stm32_break`, `stm32_comparator`)
+
+The timer of the motor has an input that switches its outputs off without the program (break). The library does not use it: the test sets it with the drivers of ST, next to
+`BLDCDriver6PWM` on TIM1, and checks that the library leaves it alone. `pin`: the pin BKIN (PB12), set after `driver.init()`; `pin_before_init`: before;
+`comparator_A` to `_C` (STM32G431): a comparator of the processor on the shunt of a phase, against a limit set with the DAC3.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_break-start"></a>start | `driver.init()`, `enable()`, `setPwm()` | the six pins | no output switches |
+| <a name="stm32_break-stop"></a>stop | the input goes up, or the current of the phase goes over the limit, while the program does nothing | the instant of the cause | an output is still on 2 us later, or the flag of the timer is not set |
+| <a name="stm32_break-stays-off"></a>stays off | `setPwm()` again, `disable()` then `enable()`, outputs allowed again (`MOE`) while the cause is still there, then the cause goes away | outputs off | one of them switches |
+| <a name="stm32_break-again"></a>again | the cause is gone, the program sets `MOE` | outputs that switch | none does |
+
+After such a stop, only the program can start the outputs again: `driver.enable()` does not, and the library gives no sign that they are off.
+
+<a name="stm32_watchdog"></a>
+### Watchdog of an STM32 (`stm32_watchdog`)
+
+The `IWatchdog` library of the STM32 Arduino core resets the processor when the program has not come back for 100 ms. It is started after `initFOC()`.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_watchdog-reset"></a>reset | loop of a motor that reloads the watchdog at each turn, then (`loop_stops`) a program that stops | no reset, then one 100 ms after the last reload | a reset while the loop runs, none when it stops, or 2 % too early or too late |
+| <a name="stm32_watchdog-start-up"></a>start-up | `initFOC()` with a rotor that follows the voltages | it must succeed | it fails. Its duration, about 3 s, is written in the report: a watchdog started before must be longer |
+
+<a name="stm32_bus"></a>
+### Magnetic sensors on the SPI and I2C of an STM32 (`stm32_bus`)
+
+`MagneticSensorSPI` and `MagneticSensorI2C` run with the real `SPI` and `Wire` libraries of the STM32 Arduino core, on a simulated SPI and I2C
+([docs/stm32.md](stm32.md)). The test plays the sensor: AS5047 and MA730 (SPI, 1 MHz asked), AS5047 with an encoder read by interrupts, AS5600 (I2C)
+at 100 kHz and at 400 kHz, with `Wire.setClock()` before or after `init()`, unplugged for one reading, or with the data line held low.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_bus-position"></a>position | one turn of the magnet, `update()` at each step | the angle given by the sensor | off by more than one step of the sensor |
+| <a name="stm32_bus-signals"></a>signals | looks at each byte and at the chip select pin; counts an encoder at the same time | the mode of the chip, 16 bits per frame | a byte in a wrong mode or without chip select, a count lost |
+| <a name="stm32_bus-clock"></a>clock | measures the clock of the bus | the clock asked | SPI: faster than asked, or under 40 % of it; I2C: under 55 % or over 120 % |
+| <a name="stm32_bus-sensor-silent"></a>sensor silent | the sensor does not answer for one reading, then works again | the angle before, then the angle of the sensor | the angle jumps, one reading stops the program for more than 1 ms (sensor unplugged), or the angle stays wrong |
+
+The report also gives the time of one `update()`. When a line of the I2C is held low, the Arduino core waits for about 0.2 s: this is written in the
+report and is not a failure, because the library has no part in it.
 
 <a name="stm32_two_motors"></a>
 ### Two motors on one STM32 (`stm32_two_motors`)

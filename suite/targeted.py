@@ -67,6 +67,18 @@ CHOICES["top_speed_of"] = {
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 # sketches/targeted_stm32_adc: number of each wiring there
 MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first"]
+# sketches/targeted_stm32_inline: number of each use of analogRead() there
+ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
+# sketches/targeted_stm32_sensors: number of each sensor there
+MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000"]
+# sketches/targeted_stm32_bus: number of each chip and situation there
+BUS_SENSORS = ["AS5047", "MA730", "AS5047_and_encoder", "AS5600", "AS5600_400_kHz_before_init", "AS5600_400_kHz", "AS5600_unplugged", "AS5600_bus_stuck"]
+# sketches/targeted_stm32_serial: number of each use there
+SERIAL_USES = ["sending", "receiving", "100_commands_per_s", "no_pause_no_answer", "no_pause", "no_pause_LF", "monitor"]
+# sketches/targeted_stm32_protect: number of each use there
+PROTECTIONS = ["pin", "pin_before_init", "comparator_A", "comparator_B", "comparator_C", "loop", "loop_stops"]
+# sketches/targeted_stm32_pwm_input: number of each signal there
+PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse"]
 # sketches/targeted_stm32_two_motors: the timers of its two motors
 MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4", "TIM4_TIM1", "TIM2_TIM4", "TIM1_TIM3+4"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
@@ -139,6 +151,19 @@ def wiring(v):
             v[k] = MODULATIONS[v[k]]
     if "mcu_wiring" in v:  # current sense on an STM32: pins and timer, sketches/targeted_stm32_adc
         v["wiring"] = MCU_WIRINGS.index(v.pop("mcu_wiring"))
+    if "analog_use" in v:  # sketches/targeted_stm32_inline
+        v["use"] = ANALOG_USES.index(v.pop("analog_use"))
+    if "mcu_sensor" in v:  # sketches/targeted_stm32_sensors
+        v["use"] = MCU_SENSORS.index(v.pop("mcu_sensor"))
+    if "bus_sensor" in v:  # sketches/targeted_stm32_bus
+        v["use"] = BUS_SENSORS.index(v.pop("bus_sensor"))
+    if "serial_use" in v:  # sketches/targeted_stm32_serial
+        v["use"] = SERIAL_USES.index(v.pop("serial_use"))
+    for k in ("protection", "watchdog_use"):  # sketches/targeted_stm32_protect
+        if k in v:
+            v["use"] = PROTECTIONS.index(v.pop(k))
+    if "pwm_signal" in v:  # sketches/targeted_stm32_pwm_input
+        v["use"] = PWM_SIGNALS.index(v.pop("pwm_signal"))
     if "mcu_motors" in v:  # two motors on one STM32, sketches/targeted_stm32_two_motors
         v["wiring"] = MCU_MOTORS.index(v.pop("mcu_motors"))
     if "group" in v:

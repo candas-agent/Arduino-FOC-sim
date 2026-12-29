@@ -14,7 +14,7 @@ REPO = "https://github.com/stm32duino/Arduino_Core_STM32"
 TAG, SHA = "2.7.1", "08ab4549b71076c8fc80ee0b1d0e557f099e6e55"  # the version of PlatformIO's ststm32 19 and of the pins of targeted_stm32
 F1 = "variants/STM32F1xx/F103R(C-D-E)T"
 G4 = "variants/STM32G4xx/G431C(6-8-B)U_G441CBU"
-PATHS = ["/cores/arduino/*.h", "/cores/arduino/pins_arduino.c", "/cores/arduino/stm32/*.h", "/cores/arduino/stm32/LL/", "/libraries/SrcWrapper/"]
+PATHS = ["/cores/arduino/*.h", "/cores/arduino/*.c", "/cores/arduino/*.cpp", "/libraries/SPI/src/", "/libraries/Wire/src/", "/libraries/IWatchdog/src/", "/cores/arduino/stm32/*.h", "/cores/arduino/stm32/LL/", "/libraries/SrcWrapper/"]
 F4 = "variants/STM32F4xx/F446R(C-E)T"
 F7 = "variants/STM32F7xx/F745Z(E-G)T_F746Z(E-G)(T-Y)_F750Z8T_F756ZG(T-Y)"
 L4 = "variants/STM32L4xx/L475R(C-E-G)T_L476R(C-E-G)T_L486RGT"
@@ -26,7 +26,10 @@ for _f in ("F1", "F4", "F7", "G4", "H7", "L4"):
 PATHS += ["/%s/" % v for v in (F1, F4, F7, G4, H7, H72, L4)]
 
 # the simulated boards. files: of the HAL (drivers of ST) and of the variant that are compiled
-_HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio"]
+_HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio", "spi", "i2c", "uart"]
+
+
+_EX = {"F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex", "uart_ex"], "H7": ["i2c_ex", "spi_ex", "uart_ex"], "L4": ["i2c_ex", "spi_ex", "uart_ex"]}  # files that only some families have
 
 
 def _generic(family, variant, chip, board, more):
@@ -63,7 +66,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-9" % SHA[:12]  # last number: version of _prepare
+    return "%s-20" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -93,6 +96,8 @@ def fetch(cache_dir):
 
 
 def _prepare(root):
+    for f in ("Arduino.h", "Print.h", "Stream.h", "WString.h", "wiring_time.h"):  # those of sim/stm32/board take their place
+        os.remove(os.path.join(root, "cores", "arduino", f))
     for d, _, files in os.walk(root):
         for f in files:
             if not f.endswith((".h", ".c", ".cpp")):
@@ -101,13 +106,31 @@ def _prepare(root):
             with open(path, encoding="latin-1", newline="") as fh:
                 text = fh.read()
             new = re.sub(r"\b__IO(\s+)uint32_t\b", r"SimReg\1", text)
+            new = re.sub(r"\b__IO const uint32_t\b", "const SimReg", new)
             new = re.sub(r"\buint32_t(\s+)__IO\b", r"SimReg\1", new)  # H7, same thing
             new = re.sub(r"register uint32_t \*pReg = \(uint32_t \*\)", "register SimReg *pReg = (SimReg *)", new)  # F1, same thing
+            new = new.replace("volatile uint32_t *CRxRegister;", "SimReg *CRxRegister;")  # F1, same thing
             new = re.sub(r"\bADC_TypeDef(\s+)\*Instance;", r"SimPtr<ADC_TypeDef>\1Instance;", new)
             new = re.sub(r"\bTIM_TypeDef(\s+)\*Instance;", r"SimPtr<TIM_TypeDef>\1Instance;", new)
+            new = re.sub(r"\bI2C_TypeDef(\s+)\*Instance;", r"SimPtr<I2C_TypeDef>\1Instance;", new)  # Wire.setClock() before Wire.begin()
             new = new.replace("(__IO uint8_t *)ACR_BYTE0_ADDRESS", "(SimReg *)ACR_BYTE0_ADDRESS")  # F4: wait states of the flash
             # compiled as C++, where a constant is private to its file unless it says otherwise
             new = re.sub(r"^WEAK const PinMap\b", "extern WEAK const PinMap", new, flags=re.M)
+            if f == "timer.c":  # an address is no constant in C++
+                new = re.sub(r"\bcase \(uint32_t\)(TIM\d+):", r"case \1_BASE:", new)
+            if f == "twi.c":  # Wire.setClock() before Wire.begin(): the clock is 0, and a division by 0 gives 0 on these processors
+                new = new.replace("uint32_t valid_timing_nbr = 0;", "uint32_t valid_timing_nbr = 0;\n  if (!clkSrcFreq) return 0;", 1)
+            if f in ("HardwareSerial.h", "HardwareSerial.cpp"):  # the simulator has a class of this name, the output of the tests
+                new = re.sub(r"\bHardwareSerial\b(?!\.h)", "CoreSerial", new)
+                # loops that wait for an interrupt by looking at the memory only: time must pass there
+                new = re.sub(r"(int CoreSerial::available\w*\(void\)\n\{)", r"\1\n  simWaitTurn();", new)
+                new = new.replace("while ((_serial.tx_head != _serial.tx_tail)) {", "while ((_serial.tx_head != _serial.tx_tail)) {\n      simWaitTurn();")
+            # L4, registers of the USART in 16 bits followed by 16 bits not used
+            new = re.sub(r"__IO uint16_t (RDR|TDR|RQR|GTPR);([^\n]*)\n\s*uint16_t\s+RESERVED\w*;", r"SimReg \1;\2\n", new)
+            if f == "uart.c":  # for the low-power serial port, not simulated
+                new = '#include "clock.h"\n' + new
+            if "_spi." in f:  # data written by the byte
+                new = re.sub(r"\b__IO uint8_t(\s*)\*", r"SimReg8\1*", new)
             if new != text:
                 with open(path, "w", encoding="latin-1", newline="") as fh:
                     fh.write(new)
@@ -118,16 +141,18 @@ def flags(core, board, sim):
     b = BOARDS[board]
     fam = "STM32%sxx" % b["family"]
     j = lambda *x: os.path.join(core, *x)
-    inc = [os.path.join(sim, "stm32", "board"), os.path.join(sim, "arduino"), j(b["variant"]), j("cores/arduino/stm32"), j("cores/arduino/stm32/LL"), j("system", fam),
+    inc = [os.path.join(sim, "stm32", "board"), j("libraries/SPI/src"), j("libraries/SPI/src/utility"), j("libraries/Wire/src"), j("libraries/Wire/src/utility"), j("libraries/IWatchdog/src"), os.path.join(sim, "arduino"), j(b["variant"]), j("cores/arduino/stm32"), j("cores/arduino/stm32/LL"), j("system", fam),
            j("system/Drivers", fam + "_HAL_Driver", "Inc"), j("system/Drivers", fam + "_HAL_Driver", "Src"),
            j("system/Drivers/CMSIS/Device/ST", fam, "Include"), j("libraries/SrcWrapper/inc"), j("cores/arduino")]
     return [x for p in inc for x in ("-I", p)] + ["-D" + x for x in b["defines"]] + [
-        "-DSIM_BOARD=\"%s\"" % board, "-DARDUINO_ARCH_STM32", "-DUSE_FULL_LL_DRIVER", "-DVARIANT_H=\"%s\"" % b["variant_h"], "-DBOARD_NAME=\"sim\""]
+        "-DSIM_BOARD=\"%s\"" % board, "-DARDUINO_ARCH_STM32", "-DHAL_DAC_MODULE_DISABLED", "-DHAL_UART_MODULE_ENABLED", "-DHAVE_HWSERIAL2", "-DUSE_FULL_LL_DRIVER", "-DVARIANT_H=\"%s\"" % b["variant_h"], "-DBOARD_NAME=\"sim\""]
 
 
 def sources(core, board):
     b = BOARDS[board]
     fam = "stm32%sxx" % b["family"].lower()
     j = lambda *x: os.path.join(core, *x)
-    return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"]] + \
-        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp")] + [j("cores/arduino/pins_arduino.c")]
+    return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"] + _EX.get(b["family"], [])] + \
+        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c", "interrupt.cpp", "uart.c")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
+        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp", "HardwareSerial.cpp")] + \
+        [j("libraries", s) for s in ("SPI/src/SPI.cpp", "SPI/src/utility/spi_com.c", "Wire/src/Wire.cpp", "Wire/src/utility/twi.c", "IWatchdog/src/IWatchdog.cpp")]

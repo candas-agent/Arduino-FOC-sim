@@ -8,7 +8,9 @@
 //           interrupts a regular one, flags, calibration
 //   DMA     transfers of the ADC results (G4), interrupts of the ADC and of the DMA
 //
-// Not simulated: everything else is plain memory (GPIO, op-amps...). What the code asks and this file does not know raises
+//   pins    levels, interrupts, inputs of the timers: io.h
+//
+// Not simulated: everything else is plain memory. What the code asks and this file does not know raises
 // the event mcu_unsupported: a test never passes because a function is silently missing.
 // Assumption: DIR and CNT of a centre-aligned timer can be written while it is stopped. RM0008 calls DIR read-only in this
 // mode; the library writes it to choose the side of the PWM period that starts the ADC, and this works on real boards.
@@ -53,6 +55,7 @@ std::vector<SimSample> sim_samples;
 double (*sim_analog)(int, int, double) = nullptr;
 double (*sim_opamp_pin)(PinName, double) = nullptr;
 void (*sim_on_error)(const char*, int) = nullptr;
+bool sim_adc_no_clock_ok = false;
 static bool g_no_trigger = false;
 void simStopAdcTrigger(bool on) { g_no_trigger = on; }
 
@@ -101,6 +104,14 @@ static void spend() {
   runEvents(nowH());  // one that falls in the last half cycle
 }
 
+// One turn of a waiting loop of the HAL (`while (n != 0) n--;`, n volatile): cycles of the instructions of a Cortex-M4 (ldr, cbnz, ldr,
+// subs, str, b). The start of an ADC waits this way for its regulator, each time analogRead() is called
+void simWaitTurn() {
+  if (g_model) return;
+  g_busy = simMcuTime() + 11 / g_fsys;
+  if (g_in_irq || g_busy > simTime() + 0.5e-6) spend();
+}
+
 #ifdef STM32G4xx
 #define ADC_COMMON_REGS ADC12_COMMON
 #define ADC_CLOCK_SOURCE RCC_PERIPHCLK_ADC12
@@ -114,7 +125,6 @@ static void spend() {
 // ---------------------------------------------------------------- clocks: computed by the code of ST from the registers
 struct Clocks { double sys = 8e6, tim1 = 8e6, tim2 = 8e6, adc = 0, adc3 = 0; bool ok = false; };
 static Clocks g_clk;
-extern "C" uint8_t getTimerClkSrc(TIM_TypeDef* tim) { return (uintptr_t)tim >= APB2PERIPH_BASE ? 2 : 1; }  // bus of the timer
 static const Clocks& clocks() {
   if (g_clk.ok) return g_clk;
   Model m;
@@ -154,6 +164,7 @@ static void trigger(TIM_TypeDef* t, bool cc4 = false);  // a pulse on the trigge
 struct Timer {
   TIM_TypeDef* t;
   bool rcr;             // has a repetition counter
+  bool wide;            // 32-bit counter, else 16
   int64_t pos = 0;      // centre-aligned: 0..ARR up, then ARR..2 ARR down; else the counter
   int64_t h = 0;        // instant of pos
   uint32_t psc = 0, arr = 0xffff, rep = 0, ccr[4] = {0, 0, 0, 0};  // values in use (behind the preload)
@@ -262,26 +273,32 @@ static void gates(int64_t now) {  // starts and stops the counters
     bool run = raw(T.t->CR1) & TIM_CR1_CEN;
     const uint32_t smcr = raw(T.t->SMCR), sms = smcr & TIM_SMCR_SMS;
     if (run && sms) {
-      if (sms != LL_TIM_SLAVEMODE_GATED) unsupported("slave mode of a timer other than gated");
+      if (sms == TIM_ENCODERMODE_TI12) run = false;  // counts the edges of its inputs, not its clock (io.h)
+      else if (sms != TIM_SLAVEMODE_RESET) {
+      if (sms != LL_TIM_SLAVEMODE_GATED) unsupported("slave mode of a timer other than gated, reset or encoder on both inputs");
       const int from = triggerSource(timNumber(T.t), smcr);
       bool high = false;
       for (auto& y : g_tim)
         if (timNumber(y.second.t) == from) high = (raw(y.second.t->CR2) & TIM_CR2_MMS) == LL_TIM_TRGO_ENABLE && (raw(y.second.t->CR1) & TIM_CR1_CEN);
       run = high;
+      }
     }
     if (run != T.running) { T.sync(now); T.was_down = T.centre() && T.pos >= T.arr; T.running = run; T.h = now; }
   }
 }
 static bool timClock(const TIM_TypeDef* t);
+static void breakWritten(uintptr_t a, int64_t now);  // protect.h
+static void breakCheck();
 static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
   TIM_TypeDef* t = T.t;
   if (!timClock(t)) { simEvent("mcu_no_clock", timNumber(t), "write to a timer whose clock is off: lost"); return; }
   T.sync(now);
+  if (!T.wide && (a == (uintptr_t)&t->CNT || a == (uintptr_t)&t->ARR || a == (uintptr_t)&t->PSC || (a >= (uintptr_t)&t->CCR1 && a <= (uintptr_t)&t->CCR4))) v &= 0xffff;
   if (a == (uintptr_t)&t->EGR) {
     if (v & TIM_EGR_UG) { T.pos = 0; T.was_down = false; T.h = now; T.update(true); }
     return;
   }
-  if (a == (uintptr_t)&t->SR) { at(a) &= v; return; }
+  if (a == (uintptr_t)&t->SR) { at(a) &= v; breakCheck(); return; }
   if (a == (uintptr_t)&t->CNT) {
     const bool down = T.centre() && (T.running ? T.pos >= T.arr : T.was_down);
     if (v > T.arr) unsupported("count written above the auto-reload value");  // a real one goes on up to 65535
@@ -306,6 +323,7 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
     gates(now);
   }
   if (a == (uintptr_t)&t->SMCR) gates(now);
+  breakWritten(a, now);
   if (a == (uintptr_t)&t->RCR) return;  // taken at the next update
   T.load(false);
 }
@@ -371,18 +389,25 @@ bool simPinHigh(PinName pin, double time) {
   return on != (bool)(e & (n ? 8 : 2));
 }
 
+#include "io.h"
+#include "bus.h"
+#include "protect.h"
+
 // ---------------------------------------------------------------- interrupts
+static std::map<int, uint32_t> g_prio;   // priority given by the program: a lower number interrupts a higher one
+static uint32_t g_running = 256;         // that of the running code; 256: no interrupt
 static std::map<int, long> g_irqs;       // enabled -> number served
 static bool g_primask = false;
 long simIrqCount(int irq) { return g_irqs.count(irq) ? g_irqs[irq] : 0; }
 extern "C" {
 void __disable_irq(void) { g_primask = true; }
-void __enable_irq(void) { g_primask = false; }
+void __enable_irq(void) { g_primask = false; serve(); }
 uint32_t __get_PRIMASK(void) { return g_primask; }
-void __set_PRIMASK(uint32_t x) { g_primask = x; }
-void HAL_NVIC_SetPriority(IRQn_Type, uint32_t, uint32_t) {}
+void __set_PRIMASK(uint32_t x) { g_primask = x; serve(); }
+void HAL_NVIC_SetPriority(IRQn_Type n, uint32_t preempt, uint32_t) { g_prio[n] = preempt; }
 void HAL_NVIC_EnableIRQ(IRQn_Type n) { g_irqs.emplace(n, 0); }
 void HAL_NVIC_DisableIRQ(IRQn_Type n) { g_irqs.erase(n); }
+void HAL_NVIC_ClearPendingIRQ(IRQn_Type) {}  // an interrupt waits here as long as its flag is set
 #if defined(ADC_F47) || defined(STM32H7xx)
 __attribute__((weak)) void ADC_IRQHandler(void) { unsupported("interrupt of the ADC without a handler"); g_irqs.erase(ADC_IRQn); }
 #else
@@ -515,6 +540,10 @@ struct Adc {
     const int n = b[raw(a->CFGR) >> ADC_CFGR_RES_Pos & 7];
     if (!n) unsupported("resolution of the ADC");
     return n;
+#elif defined(ADC_F47)
+    return 12 - 2 * (raw(a->CR1) >> ADC_CR1_RES_Pos & 3);
+#elif defined(ADC_CFGR_RES)
+    return 12 - 2 * (raw(a->CFGR) >> ADC_CFGR_RES_Pos & 3);
 #else
     return 12;
 #endif
@@ -523,9 +552,9 @@ struct Adc {
 #ifdef STM32H7xx
     return twelve() ? 25 : bits() + 1;
 #elif defined(ADC_F47)
-    return 24;
+    return 2 * bits();
 #else
-    return 25;
+    return 2 * bits() + 1;
 #endif
   }
   void begin(int g, int64_t now) {
@@ -772,20 +801,20 @@ static const uint32_t CAL_LONG = ADC_CR_ADCALLIN, CAL_SHORT = 1280, CFGR_NO = AD
 #elif !defined(ADC_OLD)
 static const uint32_t CAL_LONG = 0, CAL_SHORT = 116;
 #ifdef STM32G4xx
-static const uint32_t CFGR_NO = ADC_CFGR_RES | ADC_CFGR_ALIGN;
+static const uint32_t CFGR_NO = ADC_CFGR_ALIGN;
 #else
-static const uint32_t CFGR_NO = ADC_CFGR_RES | ADC_CFGR_ALIGN | ADC_CFGR_DMAEN;
+static const uint32_t CFGR_NO = ADC_CFGR_ALIGN | ADC_CFGR_DMAEN;
 #endif
 #endif
 static void adcWrite(Adc& x, uintptr_t p, uint32_t v, int64_t now) {
   ADC_TypeDef* a = x.a;
-  if (!adcClock(x.n)) { simEvent("mcu_no_clock", x.n, "write to an ADC whose clock is off: lost"); return; }
+  if (!adcClock(x.n)) { if (!sim_adc_no_clock_ok) simEvent("mcu_no_clock", x.n, "write to an ADC whose clock is off: lost"); return; }
   const uint32_t old = at(p);
 #ifdef ADC_OLD
   if (p == (uintptr_t)&a->SR) { at(p) = old & v; return; }
   if (p == (uintptr_t)&a->CR1) {
 #ifdef ADC_F47
-    if (v & (ADC_CR1_JAUTO | ADC_CR1_DISCEN | ADC_CR1_JDISCEN | ADC_CR1_AWDEN | ADC_CR1_JAWDEN | ADC_CR1_RES)) unsupported("function of the ADC in CR1");
+    if (v & (ADC_CR1_JAUTO | ADC_CR1_DISCEN | ADC_CR1_JDISCEN | ADC_CR1_AWDEN | ADC_CR1_JAWDEN)) unsupported("function of the ADC in CR1");
 #else
     if (v & (ADC_CR1_JAUTO | ADC_CR1_DISCEN | ADC_CR1_JDISCEN | ADC_CR1_AWDEN | ADC_CR1_JAWDEN | ADC_CR1_DUALMOD)) unsupported("function of the ADC in CR1");
 #endif
@@ -866,6 +895,7 @@ static void adcWrite(Adc& x, uintptr_t p, uint32_t v, int64_t now) {
   at(p) = v;
 }
 static uint32_t adcRead(Adc& x, uintptr_t p) {
+  if (!adcClock(x.n)) return 0;  // RM0008, RM0390: "the returned value is always 0x0" when the clock of a peripheral is off
   const uint32_t v = at(p);
 #ifdef ADC_OLD
   if (p == (uintptr_t)&x.a->DR) raw(x.a->SR) &= ~ADC_SR_EOC;
@@ -937,20 +967,38 @@ static bool adcClock(int n) {
   return raw(RCC->AHB2ENR) & RCC_AHB2ENR_ADC12EN;
 #endif
 }
-extern "C" void enableTimerClock(TIM_HandleTypeDef* h) {  // as libraries/SrcWrapper/src/stm32/timer.c, which is not C++
-  switch (timNumber(h->Instance)) {
-    case 1: __HAL_RCC_TIM1_CLK_ENABLE(); break;
-    case 2: __HAL_RCC_TIM2_CLK_ENABLE(); break;
-    case 3: __HAL_RCC_TIM3_CLK_ENABLE(); break;
-    case 4: __HAL_RCC_TIM4_CLK_ENABLE(); break;
-#ifdef TIM5
-    case 5: __HAL_RCC_TIM5_CLK_ENABLE(); break;
+static void adcReset(int n) {  // reset of ADC n by the RCC: registers at their reset values, nothing runs any more
+  for (Adc& x : g_adc) {
+    if (x.n != n) continue;
+    x.stop(); x.cal = INT64_MAX;
+    for (uintptr_t a = (uintptr_t)x.a; a < (uintptr_t)x.a + sizeof(ADC_TypeDef); a += 4) at(a) = 0;
+#ifndef ADC_OLD
+    raw(x.a->CR) = ADC_CR_DEEPPWD; raw(x.a->CFGR) = ADC_CFGR_JQDIS;
 #endif
-    case 8: __HAL_RCC_TIM8_CLK_ENABLE(); break;
-    default: unsupported("timer that is not simulated");
   }
 }
+static void adcResets(uintptr_t p, uint32_t v) {  // which bit of the RCC resets which ADC
+  auto resets = [&](const SimReg& r, uint32_t b, std::initializer_list<int> adcs) {
+    if (p == (uintptr_t)&r && (v & b)) for (int n : adcs) adcReset(n);
+  };
+#ifdef STM32F1xx
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC1RST, {1});
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC2RST, {2});
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC3RST, {3});
+#elif defined(ADC_F47)
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADCRST, {1, 2, 3});
+#elif defined(STM32L4xx)
+  resets(RCC->AHB2RSTR, RCC_AHB2RSTR_ADCRST, {1, 2, 3});
+#elif defined(STM32H7xx)
+  resets(RCC->AHB1RSTR, RCC_AHB1RSTR_ADC12RST, {1, 2});
+  resets(RCC->AHB4RSTR, RCC_AHB4RSTR_ADC3RST, {3});
+#else
+  resets(RCC->AHB2RSTR, RCC_AHB2RSTR_ADC12RST, {1, 2});
+#endif
+}
 static void rccWrite(uintptr_t p, uint32_t v) {
+  adcResets(p, v);
+  if (p == (uintptr_t)&RCC->APB2RSTR && (v & RCC_APB2RSTR_SPI1RST)) spiReset();
   // every clock is ready as soon as it is switched on
   auto ready = [&](const SimReg& r, uint32_t on, uint32_t rdy) { if (p == (uintptr_t)&r) v = (v & ~rdy) | (v & on ? rdy : 0); };
   ready(RCC->CR, RCC_CR_HSION, RCC_CR_HSIRDY);
@@ -983,8 +1031,6 @@ static void rccWrite(uintptr_t p, uint32_t v) {
 }
 
 // ---------------------------------------------------------------- the bus
-static double g_next = -1;  // simMcuNext(), -1: to compute again
-static void serve();
 // Bit-band addresses of the processor: one word for each bit of the registers (the HAL of the F1 uses them)
 static bool bitBand(uintptr_t p) { return p >= 0x42000000 && p < 0x44000000; }
 static uintptr_t bandWord(uintptr_t p) { return (0x40000000 + (p - 0x42000000) / 32) & ~3u; }
@@ -996,8 +1042,14 @@ uint32_t simRegRead(uintptr_t p) {
   const int64_t now = nowH();
   if (Timer* T = timer(p)) return timRead(*T, p, now);
   if (Adc* a = adc(p)) return adcRead(*a, p);
+  if (GPIO_TypeDef* g = gpio(p)) return gpioRead(g, p);
+  uint32_t v = 0;
+  if (busRead(p, v, now)) { g_next = -1; return v; }
   return at(p);
 }
+static bool g_byte = false;
+uint8_t simRegRead8(uintptr_t p) { return simRegRead(p); }
+void simRegWrite8(uintptr_t p, uint8_t v) { g_byte = true; simRegWrite(p, v); g_byte = false; }
 void simRegWrite(uintptr_t p, uint32_t v) {
   if (bitBand(p)) {
     const uintptr_t w = bandWord(p);
@@ -1010,7 +1062,15 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   g_next = -1;
   if (Timer* T = timer(p)) timWrite(*T, p, v, now);
   else if (Adc* a = adc(p)) adcWrite(*a, p, v, now);
-  else if ((p & ~1023u) == RCC_BASE) { rccWrite(p, v); g_clk.ok = false; }
+  else if (GPIO_TypeDef* g = gpio(p)) gpioWrite(g, p, v);
+  else if (busWrite(p, v, g_byte, now)) {}
+  else if (isDog(p)) dogWrite(p, v, now);
+  else if (p == (uintptr_t)&EXTI_PENDING) at(p) &= ~v;
+  else if ((p & ~1023u) == RCC_BASE) {
+    rccWrite(p, v);
+    g_clk.ok = false;
+    for (Adc& x : g_adc) if (!adcClock(x.n)) x.stop();
+  }
 #ifdef ADC_F47
   else if (p == (uintptr_t)&ADC123_COMMON->CCR) { at(p) = v; g_clk.ok = false; }
 #elif !defined(ADC_OLD)
@@ -1024,7 +1084,11 @@ void simRegWrite(uintptr_t p, uint32_t v) {
     simEvent("mcu_no_clock", 0, "write to an op-amp whose clock is off: lost");
   else if (dmaWrite(p, v)) {}
 #endif
-  else at(p) = v;
+  else {
+    if (IS_TIM_INSTANCE((TIM_TypeDef*)(p & ~1023u))) unsupported("timer that is not simulated");
+    at(p) = v;
+    breakWritten(p, now);
+  }
   serve();
 }
 double simMcuNext() {  // time of the next event, for advance() of sim/hal.cpp
@@ -1033,9 +1097,14 @@ double simMcuNext() {  // time of the next event, for advance() of sim/hal.cpp
   clocks();
   for (auto& x : g_tim) n = std::min(n, x.second.next());
   for (const Adc& x : g_adc) n = std::min(n, x.next());
-  return g_next = n == INT64_MAX ? 1e30 : toS(n);
+  n = std::min(n, std::min(busNext(), protectNext()));
+  double t = std::min(n == INT64_MAX ? 1e30 : toS(n), g_tick0 + 1e-3);
+  if (!g_edges.empty()) t = std::min(t, g_edges.begin()->first);
+  return g_next = t;
 }
 static bool level(int irq) {
+  if (irq == SysTick_IRQn) return g_tick_pending;
+  if (extiLevel(irq) || busLevel(irq)) return true;
 #ifdef ADC_OLD
   for (const Adc& x : g_adc) {
     if (irq != adcIrq(x.n)) continue;
@@ -1052,6 +1121,8 @@ static bool level(int irq) {
   return false;
 }
 static void handler(int irq) {
+  if (irq == SysTick_IRQn) { tickHandler(); return; }
+  if (extiHandler(irq) || busHandler(irq)) return;
   switch (irq) {
 #if defined(ADC_F47) || defined(STM32H7xx)
     case ADC_IRQn: ADC_IRQHandler(); break;
@@ -1068,20 +1139,22 @@ static void handler(int irq) {
     default: unsupported("interrupt that is not simulated");
   }
 }
-static void serve() {
-  if (g_in_irq || g_primask || g_model) return;
-  g_in_irq = true;
-  const auto enabled = g_irqs;
-  for (auto& x : enabled) {
-    int again = 0;
-    while (g_irqs.count(x.first) && level(x.first)) {
-      g_irqs[x.first]++;
-      g_busy = simMcuTime() + ENTRY / g_fsys;
-      handler(x.first);
-      if (++again > 1000) { simEvent("mcu_irq_storm", x.first, "the interrupt comes back for ever: its flag is never cleared"); sim_end(); }
-    }
+static void serve() {  // the pending interrupt of highest priority first; it can interrupt one of lower priority
+  std::map<int, int> again;
+  while (!g_primask && !g_model) {
+    int irq = 0;
+    uint32_t prio = g_running;
+    for (auto& x : g_irqs) if (g_prio[x.first] < prio && level(x.first)) { irq = x.first; prio = g_prio[x.first]; }
+    if (prio == g_running) return;
+    if (++again[irq] > 1000) { simEvent("mcu_irq_storm", irq, "the interrupt comes back for ever: its flag is never cleared"); sim_end(); }
+    const uint32_t before = g_running;
+    const bool in = g_in_irq;
+    g_running = prio; g_in_irq = true;
+    g_irqs[irq]++;
+    g_busy = simMcuTime() + ENTRY / g_fsys;
+    handler(irq);
+    g_running = before; g_in_irq = in;
   }
-  g_in_irq = false;
 }
 static void runEvents(int64_t now) {  // what the timers and the ADC do until now, in order
   for (;;) {
@@ -1090,9 +1163,21 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
     Adc* A = nullptr;
     for (auto& x : g_tim) if (x.second.next() < n) { n = x.second.next(); T = &x.second; }
     for (Adc& x : g_adc) if (x.next() < n) { n = x.next(); T = nullptr; A = &x; }
-    if (n > now) return;
+    const int64_t bus = std::min(busNext(), protectNext());
+    if (bus < n) { n = bus; T = nullptr; A = nullptr; }
+    const int64_t tick = toH(g_tick0 + 1e-3), edge = g_edges.empty() ? INT64_MAX : toH(g_edges.begin()->first);
+    if (std::min(n, std::min(tick, edge)) > now) return;
     g_next = -1;
-    if (T) T->event(); else A->event(n);
+    if (tick < n && tick <= edge) { g_tick0 += 1e-3; g_tick_pending = true; }
+    else if (edge < n) {
+      const SimEdge e = g_edges.begin()->second;
+      g_edges.erase(g_edges.begin());
+      pinChange(pinKey(e.pin), e.high, edge);
+    }
+    else if (T) T->event();
+    else if (A) A->event(n);
+    else if (busNext() <= n) busEvent(n);
+    else protectEvent(n);
     serve();
   }
 }
@@ -1100,7 +1185,7 @@ void simMcuRun() { runEvents(toH(simTime())); g_next = -1; }
 
 // ---------------------------------------------------------------- start: reset values, then the clock of the board
 extern "C" {
-uint32_t SystemCoreClock = 8000000, uwTickPrio = 0;
+uint32_t SystemCoreClock = 8000000, uwTickPrio = TICK_INT_PRIORITY;
 extern const uint8_t AHBPrescTable[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9};
 extern const uint8_t APBPrescTable[8] = {0, 0, 0, 0, 1, 2, 3, 4};
 #ifdef STM32L4xx
@@ -1115,7 +1200,6 @@ uint32_t HAL_GetREVID(void) { return DBGMCU->IDCODE >> 16; }
 #endif
 HAL_StatusTypeDef HAL_Init(void) { return HAL_OK; }
 HAL_StatusTypeDef HAL_InitTick(uint32_t) { return HAL_OK; }
-uint32_t HAL_GetTick(void) { spend(); return (uint32_t)(simMcuTime() * 1000); }
 void HAL_Delay(uint32_t ms) { delay(ms); }
 void _Error_Handler(const char* text, int value) {  // the core stops there for ever
 
@@ -1144,7 +1228,7 @@ void simMcuStart() {
 #endif
   for (auto& x : all) {
     Timer T{};
-    T.t = x.t; T.rcr = x.rcr;
+    T.t = x.t; T.rcr = x.rcr; T.wide = x.wide;
     T.arr = raw(x.t->ARR) = x.wide ? 0xffffffff : 0xffff;
     g_tim.emplace((uintptr_t)x.t, T);
   }
@@ -1187,10 +1271,13 @@ void simMcuStart() {
   raw(PWR->CR1) = 0x200; raw(PWR->CR5) = 0x100;
   SystemCoreClock = 16000000;
 #endif
+  busStart();
+  protectStart();
   { Model m; SystemClock_Config(); }
   g_clk.ok = false;
   g_fsys = clocks().sys;
-  g_t0 = simTime(); g_h0 = 0;
+  g_t0 = g_tick0 = simTime(); g_h0 = 0;
+  g_irqs[SysTick_IRQn] = 0; g_prio[SysTick_IRQn] = TICK_INT_PRIORITY;
   for (auto& x : g_tim) x.second.h = 0;
   if (std::fabs(SystemCoreClock - g_fsys) > 1) unsupported("processor clock divided from the system clock");
 }

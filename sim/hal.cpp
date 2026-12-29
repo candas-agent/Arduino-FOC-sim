@@ -22,6 +22,7 @@
 // call lasted more than loop_max simulated seconds, 6 stopped by the test runner (SIGTERM, wall-clock limit). The
 // files are written in every case but 2.
 #include <Arduino.h>
+#include <unistd.h>
 #include <SPI.h>
 #include <Wire.h>
 #include <PciManager.h>
@@ -42,8 +43,10 @@
 #include <chrono>
 
 HardwareSerial Serial;
+#ifndef SIM_MCU  // a simulated STM32 has those of its core
 SPIClass SPI;
 TwoWire Wire;
+#endif
 PciManagerClass PciManager;
 
 void setup();  // the sketch
@@ -208,6 +211,7 @@ bool simInAdvance() { return g_in_advance; }
 #endif
 static double g_clock_skip = 0;  // [us] sim_clock_skip()
 void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
+#ifndef SIM_MCU  // a simulated STM32 has its own (sim/stm32/board/io.h)
 unsigned long micros() {
   if (!g_m) return 0;
   if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
@@ -218,6 +222,7 @@ unsigned long millis() {
   micros();
   return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip) / 1000);
 }
+#endif
 void delay(unsigned long ms) { advance(ms * 1e-3); }
 void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
 void yield() {}
@@ -292,7 +297,7 @@ static double lowSideRead(int x) {
     event("lowside_window", err, "low side on for too short a time for the current reading: error [A] above mon_ls_err");
   return g_plant->adc_last[m];
 }
-static int adcCounts(int pin, bool lowside) {
+[[maybe_unused]] static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
   g_m->currents(a, b, c);
@@ -319,12 +324,12 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
+#ifndef SIM_MCU
 int analogRead(int pin) {
   if (g_m && pin == P("pin_mag_analog")) return magAnalog();
   if (g_m && (pin == P("pin_lin_a") || pin == P("pin_lin_b"))) return magLinearHall(pin == P("pin_lin_b"));
   return adcCounts(pin, false);
 }
-#ifndef SIM_MCU
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -356,8 +361,10 @@ float _readADCVoltageLowSide(const int pinA, const void*) {
 }
 #endif
 void analogWrite(int, int) {}
+#ifndef SIM_MCU
 void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
+#endif
 void attachInterrupt(int irq, void (*isr)(), int mode) { g_isr[irq] = {isr, mode}; }
 void detachInterrupt(int irq) { g_isr.erase(irq); }
 unsigned long pulseIn(int pin, int state, unsigned long timeout) {
@@ -708,6 +715,10 @@ static void finish(int code) {
   if (g_power) fclose(g_power);
   fclose(g_serial);
   if (g_timed) fclose(g_timed);
+#ifdef SIM_MCU
+  fflush(nullptr);
+  _exit(code);  // a board never ends: no destructor of the program runs
+#endif
   exit(code);
 }
 

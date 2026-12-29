@@ -134,6 +134,58 @@ bugs:
       STM32F7, and on an STM32L4 or H7 the currents then drop to 0 from time to time. `stm32_reserveTimer(TIM3)` before
       `driver.init()` gives TIM8.
     tests: [targeted_stm32_two_motors]
+  - severity: severe
+    title: "STM32, low-side current sense with an analog magnetic sensor or an in-line current sense: wrong currents"
+    what: >-
+      These two read their pins with `analogRead()`, which sets the converter up again for itself. When the low-side sensors are on the same
+      converter, their currents are wrong from then on, without a message. The documentation gives this warning for the `analogRead()` of a program,
+      not for those of the library.
+    tests: [targeted_stm32_analog_read]
+  - severity: severe
+    title: "STM32, in-line current sense: currents 4 times too large after `analogReadResolution(12)`"
+    what: >-
+      The library counts on 10 bits and does not set them. A program that asks for 12 bits, for its battery voltage for example, multiplies the
+      measured currents by 4. `GenericVoltageSense::init(12)` of the drivers library does the same.
+    tests: [targeted_stm32_analog_read]
+  - severity: medium
+    title: "STM32, in-line current sense: `_readRegularADCVoltage()` returns -1 V"
+    what: >-
+      This function of the library, made to read another pin next to the currents, works once. The `analogRead()` of the in-line sense then switches the
+      converter off, and the function does not set it up again.
+    tests: [targeted_stm32_analog_read]
+  - severity: severe
+    title: "STM32, `STM32MagneticSensorPWM` (drivers library): the angle jumps by hundreds of thousands of radians"
+    what: >-
+      When a pulse is shorter than `min_ticks`, by one tick is enough, a negative number becomes a very large one. This happens near the angle 0.
+    tests: [targeted_stm32_pwm_input]
+  - severity: medium
+    title: "STM32, `STM32MagneticSensorPWM` (drivers library): wrong angle when the signal is slower than 1 kHz"
+    what: >-
+      The frequency given to the constructor is not used. The timer is set for 1 kHz, and overflows during a slower pulse.
+    tests: [targeted_stm32_pwm_input]
+  - severity: medium
+    title: "STM32, `STM32HWEncoder` (drivers library): wrong position with more than 65536 counts per turn"
+    what: >-
+      Most timers count up to 65535 only. `init()` accepts such an encoder all the same, and the count goes back to 0 before the end of the turn.
+    tests: [targeted_stm32_sensors]
+  - severity: medium
+    title: "STM32H7: `STM32PWMInput` (drivers library) does not compile"
+    what: >-
+      It uses a register field that these processors do not have (`RCC_CFGR_PPRE1`).
+    tests: [targeted_stm32_pwm_input]
+  - severity: severe
+    title: "`Commander::run()` can keep the program for as long as commands come in"
+    what: >-
+      It reads as long as there is something to read. When the answers take longer to send than the commands to receive, new ones arrive meanwhile, and the
+      motor is not controlled any more. Measured on a GD32F103 at 115200 bauds: 1.5 s, until the commands stop. Safe: `VerboseMode::nothing`, or pauses between commands.
+    tests: [targeted_stm32_serial]
+    seen: on a real board (GD32F103)
+  - severity: medium
+    title: "STM32, I2C sensor: `Wire.setClock(400000)` before `sensor.init()` has no effect"
+    what: >-
+      `init()` starts the I2C again, and the Arduino core goes back to 100 kHz. A reading of the angle takes 0.5 ms instead of 0.15 ms. The library's own
+      example for these sensors does it in this order.
+    tests: [targeted_stm32_bus]
   - severity: medium
     title: "STM32H743 and most other STM32H7: the library does not compile"
     what: >-
@@ -276,7 +328,7 @@ bugs:
   - severity: medium
     title: "I2C sensor: a reading without an answer is taken for the largest angle"
     what: The angle jumps for one reading. Around 0.2 turn, the turn counter is then wrong for good.
-    tests: [targeted_read_i2c_faults]
+    tests: [targeted_read_i2c_faults, targeted_stm32_bus]
     seen: on real boards (STM32G431, GD32F103), no sensor on the bus
     prs: [591]
   - severity: medium

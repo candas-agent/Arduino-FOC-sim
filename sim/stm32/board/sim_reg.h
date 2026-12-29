@@ -11,11 +11,21 @@
 #endif
 uint32_t simRegRead(uintptr_t address);
 void simRegWrite(uintptr_t address, uint32_t value);
+void simWaitTurn();  // time of one turn of a waiting loop
+uint8_t simRegRead8(uintptr_t address);
+void simRegWrite8(uintptr_t address, uint8_t value);
+struct SimReg8 {  // a register read or written by its first byte only (data of the SPI)
+  uint8_t v;
+  operator uint8_t() const { return simRegRead8((uintptr_t)this); }
+  uint8_t operator=(uint8_t x) { simRegWrite8((uintptr_t)this, x); return x; }
+};
 struct SimReg {
   uint32_t v;
   bool peripheral() const { const uintptr_t a = (uintptr_t)this; return a >= 0x40000000u && a < SIM_REG_END; }
-  uint32_t get() const { return peripheral() ? simRegRead((uintptr_t)this) : v; }
-  void set(uint32_t x) { if (peripheral()) simRegWrite((uintptr_t)this, x); else v = x; }
+  // a register of a peripheral that is not set yet (null pointer): on an STM32 the write is lost (the flash memory is there, locked)
+  bool nowhere() const { const SimReg* volatile a = this; return (uintptr_t)a < 0x1000; }
+  uint32_t get() const { return peripheral() ? simRegRead((uintptr_t)this) : nowhere() ? 0 : v; }
+  void set(uint32_t x) { if (peripheral()) simRegWrite((uintptr_t)this, x); else if (!nowhere()) v = x; }
   SimReg() = default;
   SimReg(uint32_t x) : v(x) {}
   SimReg(const SimReg& o) : v(o.get()) {}
@@ -28,9 +38,9 @@ struct SimReg {
   uint32_t operator+=(uint32_t x) { x += get(); set(x); return x; }
   uint32_t operator-=(uint32_t x) { x = get() - x; set(x); return x; }
   uint32_t operator++() { return *this += 1; }
-  uint32_t operator--() { return *this -= 1; }
+  uint32_t operator--() { if (!peripheral()) simWaitTurn(); return *this -= 1; }
   uint32_t operator++(int) { const uint32_t x = get(); set(x + 1); return x; }
-  uint32_t operator--(int) { const uint32_t x = get(); set(x - 1); return x; }
+  uint32_t operator--(int) { if (!peripheral()) simWaitTurn(); const uint32_t x = get(); set(x - 1); return x; }
 };
 // The pointer to the registers in the handle of an ADC or of a timer. Address 0 can be read on an STM32: it holds the start of the program
 // memory (the initial stack pointer), so a field read through a null pointer gives that value there and stops a PC. The
