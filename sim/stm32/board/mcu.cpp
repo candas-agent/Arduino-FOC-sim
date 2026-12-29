@@ -36,6 +36,7 @@ void sim_end();
 
 std::vector<SimSample> sim_samples;
 double (*sim_analog)(int, int, double) = nullptr;
+double (*sim_opamp_pin)(PinName, double) = nullptr;
 void (*sim_on_error)(const char*, int) = nullptr;
 static bool g_no_trigger = false;
 void simStopAdcTrigger(bool on) { g_no_trigger = on; }
@@ -327,6 +328,45 @@ __attribute__((weak)) void DMA1_Channel2_IRQHandler(void) { unsupported("interru
 #endif
 }
 
+// ---------------------------------------------------------------- op-amps (G4): what they give to the ADC
+#ifndef STM32F1xx
+// RM0440: inputs VINP0..3 and VINM0, output pin, channel of the ADC behind the output pin and internal channel. NC with VINP3: DAC
+struct Opamp { OPAMP_TypeDef* o; PinName p[4], m0; int adc_pin, ch_pin, adc_in, ch_in; };
+static const Opamp OPAMPS[3] = {{OPAMP1, {PA_1, PA_3, PA_7, NC}, PA_3, 1, 3, 1, 13},
+                                {OPAMP2, {PA_7, PB_14, PB_0, PD_14}, PA_5, 2, 3, 2, 16},
+                                {OPAMP3, {PB_0, PB_13, PA_1, NC}, PB_2, 1, 12, 2, 18}};
+static double opampOut(const Opamp& x, double t) {
+  const uint32_t c = raw(x.o->CSR);
+  if (c & (OPAMP_CSR_FORCEVP | OPAMP_CSR_CALON)) unsupported("calibration of an op-amp");
+  if (raw(x.o->TCMR) & (OPAMP_TCMR_T1CMEN | OPAMP_TCMR_T8CMEN)) unsupported("inputs of an op-amp switched by a timer");
+  const PinName pin = x.p[(c & OPAMP_CSR_VPSEL) >> OPAMP_CSR_VPSEL_Pos];
+  if (pin == NC) unsupported("op-amp behind the DAC");
+  const double plus = pin == NC ? 0 : sim_opamp_pin(pin, t);
+  const uint32_t mode = (c & OPAMP_CSR_VMSEL) >> OPAMP_CSR_VMSEL_Pos, g = (c & OPAMP_CSR_PGGAIN) >> OPAMP_CSR_PGGAIN_Pos;
+  double out = plus;  // 3: follower
+  if (mode < 2) unsupported("op-amp with its feedback outside the processor");
+  if (mode == 2) {
+    if ((g & 7) > 5) unsupported("gain of an op-amp");
+    const double gain = 2 << (g & 7);
+    // the resistors of the gain end at the ground, or at the pin VINM0 (bit 3)
+    out = gain * plus - (g & 8 ? (gain - 1) * sim_opamp_pin(x.m0, t) : 0);
+  }
+  return std::max(0.0, std::min(3.3, out));
+}
+#endif
+static double adcInput(int adc, int channel, double t) {
+#ifndef STM32F1xx
+  if (sim_opamp_pin)
+    for (const Opamp& x : OPAMPS) {
+      const uint32_t c = raw(x.o->CSR);
+      const bool on = c & OPAMP_CSR_OPAMPxEN, inside = c & OPAMP_CSR_OPAMPINTEN;  // inside: the output leaves its pin for the ADC
+      if (adc == x.adc_in && channel == x.ch_in) return on && inside ? opampOut(x, t) : 0;
+      if (adc == x.adc_pin && channel == x.ch_pin && on && !inside) return opampOut(x, t);
+    }
+#endif
+  return sim_analog ? sim_analog(adc, channel, t) : 0;
+}
+
 // ---------------------------------------------------------------- ADC
 #ifndef STM32F1xx
 static bool dmaTake(int adc);
@@ -415,7 +455,7 @@ void Adc::event(int64_t now) {
   }
   if (!sampled) {
     const int ch = channel(cur, cur == REGULAR ? ireg : iinj);
-    { Model m; v = sim_analog ? sim_analog(n, ch, toS(t1)) : 0; }
+    { Model m; v = adcInput(n, ch, toS(t1)); }
     sampled = true;
     if (sim_samples.size() >= 20000) sim_samples.erase(sim_samples.begin(), sim_samples.begin() + 10000);
     sim_samples.push_back({n, ch, cur == INJECTED, toS(start), toS(t1), v});
@@ -708,6 +748,8 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   else if (Adc* a = adc(p)) adcWrite(*a, p, v, now);
   else if ((p & ~1023u) == RCC_BASE) { rccWrite(p, v); g_clk.ok = false; }
 #ifndef STM32F1xx
+  else if (p >= OPAMP1_BASE && p < OPAMP3_BASE + 4 + sizeof(uint32_t) * 6 && !(raw(RCC->APB2ENR) & RCC_APB2ENR_SYSCFGEN))
+    simEvent("mcu_no_clock", 0, "write to an op-amp whose clock is off: lost");
   else if (p == (uintptr_t)&ADC12_COMMON->CCR) { at(p) = v; g_clk.ok = false; }
   else if (dmaWrite(p, v)) {}
 #endif

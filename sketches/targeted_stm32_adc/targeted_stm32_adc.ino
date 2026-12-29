@@ -66,12 +66,16 @@ static void onError(const char* text, int value) {
 }
 
 // ---------------------------------------------------------------- what is wired to the ADC
-static const double PWM = 25000, T = 1 / PWM, MID = 1.65, LSB = 3.3 / 4096;
+static const double PWM = 25000, T = 1 / PWM, LSB = 3.3 / 4096;
 static double current[2][3];                    // true currents of the phases [A]
 static const double REGULAR[2] = {1.0, 2.2};   // voltages of the two other pins
 #ifdef ARDUINO_B_G431B_ESC1
-static const double VOLT_PER_A = -64.0 / 7 * 0.003;
+// Board: shunt of 3 mOhm, 1.5 kOhm from it to the + input of the op-amp, 22 kOhm to 3.3 V, 2.2 kOhm to the ground; - input at the ground.
+// The op-amp must multiply by 16: 16 x 4/7 = 64/7, the gain that users give to LowsideCurrentSense
+static const double SHUNT = 0.003, G_SHUNT = 1 / 1.5e3, G_UP = 1 / 22e3, G_DOWN = 1 / 2.2e3, G_ALL = G_SHUNT + G_UP + G_DOWN;
+static const double VOLT_PER_A = -64.0 / 7 * SHUNT, MID = 16 * 3.3 * G_UP / G_ALL;  // 2.06 V without current
 #else
+static const double MID = 1.65;
 static const double VOLT_PER_A = 0.05;
 #endif
 static bool lowOn(int m, int k, double t) {
@@ -82,16 +86,16 @@ static bool lowOn(int m, int k, double t) {
   return !simPinHigh(digitalPinToPinName(W->w[m].pwm[k]), t);  // the driver chip does the opposite of the high side
 #endif
 }
+#ifdef ARDUINO_B_G431B_ESC1
+static double shuntPin(PinName pin, double t) {  // the + inputs of the op-amps; the - inputs are at the ground
+  static const PinName plus[3] = {PA_1, PA_7, PB_0};
+  for (int k = 0; k < 3; k++)
+    if (pin == plus[k]) return ((lowOn(0, k, t) ? -current[0][k] * SHUNT : 0) * G_SHUNT + 3.3 * G_UP) / G_ALL;
+  return 0;
+}
+#endif
 static double phaseVolts(int m, int k, double t) { return MID + (lowOn(m, k, t) ? current[m][k] * VOLT_PER_A : 0); }
 static double analog(int adc, int channel, double t) {
-#ifdef ARDUINO_B_G431B_ESC1
-  // RM0440: the op-amps are inside, OPAMP1 on ADC1 channel 13, OPAMP2 on ADC2 channel 16, OPAMP3 on ADC2 channel 18, or
-  // through their output pins PA2, PA6, PB1
-  const int op = adc == 1 && (channel == 13 || channel == 3) ? 0 : adc == 2 && (channel == 16 || channel == 3) ? 1
-               : (adc == 2 && channel == 18) || (adc == 1 && channel == 12) ? 2 : -1;
-  OPAMP_TypeDef* const amps[3] = {OPAMP1, OPAMP2, OPAMP3};
-  if (op >= 0) return amps[op]->CSR & OPAMP_CSR_OPAMPxEN ? phaseVolts(0, op, t) : 0;
-#endif
   const PinName pin = simAdcPin(adc, channel);
   for (int m = 0; m < W->motors; m++)
     for (int k = 0; k < 3; k++)
@@ -162,6 +166,9 @@ static void follow(const char* name) {
 void setup() {
   SimpleFOCDebug::enable(&Serial);
   sim_analog = analog;
+#ifdef ARDUINO_B_G431B_ESC1
+  sim_opamp_pin = shuntPin;
+#endif
   sim_on_error = onError;
   W = &WIRINGS[(int)sim_cfg("wiring", 0)];
 #ifdef STM32F1xx
@@ -175,11 +182,12 @@ void setup() {
   for (int m = 0; m < W->motors; m++) if (!start(m)) return;
   check(true, "starts", "ADC clock %.1f MHz", simAdcClock(1) / 1e6);
 
-  // zero: the amplifiers give exactly 1.65 V without current
+  // zero: the voltage of the amplifiers without current, as the ADC gives it (a whole number of steps)
   double zero = 0;
+  const double truth = floor(MID / LSB + 0.5) * LSB;
   for (int m = 0; m < W->motors; m++) {
     const float o[3] = {sense[m]->offset_ia, sense[m]->offset_ib, sense[m]->offset_ic};
-    for (int k = 0; k < 3; k++) if (W->w[m].sense[k] != NO_PIN && fabs(o[k] - MID) > fabs(zero)) zero = o[k] - MID;
+    for (int k = 0; k < 3; k++) if (W->w[m].sense[k] != NO_PIN && fabs(o[k] - truth) > fabs(zero)) zero = o[k] - truth;
   }
   check(fabs(zero) < 0.4 * LSB, "zero", "zero of the calibration off by %.2f steps of the ADC (%.0f mA here)", zero / LSB, zero / fabs(VOLT_PER_A) * 1e3);
 

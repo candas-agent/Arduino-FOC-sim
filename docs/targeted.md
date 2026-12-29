@@ -258,12 +258,14 @@ give the sector, half a sector more: 0.67 rad (38.6°).
 <a name="stm32_adc"></a>
 ### Low-side current sense on STM32 (`stm32_current_sense`, `stm32_current_sense_esc1`)
 
-25 kHz PWM, currents up to 20 A, three amplifiers with their zero in the middle of the range. One step of the ADC is 0.8 mV.
+25 kHz PWM, currents up to 20 A, three amplifiers with their zero in the middle of the range. One step of the ADC is 0.8 mV. On the
+B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them, behind the shunts and the resistors of the board:
+9.1 V per volt of the shunt, 2.06 V without current ([docs/stm32.md](stm32.md)).
 
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
 | <a name="stm32_adc-start"></a>start | `driver.init()`, `linkDriver()`, `current_sense.init()` | the reference manual: TIM3 of an STM32F103 cannot start these conversions, everything else must work | a set of pins is accepted or refused by mistake, or the program stops for ever |
-| <a name="stm32_adc-zero"></a>zero | the zeros found by the calibration of the library | the true zero of the amplifiers | off by more than 0.4 step of the ADC |
+| <a name="stm32_adc-zero"></a>zero | the zeros found by the calibration of the library | the voltage of the amplifiers without current, as the ADC gives it | off by more than 0.4 step of the ADC |
 | <a name="stm32_adc-currents"></a>currents | four sets of currents and duty cycles, each phase read by `getPhaseCurrents()` at five instants | the current given to this phase | off by more than 2.5 steps |
 | <a name="stm32_adc-duty-changes"></a>duty changes | 1000 readings while the duty cycles are written at every instant of the PWM period, as a real program does; made last | the same | one of them is off by more than 2.5 steps |
 | <a name="stm32_adc-instant"></a>instant | instant of the first conversion of each period, 20 periods | the middle of the time when the low side conducts | not one conversion with the low side on per period, or more than 0.3 us from the middle (plus half of the dead time) |
@@ -511,5 +513,5 @@ only excuses the checks that fail on dev too.
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 53 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 55 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

@@ -10,6 +10,9 @@ struct SimSample {      // one conversion of an ADC
 };
 extern std::vector<SimSample> sim_samples;              // the last ones (at most 20000); a sketch clears it
 extern double (*sim_analog)(int adc, int channel, double t);  // voltage of an input of the ADC, given by the sketch
+// STM32G4: voltage of a pin wired to an input of an op-amp of the processor, given by the sketch. When it is set, the op-amps are
+// computed from their registers, and the ADC reads their outputs; else every channel comes from sim_analog
+extern double (*sim_opamp_pin)(PinName pin, double t);
 extern void (*sim_on_error)(const char* text, int value);     // _Error_Handler of the core; nullptr: the run ends there
 PinName simAdcPin(int adc, int channel);  // the pin (without its ALT bits) behind a channel of an ADC, NC: none
 bool simPinHigh(PinName pin, double t);   // output level of a timer pin at t (now, or a little before); false when it is not driven

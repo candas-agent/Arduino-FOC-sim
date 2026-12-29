@@ -121,6 +121,18 @@ mutants:
     old: "raw_adc = adcBuffer2[1];"
     new: "raw_adc = adcBuffer2[0];"
     filter: "stm32_current_sense_esc1/esc1_TIM1"
+  - name: esc1_opamp_gain
+    about: B-G431B-ESC1, op-amps set to a gain of 8 instead of 16
+    file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
+    old: "OPAMP_PGA_GAIN_16_OR_MINUS_15"
+    new: "OPAMP_PGA_GAIN_8_OR_MINUS_7"
+    filter: "stm32_current_sense_esc1/esc1_TIM1"
+  - name: esc1_opamp_input
+    about: B-G431B-ESC1, op-amps connected to other pins than the shunts
+    file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
+    old: "OPAMP_NONINVERTINGINPUT_IO0"
+    new: "OPAMP_NONINVERTINGINPUT_IO1"
+    filter: "stm32_current_sense_esc1/esc1_TIM1"
   - name: hall_speed_never_expires
     about: the hall speed does not go to 0 when the pulses stop
     file: src/sensors/HallSensor.cpp

@@ -22,6 +22,9 @@ STM32G4), not from the library:
   gated slave, PWM outputs with their dead time;
 - **ADC**: regular and injected sequences, sampling and conversion times, start by a timer, an injected sequence that interrupts a
   regular one, flags, calibration;
+- **op-amps** of the STM32G431 (OPAMP1 to 3): input pins, gain, follower, bias on the - input, output inside to the ADC or on a pin,
+  clock, limits of 0 and 3.3 V. On the B-G431B-ESC1 the test gives the voltages of the shunts, behind the resistors of the board, and the
+  registers written by the library do the rest: a wrong gain, input or output gives a wrong current;
 - **DMA** of the ADC results on the STM32G4, and **interrupts** of the ADC and of the DMA;
 - **time taken by the program**: 17 cycles for each access to a register and 24 for the entry in an interrupt. With these, the first
   result is read about 1 us after the start of the interrupt on an STM32G431 at 170 MHz, as counted on the instructions of the compiled code.
@@ -30,8 +33,8 @@ A register or a function that the code uses and that is not simulated is a faile
 
 ## What is not
 
-- The other STM32 families, the motor (the currents are given), the noise and the accuracy of the ADC, the settling of the
-  amplifiers.
+- The other STM32 families, the motor (the currents are given), the noise and the accuracy of the ADC, the offset,
+  the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The exact time of each instruction: a defect that needs two events within a few cycles can be missed.
 
 ## Checked on real chips
@@ -51,6 +54,10 @@ GD32F103 (a copy of the STM32F103), then ran unchanged on the simulator. No STM3
 | Start of the interrupt after a conversion | within about 45 cycles |
 | A stopped centre-aligned timer: the count can be written, its direction cannot | the simulator was wrong for the direction, corrected |
 | Count written at its top (or at 0 after counting down), then started | GD32F103: this end of the count comes at once, not one slope later. Not simulated; same starts of the ADC with the library |
+
+The op-amps were not measured in that program. Measured before on a B-G431B-ESC1: 2.04 V without current (2.06 V on the simulator, with
+the values of the resistors), a gain of 16.02 for 16 programmed (OPAMP1, driven by the DAC), and a zero found by the library off by -1.1 to
+-1.3 steps of the ADC (-1.25 on the simulator).
 
 Three duty cycles written by the library hold the updates back during 95 to 245 cycles on the STM32G431, depending on what is in
 the cache of its flash memory; the simulator always takes 85. A defect of this kind is then up to 3 times more frequent on a board.
