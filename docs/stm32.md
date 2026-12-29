@@ -10,7 +10,8 @@ and sensors: it is an STM32, at the level of its registers. What runs on it is w
   simulator when it is read or written; nothing else changes.
 
 Three boards: STM32F103RE, STM32G431CB (generic) and B-G431B-ESC1, each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT`.
-The programs are 32-bit ones, for the addresses of the peripherals. The other suites do not use any of this.
+The programs are 32-bit ones, for the addresses of the peripherals. With `--build stm32` they need a real ARM machine: `qemu-user` puts
+the stack of the program at these addresses, and the test then says that they are not free. The other suites do not use any of this.
 
 ## What is simulated
 

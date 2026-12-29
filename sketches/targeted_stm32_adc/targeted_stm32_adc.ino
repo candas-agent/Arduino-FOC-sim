@@ -132,13 +132,20 @@ static double lsb(int m, int k) {  // error of the reading now, in steps of the 
 }
 static void waitS(double s) { delayMicroseconds((unsigned)(s * 1e6 + 0.5)); }
 
+// writes the duty cycles far from the ends of the count of the timer: what happens there has its own check, "duty changes"
+static void setPwm(int m, float a, float b, float c) {
+  const TIM_TypeDef* t = ((STM32DriverParams*)driver[m]->params)->timers_handle[0]->Instance;
+  while (t->CNT < t->ARR / 4 || t->CNT > t->ARR * 3 / 4) waitS(1e-6);
+  driver[m]->setPwm(a, b, c);
+}
+
 static void follow(const char* name) {
   double worst = 0, got = 0;
   int wm = 0, wk = 0, ws = 0;
   for (int s = 0; s < 4; s++) {
     for (int m = 0; m < W->motors; m++) {
       for (int k = 0; k < 3; k++) current[m][k] = SETS[(s + m) % 4][k];
-      driver[m]->setPwm(3 + s, 6, 9 - 1.5 * s);
+      setPwm(m, 3 + s, 6, 9 - 1.5 * s);
     }
     waitS(3 * T);
     for (int n = 0; n < 5; n++, waitS(0.37 * T))
@@ -179,24 +186,8 @@ void setup() {
   step = "currents";
   follow("currents");
 
-  // the duty cycles change at every instant of the PWM period, as in a real program: the currents stay right
-  step = "currents, duty changes";
-  int off = 0, at = 0;
-  for (int m = 0; m < W->motors; m++) for (int k = 0; k < 3; k++) current[m][k] = SETS[m][k];
-  waitS(3 * T);
-  for (int n = 1; n <= 1000; n++) {
-    waitS(T * (0.6 + fmod(n * 0.6180339887, 1)));
-    bool ok = true;
-    for (int m = 0; m < W->motors; m++) {
-      for (int k = 0; k < 3; k++) if (fabs(lsb(m, k)) > 2.5) ok = false;
-      driver[m]->setPwm(6 + (n & 1), 6, 5);
-    }
-    if (!ok && !off++) at = n;
-  }
-  check(!off, "currents, duty changes", "%d of 1000 readings wrong (first: number %d) while the duty cycles change at every instant of the PWM period", off, at);
-
   // instant: the first conversion of each group starts in the middle of the time when the low side conducts, the others follow
-  driver[0]->setPwm(6, 6, 6);
+  setPwm(0, 6, 6, 6);
   waitS(3 * T);
   sim_samples.clear();
   waitS(20 * T);
@@ -273,6 +264,23 @@ void setup() {
   check(!bad, "two other pins", "1.0 V and 2.2 V on two other pins, in turn: %d of 300 readings wrong, largest error %.3f V", bad, worst);
   step = "currents, other pins read";
   follow("currents, other pins read");
+
+  // the duty cycles change at every instant of the PWM period, as in a real program: the currents stay right. Last, since
+  // a start of the ADC that is lost there changes all the readings that follow
+  step = "currents, duty changes";
+  int off = 0, at = 0;
+  for (int m = 0; m < W->motors; m++) for (int k = 0; k < 3; k++) current[m][k] = SETS[m][k];
+  waitS(3 * T);
+  for (int n = 1; n <= 1000; n++) {
+    waitS(T * (0.6 + fmod(n * 0.6180339887, 1)));
+    bool ok = true;
+    for (int m = 0; m < W->motors; m++) {
+      for (int k = 0; k < 3; k++) if (fabs(lsb(m, k)) > 2.5) ok = false;
+      driver[m]->setPwm(6 + (n & 1), 6, 5);
+    }
+    if (!ok && !off++) at = n;
+  }
+  check(!off, "currents, duty changes", "%d of 1000 readings wrong (first: number %d) while the duty cycles change at every instant of the PWM period", off, at);
 }
 void loop() {
   Serial.println("DONE");

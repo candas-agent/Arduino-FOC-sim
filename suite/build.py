@@ -133,7 +133,11 @@ def _compile(args):
     src, obj, inc, reuse, arch = args
     if reuse and os.path.exists(obj) and os.path.getmtime(obj) >= os.path.getmtime(src):
         return None
-    return compile_file(src, obj, inc, arch)
+    part = "%s.%d.o" % (obj, os.getpid())  # never a half written file for another run on this computer
+    err = compile_file(src, part, inc, arch)
+    if not err:
+        os.replace(part, obj)
+    return err
 
 
 def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
@@ -142,13 +146,17 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
     # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
     h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, compiler(arch), FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
+    st = hashlib.sha1()  # the code of ST does not depend on the library: compiled once for all of them
     if arch in BOARD_ARCH:
         h.update((arch + stm32core.version()).encode())
+        st.update(("%s|%s|%s|%s|%s" % (arch.replace("_irq", ""), compiler(arch), FLAGS, ARCH_FLAGS[arch.replace("_irq", "")], stm32core.version())).encode())
     for d in ("arduino", "model") + ((os.path.join("stm32", "board"),) if arch in BOARD_ARCH else ()):
         for f in sorted(os.listdir(os.path.join(SIM, d))):
             if f.endswith(".h"):
                 with open(os.path.join(SIM, d, f), "rb") as fh:
-                    h.update(fh.read())
+                    text = fh.read()
+                h.update(text)
+                st.update(text)
     key = h.hexdigest()[:10]
     obj_dir = os.path.join(build_dir, "obj-" + key)
     os.makedirs(obj_dir, exist_ok=True)
@@ -160,10 +168,12 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     own = inc
     if arch in BOARD_ARCH:
         own = includes(lib) + ["-DSIM_MCU"]
+        st_dir = os.path.join(build_dir, "st-" + st.hexdigest()[:10])
+        os.makedirs(st_dir, exist_ok=True)
         work.append((os.path.join(SIM, "stm32", "board", "mcu.cpp"), os.path.join(obj_dir, "sim_mcu.o"), inc, False, arch))
         for s in stm32core.sources(stm32core.fetch(os.path.join(ROOT, ".cache")), BOARD_ARCH[arch][0]):
             first = [] if "_hal_" in os.path.basename(s) else ["-include", "Arduino.h"]
-            work.append((s, os.path.join(obj_dir, "st_" + os.path.basename(s) + ".o"), inc + first + ["-x", "c++"], True, arch))
+            work.append((s, os.path.join(st_dir, os.path.basename(s) + ".o"), inc + first + ["-x", "c++"], True, arch))
     for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), own, False, arch))
     with ThreadPoolExecutor(jobs) as ex:
