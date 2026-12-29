@@ -43,7 +43,8 @@ ARCH_FLAGS["stm32_checked"] = ARCH_FLAGS["stm32"] + ARCH_FLAGS["checked"]
 # of the peripherals need 32-bit pointers
 BOARD_ARCH = {b + i: (b, i) for b in stm32core.BOARDS for i in ("", "_irq")}
 for _a, (_b, _i) in list(BOARD_ARCH.items()):
-    _more = ["-std=gnu++17", "-fpermissive"] + (["-DSIMPLEFOC_STM32_ADC_INTERRUPT"] if _i else [])
+    # -UNDEBUG: _Error_Handler() of the core is then a function, which sim/stm32/board/mcu.cpp makes visible, not an empty endless loop
+    _more = ["-std=gnu++17", "-fpermissive", "-UNDEBUG"] + (["-DSIMPLEFOC_STM32_ADC_INTERRUPT"] if _i else [])
     ARCH_FLAGS[_a] = ARCH_FLAGS["32"] + _more
     ARCH_FLAGS["stm32_" + _a] = ARCH_FLAGS["stm32"] + _more
     BOARD_ARCH["stm32_" + _a] = (_b, _i)
