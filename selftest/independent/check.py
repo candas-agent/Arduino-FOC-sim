@@ -51,6 +51,7 @@ CASES = {
     "salient_dead_time": (dict(HUB, uq=9, w0=10, Ld=0.3e-3, Lq=0.5e-3, td=0.8e-6, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
     "saturated": (dict(HUB, uq=12, w0=10, lsat=0.3, isat=40), 0.5),
     "saturated_salient": (dict(HUB, uq=14, w0=10, Ld=0.3e-3, Lq=0.5e-3, lsat=0.3, isat=40, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
+    "saturated_deep": (dict(HUB, uq=12, w0=10, td=0.8e-6, ed=0.3, eq=0.4, lsat=0.3, isat=5, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
     "eddy_currents": (dict(HUB, uq=12, w0=30, ed=0.3, eq=0.4, fe=3000, feq=2000), 0.5),
     "eddy_currents_step": (dict(HUB, uq=12, ed=0.3, eq=0.4, fe=3000, feq=2000, n=20), 0.5),
     "eddy_currents_dead_time": (dict(HUB, uq=9, w0=10, ed=0.3, eq=0.4, td=0.8e-6, lsat=0.2, isat=30, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
@@ -181,8 +182,9 @@ def circuit(c, rows, path):
                 "Bxb xb 0 V=V(fb)*1e-3-%.12g*%s-(V(ed)*%s+V(eq)*%s)*1e-3" % (psi, si, si, co),
                 "Bya ya 0 V=(%.12g+%.12g*cos(2*V(th)))*V(xa)+%.12g*sin(2*V(th))*V(xb)" % (m, d, d),
                 "Byb yb 0 V=(%.12g-%.12g*cos(2*V(th)))*V(xb)+%.12g*sin(2*V(th))*V(xa)" % (m, d, d),
-                # saturation: flux of 1 - lsat times inductance x current at isat, and a flux that never exceeds a limit
-                "Bg g 0 V=1/sqrt(1-%.12g*(V(xa)*V(ya)+V(xb)*V(yb)))" % ((1 / (1 - c["lsat"]) ** 2 - 1) * 2 / (d0 + q0) / c["isat"] ** 2),
+                # saturation: flux of 1 - lsat times inductance x current at isat; far above, only the air (10 % of the
+                # inductance) still adds flux. g: current over flux / inductance, solved by ngspice
+                "Bg g 0 V=1/(0.1+0.9/sqrt(1+%.12g*V(g)*V(g)*(V(xa)*V(ya)+V(xb)*V(yb))))" % ((1 / ((0.9 - c["lsat"]) / 0.9) ** 2 - 1) * 2 / (d0 + q0) / c["isat"] ** 2),
                 "Bia ia 0 V=V(g)*V(ya)", "Bib ib 0 V=V(g)*V(yb)"]
         # eddy currents: a resistance across a part of the inductance, on each axis: its voltage is the change of that flux
         for x, i, k, L, f in (("ed", "V(ia)*%s+V(ib)*%s" % (co, si), c["ed"], Ld, c["fe"]), ("eq", "V(ib)*%s-V(ia)*%s" % (co, si), c["eq"], Lq, c["feq"])):
@@ -221,6 +223,8 @@ def compare(name, exe, tmp):
     """[(ok, what)] of one case."""
     c, limit = CASES[name]
     rows, edges = model(exe, c)
+    if not np.isfinite(rows).all():
+        return [(False, "%s: the model gives values that are not numbers" % name)]
     s, q = circuit(c, rows, os.path.join(tmp, name))
     out = []
 
