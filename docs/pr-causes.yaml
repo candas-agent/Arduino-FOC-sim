@@ -4,6 +4,18 @@
 #   head: commit of the pull request; short: a few words for the table; text: paragraphs of the report;
 #   checked: how it was checked
 causes:
+  601:
+    head: 34484b7234
+    short: "`_adcToIndex()` answers 0 for every ADC, not only the first one"
+    text:
+      - "The new `_adcToIndex()` returns 0 for ADC1 and also for ADC2 to ADC5 (dev: 0 to 4). Each pin is then counted several times on the first ADC, no ADC seems to have the right number of pins, and `current_sense.init()` stops with `Pin does not belong to any ADC!`."
+    checked: "with the numbers 0 to 4 put back, the 14 tests of the STM32F103 give the same results as dev."
+  554:
+    head: 9676c80f12
+    short: "`_adcToIndex()` answers 0 for every ADC, not only the first one"
+    text:
+      - "The new `_adcToIndex()` returns 0 for ADC1 and also for ADC2 to ADC5 (dev: 0 to 4). Each pin is then counted several times on the first ADC, no ADC seems to have the right number of pins, and `current_sense.init()` stops with `Pin does not belong to any ADC!`."
+    checked: "with the numbers 0 to 4 put back, the 14 tests of the STM32F103 give the same results as dev."
   611:
     head: 3320b43cd8
     short: "less torque when the voltage is at its limit: q is reduced together with d"
