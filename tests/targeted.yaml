@@ -54,6 +54,9 @@ labels:   # names of the axes in the report
   cs_noise: noise [A]
   enc_index: index at [turn]
   th0: rotor at [deg]
+  magnet: magnet
+  lin_deg: sensors apart [deg]
+  way: way
   mcu: processor
   mcu_wiring: pins and timer
 columns:
@@ -70,6 +73,26 @@ columns:
     angle at rest: [electrical angle at rest]
     angle turning: [electrical angle turning *]
     speed: [speed *]
+  linear_hall_motor:
+    centres: [centres]
+    size of the waves: [ratio of the two waves]
+    start-up: [initFOC]
+    direction: [sensor direction]
+    angle at rest: [electrical angle at rest]
+    angle turning: [electrical angle turning *]
+    speed: [speed *]
+  calibrate_again:
+    first calibration: [initFOC, sensor direction, electrical angle at rest, electrical angle turning forward,
+                        electrical angle turning backward, speed forward, speed backward]
+    second calibration: ["initFOC, second"]
+    stands still: ["stands still, second"]
+    direction: ["sensor direction, second"]
+    angle at rest: ["electrical angle at rest, second"]
+    angle turning: ["electrical angle turning *, second"]
+    speed: ["speed *, second"]
+  leave_open_loop:
+    calibration: [initFOC, sensor direction, electrical angle *, speed *]
+    stays in place: [stays in place after the open loop]
   stm32_adc:
     start: ["*: starts [[]*"]
     zero: ["*: zero [[]*"]
@@ -155,8 +178,68 @@ families:
     set: {speed: 4}
     motors: [gimbal]
     axes:
-      sensor: [I2C_AS5600, I2C_AS5048B, analog, PWM, PWM_pulseIn]
+      sensor: [I2C_AS5600, I2C_AS5048B, analog, PWM, PWM_pulseIn, generic]
       reversed: [0, 1]
+  linear_hall_motor:
+    title: Linear halls, sensor alignment
+    columns: linear_hall_motor
+    about: >-
+      LinearHall of Arduino-FOC-drivers, two linear hall sensors 60, 90 or 120 degrees apart: centres found by turning the motor, then
+      sensor alignment, motor wires straight or two of them swapped, rotor anywhere at power-up
+    sketch: targeted_linear_hall
+    drivers: [encoders/linearhall]
+    set: {<<: &linear_hall {pin_lin_a: 17, pin_lin_b: 18, lin_mid_a: 530, lin_mid_b: 495, lin_amp_a: 180, lin_amp_b: 220, an_noise: 1}, sensor: linear_hall, setup_max: 40}
+    motors: [gimbal, hub]
+    axes:
+      magnet: [rotor, shaft]
+      lin_deg: [60, 90, 120]
+      wires: [ABC, BAC]
+      th0: [0, 200]
+  linear_hall:
+    title: Linear halls, position and speed
+    about: angle, position and speed of LinearHall from a magnet turned by the test, one pole pair or a whole ring
+    sketch: targeted_linear_hall
+    drivers: [encoders/linearhall]
+    motors: [gimbal]
+    set: {<<: *linear_hall, setup_max: 200, group: linear_hall, rec_dt: 1}
+    axes:
+      lin_deg: [60, 90, 120]
+      lin_pp: [1, 7, 15]
+  calibrate_again:
+    title: Calibration again (MFR)
+    columns: calibrate_again
+    about: the command MFR while the motor turns, every step of the sensor alignment checked before and after it
+    set: {reinit: 1, setup_max: 40}
+    motors: [gimbal, hub]
+    axes:
+      sensor: [magnetic, encoder, encoder_index, hall]
+      wires: [ABC, BAC]
+  leave_open_loop:
+    title: From the open loop to the position control
+    columns: leave_open_loop
+    about: the motor turns in velocity_openloop, then the command MC2 (angle) must hold it where it is
+    set: {leave_open: 1, setup_max: 40}
+    motors: [gimbal, hub]
+    axes:
+      sensor: [magnetic, encoder, hall]
+      way: [1, -1]
+  generic_current_sense_motor:
+    title: Current sense, functions of the user
+    columns: current
+    about: GenericCurrentSense, the user reads the currents, two or three sensors
+    set: {cs: 1, generic_cs: 1}
+    motors: [gimbal, hub, hybrid]
+    axes:
+      cs_order: [ABC, AB]
+      cs_sign: ["+++"]
+  user_functions:
+    title: Steps and direction, functions of the user
+    about: StepDirListener, GenericSensor and GenericCurrentSense without a motor
+    sketch: targeted_inputs
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 100}
+    axes:
+      group: [step_dir, generic_sensor, generic_current_sense]
   motor_wires_hall:
     title: Hall and motor wires
     columns: position
@@ -194,12 +277,12 @@ families:
     title: Monitoring and commands
     about: >-
       lines of monitor(), its effect on the control, Commander targets with limits, special lines, limits that make no sense,
-      measurement of the resistance
+      measurement of the resistance, every other command of the motor, the longest list of commands, a motor without a sensor
     sketch: targeted_control
     motors: [gimbal]
     set: {setup_max: 120}   # measure: long pauses
     axes:
-      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure]
+      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure, other_commands, command_list, no_sensor, no_sensor_time]
   torque_loop:
     title: Feed-forward, open loop, stop and limits
     about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop; disable()
@@ -731,3 +814,48 @@ known_bugs:
       still turns slowly. Most chips are further from their nominal frequency
     cases: [read_pwm/interrupts1_mp_freq920]
     check: "PWM, constructor with the frequency: mean speed at rest *"
+  - about: >-
+      updateMotionControlType() (Commander `MC2`, `MC5`) takes shaft_angle for the new target: after velocity_openloop this is the
+      angle that the open loop gives itself, within one turn, not the one of the sensor. The motor leaves its place, several turns
+      if it had made several
+    cases: [serial/other_commands]
+    check: "Commander, open loop then *: the motor stays where it is [[]usual]"
+  - about: >-
+      updateMotionControlType() (Commander `MC2`, `MC5`) takes shaft_angle for the new target: after velocity_openloop this is the
+      angle that the open loop gives itself, within one turn, not the one of the sensor. The motor leaves its place, several turns
+      if it had made several
+    cases: [leave_open_loop/*]
+    check: stays in place after the open loop
+  - about: >-
+      Commander, `MFR` (calibration again): initFOC() does not reset the controllers, the integral of the speed controller from before
+      gives a jolt at the end of the calibration, target 0. None after `ME0` and `ME1`, which reset them
+    cases: [calibrate_again/*]
+    check: "stands still, second"
+  - about: Commander, `MFR` answers "done" when the calibration has failed and the motor is switched off
+    cases: [serial/other_commands]
+    check: "Commander, calibration again: a failure is said [[]usual]"
+  - about: >-
+      Commander::add() does not count the room left: the 21st command is written over the names of the first ones, which do not answer any
+      more, and over the number of commands (fixed by simplefoc/Arduino-FOC PR 576)
+    cases: [serial/command_list]
+    check: "Commander, one command too many [[]large]"
+  - about: >-
+      Commander::add() does not count the room left: the 21st command is written over the names of the first ones, which do not answer any
+      more, and over the number of commands (fixed by simplefoc/Arduino-FOC PR 576)
+    cases: [serial/command_list]   # where the memory is laid out otherwise, the program stops
+    check: run
+  - about: >-
+      Commander, `MST` (shortest time of the speed calculation) uses the sensor without looking whether there is one: the program
+      stops when the motor has none (open loop)
+    cases: [serial/no_sensor_time]
+    check: run
+  - about: >-
+      StepDirListener::handle() does not look at the level of the step pin: with a software interrupt, called at both edges, each step
+      counts twice (example step_dir_listener_software_interrupt)
+    cases: [user_functions/step_dir]
+    check: "StepDirListener: software interrupt [[]usual]"
+  - about: >-
+      Sensor::init() keeps a reading that failed (a negative angle), which update() ignores: the position can stay one turn too low, and
+      the first speed is far too high
+    cases: [user_functions/generic_sensor]
+    check: "GenericSensor: * [[]reading failed at power-up]"

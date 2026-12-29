@@ -15,6 +15,7 @@ the examples is changed:
 | Magnetic sensor, SPI | `SPI.transfer16` (AS5047 / AS5147 protocol) | 14-bit angle with parity |
 | Magnetic sensor, I2C | `Wire` (AS5600, AS5048B or MT6701: address, register pointer, two bytes); `checkBus()`: the two lines as pins | 12 or 14-bit angle; a reading takes the time of its bytes (0.12 ms at 400 kHz, 0.48 ms at 100 kHz, the default); no answer: error code and nothing to read |
 | Magnetic sensor, analog | `analogRead` | voltage proportional to the angle, 10-bit ADC, 20 us per reading, optional noise |
+| Linear hall sensors | `analogRead` of two pins | two sine waves of the angle, with their own zero and size |
 | Magnetic sensor, PWM | pin interrupts, `digitalRead`, `pulseIn` | pulse length = angle at the rising edge (AS5600 at 920 Hz by default); `pulseIn` waits as in the Arduino cores, its timeout covers the whole wait |
 | Serial | `Serial` | commands written by the scenario at given times; replies recorded |
 | Clock | `micros`, `delay` | simulated time: each `loop()` lasts 100 us, each `micros()` call 1 us |
