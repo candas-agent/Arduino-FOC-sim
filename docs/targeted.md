@@ -54,6 +54,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `low_side_enable` | 2 | first readings after `enable()`, 6PWM driver |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1` | 87 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
+| `stm32_two_motors` | 96 cases | two drivers and two low-side current senses on one simulated STM32, then both motors in closed loop: six processors, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, eight pairs of timers |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
 | `observer` | 1 group | angle of the MXLEMMING observer (Arduino-FOC-drivers, the version pinned in `suite/run_suite.py`; `--drivers` for another one) from exact voltages and currents; no motor |
@@ -189,6 +190,7 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-sensors-apart-deg"></a>sensors apart [deg] | distance between the two linear hall sensors, in electrical degrees |
 | <a name="case-way"></a>way | 1: the motor turns forward, -1: backward |
 | <a name="case-pins-and-timer"></a>pins and timer | timer of the PWM pins given to the driver, three sensors on usual pins. `two_sensors`: TIM1, phases B and C only. `channel_0`: TIM1, a sensor on a pin that is channel 0 of the ADC. `two_motors`: on TIM1 and TIM4. `read_first`: TIM1, another pin of the same ADC is read before `current_sense.init()` |
+| <a name="case-timers-of-the-two-motors"></a>timers of the two motors | timer of the PWM pins of motor 1, then of motor 2. `TIM8_TIM1`, `TIM4_TIM1`, `TIM1_TIM8_6PWM`: both drivers start before the two current senses; the others: one motor after the other. `TIM1_PC6`: PC6, PC7 and PC8 (PB4, PB5 and PB0 on the STM32G431) for motor 2, the library chooses the timer, TIM3 or TIM8; in the cases with TIM8 the program keeps TIM3 for itself (`stm32_reserveTimer()`). `TIM1_TIM3+4`: motor 2 on two timers |
 | <a name="case-sensor"></a>sensor | position sensor used |
 | <a name="case-what-is-read"></a>what is read | readings made with the ADC: `inline` the in-line current sense, `inline_two_motors` the one of two motors, `low_side_and_...` a low-side current sense with a pin, an analog magnetic sensor or the in-line current sense of another motor, `inline_and_regular` the in-line current sense with `_readRegularADCVoltage()` |
 | <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, or `short_pulse`, a pulse a little shorter than the one of the angle 0 |
@@ -318,7 +320,7 @@ B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them
 
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
-| <a name="stm32_adc-start"></a>start | `driver.init()`, `linkDriver()`, `current_sense.init()` | the reference manual: TIM3 cannot start these conversions on an STM32F1, F4 or F7, everything else must work | a set of pins is accepted or refused by mistake, or the program stops for ever |
+| <a name="stm32_adc-start"></a>start | `driver.init()`, `linkDriver()`, `current_sense.init()` | the reference manual: the trigger output of TIM3, the signal that the library uses, cannot start these conversions on an STM32F1, F4 or F7, everything else must work | a set of pins is accepted or refused by mistake, or the program stops for ever |
 | <a name="stm32_adc-clock"></a>clock | the clock of the ADC that the library has set, at the full speed of the processor; not on the STM32F103 (its clocks come from the board files) nor for sensors on ADC3 | the datasheets: 36 MHz (F4, F7), 50 MHz (H7), 60 MHz (G4), 80 MHz (L4) | above the limit |
 | <a name="stm32_adc-zero"></a>zero | the zeros found by the calibration of the library | the voltage of the amplifiers without current, as the ADC gives it | off by more than 0.4 step of the ADC |
 | <a name="stm32_adc-currents"></a>currents | four sets of currents and duty cycles, each phase read by `getPhaseCurrents()` at five instants | the current given to this phase | off by more than 2.5 steps |
@@ -434,6 +436,23 @@ at 100 kHz and at 400 kHz, with `Wire.setClock()` before or after `init()`, unpl
 
 The report also gives the time of one `update()`. When a line of the I2C is held low, the Arduino core waits for about 0.2 s: this is written in the
 report and is not a failure, because the library has no part in it.
+
+<a name="stm32_two_motors"></a>
+### Two motors on one STM32 (`stm32_two_motors`)
+
+Two motors, each with its driver, its low-side current sense (three amplifiers) and its ADC. 25 kHz PWM, one step of the ADC is 16 mA. All the
+checks are made for each motor. First the currents are given; then two small motors (0.5 ohm, 0.5 mH, 7 pole pairs) are calculated from
+the compare registers of the timers.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_two_motors-start"></a>start | `driver.init()`, `linkDriver()`, `current_sense.init()`, twice | the reference manuals: the processor can start the ADC from all these timers | a motor is refused |
+| <a name="stm32_two_motors-zero"></a>zero | the zeros found by the calibration of the library | the voltage of the amplifiers without current | off by more than 0.4 step of the ADC |
+| <a name="stm32_two_motors-currents"></a>currents | four sets of currents and duty cycles, different for the two motors | the current given to each phase | off by more than 2.5 steps |
+| <a name="stm32_two_motors-instant"></a>instant | instant of the first conversion of each period, 20 periods | the middle of the time when the low side of this motor conducts | not one conversion with the low side on per period, or more than 0.3 us from the middle (plus half of the dead time) |
+| <a name="stm32_two_motors-age"></a>age | the currents change at 12 instants of the PWM period | the time until all are read right | more than 1.2 PWM period |
+| <a name="stm32_two_motors-closed-loop"></a>closed loop | both motors with `foc_current`, targets of 1 to 3 A in both directions, one changed at a time; then motor 1 is disabled and enabled three times while motor 2 runs | the true currents of the motors | more than 0.1 A from the target |
+| <a name="stm32_two_motors-duty-changes"></a>duty changes | 1000 readings while the duty cycles of both motors are written at every instant of the PWM period, then the instant again; made last | the currents given | a reading is off by more than 2.5 steps |
 
 <a name="math"></a>
 ### Calculations (`math`)
@@ -699,9 +718,9 @@ only excuses the checks that fail on dev too.
 `columns` says which checks each step of the report holds. A new check goes in
 [sketches/targeted](../sketches/targeted/targeted.ino) or
 [sketches/targeted_math](../sketches/targeted_math/targeted_math.ino) (6PWM: `sketches/targeted_six_pwm`, STM32 timers:
-`sketches/targeted_stm32`, STM32 current sense: `sketches/targeted_stm32_adc`, control of a motor and serial port: `sketches/targeted_control`). A bug of the library that is already known is
+`sketches/targeted_stm32`, STM32 current sense: `sketches/targeted_stm32_adc`, two motors: `sketches/targeted_stm32_two_motors`, control of a motor and serial port: `sketches/targeted_control`). A bug of the library that is already known is
 listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 55 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 66 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

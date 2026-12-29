@@ -79,6 +79,8 @@ SERIAL_USES = ["sending", "receiving", "100_commands_per_s", "no_pause_no_answer
 PROTECTIONS = ["pin", "pin_before_init", "comparator_A", "comparator_B", "comparator_C", "loop", "loop_stops"]
 # sketches/targeted_stm32_pwm_input: number of each signal there
 PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse"]
+# sketches/targeted_stm32_two_motors: the timers of its two motors
+MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4", "TIM4_TIM1", "TIM2_TIM4", "TIM1_TIM3+4"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -162,6 +164,8 @@ def wiring(v):
             v["use"] = PROTECTIONS.index(v.pop(k))
     if "pwm_signal" in v:  # sketches/targeted_stm32_pwm_input
         v["use"] = PWM_SIGNALS.index(v.pop("pwm_signal"))
+    if "mcu_motors" in v:  # two motors on one STM32, sketches/targeted_stm32_two_motors
+        v["wiring"] = MCU_MOTORS.index(v.pop("mcu_motors"))
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)
