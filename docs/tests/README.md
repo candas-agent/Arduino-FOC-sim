@@ -101,6 +101,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md)
 - [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md)
 - [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
+- [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
 - [Current sense, low side](targeted_current_sense_low_side.md)
 - [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
 

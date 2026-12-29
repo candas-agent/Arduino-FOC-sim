@@ -152,6 +152,12 @@ bugs:
       It uses a register field that these processors do not have (`RCC_CFGR_PPRE1`).
     tests: [targeted_stm32_pwm_input]
   - severity: medium
+    title: "STM32, I2C sensor: `Wire.setClock(400000)` before `sensor.init()` has no effect"
+    what: >-
+      `init()` starts the I2C again, and the Arduino core goes back to 100 kHz. A reading of the angle takes 0.5 ms instead of 0.15 ms. The library's own
+      example for these sensors does it in this order.
+    tests: [targeted_stm32_bus]
+  - severity: medium
     title: "STM32H743 and most other STM32H7: the library does not compile"
     what: >-
       The current sense code uses a name that only exists for the STM32H72x and H73x (`ADC3_SAMPLETIME_2CYCLES_5`).
@@ -281,7 +287,7 @@ bugs:
   - severity: medium
     title: "I2C sensor: a reading without an answer is taken for the largest angle"
     what: The angle jumps for one reading. Around 0.2 turn, the turn counter is then wrong for good.
-    tests: [targeted_read_i2c_faults]
+    tests: [targeted_read_i2c_faults, targeted_stm32_bus]
     prs: [591]
   - severity: medium
     title: "I2C sensor given by its own values: two bits are lost"

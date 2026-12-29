@@ -27,3 +27,19 @@ void simPinAt(PinName pin, double t, bool high);   // the world outside sets thi
 void simPin(PinName pin, bool high);                // the same, now
 bool simPinLevel(PinName pin);                      // what the program reads on the pin now
 long simEdgesLost();                                // edges that came while the interrupt of the one before was still waiting
+extern void (*sim_pin_written)(PinName pin, bool high, double t);  // the program changes an output (not one driven by a timer)
+struct SimSpiByte {     // one byte on SPI1
+  double t0, t1, hz;    // [s] first and last instant, clock
+  int mode;             // 0 to 3
+  bool lsb_first;
+  uint8_t out;          // what the program sends
+};
+extern uint8_t (*sim_spi)(const SimSpiByte& b);  // the device answers
+struct SimI2c {         // what is on the I2C buses; each function is called at the end of its byte
+  virtual bool address(uint8_t address, bool read, double t) = 0;  // true: acknowledged
+  virtual bool write(uint8_t x, double t) = 0;                     // from the program; true: acknowledged
+  virtual uint8_t read(double t) = 0;                              // to the program
+  virtual void stop(double) {}
+};
+extern SimI2c* sim_i2c;       // nullptr: nothing answers
+double simI2cClock(int n);    // [Hz] I2C1 or I2C2 as the program has set it

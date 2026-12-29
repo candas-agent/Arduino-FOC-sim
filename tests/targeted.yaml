@@ -62,6 +62,7 @@ labels:   # names of the axes in the report
   analog_use: what is read
   mcu_sensor: sensor
   pwm_signal: signal
+  bus_sensor: sensor
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -112,6 +113,11 @@ columns:
     duty cycle: ["duty cycle*", "period*"]
     position: ["position [[]*"]
     short pulse: ["short pulse*"]
+  stm32_bus:
+    position: ["position [[]*"]
+    signals: ["signals*", "encoder*"]
+    clock: ["clock*", "duration*"]
+    sensor silent: ["sensor silent*", "sensor back*"]
   stm32_adc:
     start: ["*: starts [[]*"]
     clock: ["*: ADC clock [[]*"]
@@ -525,6 +531,17 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       pwm_signal: [1_kHz, 200_Hz, short_pulse]
+  stm32_bus:
+    title: Magnetic sensors on the SPI and I2C of an STM32
+    columns: stm32_bus
+    no_motor: true
+    about: >-
+      magnetic sensors read with the SPI and Wire libraries of the STM32 Arduino core
+    sketch: targeted_stm32_bus
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600, AS5600_400_kHz_before_init, AS5600_400_kHz, AS5600_unplugged, AS5600_bus_stuck]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -958,6 +975,15 @@ known_bugs:
       happens around 0.2 turn
     cases: [read_i2c_faults/*]
     check: "I2C: angle* [[]one reading not answered]"
+  - about: >-
+      MagneticSensorI2C: a reading that the chip does not answer is taken for the largest angle (see read_i2c_faults)
+    cases: [stm32_bus/*_unplugged, stm32_bus/*_bus_stuck]
+    check: "sensor silent, angle*"
+  - about: >-
+      MagneticSensorI2C::init() calls wire->begin(), and the STM32 Arduino core then sets the I2C to 100 kHz: a Wire.setClock() made before
+      init() is lost (as in the library's example magnetic_sensor_i2c_example)
+    cases: [stm32_bus/*_400_kHz_before_init]
+    check: "clock*"
   - about: >-
       MagneticSensorPWM without interrupt, constructor with the frequency: the timeout of pulseIn() stays at 1200 us
       (simplefoc/Arduino-FOC#582 changes it). It covers the end of a pulse already there, the wait and the next pulse, so

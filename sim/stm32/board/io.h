@@ -12,7 +12,13 @@ struct SimEdge { PinName pin; bool high; };
 static std::multimap<double, SimEdge> g_edges;  // to come
 static std::map<int, bool> g_ext;               // pin -> level given from outside
 static int pinKey(PinName p) { return p & ~ALTX_MASK; }
+#if defined(STM32F1xx) || defined(STM32G4xx)
+static const int PORTS = 7;  // other peripherals follow
+#elif defined(STM32F4xx) || defined(STM32L4xx)
+static const int PORTS = 8;
+#else
 static const int PORTS = 11;
+#endif
 static GPIO_TypeDef* gpio(uintptr_t a) {
   return a >= GPIOA_BASE && a < GPIOA_BASE + PORTS * 0x400u ? (GPIO_TypeDef*)(a & ~1023u) : nullptr;
 }
@@ -44,13 +50,18 @@ static uint32_t gpioRead(GPIO_TypeDef* g, uintptr_t a) {
   for (int n = 0; n < 16; n++) v |= (uint32_t)pinLevel(g, n) << n;
   return v;
 }
+void (*sim_pin_written)(PinName, bool, double) = nullptr;
 static void gpioWrite(GPIO_TypeDef* g, uintptr_t a, uint32_t v) {
   uint32_t& odr = raw(g->ODR);
+  const uint32_t before = odr;
   if (a == (uintptr_t)&g->BSRR) odr = (odr & ~(v >> 16)) | (v & 0xffff);
 #if !defined(STM32F4xx) && !defined(STM32F7xx) && !defined(STM32H7xx)
   else if (a == (uintptr_t)&g->BRR) odr &= ~v;
 #endif
   else if (a != (uintptr_t)&g->IDR) at(a) = v;
+  if (sim_pin_written && odr != before)
+    for (int n = 0; n < 16; n++)
+      if ((odr ^ before) >> n & 1 && pinModeOf(g, n).out) sim_pin_written((PinName)((((uintptr_t)g - GPIOA_BASE) / 0x400) << 4 | n), odr >> n & 1, simMcuTime());
 }
 
 // ---------------------------------------------------------------- interrupts of the pins
@@ -160,12 +171,14 @@ static void timInput(Timer& T, int k, bool high, int64_t now) {  // an edge on i
 }
 
 // ---------------------------------------------------------------- an edge
+static void busFreed(int64_t now);  // bus.h
 static void pinChange(int key, bool high, int64_t now) {
   const auto e = g_ext.find(key);
   const bool same = e != g_ext.end() ? e->second == high : pinLevel((GPIO_TypeDef*)(GPIOA_BASE + (key >> 4) * 0x400u), key & 15) == high;
   g_ext[key] = high;
   if (same) return;
   extiEdge(key, high);
+  busFreed(now);
   const auto m = g_pin_tim.find(key);
   if (m == g_pin_tim.end()) return;
   if (Timer* T = timer((uintptr_t)m->second->peripheral)) timInput(*T, STM_PIN_CHANNEL(m->second->function) - 1, high, now);

@@ -22,6 +22,7 @@
 // call lasted more than loop_max simulated seconds, 6 stopped by the test runner (SIGTERM, wall-clock limit). The
 // files are written in every case but 2.
 #include <Arduino.h>
+#include <unistd.h>
 #include <SPI.h>
 #include <Wire.h>
 #include <PciManager.h>
@@ -42,8 +43,10 @@
 #include <chrono>
 
 HardwareSerial Serial;
+#ifndef SIM_MCU  // a simulated STM32 has those of its core
 SPIClass SPI;
 TwoWire Wire;
+#endif
 PciManagerClass PciManager;
 
 void setup();  // the sketch
@@ -712,6 +715,10 @@ static void finish(int code) {
   if (g_power) fclose(g_power);
   fclose(g_serial);
   if (g_timed) fclose(g_timed);
+#ifdef SIM_MCU
+  fflush(nullptr);
+  _exit(code);  // a board never ends: no destructor of the program runs
+#endif
   exit(code);
 }
 

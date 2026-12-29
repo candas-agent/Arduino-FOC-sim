@@ -145,6 +145,12 @@ mutants:
     old: "attachInterrupt(digitalPinToInterrupt(pinB), doB, CHANGE)"
     new: "attachInterrupt(digitalPinToInterrupt(pinB), doB, RISING)"
     filter: "stm32_sensors/g431_irq_encoder"
+  - name: stm32_i2c_low_byte
+    about: STM32, the low byte of an I2C sensor has lost two bits
+    file: src/sensors/MagneticSensorI2C.cpp
+    old: "(readArray[1] & _conf.lsb_mask) >> _conf.lsb_shift"
+    new: "(readArray[1] & _conf.lsb_mask & ~3) >> _conf.lsb_shift"
+    filter: "stm32_bus/g431_AS5600"
   - name: esc1_wrong_result
     about: B-G431B-ESC1, phase C takes the result of phase B
     file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp

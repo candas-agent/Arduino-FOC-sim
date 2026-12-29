@@ -71,6 +71,8 @@ MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors",
 ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
 # sketches/targeted_stm32_sensors: number of each sensor there
 MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000"]
+# sketches/targeted_stm32_bus: number of each chip and situation there
+BUS_SENSORS = ["AS5047", "MA730", "AS5047_and_encoder", "AS5600", "AS5600_400_kHz_before_init", "AS5600_400_kHz", "AS5600_unplugged", "AS5600_bus_stuck"]
 # sketches/targeted_stm32_pwm_input: number of each signal there
 PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
@@ -147,6 +149,8 @@ def wiring(v):
         v["use"] = ANALOG_USES.index(v.pop("analog_use"))
     if "mcu_sensor" in v:  # sketches/targeted_stm32_sensors
         v["use"] = MCU_SENSORS.index(v.pop("mcu_sensor"))
+    if "bus_sensor" in v:  # sketches/targeted_stm32_bus
+        v["use"] = BUS_SENSORS.index(v.pop("bus_sensor"))
     if "pwm_signal" in v:  # sketches/targeted_stm32_pwm_input
         v["use"] = PWM_SIGNALS.index(v.pop("pwm_signal"))
     if "group" in v:

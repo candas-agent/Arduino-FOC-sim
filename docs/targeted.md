@@ -370,6 +370,23 @@ is given to the constructor), and pulses 0.5 us shorter than the one of the angl
 | <a name="stm32_pwm_input-position"></a>position | `STM32MagneticSensorPWM`, five angles | the length of the pulses | off by more than 0.5 % of a turn |
 | <a name="stm32_pwm_input-short-pulse"></a>short pulse | the same, pulse a little shorter than `min_ticks` | the angle 0 | off by more than 0.03 rad |
 
+<a name="stm32_bus"></a>
+### Magnetic sensors on the SPI and I2C of an STM32 (`stm32_bus`)
+
+`MagneticSensorSPI` and `MagneticSensorI2C` run with the real `SPI` and `Wire` libraries of the STM32 Arduino core, on a simulated SPI and I2C
+([docs/stm32.md](stm32.md)). The test plays the sensor: AS5047 and MA730 (SPI, 1 MHz asked), AS5047 with an encoder read by interrupts, AS5600 (I2C)
+at 100 kHz and at 400 kHz, with `Wire.setClock()` before or after `init()`, unplugged for one reading, or with the data line held low.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_bus-position"></a>position | one turn of the magnet, `update()` at each step | the angle given by the sensor | off by more than one step of the sensor |
+| <a name="stm32_bus-signals"></a>signals | looks at each byte and at the chip select pin; counts an encoder at the same time | the mode of the chip, 16 bits per frame | a byte in a wrong mode or without chip select, a count lost |
+| <a name="stm32_bus-clock"></a>clock | measures the clock of the bus | the clock asked | SPI: faster than asked, or under 40 % of it; I2C: under 55 % or over 120 % |
+| <a name="stm32_bus-sensor-silent"></a>sensor silent | the sensor does not answer for one reading, then works again | the angle before, then the angle of the sensor | the angle jumps, one reading stops the program for more than 1 ms (sensor unplugged), or the angle stays wrong |
+
+The report also gives the time of one `update()`. When a line of the I2C is held low, the Arduino core waits for about 0.2 s: this is written in the
+report and is not a failure, because the library has no part in it.
+
 <a name="math"></a>
 ### Calculations (`math`)
 

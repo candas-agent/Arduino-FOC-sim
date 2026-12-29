@@ -364,6 +364,7 @@ bool simPinHigh(PinName pin, double time) {
 }
 
 #include "io.h"
+#include "bus.h"
 
 // ---------------------------------------------------------------- interrupts
 static std::map<int, uint32_t> g_prio;   // priority given by the program: a lower number interrupts a higher one
@@ -930,6 +931,7 @@ static void adcResets(uintptr_t p, uint32_t v) {  // which bit of the RCC resets
 }
 static void rccWrite(uintptr_t p, uint32_t v) {
   adcResets(p, v);
+  if (p == (uintptr_t)&RCC->APB2RSTR && (v & RCC_APB2RSTR_SPI1RST)) spiReset();
   // every clock is ready as soon as it is switched on
   auto ready = [&](const SimReg& r, uint32_t on, uint32_t rdy) { if (p == (uintptr_t)&r) v = (v & ~rdy) | (v & on ? rdy : 0); };
   ready(RCC->CR, RCC_CR_HSION, RCC_CR_HSIRDY);
@@ -974,8 +976,13 @@ uint32_t simRegRead(uintptr_t p) {
   if (Timer* T = timer(p)) return timRead(*T, p, now);
   if (Adc* a = adc(p)) return adcRead(*a, p);
   if (GPIO_TypeDef* g = gpio(p)) return gpioRead(g, p);
+  uint32_t v = 0;
+  if (busRead(p, v, now)) { g_next = -1; return v; }
   return at(p);
 }
+static bool g_byte = false;
+uint8_t simRegRead8(uintptr_t p) { return simRegRead(p); }
+void simRegWrite8(uintptr_t p, uint8_t v) { g_byte = true; simRegWrite(p, v); g_byte = false; }
 void simRegWrite(uintptr_t p, uint32_t v) {
   if (bitBand(p)) {
     const uintptr_t w = bandWord(p);
@@ -989,6 +996,7 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   if (Timer* T = timer(p)) timWrite(*T, p, v, now);
   else if (Adc* a = adc(p)) adcWrite(*a, p, v, now);
   else if (GPIO_TypeDef* g = gpio(p)) gpioWrite(g, p, v);
+  else if (busWrite(p, v, g_byte, now)) {}
   else if (p == (uintptr_t)&EXTI_PENDING) at(p) &= ~v;
   else if ((p & ~1023u) == RCC_BASE) {
     rccWrite(p, v);
@@ -1020,13 +1028,14 @@ double simMcuNext() {  // time of the next event, for advance() of sim/hal.cpp
   clocks();
   for (auto& x : g_tim) n = std::min(n, x.second.next());
   for (const Adc& x : g_adc) n = std::min(n, x.next());
+  n = std::min(n, busNext());
   double t = std::min(n == INT64_MAX ? 1e30 : toS(n), g_tick0 + 1e-3);
   if (!g_edges.empty()) t = std::min(t, g_edges.begin()->first);
   return g_next = t;
 }
 static bool level(int irq) {
   if (irq == SysTick_IRQn) return g_tick_pending;
-  if (extiLevel(irq)) return true;
+  if (extiLevel(irq) || busLevel(irq)) return true;
 #ifdef ADC_OLD
   for (const Adc& x : g_adc) {
     if (irq != adcIrq(x.n)) continue;
@@ -1044,7 +1053,7 @@ static bool level(int irq) {
 }
 static void handler(int irq) {
   if (irq == SysTick_IRQn) { tickHandler(); return; }
-  if (extiHandler(irq)) return;
+  if (extiHandler(irq) || busHandler(irq)) return;
   switch (irq) {
 #if defined(ADC_F47) || defined(STM32H7xx)
     case ADC_IRQn: ADC_IRQHandler(); break;
@@ -1085,6 +1094,8 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
     Adc* A = nullptr;
     for (auto& x : g_tim) if (x.second.next() < n) { n = x.second.next(); T = &x.second; }
     for (Adc& x : g_adc) if (x.next() < n) { n = x.next(); T = nullptr; A = &x; }
+    const int64_t bus = busNext();
+    if (bus < n) { n = bus; T = nullptr; A = nullptr; }
     const int64_t tick = toH(g_tick0 + 1e-3), edge = g_edges.empty() ? INT64_MAX : toH(g_edges.begin()->first);
     if (std::min(n, std::min(tick, edge)) > now) return;
     g_next = -1;
@@ -1095,7 +1106,8 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
       pinChange(pinKey(e.pin), e.high, edge);
     }
     else if (T) T->boundary();
-    else A->event(n);
+    else if (A) A->event(n);
+    else busEvent(n);
     serve();
   }
 }
@@ -1189,6 +1201,7 @@ void simMcuStart() {
   raw(PWR->CR1) = 0x200; raw(PWR->CR5) = 0x100;
   SystemCoreClock = 16000000;
 #endif
+  busStart();
   { Model m; SystemClock_Config(); }
   g_clk.ok = false;
   g_fsys = clocks().sys;
