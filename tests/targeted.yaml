@@ -13,6 +13,7 @@
 #   halls      hall sensor connected to each of the pins given to HallSensor
 #   reversed   sensor mounted the other way round
 #   mcu, mcu_wiring  the STM32 simulated with its own code, and the pins given to the library on it
+#   mcu_motors      two motors on it: the timer of each
 #   any other name: a simulator value (th0 start angle [electrical deg], enc_index [turn], mag_offset [turn]...)
 # columns: the report has one row per case and one column per step; each step holds the checks whose names match its
 #   patterns, in the order they are made. The math cases have one row per function and one column per kind of value
@@ -59,6 +60,7 @@ labels:   # names of the axes in the report
   way: way
   mcu: processor
   mcu_wiring: pins and timer
+  mcu_motors: timers of the two motors
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -102,6 +104,14 @@ columns:
     instant: ["*: instant [[]*"]
     age: ["*: age [[]*"]
     other pins: ["*: other pin [[]*", "*: two other pins [[]*", "*: read first [[]*", "*: currents, other pins read [[]*"]
+  stm32_two_motors:
+    start: ["*: starts, *"]
+    zero: ["*: zero, *"]
+    currents: ["*: currents, *"]
+    instant: ["*: instant, *"]
+    age: ["*: age, *"]
+    closed loop: ["*: initFOC, *", "*: closed loop, *", "*: other motor off and on, *"]
+    duty changes: ["*: duty changes, *", "*: instant after them, *"]
 
 families:
   current_sense_3:
@@ -470,6 +480,19 @@ families:
     axes:
       mcu: [esc1, esc1_irq]
       mcu_wiring: [TIM1]
+  stm32_two_motors:
+    title: Two motors on one STM32
+    columns: stm32_two_motors
+    no_motor: true
+    about: >-
+      two drivers and two low-side current senses on one simulated processor, with the library's own STM32 code: start, zero, currents,
+      instant and age of the readings of each motor, then both motors in closed loop
+    sketch: targeted_stm32_two_motors
+    set: {setup_max: 60}
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f103_irq, f446, f446_irq, f746, f746_irq, g431, g431_irq, h723, h723_irq, l476, l476_irq]
+      mcu_motors: [TIM1_TIM8, TIM8_TIM1, TIM1_TIM8_6PWM, TIM1_PC6, TIM1_TIM4, TIM4_TIM1, TIM2_TIM4, TIM1_TIM3+4]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -803,6 +826,73 @@ known_bugs:
       takes for "not found" (_getADCChannelFromPinMap). init() never returns
     cases: [stm32_current_sense/f*_channel_0]
     check: "*: starts [[]*"
+  # two motors on one STM32: first the two defects that only show there, then those above, which reach one motor or the other
+  - about: >-
+      STM32F1 and F4, low-side current sense of a motor on TIM8 (or TIM3): init() fails, the library has no start of the ADC for this
+      timer. The processor has one, by the channel 4 of the timer
+    cases: ["stm32_two_motors/f103*_TIM1_TIM8*", "stm32_two_motors/f103*_TIM1_PC6", "stm32_two_motors/f446*_TIM1_TIM8*", "stm32_two_motors/f446*_TIM1_PC6"]
+    check: "*: starts, motor 2 [[]*"
+  - about: >-
+      STM32F1 and F4, low-side current sense of a motor on TIM8 (or TIM3): init() fails, the library has no start of the ADC for this
+      timer. The processor has one, by the channel 4 of the timer
+    cases: ["stm32_two_motors/f103*_TIM8_TIM1", "stm32_two_motors/f446*_TIM8_TIM1"]
+    check: "*: starts, motor 1 [[]*"
+  - about: >-
+      STM32F7, PWM on PC6, PC7 and PC8: the library takes TIM3 and not TIM8, the first of two equal choices. TIM3 cannot start the ADC as the
+      library asks: current_sense.init() fails. It works with TIM8, after stm32_reserveTimer(TIM3)
+    cases: ["stm32_two_motors/f746*_TIM1_PC6"]
+    check: "*: starts, motor 2 [[]*"
+  - about: >-
+      low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
+      0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
+    cases: [stm32_two_motors/*]
+    check: "*: zero, *"
+    passing: some
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: ["stm32_two_motors/f103_TIM4_TIM1", "stm32_two_motors/f103_TIM2_TIM4", "stm32_two_motors/f103_irq_TIM[124]*"]
+    check: "*, motor 1 [[]*"
+    passing: some
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: ["stm32_two_motors/f103_TIM1_TIM[34]*", "stm32_two_motors/f103_TIM2_TIM4", "stm32_two_motors/f103_irq_TIM[1248]_TIM*"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
+      STM32H7, current sensors on ADC2 (the second motor, for example) and results read by the interrupt of the ADC: the library
+      switches on the interrupt of ADC3 instead of that of ADC1 and ADC2. The currents of this motor stay at 0, unless the first motor
+      has switched on the right interrupt
+    cases: ["stm32_two_motors/h723_TIM1_PC6", "stm32_two_motors/h723_TIM1_TIM[34]*"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
+      motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): a start of the ADC is lost when the duty cycles are
+      written at the wrong moment (UDIS), and the library then keeps the readings made while the low sides are off, until the next loss.
+      On an STM32H7, the interrupt that comes after the first of the three conversions does the same
+    cases: ["stm32_two_motors/[fghl][47]*[136]_TIM[24]_*"]
+    check: "*, motor 1 [[]*"
+    passing: some
+  - about: >-
+      motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): a start of the ADC is lost when the duty cycles are
+      written at the wrong moment (UDIS), and the library then keeps the readings made while the low sides are off, until the next loss.
+      On an STM32H7, the interrupt that comes after the first of the three conversions does the same
+    cases: ["stm32_two_motors/[fghl][47]*[136]_TIM[12]_TIM[34]*", "stm32_two_motors/[ghl][47]*[136]_TIM1_PC6"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
+      build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: ["stm32_two_motors/[fghl][47]*_irq_TIM[24]_*"]
+    check: "*, motor 1 [[]*"
+    passing: some
+  - about: >-
+      build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: ["stm32_two_motors/[fghl][47]*_irq_TIM[12]_TIM[34]*", "stm32_two_motors/[ghl][47]*_irq_TIM1_PC6"]
+    check: "*, motor 2 [[]*"
+    passing: some
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min

@@ -114,7 +114,7 @@ It is **not** made for:
 - **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
   code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
 - **Low-side current sense of the STM32**, targeted tests: the library's own files, the drivers of ST and the STM32 Arduino core run on
-  simulated timers, ADC, DMA and interrupts, for the F1, F4, F7, G4, H7 and L4 families: [docs/stm32.md](docs/stm32.md)
+  simulated timers, ADC, DMA and interrupts, for the F1, F4, F7, G4, H7 and L4 families, with one motor and with two: [docs/stm32.md](docs/stm32.md)
 - **Linear halls, steps and direction, functions of the user** (`LinearHall`, `StepDirListener`, `GenericSensor`, `GenericCurrentSense`),
   a second calibration by command and leaving the open loop, targeted tests: [docs/targeted.md](docs/targeted.md)
 - **Braking that raises the bus voltage**: the same wheel on a lab supply, a battery and a brake resistor:

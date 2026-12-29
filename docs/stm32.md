@@ -1,6 +1,7 @@
 # The simulated STM32
 
-For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), the simulated board is not only a motor driver
+For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)) and `stm32_two_motors`
+([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
 and sensors: it is an STM32, at the level of its registers. What runs on it is what runs on a real board, unchanged:
 
 - a sketch: driver, `LowsideCurrentSense`, `getPhaseCurrents()`;
@@ -20,7 +21,7 @@ the stack of the program at these addresses, and the test then says that they ar
 RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from the library:
 
 - **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
-  gated slave, PWM outputs with their dead time;
+  gated slave, PWM outputs with their dead time, channel 4 as a start of the ADC (not used by the library, see below);
 - **ADC**: regular and injected sequences, sampling and conversion times, start by a timer, an injected sequence that interrupts a
   regular one, flags, calibration;
 - **op-amps** of the STM32G431 (OPAMP1 to 3): input pins, gain, follower, bias on the - input, output inside to the ADC or on a pin,
@@ -31,6 +32,14 @@ RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from t
   result is read about 1 us after the start of the interrupt on an STM32G431 at 170 MHz, as counted on the instructions of the compiled code.
 
 A register or a function that the code uses and that is not simulated is a failed check (`mcu_unsupported`), never a silent pass.
+
+## Two motors, and the start of the ADC by channel 4
+
+Several timers run at the same time, each starting its own ADC. On the STM32F1 and F4 the trigger output of TIM8 cannot start an injected
+sequence, nor can that of TIM3 (F7: TIM3 only): the library, which only uses this output, refuses the motor. The channel 4 of these timers can
+(`JEXTSEL`; on the STM32F103 with ADC1 or ADC2, TIM8 also needs the bit `ADCx_ETRGINJ_REMAP` of `AFIO_MAPR`). The simulator has this way
+too: the ADC starts on the rising edge of the channel 4, enabled by `CC4E`. A trial of the library with it, on the STM32F103 and F446, passes all the
+cases of `stm32_two_motors`. No real chip was measured for the channel 4.
 
 ## What is not
 

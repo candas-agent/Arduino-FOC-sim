@@ -35,7 +35,9 @@ struct SimReg {
 // The pointer to the registers in the handle of an ADC or of a timer. Address 0 can be read on an STM32: it holds the start of the program
 // memory (the initial stack pointer), so a field read through a null pointer gives that value there and stops a PC. The
 // library does it on the B-G431B-ESC1 (_driverSyncLowSide, adc_handle not set), without any harm; on F7 and H7 it does
-// it with the handle of a timer (_adc_init, when no timer of the motor can start the ADC).
+// it with the handle of a timer (_adc_init, when no timer of the motor can start the ADC). In the same case with a 6PWM driver, F1, F4,
+// G4 and L4 read on after the list of the six timers and take the numbers that follow (channels, PWM frequency) for pointers: low
+// addresses too, as long as the frequency is below 65 kHz.
 extern "C++" {  // the headers of ST include this file inside extern "C"
 template <class T> struct SimPtr {
   T* p;
@@ -44,7 +46,7 @@ template <class T> struct SimPtr {
   SimPtr& operator=(T* x) { p = x; return *this; }
   T* get() const {
     const SimPtr* volatile self = this;  // volatile: the compiler may not suppose that it is not null
-    return (uintptr_t)self < 0x1000 ? (T*)0x20008000u : p;
+    return (uintptr_t)self < 0x10000 ? (T*)0x20008000u : p;
   }
   operator T*() const { return get(); }
   T* operator->() const { return get(); }
