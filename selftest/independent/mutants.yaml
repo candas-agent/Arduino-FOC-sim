@@ -76,6 +76,12 @@ mutants:
     file: plant.cpp
     old: "const double md = e.Ld * f - c * e.Ld * e.Ld * id_ * id_, mq = e.Lq * f - c * e.Lq * e.Lq * iq_ * iq_;"
     new: "const double md = e.Ld * f, mq = e.Lq * f;"
+  - name: saturation_down_to_no_inductance
+    about: no inductance left far above isat (the simulator had this defect; the currents became infinite)
+    case: saturated_deep
+    file: plant.h
+    old: "lair = 0.1;"
+    new: "lair = 0;"
   - name: eddy_currents_of_q_like_d
     case: eddy_currents
     file: plant.cpp

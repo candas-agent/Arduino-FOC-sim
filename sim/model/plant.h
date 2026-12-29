@@ -43,9 +43,10 @@ struct PlantParams {
   double Ld = 0.36858e-3, Lq = 0.36858e-3;
   // magnetic saturation: at the current isat [A] the flux of the windings (inductance x current) is lower by the fraction
   // lsat; it keeps growing above, slower and slower. The slope of the flux, which sets how fast the current changes, falls
-  // more: (1 - lsat)^3 at isat on the axis that has the current. lsat = 0: linear; below 1. With eddy currents, only the
-  // part of the inductance without them saturates.
-  double lsat = 0, isat = 10;
+  // more: about (1 - lsat)^3 at isat on the axis that has the current. lsat = 0: linear; below 1. With eddy currents, only the
+  // part of the inductance without them saturates. Fully saturated iron still leaves the inductance of the air: far above
+  // isat the slope falls to the fraction lair of the inductance, not to zero (assumed value; less when lsat is above 0.8).
+  double lsat = 0, isat = 10, lair = 0.1;
   // eddy currents (laminations, magnets): the fraction ed (d axis) / eq (q axis) of the inductance sits in parallel
   // with a resistance R_e = 2 pi fe x that part, so the apparent inductance falls from Ld (low frequency, as an LCR
   // meter at 100 Hz) to (1 - ed) Ld well above fe [Hz], and the apparent resistance rises:
@@ -194,7 +195,11 @@ class Plant {
   struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te, gdd = 0, gdq = 0, gqq = 0; };
   Elec elec(double id, double iq, double idl, double iql, double th, double we) const;
   double saturate(Elec& e, double id_, double iq_) const;
-  double satK(double Ld, double Lq) const { return (1 / square(1 - std::min(P.lsat, 0.99)) - 1) * 2 / ((Ld + Lq) * P.isat * P.isat); }
+  double satAir() const { return std::min(P.lair, (1 - std::min(P.lsat, 0.99)) / 2); }
+  double satK(double Ld, double Lq) const {
+    const double a = satAir();
+    return (1 / square((1 - std::min(P.lsat, 0.99) - a) / (1 - a)) - 1) * 2 / ((Ld + Lq) * P.isat * P.isat);
+  }
   static double square(double x) { return x * x; }
   void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
   void zeroCurrents(const bool* z);

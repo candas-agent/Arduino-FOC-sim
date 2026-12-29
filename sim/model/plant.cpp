@@ -122,12 +122,13 @@ Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double
   return e;
 }
 
-// Magnetic saturation. Flux of an axis = f L i, f = 1 / sqrt(1 + s): it always grows with the current. s holds both currents
-// weighted by their inductance, so that both fluxes come from one magnetic energy. Returns f; in e: the inverse of the
-// slopes d(flux) / d(current), smaller than f L.
+// Magnetic saturation. Flux of an axis = f L i, f = a + (1 - a) / sqrt(1 + s): it always grows with the current, the part a
+// (air) in proportion. s holds both currents weighted by their inductance, so that both fluxes come from one magnetic
+// energy. Returns f; in e: the inverse of the slopes d(flux) / d(current), smaller than f L.
 double Plant::saturate(Elec& e, double id_, double iq_) const {
   if (P.lsat <= 0) return 1;
-  const double k = satK(e.Ld, e.Lq), f = 1 / std::sqrt(1 + k * (e.Ld * id_ * id_ + e.Lq * iq_ * iq_)), c = k * f * f * f;
+  const double a = satAir(), k = satK(e.Ld, e.Lq), g = 1 / std::sqrt(1 + k * (e.Ld * id_ * id_ + e.Lq * iq_ * iq_));
+  const double f = a + (1 - a) * g, c = (1 - a) * k * g * g * g;
   const double md = e.Ld * f - c * e.Ld * e.Ld * id_ * id_, mq = e.Lq * f - c * e.Lq * e.Lq * iq_ * iq_;
   const double mx = -c * e.Ld * e.Lq * id_ * iq_, det = md * mq - mx * mx;
   e.gdd = mq / det; e.gqq = md / det; e.gdq = -mx / det;
@@ -449,8 +450,8 @@ double Plant::stored() const {
   const double Ld = (1 - P.ed) * P.Ld, Lq = (1 - P.eq) * P.Lq, li2 = Ld * id * id + Lq * iq * iq;
   double e = P.J * w * w / 2 + 0.75 * (P.ed * P.Ld * idl * idl + P.eq * P.Lq * iql * iql);
   if (P.lsat > 0) {  // flux x current less the integral of the flux over the current
-    const double k = satK(Ld, Lq), g = std::sqrt(1 + k * li2);
-    e += 1.5 * (li2 / g - (g - 1) / k);
+    const double a = satAir(), k = satK(Ld, Lq), g = std::sqrt(1 + k * li2);
+    e += 1.5 * ((1 - a) * (li2 / g - (g - 1) / k) + a * li2 / 2);
   } else e += 0.75 * li2;
   if (P.cbus > 0) e += P.cbus * vc * vc / 2;
   if (P.cog != 0) e += P.cog / P.ncog * std::cos(P.ncog * th / P.pp + P.cogph);
