@@ -8,7 +8,7 @@ simulated driver, current sense, sensors and motor. Every scenario sends serial 
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
 whether a branch, a commit or a pull request still behaves like `dev`: about 880 scenarios in about 13 minutes on 4 cores.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
-test timing or performance, real drivers or, with one exception, MCU-specific code: a pass here is not a proof that a
+test timing or performance, real drivers or, with two exceptions for the STM32, MCU-specific code: a pass here is not a proof that a
 version works on a board.
 
 Three suites, each run on its own:
@@ -17,7 +17,7 @@ Three suites, each run on its own:
 |---|---|---|---|
 | examples | do the library examples still behave like `dev`? | about 880 scenarios (quick series: about 1 min) | `./run_tests.sh` |
 | [phased](docs/phased.md) (end to end) | does every combination of motor, sensor, driver and mode work, from start-up to the limits? | about 1840 runs | `python3 suite/phased.py` |
-| [targeted](docs/targeted.md) | which calibration or calculation is wrong? | about 670 short cases, about 1 min | `python3 suite/targeted.py` |
+| [targeted](docs/targeted.md) | which calibration or calculation is wrong? | about 860 short cases, a few minutes | `python3 suite/targeted.py` |
 
 Its goal is to find **bugs of the library**: not usage mistakes, not the physical limits of a motor or a sensor
 (e.g. a hall sensor gives no angle between its edges), and not poor tuning. Checks are relaxed only where such a
@@ -52,12 +52,13 @@ current loop auto-tuning bandwidth leaves the motor stuck in "calibrating" (it n
 doubles the current I gain when it measures the motor itself, and a torque mode that cannot run (`estimated_current`
 without the phase resistance, current modes without a current sense) freezes the last PWM duty cycles instead of
 stopping (25 A held in the hub motor). In Arduino-FOC-drivers: the angle of the MXLEMMING observer drifts slowly when the motor always
-turns the same way (13 degrees after 20 minutes at 7000 rpm with 7 pole pairs). The whole list, by severity:
+turns the same way (13 degrees after 20 minutes at 7000 rpm with 7 pole pairs). On an STM32 with the motor on TIM2, TIM3 or TIM4, the
+measured currents drop to 0 from time to time (seen on a real board too). The whole list, by severity:
 [known bugs](https://candas-agent.github.io/Arduino-FOC-sim/bugs/).
 
 It is **not** made for:
 
-- performance and timing (loop time, CPU load): the simulated MCU is infinitely fast, time is simulated;
+- performance and timing (loop time, CPU load): the time taken by `loop()` is a setting of the simulator, not measured;
 - MCU-specific code: `hardware_specific/` (timers, PWM and ADC registers, injected ADC, DMA, interrupt priorities and
   latency) is not compiled, the simulated board replaces it; two exceptions, on simulated registers (targeted tests `stm32_*`): the STM32
   timer code of a 6PWM driver, and the low-side current sense of the STM32 ([docs/stm32.md](docs/stm32.md));
@@ -96,7 +97,7 @@ It is **not** made for:
   (current loop tuning, torque, velocity, angle, feed-forward, limits; optional characterisation and fault injection)
   on generated combinations of motor, sensor, driver (three-phase, stepper, hybrid stepper), torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
-- **Targeted tests** (`python3 suite/targeted.py`, about 1 min): about 670 short independent cases, one calibration or
+- **Targeted tests** (`python3 suite/targeted.py`, a few minutes): about 860 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
   every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
   computed by the sensors, `monitor()` and the Commander's lines, feed-forward; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
@@ -112,6 +113,12 @@ It is **not** made for:
   [docs/power.md](docs/power.md)
 - **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
   code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
+- **Low-side current sense of the STM32**, targeted tests: the library's own files, the drivers of ST and the STM32 Arduino core run on
+  simulated timers, ADC, DMA and interrupts, for the F1, F4, F7, G4, H7 and L4 families: [docs/stm32.md](docs/stm32.md)
+- **Linear halls, steps and direction, functions of the user** (`LinearHall`, `StepDirListener`, `GenericSensor`, `GenericCurrentSense`),
+  a second calibration by command and leaving the open loop, targeted tests: [docs/targeted.md](docs/targeted.md)
+- **Braking that raises the bus voltage**: the same wheel on a lab supply, a battery and a brake resistor:
+  [tests/edge_cases.yaml](tests/edge_cases.yaml)
 - **Commander round-trip**: every motor parameter read, set and read back:
   [commander_params](tests/scenarios.yaml)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
