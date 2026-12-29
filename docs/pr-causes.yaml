@@ -11,7 +11,14 @@ causes:
       - "The filters and the PID controllers now read the clock also with a fixed sampling time (`Ts`), and `PIDController::reset()` reads it too. Here each reading takes 1 us, as an estimate of the real cost, so the loop is a little longer."
       - "`drivers_top_speed/drone_observer_top_speed`: at 1000 rad/s the angle of the observer is 11.1 degrees late for 3.9 on dev (limit 10). This is the price of the longer loop, only visible at very high speed."
       - "`stm32_two_motors` with TIM2 and TIM4: the readings of the two motors disturb each other on dev too (known bug). Which readings are wrong depends on the instants."
+      - "`fuzz/edge_hub_hall/36`: a script of random commands, with a hub motor and Hall sensors, whose current runs away or not depending on the exact start. It is a matter of chance: played 20 times with slightly different starts, dev fails 2 times and this version 1 time."
     checked: "dev with only the same clock readings added, their values not used, gives the same numbers in the four tests. Without the readings, the observer tests pass."
+  617:
+    head: 1e767f800a
+    short: "the speed PID starts from 0 again when the control mode changes"
+    text:
+      - "`updateMotionControlType()` now resets the PID controllers. In `full_control_magnetic/modes`, the first speed step after the change from angle to velocity mode settles in 0.144 s for 0.124 s on dev: the integral part has to build up again. This is a consequence of the change, not a coding error."
+    checked: "with the reset of `PID_velocity` taken out of `updateMotionControlType()`, the test passes."
   601:
     head: 34484b7234
     short: "`_adcToIndex()` answers 0 for every ADC, not only the first one"
