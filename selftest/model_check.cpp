@@ -380,6 +380,30 @@ int main() {
     m.phaseCurrents(a, b, c);
     check("bootstrap diode charge: rising edge later by q / i", (6 + 1e-6 * k - m.vper[0]) / k, 0.3e-6 / -a, 0.05);
   }
+  {  // 16. start angle with cogging: the friction holds the rotor where it is, a stronger cogging pulls it into a detent
+    PlantParams p = perfect();
+    p.locked = false; p.pp = 15; p.cog = 0.004; p.ncog = 1; p.tc = 0.177; p.th0 = 1;
+    check("start angle kept: cogging below the friction", Plant(p).th, 1, 1e-9);
+    p.tc = 0;
+    check("no friction: nearest detent, half a turn away", Plant(p).th, M_PI * p.pp, 1e-9);
+  }
+  for (bool asym : {false, true}) {  // 17. node capacitance: its energy goes to the motor, back to the bus or into the MOSFETs, wheel turning then driven
+    PlantParams p = perfect();
+    p.locked = false; p.vbus = 26; p.fpwm = 16000; p.td = 0.625e-6; p.tsw = 0.2e-6; p.coss = 10e-9; p.vf = 0.8; p.rds = 0.008;
+    p.R = 0.19; p.Ld = 0.36e-3; p.Lq = 0.43e-3; p.kv = 17; p.pp = 15; p.J = 5.7e-3; p.tc = 0.18; p.B = 3e-3;
+    if (asym) { p.tasym = 0.3e-6; p.qboot = 0.09e-6; }
+    Plant m(p);
+    double w_off = 0;
+    m.w = 10; m.setEnabled(true);
+    for (int k = 0; k < 4400; k++) {
+      if (k == 4000) { m.setEnabled(false); w_off = m.w; m.w = 60; }  // driver off, back-EMF above the bus: the diodes rectify
+      const double u = k < 1000 ? 0 : 1.5, al = -u * std::sin(m.th), be = u * std::cos(m.th);
+      m.setDuty(0.5 + al / p.vbus, 0.5 + (-0.5 * al + std::sqrt(3) / 2 * be) / p.vbus, 0.5 + (-0.5 * al - std::sqrt(3) / 2 * be) / p.vbus);
+      m.advance(62.5e-6);
+    }
+    m.energy.in += p.J * (60 * 60 - w_off * w_off) / 2;  // speed given by hand
+    check(asym ? "node capacitance, unequal dead times: energy balance" : "node capacitance: energy balance", 1 + m.energyMissing() / m.energy.size(), 1, 0.001);
+  }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;
 }

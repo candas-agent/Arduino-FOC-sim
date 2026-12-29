@@ -681,7 +681,7 @@ static void advance(double s) {
 static std::chrono::steady_clock::time_point g_wall0;
 static double g_t_last_loop = -1;
 // energy that the model made or lost (0 in a right model), and the size of all the energy that went through it [J]
-static double energyMissing() { return g_stepper ? g_stepper->energy.missing() : g_plant->energyKnown() ? g_plant->energyMissing() : 0; }
+static double energyMissing() { return g_stepper ? g_stepper->energy.missing() : g_plant->energyMissing(); }
 static double energySize() { return g_stepper ? g_stepper->energy.size() : g_plant->energy.size(); }
 static void finish(int code) {
   if (std::fabs(energyMissing()) > 0.005 * energySize() + 1e-3)

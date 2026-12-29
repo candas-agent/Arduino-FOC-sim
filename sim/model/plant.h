@@ -64,7 +64,8 @@ struct PlantParams {
   // amplitude (on top of the dry friction). ncog = LCM(slots, poles) per turn: 270 for 27 slots / 30 poles
   double cog = 0, ncog = 270, cogph = 0;
   // two more cogging lines, same form (cog2 * sin(ncog2 * mech + cogph2)...), 0 = none: a measured profile has several
-  // (Phoque2 5065 motor: 14, 28 and 12 per turn); the rest position uses the first line only
+  // (Phoque2 5065 motor: 14, 28 and 12 per turn). At the start the rotor is at th0 if the friction holds it there, else in the
+  // nearest detent of the first line
   double cog2 = 0, ncog2 = 0, cogph2 = 0, cog3 = 0, ncog3 = 0, cogph3 = 0;
   double tl = 0, tload = 0;  // load torque [Nm] from time tload [s]
   bool brake = true;         // load opposes the motion (true) or constant torque (false)
@@ -152,8 +153,6 @@ class Plant {
   double e_brake = 0;    // energy it turned into heat [J]
   Energy energy;
   double energyMissing() const { return energy.missing() - e_brake - e_av; }  // 0 in a right model
-  // false: settings whose losses the account does not hold
-  bool energyKnown() const { return P.coss <= 0; }
   Bms bms;
   Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
@@ -204,6 +203,8 @@ class Plant {
   void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
   void zeroCurrents(const bool* z);
   void trig() const;
+  double cogging(double x) const;
+  double t_diode[3] = {0, 0, 0}, e_coss = 0;  // last step: share with a body diode conducting; energy lost by charging the nodes hard [J]
   mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
   double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0}, vsum[3] = {0, 0, 0}, vsum_t = 0;
