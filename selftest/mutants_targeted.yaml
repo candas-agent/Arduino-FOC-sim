@@ -355,3 +355,48 @@ mutants:
     old: "      current_sp = _constrain(current_sp, -current_limit, current_limit) + feed_forward_current.q;\n      // read dq currents"
     new: "      current_sp = current_sp + feed_forward_current.q;\n      // read dq currents"
     filter: "torque_loop/torque_limit"
+  - name: linear_hall_turn_lost
+    about: LinearHall counts one electrical turn too many before it starts again from 0
+    library: drivers
+    file: src/encoders/linearhall/LinearHall.cpp
+    old: "if (electrical_rev + 1 >= pp) {"
+    new: "if (electrical_rev >= pp) {"
+    filter: "linear_hall/lin_deg90_*"
+  - name: linear_hall_ratio_ignored
+    about: LinearHall does not correct the different sizes of the two waves
+    library: drivers
+    file: src/encoders/linearhall/LinearHall.cpp
+    old: "amplitude_ratio = (float)(maxA - minA) / (float)(maxB - minB);"
+    new: "amplitude_ratio = 1;"
+    filter: "linear_hall_motor/*"
+  - name: linear_hall_spacing_sign
+    about: LinearHall takes 60 degrees for 120
+    library: drivers
+    file: src/encoders/linearhall/LinearHall.cpp
+    old: "(sensor_spacing==SensorSpacing::_60?-a:a)"
+    new: "a"
+    filter: "linear_hall/lin_deg60_*"
+  - name: step_direction_ignored
+    about: StepDirListener counts up whatever the direction
+    file: src/communication/StepDirListener.cpp
+    old: "count--;"
+    new: "count++;"
+    filter: "user_functions/step_dir"
+  - name: generic_cs_offset_forgotten
+    about: GenericCurrentSense does not take off the offset of phase B
+    file: src/current_sense/GenericCurrentSense.cpp
+    old: "current.b = (current.b - offset_ib);"
+    new: "current.b = (current.b);"
+    filter: "generic_current_sense_motor/*,user_functions/generic_current_sense"
+  - name: sensor_offset_on_wrong_angle
+    about: the command MSM changes the electrical zero
+    file: src/communication/Commander.cpp
+    old: "if(!GET) motor->sensor_offset = value;"
+    new: "if(!GET) motor->zero_electric_angle = value;"
+    filter: "serial/other_commands"
+  - name: second_calibration_keeps_zero
+    about: the command MFR keeps the zero of the first calibration
+    file: src/communication/Commander.cpp
+    old: "motor->zero_electric_angle = NOT_SET; // reset zero electric angle"
+    new: ""
+    filter: "calibrate_again/*"

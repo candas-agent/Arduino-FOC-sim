@@ -273,7 +273,46 @@ bugs:
     tests: [targeted_math]
     seen: in the calculations of a real board (STM32F103)
     prs: [580]
+  - severity: medium
+    title: "From the open loop to the position control, the motor leaves its place"
+    what: >-
+      The command `MC2` after `velocity_openloop` should hold the motor where it is. The target is the angle of the open loop, always within
+      one turn, not the one of the sensor. After five turns backward, the motor makes these five turns again.
+    tests: [targeted_leave_open_loop, targeted_serial]
+  - severity: medium
+    title: "Steps and direction with a software interrupt: each step counts twice"
+    what: >-
+      The software interrupt of an Arduino Uno calls the sketch when the signal rises and when it falls. `StepDirListener` counts both. The
+      example `step_dir_listener_software_interrupt` turns twice too far.
+    tests: [targeted_user_functions]
+  - severity: medium
+    title: "Commander: `MST` stops the program when the motor has no sensor"
+    what: >-
+      This command reads or sets the shortest time of the speed calculation, which is in the sensor. In open loop without a sensor, the
+      program uses an address that does not exist. Not tried on a board.
+    tests: [targeted_serial]
   # ---- minor
+  - severity: minor
+    title: "Commander: a jolt after a second calibration"
+    what: >-
+      `MFR` calibrates the motor again and sets the target to 0, but the speed controller keeps its integral of before. The motor jolts, up to
+      the speed it had, for a twentieth of a turn. Nothing after `ME0` then `ME1`.
+    tests: [targeted_calibrate_again]
+  - severity: minor
+    title: "Commander: a calibration that fails answers `done`"
+    what: After `MFR`, the motor is switched off because the calibration failed, and the answer is the one of a success.
+    tests: [targeted_serial]
+  - severity: minor
+    title: "Commander: a 21st command breaks the first ones"
+    what: There is room for 20, and nothing checks it. The next one is written over the names of the others.
+    tests: [targeted_serial]
+    prs: [576]
+  - severity: minor
+    title: "A reading that fails at power-up is kept"
+    what: >-
+      A negative angle means that the reading failed, and it is ignored later on. At power-up it is not: the position can stay one turn too
+      low, and the first speed is thousands of rad/s.
+    tests: [targeted_user_functions]
   - severity: minor
     title: "`dc_current`: the sign is lost at an angle of exactly 0"
     what: The angle 0 is taken for "no angle given", so the current of this reading is always positive.

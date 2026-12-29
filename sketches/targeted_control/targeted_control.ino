@@ -302,6 +302,161 @@ static void bad_limits() {
   }
 }
 
+// the commands that nothing else sends: each one must change the value it names, show it, and leave the rest
+struct Turning : Sensor {
+  double angle = 1;   // [rad]
+  float getSensorAngle() override { return angle - floor(angle / _2PI) * _2PI; }
+};
+static float user_control(FOCMotor* motor) { return 2 * motor->target; }
+static void on_scalar(char*);
+static float number;
+static PIDController* tuned_pid;
+static LowPassFilter* tuned_filter;
+static void on_scalar(char* text) { command->scalar(&number, text); }
+static void on_pid(char* text) { command->pid(tuned_pid, text); }
+static void on_filter(char* text) { command->lpf(tuned_filter, text); }
+static void on_motion(char* text) { command->motion(commanded, text); }
+static void other_commands() {
+  Bench b;
+  Turning shaft;
+  Port port;
+  Commander com(port);
+  BLDCMotor& m = b.motor;
+  m.linkSensor(&shaft);
+  com.add('M', on_motor, "motor");
+  com.add('N', on_scalar, "number");
+  com.add('P', on_pid, "pid");
+  com.add('F', on_filter, "filter");
+  com.add('O', on_motion, "motion");
+  command = &com;
+  commanded = &m;
+  com.verbose = VerboseMode::on_request;
+  char name[140];
+  auto play = [&](const char* sent) { port.out.clear(); port.send(sent); com.run(); return port.out; };
+  auto shown = [&](const char* what, const char* sent, const char* want) {
+    const std::string got = play(sent);
+    snprintf(name, sizeof name, "Commander, %s [usual]", what);
+    check(got == want, name, "%s sent, answer: %s, expected: %s", sent, got.c_str(), want);
+  };
+  // the target in the custom mode, and what the function of the user does with it
+  m.linkCustomMotionControl(user_control);
+  m.PID_velocity.output_ramp = 0;
+  shown("custom motion mode", "MC6\nM0.75\nMC\n", "custom\n0.750\ncustom\n");
+  m.move();
+  check(near(m.target, 0.75) && near(m.current_sp, 1.5), "Commander, custom motion mode: target used [usual]", "target %g (0.75), torque asked %g (1.5)", m.target, m.current_sp);
+  shown("angle_nocascade mode", "MC5\nMC\n", "angle nocascade\nangle nocascade\n");
+  shown("estimated_current mode", "MT3\nMT\n", "est. curr\nest. curr\n");
+  // times: two different ones
+  m.loopfoc_time_us = 123;
+  m.move_time_us = 456;
+  shown("times of move() and loopFOC()", "MCT\nMTT\n", "456\n123\n");
+  // the inductance of both axes, or of one; a value that was never given reads 0
+  m.phase_inductance = m.axis_inductance.d = m.axis_inductance.q = m.phase_resistance = m.KV_rating = NOT_SET;
+  shown("values never given read 0", "MI\nMID\nMIQ\nMR\nMK\n", "0\n0\n0\n0\n0\n");
+  play("MI0.25\n");
+  check(near(m.phase_inductance, 0.25) && near(m.axis_inductance.d, 0.25) && near(m.axis_inductance.q, 0.25), "Commander, inductance of both axes [usual]",
+        "MI0.25: phase %g, d %g, q %g", m.phase_inductance, m.axis_inductance.d, m.axis_inductance.q);
+  play("MIQ0.5\n");
+  check(near(m.axis_inductance.d, 0.25) && near(m.axis_inductance.q, 0.5), "Commander, inductance of both axes [usual]", "then MIQ0.5: d %g (0.25), q %g (0.5)", m.axis_inductance.d, m.axis_inductance.q);
+  // offsets of the sensor: MSM moves the angle of the shaft and nothing else, MSE the electrical angle and nothing else
+  for (Direction dir : {Direction::CW, Direction::CCW}) {
+    m.sensor_direction = dir;
+    m.sensor_offset = m.zero_electric_angle = 0;
+    shaft.angle = 1;
+    shaft.update();
+    const double a0 = m.shaftAngle(), e0 = m.electricalAngle();
+    const char* const kind = dir == Direction::CW ? "usual" : "sensor reversed";
+    play("MSM0.5\n");
+    snprintf(name, sizeof name, "Commander, offset of the shaft angle [%s]", kind);
+    check(near(m.shaftAngle(), a0 - 0.5) && near(m.electricalAngle(), e0), name, "MSM0.5: angle %g (%g), electrical angle %g (%g)", m.shaftAngle(), a0 - 0.5, m.electricalAngle(), e0);
+    play("MSE0.25\n");
+    snprintf(name, sizeof name, "Commander, offset of the electrical angle [%s]", kind);
+    check(near(m.shaftAngle(), a0 - 0.5) && fabs(remainder(m.electricalAngle() - (e0 - 0.25), 2 * M_PI)) < 1e-4, name, "MSE0.25: angle %g (%g), electrical angle %g (%g)",
+          m.shaftAngle(), a0 - 0.5, m.electricalAngle(), e0 - 0.25);
+  }
+  play("MST0.002\n");
+  check(near(shaft.min_elapsed_time * 100, 0.2), "Commander, shortest time of the speed calculation [usual]", "MST0.002: %g s", shaft.min_elapsed_time);
+  // from the open loop to the angle control: the motor must stay where it is, the target takes the angle of the sensor
+  m.sensor_direction = Direction::CW;
+  m.sensor_offset = 0;
+  for (int mode : {2, 5}) {
+    m.controller = MotionControlType::velocity_openloop;
+    for (double turn = 0; turn < 30; turn += 0.5) { shaft.angle += 0.5; shaft.update(); delay(1); m.move(3); }
+    char sent[20];
+    snprintf(sent, sizeof sent, "MC%d\n", mode);
+    play(sent);
+    snprintf(name, sizeof name, "Commander, open loop then %s: the motor stays where it is [usual]", mode == 2 ? "angle" : "angle_nocascade");
+    check(fabs(m.target - m.shaftAngle()) < 0.1, name, "target %.2f rad, sensor at %.2f rad", m.target, m.shaftAngle());
+  }
+  // the parts of the Commander a sketch can use alone
+  PIDController pid(1, 2, 0, 0, 5);
+  LowPassFilter filter(0.01f);
+  tuned_pid = &pid;
+  tuned_filter = &filter;
+  shown("scalar()", "N1.25\nN\nN-3\n", "1.250\n1.250\n-3.000\n");
+  shown("pid()", "PP3\nPI4\nPD0.5\nPR100\nPL6\nPP\nPX1\n", "3.000\n4.000\n0.500\n100.000\n6.000\n3.000\nerr\n");
+  check(near(pid.P, 3) && near(pid.I, 4) && near(pid.D, 0.5) && near(pid.output_ramp, 100) && near(pid.limit, 6), "Commander, pid() [usual]", "P %g, I %g, D %g, ramp %g, limit %g", pid.P, pid.I, pid.D, pid.output_ramp, pid.limit);
+  shown("lpf()", "FF0.05\nFF\nFX\n", "0.050\n0.050\nerr\n");
+  m.controller = MotionControlType::velocity;
+  m.torque_controller = TorqueControlType::voltage;
+  shown("motion(): target and limit", "O4 2\nO\nOC\nOE0\nOE1\n", "4.000\nvel\n0\n1\n");
+  check(near(m.target, 4) && near(m.voltage_limit, 2), "Commander, motion(): target and limit [usual]", "O4 2: target %g, voltage limit %g", m.target, m.voltage_limit);
+  // a command that fails must say so
+  m.sensor_direction = Direction::CW;
+  port.out.clear();
+  shown("measurement without current sense or voltage: error code", "MFP\n", "1\n");
+  b.driver.voltage_limit = 12;
+  const std::string got = play("MFR\n");   // the shaft does not move: the calibration cannot succeed
+  check(m.motor_status == FOCMotorStatus::motor_calib_failed, "Commander, calibration again: shaft blocked [usual]", "motor_status %d", (int)m.motor_status);
+  check(got.find("done") == std::string::npos, "Commander, calibration again: a failure is said [usual]", "MFR, calibration failed, answer: %s", got.c_str());
+}
+
+// 20 commands are the room of the Commander: one more must not break the others
+static int called[24];
+template <int N> static void on_number(char*) { called[N]++; }
+template <int N> static void add_commands(Commander& com, int n) {
+  if (N < n) com.add('a' + N, on_number<N>, "x");
+  if constexpr (N < 22) add_commands<N + 1>(com, n);
+}
+static void command_list() {
+  for (int n : {20, 21}) {
+    static Port port;
+    static Commander* com;
+    com = new Commander(port);   // never deleted: what follows it in the memory may be damaged
+    add_commands<0>(*com, n);
+    for (int& c : called) c = 0;
+    int lost = 0;
+    for (int k = 0; k < 20; k++) {
+      const char text[3] = {(char)('a' + k), '\n', 0};
+      port.send(text);
+      com->run();
+      lost += called[k] != 1;
+    }
+    check(!lost, n == 20 ? "Commander, 20 commands [usual]" : "Commander, one command too many [large]", "%d commands added: %d of the first 20 do not answer", n, lost);
+  }
+}
+
+// a motor without a sensor (open loop): the commands of the sensor must do nothing
+static void no_sensor(std::initializer_list<const char*> sent) {
+  static FakeDriver driver;
+  static BLDCMotor motor(7);
+  motor.linkDriver(&driver);
+  motor.controller = MotionControlType::velocity_openloop;
+  static Port port;
+  Commander com(port);
+  com.add('M', on_motor, "motor");
+  command = &com;
+  commanded = &motor;
+  for (const char* text : sent) {
+    port.out.clear();
+    port.send(text);
+    com.run();
+    char name[120];
+    snprintf(name, sizeof name, "Commander, motor without a sensor: %.*s [usual]", (int)strlen(text) - 1, text);
+    check(!port.out.empty(), name, "answer: %s", port.out.c_str());
+  }
+}
+
 // a motor that is only a resistor: the current read is the voltage set divided by 2 Ohm
 struct TwoCoils : StepperDriver {
   float a = 0, b = 0;
@@ -543,6 +698,10 @@ void setup() {
     case 74: motor_commands(); break;
     case 75: bad_limits(); break;
     case 76: measure(); break;
+    case 77: other_commands(); break;
+    case 78: command_list(); break;
+    case 79: no_sensor({"MSM\n", "MSE\n", "MFR\n", "MFP1\n", "MFC100\n"}); break;
+    case 84: no_sensor({"MST\n"}); break;
     case 80: feed_forward(); break;
     case 81: open_loop(); break;
     case 82: stop_restart(); break;

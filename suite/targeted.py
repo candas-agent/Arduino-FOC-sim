@@ -32,16 +32,17 @@ import stm32core  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
-           "analog": 5, "PWM": 6, "PWM_pulseIn": 7}
+           "analog": 5, "PWM": 6, "PWM_pulseIn": 7, "generic": 8, "linear_hall": 9}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "accuracy": 14, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
-          "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76,
+          "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76, "other_commands": 77, "command_list": 78, "no_sensor": 79, "no_sensor_time": 84,
           "limit": 100, "pulled_to_0": 101, "no_margin": 102, "enable": 103, "top_speed": 104, "top_speed_no_margin": 105,
           "feed_forward": 80, "open_loop": 81, "stop_restart": 82, "torque_limit": 83, "mxlemming": 90, "mxlemming_motion": 91, "smoothing_halls": 110, "smoothing_slow_sensor": 111,
-          "smoothing_top_speed": 120, "observer_top_speed": 121}
+          "smoothing_top_speed": 120, "observer_top_speed": 121, "step_dir": 130, "generic_sensor": 131, "generic_current_sense": 132,
+          "linear_hall": 140}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 # axes whose values are names for several simulator values (sim/magnetic.h)
@@ -51,6 +52,9 @@ CHOICES = {
             "clock_held": {"i2c_scl_low": 1, "bus_result": 1}},
     "output": {"usual": {}, "part": {"an_lo": 102, "an_hi": 921}, "noise": {"an_noise": 1.5}},
 }
+# two linear halls (sim/magnetic.h): in front of the magnets of the rotor, 10 bit ADC, or of one magnet on the shaft, 12 bit ADC
+CHOICES["magnet"] = {"rotor": {"lin_pp": "pp"}, "shaft": {
+    "lin_pp": 1, "an_bits": 12, "lin_mid_a": 2120, "lin_mid_b": 1980, "lin_amp_a": 1440, "lin_amp_b": 1760, "an_noise": 2}}
 # a skateboard outrunner (5065 size, about 290 rpm/V) on 6 battery cells: very low resistance
 CHOICES["load"] = {"wheel": {"cur_p": 0.75, "cur_i": 290, "run_s": 0.8}, "outrunner": dict(
     pp=7, R=0.030, L=14e-6, kv=294, J=2e-4, tc=0.016, B=0, vbus=25.2, cs_gain=0.02, cs_noise=0.06, cur_p=0.044, cur_i=94,
@@ -90,7 +94,7 @@ def wiring(v):
         cfg["wire_" + leg] = "ABC".index(phase)
     cfg.update(sensor=sensor, sensor_rev=rev)
     # the direction a correct alignment finds (1 CW, -1 CCW) for the simulator's sensors, motor wired straight
-    direction = 1 if sensor == 0 or sensor >= 4 else -1
+    direction = 1 if sensor == 0 or 4 <= sensor <= 8 else -1
     if not even(wires):
         direction = -direction
     if sensor == 3:
@@ -108,7 +112,9 @@ def wiring(v):
             cfg["pin_enc_i"] = 15
     if sensor == 5:
         cfg["pin_mag_analog"] = 15
-    if sensor >= 6:
+    if sensor == 8:  # the whole range of the ADC for one turn
+        cfg.update(pin_mag_analog=15, an_lo=0, an_hi=1024)
+    if sensor in (6, 7):
         cfg.update(pin_mag_pwm=2, mp_freq=919.5)  # not exactly the 920 Hz of the sketch, see known_bugs
     cfg["true_dir"] = direction
     order, signs = v.pop("cs_order", None), v.pop("cs_sign", None)
@@ -122,6 +128,8 @@ def wiring(v):
     for axis, choices in CHOICES.items():
         if axis in v:
             v.update(choices[v.pop(axis)])
+    if v.get("lin_pp") == "pp":
+        v["lin_pp"] = v["pp"]
     if "dead_time" in v:  # 6PWM driver: dead time made by the timer (hardware) or by the code (software)
         cfg.update(SIX_PWM_PINS, six_pwm=1, six_pwm_software=int(v.pop("dead_time") == "software"))
     for k in ("modulation", "modulation_align"):

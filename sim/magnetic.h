@@ -3,6 +3,7 @@
 //   SPI     AS5047 / AS5147 frames (always there)
 //   I2C     i2c_chip: 1 AS5600, 2 AS5048B, 3 MT6701, on the bus Wire: registers, addresses, time of each byte
 //   analog  pin_mag_analog: a voltage read by the ADC of analogRead()
+//   linear halls  pin_lin_a, pin_lin_b: two voltages read by the ADC, sine waves of the angle
 //   PWM     pin_mag_pwm: pulses whose length gives the angle, with their interrupts, or read by pulseIn()
 // Reading takes simulated time as on a board: the motor turns, and the loop is longer.
 #pragma once
@@ -138,17 +139,29 @@ static void i2cPinWrite(int pin, int before, int v) {
 // an_lo, an_hi: ADC counts at 0 and at the end of the turn (default 14 and 1020, the values written in the library
 // examples); an_bits: ADC of analogRead() (10); an_noise: noise of one reading [counts sd]; an_us: time of one
 // analogRead() [us].
-static int magAnalog() {
-  advance(C("an_us", 20) * 1e-6);
+static double magNoise() {  // of one reading [counts]
   static uint32_t rng = 192837465u;
   auto u = [&]() { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (rng + 0.5) / 4294967296.0; };
-  const double turns = magTurns(), lo = C("an_lo", 14), hi = C("an_hi", 1020);
-  double x = lo + (turns - std::floor(turns)) * (hi - lo);
-  if (C("an_noise", 0) > 0) {
-    const double a = u(), b = u();
-    x += C("an_noise", 0) * std::sqrt(-2 * std::log(a)) * std::cos(2 * M_PI * b);
-  }
+  if (C("an_noise", 0) <= 0) return 0;
+  const double a = u(), b = u();
+  return C("an_noise", 0) * std::sqrt(-2 * std::log(a)) * std::cos(2 * M_PI * b);
+}
+static int magCounts(double x) {
   return (int)std::max(0.0, std::min(std::pow(2.0, C("an_bits", 10)) - 1, std::floor(x + 0.5)));
+}
+static int magAnalog() {
+  advance(C("an_us", 20) * 1e-6);
+  const double turns = magTurns(), lo = C("an_lo", 14), hi = C("an_hi", 1020);
+  return magCounts(lo + (turns - std::floor(turns)) * (hi - lo) + magNoise());
+}
+
+// ---------------------------------------------------------------- two linear hall sensors (49E)
+// In front of a ring of lin_pp pole pairs, lin_deg electrical degrees apart (90). lin_mid_a, lin_mid_b: counts without a
+// magnet (512); lin_amp_a, lin_amp_b: size of the sine waves [counts] (200). ADC and noise as above.
+static int magLinearHall(bool second) {
+  advance(C("an_us", 20) * 1e-6);
+  const double at = magTurns() * 2 * M_PI * C("lin_pp", 1) - (second ? C("lin_deg", 90) * M_PI / 180 : 0);
+  return magCounts(C(second ? "lin_mid_b" : "lin_mid_a", 512) + C(second ? "lin_amp_b" : "lin_amp_a", 200) * std::cos(at) + magNoise());
 }
 
 // ---------------------------------------------------------------- PWM output

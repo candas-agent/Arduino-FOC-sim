@@ -36,7 +36,11 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `current_sense_hybrid_3`, `current_sense_hybrid_2` | 48, 72 | stepper on a 3PWM driver (hybrid): same orders and signs as the two first families |
 | `current_sense_noise` | 6 | zero offsets found with noisy readings |
 | `motor_wires_magnetic` | 12 | 6 orders of the motor wires, magnetic sensor mounted either way round |
-| `sensor_reversed` | 10 | magnetic sensors on I2C (AS5600, AS5048B), analog and PWM (interrupts, `pulseIn()`), mounted either way round |
+| `sensor_reversed` | 12 | magnetic sensors on I2C (AS5600, AS5048B), analog and PWM (interrupts, `pulseIn()`), and `GenericSensor`, mounted either way round |
+| `linear_hall_motor` | 24 | `LinearHall` (Arduino-FOC-drivers) in front of the rotor or of a magnet on the shaft, sensors 60, 90 or 120° apart, motor wires straight or swapped |
+| `calibrate_again` | 8 | the command `MFR` while the motor turns, with four sensors, motor wires straight or swapped |
+| `leave_open_loop` | 6 | from the open loop to the position control (`MC2`), with three sensors, both ways |
+| `generic_current_sense_motor` | 2 | `GenericCurrentSense`: the currents are read by a function of the user, two or three sensors |
 | `motor_wires_hall` | 12 | 6 orders of the hall wires, motor wires straight or swapped |
 | `encoder_index` | 10 | index position, encoder mounted either way round |
 | `start_angle` | 24 | rotor angle at power-up, with a magnetic sensor, an encoder and halls |
@@ -59,6 +63,8 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `integer_macros` | 1 | `_sign` and `_constrain` with integers, in a sketch of their own: if they refuse integers, only this case fails |
 | `sensors` | 4 groups | position and speed computed by `HallSensor` (with and without interrupts), `Encoder` (with and without index) and `Sensor` (14 bit angle, as the magnetic sensors) from known pulses and angles; no motor |
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
+| `linear_hall` | 9 | position and speed computed by `LinearHall`: sensors 60, 90 or 120° apart, 1, 7 or 15 pole pairs; no motor |
+| `user_functions` | 3 groups | `StepDirListener` (steps and direction), `GenericSensor` and `GenericCurrentSense` (functions of the user); no motor |
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
@@ -179,6 +185,9 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-index-at-turn"></a>index at [turn] | place of the encoder index on the turn |
 | <a name="case-rotor-at-deg"></a>rotor at [deg] | electrical angle of the rotor at power-up |
 | <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT` |
+| <a name="case-magnet"></a>magnet | what the two linear hall sensors see: `rotor` the magnets of the motor (waves of 180 and 220 counts, 10 bit ADC), `shaft` one magnet on the shaft (1440 and 1760 counts, 12 bit ADC) |
+| <a name="case-sensors-apart-deg"></a>sensors apart [deg] | distance between the two linear hall sensors, in electrical degrees |
+| <a name="case-way"></a>way | 1: the motor turns forward, -1: backward |
 | <a name="case-pins-and-timer"></a>pins and timer | timer of the PWM pins given to the driver, three sensors on usual pins. `two_sensors`: TIM1, phases B and C only. `channel_0`: TIM1, a sensor on a pin that is channel 0 of the ADC. `two_motors`: on TIM1 and TIM4. `read_first`: TIM1, another pin of the same ADC is read before `current_sense.init()` |
 | <a name="case-sensor"></a>sensor | position sensor used |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
@@ -187,7 +196,7 @@ The first columns of the families that play one calibration on many wirings.
 <a name="current"></a>
 ### Current sense alignment
 
-Families `current_sense_3`, `current_sense_2`, `current_sense_stepper`, `current_sense_hybrid_3`, `current_sense_hybrid_2`,
+Families `current_sense_3`, `current_sense_2`, `generic_current_sense_motor`, `current_sense_stepper`, `current_sense_hybrid_3`, `current_sense_hybrid_2`,
 `current_sense_noise`, `six_pwm_current`, `current_sense_low_side`. The library must find which leg each pin measures, and its sign. The sensor alignment is
 skipped (true values given). The steps are played from left to right and stop at the first wrong one. Everything is
 compared with the true currents of the simulated motor at the instant of each reading (low side: when the ADC sampled). *Zero limit* below: one ADC step
@@ -219,6 +228,46 @@ give the sector, half a sector more: 0.67 rad (38.6°).
 | <a name="position-angle-at-rest"></a>angle at rest | the electrical angle the library computes with the zero it found, motor stopped | the true electrical angle of the simulated rotor | the difference is above the angle limit |
 | <a name="position-angle-turning"></a>angle turning | the same while the speed control turns the motor (10 rad/s gimbal, 4 hub, 50 drone; 4 for `sensor_reversed`), forward then backward: mean difference over 0.5 s, after 1 s | the true electrical angle at the same instants | the mean difference is above the angle limit |
 | <a name="position-speed"></a>speed | during the same runs, the mean speed of the motor | the speed target | the true speed is more than 10 % away from the target |
+
+<a name="linear_hall_motor"></a>
+### Linear halls, sensor alignment (`linear_hall_motor`)
+
+`LinearHall::init(&motor)` turns the motor by one turn of the ring to find the two waves, then `initFOC()` as above. The two amplifiers
+have different zeros and different gains, and noise.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="linear_hall_motor-centres"></a>centres | `init(&motor)`: the middle of the two waves | the true ones | one is off by more than 2 ADC counts plus 4 times the noise |
+| <a name="linear_hall_motor-size-of-the-waves"></a>size of the waves | the ratio of the sizes of the two waves | the true ratio | it is off by more than 0.03 |
+| <a name="linear_hall_motor-start-up"></a>start-up | `initFOC()` | it must return a success | it returns 0, or never returns |
+| <a name="linear_hall_motor-direction"></a>direction | the direction found | the true one | it is the other one, or unknown |
+| <a name="linear_hall_motor-angle-at-rest"></a>angle at rest | the electrical angle, motor stopped | the true one | the difference is above 0.15 rad |
+| <a name="linear_hall_motor-angle-turning"></a>angle turning | the same while the motor turns, both ways | the true one | the mean difference is above 0.15 rad |
+| <a name="linear_hall_motor-speed"></a>speed | the mean speed of the motor, both ways | the speed target | it is more than 10 % away |
+
+<a name="calibrate_again"></a>
+### Calibration again (`calibrate_again`)
+
+The motor is calibrated and turns, then the zero of the angle is moved by 1 rad, as if the sensor had slipped on its shaft, and the command
+`MFR` calibrates again. A jolt after it does not stop the case.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="calibrate_again-first-calibration"></a>first calibration | every step of the [sensor alignment](#position) | as there | as there |
+| <a name="calibrate_again-second-calibration"></a>second calibration | `MFR` while the motor turns | the motor must be ready | it is not |
+| <a name="calibrate_again-stands-still"></a>stands still | the 0.5 s after the command, which sets the target to 0 | a motor that does not move | its speed goes above 10 % of the speed it had. Switched off and on (`ME0`, `ME1`), the same motor stays below 2 % |
+| <a name="calibrate_again-direction"></a>direction | the direction found the second time | the true one | it is the other one, or unknown |
+| <a name="calibrate_again-angle-at-rest"></a>angle at rest | the electrical angle with the second zero, motor stopped | the true one | the difference is above the angle limit |
+| <a name="calibrate_again-angle-turning"></a>angle turning | the same while the motor turns, both ways | the true one | the mean difference is above the angle limit |
+| <a name="calibrate_again-speed"></a>speed | the mean speed of the motor, both ways | the speed target | it is more than 10 % away |
+
+<a name="leave_open_loop"></a>
+### From the open loop to the position control (`leave_open_loop`)
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="leave_open_loop-calibration"></a>calibration | every step of the [sensor alignment](#position) | as there | as there |
+| <a name="leave_open_loop-stays-in-place"></a>stays in place | 3 s in `velocity_openloop`, then `MC2` (position control), without a new target | the place where the motor was | it has moved by more than 0.5 rad in 2 s |
 
 <a name="six_pwm_driver"></a>
 ### 6PWM driver outputs (`six_pwm_driver`)
@@ -416,11 +465,12 @@ What `monitor()` writes, and what the `Commander` does with a line it receives. 
 
 | column | what the test does |
 |---|---|
-| <a name="serial-usual"></a>usual | normal lines. `monitor()`: 256 lines, 1 line every 1 and 10 calls, the voltage of the motor with and without it. `Commander`: targets with one to three values in the six motion modes, list, decimals, echo, output modes; values of the motor, monitoring, down-sampling and modulation read and set; a mode number that does not exist must be refused; a limit of 0.5 A or 0.5 V; the resistance measured by `MFP` must be the one of `characteriseMotor()`, for a BLDC and a stepper motor (a motor that is only a resistor) |
+| <a name="serial-usual"></a>usual | normal lines. `monitor()`: 256 lines, 1 line every 1 and 10 calls, the voltage of the motor with and without it. `Commander`: targets with one to three values in the six motion modes, list, decimals, echo, output modes; values of the motor, monitoring, down-sampling and modulation read and set; a mode number that does not exist must be refused; a limit of 0.5 A or 0.5 V; the resistance measured by `MFP` must be the one of `characteriseMotor()`, for a BLDC and a stepper motor (a motor that is only a resistor). Every other command of the motor: custom and `angle_nocascade` modes, times, inductances, offsets of the sensor, parts of the `Commander` used alone (`scalar()`, `pid()`, `lpf()`, `motion()`), a calibration that fails; 20 commands; a motor without a sensor |
+| <a name="serial-sensor-reversed"></a>sensor reversed | the offsets of the sensor (`MSM`, `MSE`) with a sensor mounted the other way round |
 | <a name="serial-negative"></a>negative | `Commander`: a current limit of -0.5 A, a voltage limit of -0.5 V. Refusing the value or taking its size are both right; the velocity controller must give 0 without an error, and never more than the limit it had |
 | <a name="serial-nan"></a>NaN | the same with `nan` as the limit: there must still be one |
 | <a name="serial-0"></a>0 | `monitor_downsample` at 0: nothing is written |
-| <a name="serial-large"></a>large | long lines. 16 characters: taken. 28 characters, more than `MAX_COMMAND_LENGTH`: target and limits stay as they were |
+| <a name="serial-large"></a>large | long lines. 16 characters: taken. 28 characters, more than `MAX_COMMAND_LENGTH`: target and limits stay as they were. A 21st command: the first 20 must still answer |
 
 <a name="torque_loop"></a>
 ### Feed-forward, open loop, stop and limits (`torque_loop`)
@@ -465,6 +515,32 @@ time. One row per sensor. Compared with the exact position and speed of the shaf
 | <a name="sensors-missed-interrupt"></a>missed interrupt | hall sensor: one interrupt is not served, 24 times, at every place of the electrical turn and both ways. The position must be right again two steps later |
 | <a name="sensors-power-up"></a>power-up | hall sensor: the rotor in each of the 6 positions at power-up. The angle must start within the first electrical turn |
 | <a name="sensors-lost-pulses"></a>lost pulses | encoder with index: 12 steps are lost, five times. Each time the next index must put the position right again |
+
+<a name="linear_hall"></a>
+### Linear halls, position and speed (`linear_hall`)
+
+A magnet moved by the test, two sine waves with different zeros and sizes, noise of 1 count. The position must be the one of the magnet within
+the grain of the ADC and the time between the two readings, the mean speed within 1 %.
+
+| column | what the test does |
+|---|---|
+| <a name="linear_hall-usual"></a>usual | 2 turns/s both ways, from three places of the turn |
+| <a name="linear_hall-slow"></a>slow | 0.05 turn/s |
+| <a name="linear_hall-vibration"></a>vibration | the shaft trembles at 64 places, some on the limit between two electrical turns: no turn may be counted |
+| <a name="linear_hall-high-speed"></a>high speed | 144 electrical degrees between two readings (the limit is 180), or 0.15 turn |
+| <a name="linear_hall-many-turns"></a>many turns | 100 turns both ways |
+
+<a name="user_functions"></a>
+### Steps and direction, functions of the user (`user_functions`)
+
+| column | what the test does |
+|---|---|
+| <a name="user_functions-usual"></a>usual | steps up to 100 000 per second: the count, the value and the attached variable must be exact; falling edge; software interrupt, as in the example of the library. `GenericSensor` and `GenericCurrentSense`: the functions of the user are called in the right order, given in the constructor or afterwards; angle; offsets taken off, d and q currents over one electrical turn, 2 and 3 sensors |
+| <a name="user_functions-0"></a>0 | no step received |
+| <a name="user_functions-negative"></a>negative | steps the other way, down to a negative position |
+| <a name="user_functions-large"></a>large | from how many steps one more is not seen in the value, a `float` (noted) |
+| <a name="user_functions-reversal"></a>reversal | 100 changes of direction |
+| <a name="user_functions-reading-failed-at-power-up"></a>reading failed at power-up | the first one to six readings of the sensor fail (a negative angle), the shaft does not move: position right and speed 0 as soon as it works |
 
 <a name="reading"></a>
 ### Reading of a magnetic sensor

@@ -319,7 +319,11 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
-int analogRead(int pin) { return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
+int analogRead(int pin) {
+  if (g_m && pin == P("pin_mag_analog")) return magAnalog();
+  if (g_m && (pin == P("pin_lin_a") || pin == P("pin_lin_b"))) return magLinearHall(pin == P("pin_lin_b"));
+  return adcCounts(pin, false);
+}
 #ifndef SIM_MCU
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
@@ -372,6 +376,11 @@ static void pinEdge(int pin) {
     if (isr.mode == CHANGE || (isr.mode == RISING) == (digitalRead(pin) == HIGH)) isr.call();
   }
   for (auto* l : g_pci) if (l->pciPin == pin) l->pciHandleChange(digitalRead(pin));
+}
+void sim_pin(int pin, int level) {
+  const int before = digitalRead(pin);
+  g_out[pin] = level;
+  if (digitalRead(pin) != before) pinEdge(pin);
 }
 static void hallEdge(int k) {
   for (int j = 0; j < 3; j++) {
