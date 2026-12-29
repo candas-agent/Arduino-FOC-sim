@@ -78,12 +78,16 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Current sense, stepper](targeted_current_sense_stepper.md)
 - [Current sense, hybrid stepper, 3 sensors](targeted_current_sense_hybrid_3.md), [Current sense, hybrid stepper, 2 sensors](targeted_current_sense_hybrid_3.md)
 - [Current sense, noisy readings](targeted_current_sense_noise.md)
+- [Current sense, functions of the user](targeted_generic_current_sense_motor.md)
 
 ### Start-up calibration
 
 - [Motor wires, magnetic sensor](targeted_motor_wires_magnetic.md)
 - [Hall and motor wires](targeted_motor_wires_hall.md)
 - [Sensor alignment, I2C, analog and PWM](targeted_sensor_reversed.md)
+- [Linear halls, sensor alignment](targeted_linear_hall_motor.md)
+- [Calibration again (MFR)](targeted_calibrate_again.md)
+- [From the open loop to the position control](targeted_leave_open_loop.md)
 - [Encoder index search](targeted_encoder_index.md)
 - [Rotor angle at power-up](targeted_start_angle.md)
 - [Sensor alignment, trapezoidal modulation](targeted_trapezoidal_alignment.md)
@@ -115,6 +119,8 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 ### Position sensors, without a motor
 
 - [Position and speed of the sensors](targeted_sensors.md)
+- [Linear halls, position and speed](targeted_linear_hall.md)
+- [Steps and direction, functions of the user](targeted_user_functions.md)
 - [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)
