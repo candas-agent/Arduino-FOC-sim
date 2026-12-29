@@ -115,6 +115,12 @@ mutants:
     old: "adc_val[1]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_2);\n    adc_val[2]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_3);"
     new: "adc_val[1]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_3);\n    adc_val[2]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_2);"
     filter: "stm32_current_sense/g431_irq_TIM1"
+  - name: stm32_two_motors_same_results
+    about: STM32, two motors, the results of both ADCs are written in the same place
+    file: src/current_sense/hardware_specific/stm32/stm32g4/stm32g4_mcu.cpp
+    old: "_handleInjectedConvCpltCallback(AdcHandle, adc_interrupt_config[adc_index], adc_val[adc_index]);"
+    new: "_handleInjectedConvCpltCallback(AdcHandle, adc_interrupt_config[adc_index], adc_val[0]);"
+    filter: "stm32_two_motors/g431_irq_TIM1_TIM8"
   - name: stm32f4_wrong_trigger
     about: STM32F4, the ADC waits for another timer than the one of the motor
     file: src/current_sense/hardware_specific/stm32/stm32f4/stm32f4_utils.cpp

@@ -3,7 +3,7 @@
 // RM0008 (F103) and RM0440 (G4), not from the library; F4, F7, L4 and H7 from RM0390, RM0385, RM0351 and RM0433 and the headers of ST.
 //
 //   timers  up and centre-aligned counting, prescaler, preload, repetition counter, update event, trigger output (reset,
-//           enable, update), gated slave, PWM outputs with their dead time
+//           enable, update, channel 4), channel 4 as a trigger of the ADC, gated slave, PWM outputs with their dead time
 //   ADC     regular and injected sequences, sampling and conversion times, triggers from the timers, an injected sequence
 //           interrupts a regular one, flags, calibration
 //   DMA     transfers of the ADC results (G4), interrupts of the ADC and of the DMA
@@ -150,7 +150,7 @@ double simAdcClock(int n) { return n == 3 ? clocks().adc3 : clocks().adc; }
 double simTimerClock(TIM_TypeDef* t) { return getTimerClkSrc(t) == 2 ? clocks().tim1 : clocks().tim2; }
 
 // ---------------------------------------------------------------- timers
-static void trigger(TIM_TypeDef* t);  // a pulse on the trigger output
+static void trigger(TIM_TypeDef* t, bool cc4 = false);  // a pulse on the trigger output, or on the line of channel 4
 struct Timer {
   TIM_TypeDef* t;
   bool rcr;             // has a repetition counter
@@ -163,14 +163,35 @@ struct Timer {
   bool centre() const { return raw(t->CR1) & TIM_CR1_CMS; }
   int64_t period() const { return centre() ? 2 * (int64_t)arr : (int64_t)arr + 1; }
   int64_t tick() const { return (psc + 1) * halfCycles(simTimerClock(t)); }
+  int cc4() const {  // is channel 4 connected to the ADC: 1 through the trigger output (OC4REF), 2 by its own line
+    return ((raw(t->CR2) & TIM_CR2_MMS) == LL_TIM_TRGO_OC4REF ? 1 : 0) | (raw(t->CCER) & TIM_CCER_CC4E && ocm(3) >> 4 & 7 ? 2 : 0);
+  }
+  int64_t rise() const {  // [ticks from pos] next rising edge of channel 4 before the end of the count, without the end itself
+    if (!cc4()) return INT64_MAX;
+    const int64_t c = ccr[3], to = centre() && pos < arr ? arr : period();
+    for (int64_t p : {c, 2 * (int64_t)arr - c}) if (p > pos && p < to && ref(3, p) && !ref(3, p - 1)) return p - pos;
+    return INT64_MAX;
+  }
+  void compare() {  // a rising edge of channel 4: both ways to the ADC
+    if (cc4() & 1) trigger(t);
+    if (cc4() & 2) trigger(t, true);
+  }
+  void event() {
+    const int64_t r = rise();
+    if (r == INT64_MAX) { boundary(); return; }
+    h += r * tick(); pos += r;
+    compare();
+  }
   void sync(int64_t now) {  // no over/underflow between h and now: they are events
     if (!running) { h = now; return; }
     if (now >= next()) simEvent("mcu_model_fault", 0, "fault of the simulator: an update of a timer was missed");
     const int64_t n = (now - h) / tick();
     pos += n; h += n * tick();
   }
-  int64_t next() const {  // the next over/underflow
+  int64_t next() const {  // the next over/underflow, or edge of channel 4 that the ADC may wait for
     if (!running || !arr) return INT64_MAX;
+    const int64_t r = rise();
+    if (r != INT64_MAX) return h + r * tick();
     const int64_t to = centre() && pos < arr ? arr : period();
     return h + (to - pos) * tick();
   }
@@ -195,8 +216,10 @@ struct Timer {
   void boundary() {  // over/underflow
     h = next();
     const bool over = centre() && pos < arr;
+    const bool before = cc4() && ref(3, (over ? arr : period()) - 1);
     if (rep) { rep--; pos = over ? arr : 0; }
     else { update(false); pos = over ? arr : 0; }  // the counter takes the new auto-reload value
+    if (cc4() && !before && ref(3, pos)) compare();
   }
   bool ref(int k, int64_t p) const {
     const uint32_t m = ocm(k) >> 4 & 7;
@@ -279,7 +302,7 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
   }
   at(a) = v;
   if (a == (uintptr_t)&t->CR2) {
-    if ((v & TIM_CR2_MMS) > LL_TIM_TRGO_UPDATE) unsupported("trigger output of a timer other than reset, enable, update");
+    if ((v & TIM_CR2_MMS) > LL_TIM_TRGO_UPDATE && (v & TIM_CR2_MMS) != LL_TIM_TRGO_OC4REF) unsupported("trigger output of a timer other than reset, enable, update, channel 4");
     gates(now);
   }
   if (a == (uintptr_t)&t->SMCR) gates(now);
@@ -654,11 +677,44 @@ static const Source SOURCES12[] = {{TIM1, I(1), R(1)}, {TIM2, I(2), R(2)}, {TIM4
 static const Source SOURCES12[] = {S(1), S(2), S(3), S(4), S(8)};
 #undef S
 #endif
+// channel 4 of a timer, by its own line, on the injected conversions (F1: that of TIM8 takes the place of the pin EXTI15 on ADC1
+// and ADC2 when AFIO_MAPR says so)
+struct Source4 { TIM_TypeDef* t; int adc; uint32_t injected; };  // adc 0: all
+#ifdef STM32F1xx
+static const Source4 SOURCES4[] = {{TIM1, 0, LL_ADC_INJ_TRIG_EXT_TIM1_CH4}, {TIM3, 1, LL_ADC_INJ_TRIG_EXT_TIM3_CH4}, {TIM3, 2, LL_ADC_INJ_TRIG_EXT_TIM3_CH4},
+                                   {TIM8, 1, LL_ADC_INJ_TRIG_EXT_TIM8_CH4}, {TIM8, 2, LL_ADC_INJ_TRIG_EXT_TIM8_CH4},
+                                   {TIM8, 3, LL_ADC_INJ_TRIG_EXT_TIM8_CH4_ADC3}, {TIM5, 3, LL_ADC_INJ_TRIG_EXT_TIM5_CH4}};
+#else
 #ifdef ADC_F47
-static bool hasTrigger(int n, uint32_t sel, bool injected);
+#define S(k) {TIM##k, 0, LL_ADC_INJ_TRIG_EXT_TIM##k##_CH4 & ADC_CR2_JEXTSEL}
+#else
+#define S(k) {TIM##k, 0, LL_ADC_INJ_TRIG_EXT_TIM##k##_CH4 & ADC_JSQR_JEXTSEL}
 #endif
-static void trigger(TIM_TypeDef* t) {
+static const Source4 SOURCES4[] = {S(1), S(3), S(8)};
+#undef S
+#endif
+static bool hasTrigger(int n, uint32_t sel, bool injected);
+static void trigger4(TIM_TypeDef* t, int64_t now) {
+  for (Adc& x : g_adc)
+    for (const Source4& s : SOURCES4) {
+      if (s.t != t || (s.adc && s.adc != x.n)) continue;
+#ifdef STM32F1xx
+      const uint32_t cr2 = raw(x.a->CR2);
+      if (!(cr2 & ADC_CR2_ADON) || x.cal != INT64_MAX || !(cr2 & ADC_CR2_JEXTTRIG) || (cr2 & ADC_CR2_JEXTSEL) != s.injected) continue;
+      if (t == TIM8 && x.n < 3 && !(raw(AFIO->MAPR) & (x.n == 1 ? AFIO_MAPR_ADC1_ETRGINJ_REMAP : AFIO_MAPR_ADC2_ETRGINJ_REMAP))) continue;
+#elif defined(ADC_F47)
+      const uint32_t cr2 = raw(x.a->CR2);
+      if (!(cr2 & ADC_CR2_ADON) || !(cr2 & ADC_CR2_JEXTEN) || (cr2 & ADC_CR2_JEXTSEL) != s.injected) continue;
+#else
+      const uint32_t jsqr = raw(x.a->JSQR), cr = raw(x.a->CR);
+      if (!(cr & ADC_CR_ADEN) || !(cr & ADC_CR_JADSTART) || !(jsqr & ADC_JSQR_JEXTEN) || (jsqr & ADC_JSQR_JEXTSEL) != s.injected) continue;
+#endif
+      x.startInjected(now);
+    }
+}
+static void trigger(TIM_TypeDef* t, bool cc4) {
   if (g_no_trigger) return;
+  if (cc4) { trigger4(t, timer((uintptr_t)t)->h); return; }
   const int64_t now = timer((uintptr_t)t)->h;
 #ifdef ADC_F47
   for (Adc& x : g_adc) {  // looked at here, not when they are written: the HAL goes through other values
@@ -692,15 +748,21 @@ static void trigger(TIM_TypeDef* t) {
     }
   }
 }
+static bool hasTrigger4(int n, uint32_t sel, bool injected) {
+  for (const Source4& s : SOURCES4) if (injected && s.injected == sel && (!s.adc || s.adc == n)) return true;
+  return false;
+}
 #ifdef STM32F1xx
 static bool hasTrigger(int n, uint32_t sel, bool injected) {
+  if (hasTrigger4(n, sel, injected)) return true;
   if (injected ? sel == ADC_CR2_JEXTSEL : sel == ADC_CR2_EXTSEL) return true;  // software
   if (n == 3) { for (const Source& s : SOURCES3) if ((injected ? s.injected : s.regular) == sel) return true; }
   else for (const Source& s : SOURCES12) if ((injected ? s.injected : s.regular) == sel) return true;
   return false;
 }
 #else
-static bool hasTrigger(int, uint32_t sel, bool injected) {
+static bool hasTrigger(int n, uint32_t sel, bool injected) {
+  if (hasTrigger4(n, sel, injected)) return true;
   for (const Source& s : SOURCES12) if ((injected ? s.injected : s.regular) == sel) return true;
   return false;
 }
@@ -1030,7 +1092,7 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
     for (Adc& x : g_adc) if (x.next() < n) { n = x.next(); T = nullptr; A = &x; }
     if (n > now) return;
     g_next = -1;
-    if (T) T->boundary(); else A->event(n);
+    if (T) T->event(); else A->event(n);
     serve();
   }
 }

@@ -67,6 +67,8 @@ CHOICES["top_speed_of"] = {
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 # sketches/targeted_stm32_adc: number of each wiring there
 MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first"]
+# sketches/targeted_stm32_two_motors: the timers of its two motors
+MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4", "TIM4_TIM1", "TIM2_TIM4", "TIM1_TIM3+4"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -137,6 +139,8 @@ def wiring(v):
             v[k] = MODULATIONS[v[k]]
     if "mcu_wiring" in v:  # current sense on an STM32: pins and timer, sketches/targeted_stm32_adc
         v["wiring"] = MCU_WIRINGS.index(v.pop("mcu_wiring"))
+    if "mcu_motors" in v:  # two motors on one STM32, sketches/targeted_stm32_two_motors
+        v["wiring"] = MCU_MOTORS.index(v.pop("mcu_motors"))
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)

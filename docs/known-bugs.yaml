@@ -85,7 +85,7 @@ bugs:
     what: >-
       When the current is read with the ADC interrupt, this interrupt is switched off after each conversion: the control goes
       on with an old value.
-    tests: [targeted_stm32_current_sense]
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
     seen: on real boards (STM32F103, GD32F103)
     prs: [594]
   - severity: severe
@@ -94,14 +94,14 @@ bugs:
       Such a timer (without repetition counter) starts the measurement twice per PWM period, and the library keeps one out of two. When
       the duty cycles are written at the wrong moment, one start is lost: from then on the library keeps the measurements made while no current
       flows in the sensors, until the next loss. In the test, a third of the readings are wrong.
-    tests: [targeted_stm32_current_sense]
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
     seen: on a real board (STM32G431)
   - severity: severe
     title: "STM32, `SIMPLEFOC_STM32_ADC_INTERRUPT` with a timer such as TIM2, TIM3 or TIM4: every second current is 0"
     what: >-
       With this build option the library does not sort the two measurements of each PWM period: one out of two is made while no current
       flows in the sensors.
-    tests: [targeted_stm32_current_sense]
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
     seen: on a real board (STM32G431)
   - severity: medium
     title: "STM32F1, F4, F7: the program stops for ever with a current sensor on pin PA0"
@@ -119,7 +119,21 @@ bugs:
     title: "STM32H7: the current sensors of a second motor on ADC2 always read 0"
     what: >-
       When the results come by interrupt, the library switches on the interrupt of ADC3 instead of that of ADC1 and ADC2.
-    tests: [targeted_stm32_current_sense]
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
+  - severity: medium
+    title: "STM32F1 and F4: no low-side current sensing for a motor on TIM8"
+    what: >-
+      `current_sense.init()` fails, so that a second motor on this timer cannot be controlled in current. The library only knows one of the two ways
+      a timer can start the measurement, and TIM8 does not have that one on these processors. TIM3 is refused too (also on the STM32F7). The
+      other motor is not disturbed.
+    tests: [targeted_stm32_two_motors]
+  - severity: medium
+    title: "STM32, PWM on PC6, PC7 and PC8: TIM3 is taken instead of TIM8"
+    what: >-
+      Both timers are possible and the library keeps the first one. With low-side current sensing TIM8 is the better one: TIM3 is refused on an
+      STM32F7, and on an STM32L4 or H7 the currents then drop to 0 from time to time. `stm32_reserveTimer(TIM3)` before
+      `driver.init()` gives TIM8.
+    tests: [targeted_stm32_two_motors]
   - severity: medium
     title: "STM32H743 and most other STM32H7: the library does not compile"
     what: >-
