@@ -10,6 +10,7 @@ import yaml
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "suite"))
 import pr_site  # noqa: E402
+import targeted  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 
@@ -58,6 +59,8 @@ def main():
         ("no title or description", not b.get("title") or not b.get("what")), ("unknown severity", b.get("severity") not in pr_site.SEVERITY),
         ("nothing says where it was seen", not b.get("tests") and not b.get("seen")),
         ("a page of docs/tests is missing", not all(os.path.exists(os.path.join(ROOT, "docs", "tests", t + ".md")) for t in b.get("tests", [])))) if wrong]
+    columns, explained = yaml.safe_load(read(os.path.join(ROOT, "tests", "targeted.yaml")))["columns"], targeted.doc_help()
+    bad += ["docs/targeted.md, column %s: no %s" % (c, targeted.anchor(s, c)) for s in columns for c in columns[s] if targeted.anchor(s, c) not in explained]
     print("\n".join("FAIL  " + x for x in bad) or "documentation: %d pages, %d tests, all passed" % (len(pages), len(groups)))
     return 1 if bad else 0
 

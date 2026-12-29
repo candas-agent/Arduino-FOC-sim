@@ -335,7 +335,7 @@ The in-line current sense of the library reads its pins with `analogRead()`. The
 | <a name="stm32_analog-start"></a>start | `driver.init()`, `current_sense.init()` of each motor | both must work | one of them fails, or the program stops for ever |
 | <a name="stm32_analog-zero"></a>zero | the zeros found by the calibration of the library, in-line only | the voltage of the amplifiers without current | off by 1.5 steps of 10 bits or more |
 | <a name="stm32_analog-currents"></a>currents | four sets of currents, each phase read five times by `getPhaseCurrents()` | the current given to this phase | off by more than 2.5 steps of 10 bits |
-| <a name="stm32_analog-with-analogread"></a>currents with analogRead | the same with another pin read in between; low-side sense: after one `analogRead()` of another pin, with a `MagneticSensorAnalog` read in between, or with the in-line sense of another motor | the same | the same |
+| <a name="stm32_analog-currents-with-analogread"></a>currents with analogRead | the same with another pin read in between; low-side sense: after one `analogRead()` of another pin, with a `MagneticSensorAnalog` read in between, or with the in-line sense of another motor | the same | the same |
 | <a name="stm32_analog-12-bits"></a>12 bits | in-line sense: the same after `analogReadResolution(12)` | the same | the same |
 | <a name="stm32_analog-other-pin"></a>other pin | the other pin or the angle of the sensor, read between the currents | its voltage, the angle | off by more than 2 steps, or 0.02 rad |
 
