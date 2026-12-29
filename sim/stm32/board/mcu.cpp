@@ -53,6 +53,7 @@ std::vector<SimSample> sim_samples;
 double (*sim_analog)(int, int, double) = nullptr;
 double (*sim_opamp_pin)(PinName, double) = nullptr;
 void (*sim_on_error)(const char*, int) = nullptr;
+bool sim_adc_no_clock_ok = false;
 static bool g_no_trigger = false;
 void simStopAdcTrigger(bool on) { g_no_trigger = on; }
 
@@ -101,6 +102,14 @@ static void spend() {
   runEvents(nowH());  // one that falls in the last half cycle
 }
 
+// One turn of a waiting loop of the HAL (`while (n != 0) n--;`, n volatile): cycles of the instructions of a Cortex-M4 (ldr, cbnz, ldr,
+// subs, str, b). The start of an ADC waits this way for its regulator, each time analogRead() is called
+void simWaitTurn() {
+  if (g_model) return;
+  g_busy = simMcuTime() + 11 / g_fsys;
+  if (g_in_irq || g_busy > simTime() + 0.5e-6) spend();
+}
+
 #ifdef STM32G4xx
 #define ADC_COMMON_REGS ADC12_COMMON
 #define ADC_CLOCK_SOURCE RCC_PERIPHCLK_ADC12
@@ -114,7 +123,6 @@ static void spend() {
 // ---------------------------------------------------------------- clocks: computed by the code of ST from the registers
 struct Clocks { double sys = 8e6, tim1 = 8e6, tim2 = 8e6, adc = 0, adc3 = 0; bool ok = false; };
 static Clocks g_clk;
-extern "C" uint8_t getTimerClkSrc(TIM_TypeDef* tim) { return (uintptr_t)tim >= APB2PERIPH_BASE ? 2 : 1; }  // bus of the timer
 static const Clocks& clocks() {
   if (g_clk.ok) return g_clk;
   Model m;
@@ -492,6 +500,10 @@ struct Adc {
     const int n = b[raw(a->CFGR) >> ADC_CFGR_RES_Pos & 7];
     if (!n) unsupported("resolution of the ADC");
     return n;
+#elif defined(ADC_F47)
+    return 12 - 2 * (raw(a->CR1) >> ADC_CR1_RES_Pos & 3);
+#elif defined(ADC_CFGR_RES)
+    return 12 - 2 * (raw(a->CFGR) >> ADC_CFGR_RES_Pos & 3);
 #else
     return 12;
 #endif
@@ -500,9 +512,9 @@ struct Adc {
 #ifdef STM32H7xx
     return twelve() ? 25 : bits() + 1;
 #elif defined(ADC_F47)
-    return 24;
+    return 2 * bits();
 #else
-    return 25;
+    return 2 * bits() + 1;
 #endif
   }
   void begin(int g, int64_t now) {
@@ -710,20 +722,20 @@ static const uint32_t CAL_LONG = ADC_CR_ADCALLIN, CAL_SHORT = 1280, CFGR_NO = AD
 #elif !defined(ADC_OLD)
 static const uint32_t CAL_LONG = 0, CAL_SHORT = 116;
 #ifdef STM32G4xx
-static const uint32_t CFGR_NO = ADC_CFGR_RES | ADC_CFGR_ALIGN;
+static const uint32_t CFGR_NO = ADC_CFGR_ALIGN;
 #else
-static const uint32_t CFGR_NO = ADC_CFGR_RES | ADC_CFGR_ALIGN | ADC_CFGR_DMAEN;
+static const uint32_t CFGR_NO = ADC_CFGR_ALIGN | ADC_CFGR_DMAEN;
 #endif
 #endif
 static void adcWrite(Adc& x, uintptr_t p, uint32_t v, int64_t now) {
   ADC_TypeDef* a = x.a;
-  if (!adcClock(x.n)) { simEvent("mcu_no_clock", x.n, "write to an ADC whose clock is off: lost"); return; }
+  if (!adcClock(x.n)) { if (!sim_adc_no_clock_ok) simEvent("mcu_no_clock", x.n, "write to an ADC whose clock is off: lost"); return; }
   const uint32_t old = at(p);
 #ifdef ADC_OLD
   if (p == (uintptr_t)&a->SR) { at(p) = old & v; return; }
   if (p == (uintptr_t)&a->CR1) {
 #ifdef ADC_F47
-    if (v & (ADC_CR1_JAUTO | ADC_CR1_DISCEN | ADC_CR1_JDISCEN | ADC_CR1_AWDEN | ADC_CR1_JAWDEN | ADC_CR1_RES)) unsupported("function of the ADC in CR1");
+    if (v & (ADC_CR1_JAUTO | ADC_CR1_DISCEN | ADC_CR1_JDISCEN | ADC_CR1_AWDEN | ADC_CR1_JAWDEN)) unsupported("function of the ADC in CR1");
 #else
     if (v & (ADC_CR1_JAUTO | ADC_CR1_DISCEN | ADC_CR1_JDISCEN | ADC_CR1_AWDEN | ADC_CR1_JAWDEN | ADC_CR1_DUALMOD)) unsupported("function of the ADC in CR1");
 #endif
@@ -804,6 +816,7 @@ static void adcWrite(Adc& x, uintptr_t p, uint32_t v, int64_t now) {
   at(p) = v;
 }
 static uint32_t adcRead(Adc& x, uintptr_t p) {
+  if (!adcClock(x.n)) return 0;  // RM0008, RM0390: "the returned value is always 0x0" when the clock of a peripheral is off
   const uint32_t v = at(p);
 #ifdef ADC_OLD
   if (p == (uintptr_t)&x.a->DR) raw(x.a->SR) &= ~ADC_SR_EOC;
@@ -875,20 +888,37 @@ static bool adcClock(int n) {
   return raw(RCC->AHB2ENR) & RCC_AHB2ENR_ADC12EN;
 #endif
 }
-extern "C" void enableTimerClock(TIM_HandleTypeDef* h) {  // as libraries/SrcWrapper/src/stm32/timer.c, which is not C++
-  switch (timNumber(h->Instance)) {
-    case 1: __HAL_RCC_TIM1_CLK_ENABLE(); break;
-    case 2: __HAL_RCC_TIM2_CLK_ENABLE(); break;
-    case 3: __HAL_RCC_TIM3_CLK_ENABLE(); break;
-    case 4: __HAL_RCC_TIM4_CLK_ENABLE(); break;
-#ifdef TIM5
-    case 5: __HAL_RCC_TIM5_CLK_ENABLE(); break;
+static void adcReset(int n) {  // reset of ADC n by the RCC: registers at their reset values, nothing runs any more
+  for (Adc& x : g_adc) {
+    if (x.n != n) continue;
+    x.stop(); x.cal = INT64_MAX;
+    for (uintptr_t a = (uintptr_t)x.a; a < (uintptr_t)x.a + sizeof(ADC_TypeDef); a += 4) at(a) = 0;
+#ifndef ADC_OLD
+    raw(x.a->CR) = ADC_CR_DEEPPWD; raw(x.a->CFGR) = ADC_CFGR_JQDIS;
 #endif
-    case 8: __HAL_RCC_TIM8_CLK_ENABLE(); break;
-    default: unsupported("timer that is not simulated");
   }
 }
+static void adcResets(uintptr_t p, uint32_t v) {  // which bit of the RCC resets which ADC
+  auto resets = [&](const SimReg& r, uint32_t b, std::initializer_list<int> adcs) {
+    if (p == (uintptr_t)&r && (v & b)) for (int n : adcs) adcReset(n);
+  };
+#ifdef STM32F1xx
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC1RST, {1});
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC2RST, {2});
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC3RST, {3});
+#elif defined(ADC_F47)
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADCRST, {1, 2, 3});
+#elif defined(STM32L4xx)
+  resets(RCC->AHB2RSTR, RCC_AHB2RSTR_ADCRST, {1, 2, 3});
+#elif defined(STM32H7xx)
+  resets(RCC->AHB1RSTR, RCC_AHB1RSTR_ADC12RST, {1, 2});
+  resets(RCC->AHB4RSTR, RCC_AHB4RSTR_ADC3RST, {3});
+#else
+  resets(RCC->AHB2RSTR, RCC_AHB2RSTR_ADC12RST, {1, 2});
+#endif
+}
 static void rccWrite(uintptr_t p, uint32_t v) {
+  adcResets(p, v);
   // every clock is ready as soon as it is switched on
   auto ready = [&](const SimReg& r, uint32_t on, uint32_t rdy) { if (p == (uintptr_t)&r) v = (v & ~rdy) | (v & on ? rdy : 0); };
   ready(RCC->CR, RCC_CR_HSION, RCC_CR_HSIRDY);
@@ -948,7 +978,11 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   g_next = -1;
   if (Timer* T = timer(p)) timWrite(*T, p, v, now);
   else if (Adc* a = adc(p)) adcWrite(*a, p, v, now);
-  else if ((p & ~1023u) == RCC_BASE) { rccWrite(p, v); g_clk.ok = false; }
+  else if ((p & ~1023u) == RCC_BASE) {
+    rccWrite(p, v);
+    g_clk.ok = false;
+    for (Adc& x : g_adc) if (!adcClock(x.n)) x.stop();
+  }
 #ifdef ADC_F47
   else if (p == (uintptr_t)&ADC123_COMMON->CCR) { at(p) = v; g_clk.ok = false; }
 #elif !defined(ADC_OLD)
@@ -962,7 +996,10 @@ void simRegWrite(uintptr_t p, uint32_t v) {
     simEvent("mcu_no_clock", 0, "write to an op-amp whose clock is off: lost");
   else if (dmaWrite(p, v)) {}
 #endif
-  else at(p) = v;
+  else {
+    if (IS_TIM_INSTANCE((TIM_TypeDef*)(p & ~1023u))) unsupported("timer that is not simulated");
+    at(p) = v;
+  }
   serve();
 }
 double simMcuNext() {  // time of the next event, for advance() of sim/hal.cpp

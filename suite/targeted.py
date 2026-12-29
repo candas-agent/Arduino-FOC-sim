@@ -67,6 +67,8 @@ CHOICES["top_speed_of"] = {
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 # sketches/targeted_stm32_adc: number of each wiring there
 MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first"]
+# sketches/targeted_stm32_inline: number of each use of analogRead() there
+ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -137,6 +139,8 @@ def wiring(v):
             v[k] = MODULATIONS[v[k]]
     if "mcu_wiring" in v:  # current sense on an STM32: pins and timer, sketches/targeted_stm32_adc
         v["wiring"] = MCU_WIRINGS.index(v.pop("mcu_wiring"))
+    if "analog_use" in v:  # sketches/targeted_stm32_inline
+        v["use"] = ANALOG_USES.index(v.pop("analog_use"))
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)

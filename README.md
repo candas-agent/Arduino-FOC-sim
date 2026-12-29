@@ -61,7 +61,7 @@ It is **not** made for:
 - performance and timing (loop time, CPU load): the time taken by `loop()` is a setting of the simulator, not measured;
 - MCU-specific code: `hardware_specific/` (timers, PWM and ADC registers, injected ADC, DMA, interrupt priorities and
   latency) is not compiled, the simulated board replaces it; two exceptions, on simulated registers (targeted tests `stm32_*`): the STM32
-  timer code of a 6PWM driver, and the low-side current sense of the STM32 ([docs/stm32.md](docs/stm32.md));
+  timer code of a 6PWM driver, and the current sense of the STM32 ([docs/stm32.md](docs/stm32.md));
 - real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
   quality on a bus, noise of a real encoder);
 - compiling for each board and architecture: the workflows of the main library already build its examples for

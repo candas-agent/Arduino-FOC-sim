@@ -292,7 +292,7 @@ static double lowSideRead(int x) {
     event("lowside_window", err, "low side on for too short a time for the current reading: error [A] above mon_ls_err");
   return g_plant->adc_last[m];
 }
-static int adcCounts(int pin, bool lowside) {
+[[maybe_unused]] static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
   g_m->currents(a, b, c);
@@ -319,12 +319,12 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
+#ifndef SIM_MCU
 int analogRead(int pin) {
   if (g_m && pin == P("pin_mag_analog")) return magAnalog();
   if (g_m && (pin == P("pin_lin_a") || pin == P("pin_lin_b"))) return magLinearHall(pin == P("pin_lin_b"));
   return adcCounts(pin, false);
 }
-#ifndef SIM_MCU
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -356,8 +356,10 @@ float _readADCVoltageLowSide(const int pinA, const void*) {
 }
 #endif
 void analogWrite(int, int) {}
+#ifndef SIM_MCU
 void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
+#endif
 void attachInterrupt(int irq, void (*isr)(), int mode) { g_isr[irq] = {isr, mode}; }
 void detachInterrupt(int irq) { g_isr.erase(irq); }
 unsigned long pulseIn(int pin, int state, unsigned long timeout) {

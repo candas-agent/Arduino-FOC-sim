@@ -322,6 +322,26 @@ B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them
 | <a name="stm32_adc-age"></a>age | the currents change at 12 instants of the PWM period | the time until all are read right | more than 1.2 PWM period |
 | <a name="stm32_adc-other-pins"></a>other pins | one, then two other pins (temperature, battery) read 300 times in between, at every instant of the period; then the currents again | the voltage of these pins, the currents | a reading is off by more than 3 steps, a current by more than 2.5 |
 
+<a name="stm32_analog"></a>
+### analogRead() on STM32 (`stm32_analog_read`)
+
+The in-line current sense of the library reads its pins with `analogRead()`. The one of the STM32 Arduino core runs here, on the simulated ADC
+([docs/stm32.md](stm32.md)). Same currents and amplifiers as above; one step of 10 bits is 3.2 mV. One case per processor and per use of the ADC:
+`inline`, `inline_two_motors`, `low_side_and_pin` (a battery voltage read with `analogRead()`), `low_side_and_sensor`
+(`MagneticSensorAnalog`), `low_side_and_inline` (one motor each), `inline_and_regular` (another pin read with `_readRegularADCVoltage()`).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_analog-start"></a>start | `driver.init()`, `current_sense.init()` of each motor | both must work | one of them fails, or the program stops for ever |
+| <a name="stm32_analog-zero"></a>zero | the zeros found by the calibration of the library, in-line only | the voltage of the amplifiers without current | off by 1.5 steps of 10 bits or more |
+| <a name="stm32_analog-currents"></a>currents | four sets of currents, each phase read five times by `getPhaseCurrents()` | the current given to this phase | off by more than 2.5 steps of 10 bits |
+| <a name="stm32_analog-with-analogread"></a>currents with analogRead | the same with another pin read in between; low-side sense: after one `analogRead()` of another pin, with a `MagneticSensorAnalog` read in between, or with the in-line sense of another motor | the same | the same |
+| <a name="stm32_analog-12-bits"></a>12 bits | in-line sense: the same after `analogReadResolution(12)` | the same | the same |
+| <a name="stm32_analog-other-pin"></a>other pin | the other pin or the angle of the sensor, read between the currents | its voltage, the angle | off by more than 2 steps, or 0.02 rad |
+
+The report of the in-line cases also gives the time that one reading of the three phases takes, and the time between the first and the last phase. They
+follow from an estimate of the waiting loops of ST (11 cycles per turn), not from a measurement on a board.
+
 <a name="math"></a>
 ### Calculations (`math`)
 

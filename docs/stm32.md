@@ -1,11 +1,11 @@
 # The simulated STM32
 
-For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), the simulated board is not only a motor driver
+For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)) and `stm32_analog_read` ([docs/targeted.md](targeted.md#stm32_analog)), the simulated board is not only a motor driver
 and sensors: it is an STM32, at the level of its registers. What runs on it is what runs on a real board, unchanged:
 
-- a sketch: driver, `LowsideCurrentSense`, `getPhaseCurrents()`;
+- a sketch: driver, `LowsideCurrentSense`, `InlineCurrentSense`, `getPhaseCurrents()`;
 - the library, with its files of `hardware_specific/stm32`;
-- the drivers of ST (HAL and LL) and the pin tables of the STM32 Arduino core, version 2.7.1, downloaded the first time
+- the drivers of ST (HAL and LL), the pin tables, the timers and the `analogRead()`, `pinMode()`, `digitalWrite()` of the STM32 Arduino core, version 2.7.1, downloaded the first time
   into `.cache/` ([suite/stm32core.py](../suite/stm32core.py), about 200 MB). In this copy each register becomes an object that tells the
   simulator when it is read or written; nothing else changes.
 
@@ -22,13 +22,14 @@ RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from t
 - **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
   gated slave, PWM outputs with their dead time;
 - **ADC**: regular and injected sequences, sampling and conversion times, start by a timer, an injected sequence that interrupts a
-  regular one, flags, calibration;
+  regular one, flags, calibration, 6 to 12 bits (8 to 16 on the H7), reset and clock by the RCC;
 - **op-amps** of the STM32G431 (OPAMP1 to 3): input pins, gain, follower, bias on the - input, output inside to the ADC or on a pin,
   clock, limits of 0 and 3.3 V. On the B-G431B-ESC1 the test gives the voltages of the shunts, behind the resistors of the board, and the
   registers written by the library do the rest: a wrong gain, input or output gives a wrong current;
 - **DMA** of the ADC results on the STM32G4, and **interrupts** of the ADC and of the DMA;
 - **time taken by the program**: 17 cycles for each access to a register and 24 for the entry in an interrupt. With these, the first
   result is read about 1 us after the start of the interrupt on an STM32G431 at 170 MHz, as counted on the instructions of the compiled code.
+  The waiting loops of ST count 11 cycles per turn, an estimate from their instructions.
 
 A register or a function that the code uses and that is not simulated is a failed check (`mcu_unsupported`), never a silent pass.
 

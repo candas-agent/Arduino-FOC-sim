@@ -59,6 +59,7 @@ labels:   # names of the axes in the report
   way: way
   mcu: processor
   mcu_wiring: pins and timer
+  analog_use: what is read
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -93,6 +94,13 @@ columns:
   leave_open_loop:
     calibration: [initFOC, sensor direction, electrical angle *, speed *]
     stays in place: [stays in place after the open loop]
+  stm32_analog:
+    start: ["starts*"]
+    zero: ["zero*"]
+    currents: ["currents \\[*", "currents, low-side alone*"]
+    currents with analogRead: ["currents after analogRead()*", "currents with MagneticSensorAnalog*", "currents, low-side and in-line*", "currents, other pin*"]
+    12 bits: ["currents after analogReadResolution*"]
+    other pin: ["other pin*", "angle*"]
   stm32_adc:
     start: ["*: starts [[]*"]
     clock: ["*: ADC clock [[]*"]
@@ -470,6 +478,18 @@ families:
     axes:
       mcu: [esc1, esc1_irq]
       mcu_wiring: [TIM1]
+  stm32_analog_read:
+    title: In-line current sense and analogRead() on STM32
+    columns: stm32_analog
+    no_motor: true
+    about: >-
+      the in-line current sense, which reads its pins with the analogRead() of the STM32 Arduino core, and what analogRead() does to a
+      low-side current sense on the same processor
+    sketch: targeted_stm32_inline
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -737,6 +757,48 @@ known_bugs:
             "stm32_current_sense/h723*_TIM?", stm32_current_sense/h723*_two_*, stm32_current_sense/h723*_read_first]
     check: "*: ADC clock [[]*"
   - about: >-
+      STM32, low-side current sense and an analogRead() on the same ADC: analogRead() of the STM32 core sets the ADC up again for itself (F1, F4,
+      F7: reset, clock off; G4, H7, L4: 10 bits), and the currents are wrong until the next init(). The documentation warns about it
+      (docs.simplefoc.com/regular_adc_read) and gives _readRegularADCVoltage() instead
+    cases: [stm32_analog_read/*_low_side_and_pin]
+    check: "currents after analogRead()*"
+  - about: >-
+      STM32, low-side current sense and an analogRead() on the same ADC: analogRead() of the STM32 core sets the ADC up again for itself (F1, F4,
+      F7: reset, clock off; G4, H7, L4: 10 bits), and the currents are wrong until the next init(). The documentation warns about it
+      (docs.simplefoc.com/regular_adc_read) and gives _readRegularADCVoltage() instead
+    cases: [stm32_analog_read/*_low_side_and_pin]
+    check: "other pin [[]*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: [stm32_analog_read/*_low_side_and_sensor]
+    check: "currents with MagneticSensorAnalog*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: [stm32_analog_read/*_low_side_and_sensor]
+    check: "angle*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: ["stm32_analog_read/[fhl]*_low_side_and_inline"]
+    check: "currents, low-side and in-line*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: ["stm32_analog_read/[hl]*_low_side_and_inline"]
+    check: "zero*"
+  - about: >-
+      STM32, in-line current sense: the library counts 1024 steps for 3.3 V but never sets the resolution. After analogReadResolution(12) in the
+      program (GenericVoltageSense::init(12) of Arduino-FOC-drivers does it), the currents are read 4 times too large
+    cases: ["stm32_analog_read/*[0-9]_inline"]
+    check: "currents after analogReadResolution*"
+  - about: >-
+      STM32, in-line current sense and _readRegularADCVoltage(): analogRead() has switched off or reset the ADC, which the library takes for still
+      set up. From the second reading on, it returns -1 V
+    cases: [stm32_analog_read/*_inline_and_regular]
+    check: "other pin, read again*"
+  - about: >-
       STM32L4, two sensors of which one on phase C: three conversions are announced to the driver of ST and only two are
       given, so it never writes the sequence of the ADC. No conversion is made, every current is 0, init() reports no error
     cases: [stm32_current_sense/l476*_two_sensors]
@@ -796,7 +858,7 @@ known_bugs:
   - about: >-
       STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
       results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
-    cases: [stm32_current_sense/l476_irq_two_motors]
+    cases: [stm32_current_sense/l476_irq_two_motors, stm32_current_sense/g431_irq_two_motors]
     check: "*: age [[]*"
   - about: >-
       STM32F1, F4 and F7, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library

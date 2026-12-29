@@ -150,6 +150,9 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     st = hashlib.sha1()  # the code of ST does not depend on the library: compiled once for all of them
     if arch in BOARD_ARCH:
         h.update((arch + stm32core.version()).encode())
+        options = " ".join(x for x in stm32core.flags("", BOARD_ARCH[arch][0], "") if x.startswith("-D")).encode()
+        h.update(options)
+        st.update(options)
         st.update(("%s|%s|%s|%s|%s" % (arch.replace("_irq", ""), compiler(arch), FLAGS, ARCH_FLAGS[arch.replace("_irq", "")], stm32core.version())).encode())
     for d in ("arduino", "model") + ((os.path.join("stm32", "board"),) if arch in BOARD_ARCH else ()):
         for f in sorted(os.listdir(os.path.join(SIM, d))):

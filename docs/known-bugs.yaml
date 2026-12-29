@@ -112,6 +112,25 @@ bugs:
     what: >-
       When the results come by interrupt, the library switches on the interrupt of ADC3 instead of that of ADC1 and ADC2.
     tests: [targeted_stm32_current_sense]
+  - severity: severe
+    title: "STM32, low-side current sense with an analog magnetic sensor or an in-line current sense: wrong currents"
+    what: >-
+      These two read their pins with `analogRead()`, which sets the converter up again for itself. When the low-side sensors are on the same
+      converter, their currents are wrong from then on, without a message. The documentation gives this warning for the `analogRead()` of a program,
+      not for those of the library.
+    tests: [targeted_stm32_analog_read]
+  - severity: severe
+    title: "STM32, in-line current sense: currents 4 times too large after `analogReadResolution(12)`"
+    what: >-
+      The library counts on 10 bits and does not set them. A program that asks for 12 bits, for its battery voltage for example, multiplies the
+      measured currents by 4. `GenericVoltageSense::init(12)` of the drivers library does the same.
+    tests: [targeted_stm32_analog_read]
+  - severity: medium
+    title: "STM32, in-line current sense: `_readRegularADCVoltage()` returns -1 V"
+    what: >-
+      This function of the library, made to read another pin next to the currents, works once. The `analogRead()` of the in-line sense then switches the
+      converter off, and the function does not set it up again.
+    tests: [targeted_stm32_analog_read]
   - severity: medium
     title: "STM32H743 and most other STM32H7: the library does not compile"
     what: >-

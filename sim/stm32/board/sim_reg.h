@@ -11,6 +11,7 @@
 #endif
 uint32_t simRegRead(uintptr_t address);
 void simRegWrite(uintptr_t address, uint32_t value);
+void simWaitTurn();  // time of one turn of a waiting loop
 struct SimReg {
   uint32_t v;
   bool peripheral() const { const uintptr_t a = (uintptr_t)this; return a >= 0x40000000u && a < SIM_REG_END; }
@@ -28,9 +29,9 @@ struct SimReg {
   uint32_t operator+=(uint32_t x) { x += get(); set(x); return x; }
   uint32_t operator-=(uint32_t x) { x = get() - x; set(x); return x; }
   uint32_t operator++() { return *this += 1; }
-  uint32_t operator--() { return *this -= 1; }
+  uint32_t operator--() { if (!peripheral()) simWaitTurn(); return *this -= 1; }
   uint32_t operator++(int) { const uint32_t x = get(); set(x + 1); return x; }
-  uint32_t operator--(int) { const uint32_t x = get(); set(x - 1); return x; }
+  uint32_t operator--(int) { if (!peripheral()) simWaitTurn(); const uint32_t x = get(); set(x - 1); return x; }
 };
 // The pointer to the registers in the handle of an ADC or of a timer. Address 0 can be read on an STM32: it holds the start of the program
 // memory (the initial stack pointer), so a field read through a null pointer gives that value there and stops a PC. The

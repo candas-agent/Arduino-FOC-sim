@@ -22,3 +22,4 @@ double simAdcClock(int adc);              // [Hz]
 double simTimerClock(TIM_TypeDef* t);     // [Hz]
 long simIrqCount(int irq);                // interrupts served since the start
 void simStopAdcTrigger(bool on);          // nothing starts the ADC any more (to check the checks)
+extern bool sim_adc_no_clock_ok;          // a write to an ADC whose clock is off is lost all the same, but is no event: analogRead() does it on F1
