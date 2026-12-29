@@ -380,6 +380,13 @@ int main() {
     m.phaseCurrents(a, b, c);
     check("bootstrap diode charge: rising edge later by q / i", (6 + 1e-6 * k - m.vper[0]) / k, 0.3e-6 / -a, 0.05);
   }
+  {  // 16. start angle with cogging: the friction holds the rotor where it is, a stronger cogging pulls it into a detent
+    PlantParams p = perfect();
+    p.locked = false; p.pp = 15; p.cog = 0.004; p.ncog = 1; p.tc = 0.177; p.th0 = 1;
+    check("start angle kept: cogging below the friction", Plant(p).th, 1, 1e-9);
+    p.tc = 0;
+    check("no friction: nearest detent, half a turn away", Plant(p).th, M_PI * p.pp, 1e-9);
+  }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;
 }

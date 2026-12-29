@@ -9,13 +9,24 @@ Plant::Plant(const PlantParams& p) : heat(p.heat), P(p) {
   tdf = (P.td + P.tsw) / Ts;
   th = P.locked ? 0 : P.th0;
   vb = vc = P.vbus;
-  if (P.cog > 0 && !P.locked) {  // at rest the rotor sits in the nearest cogging detent (ncog*mech + cogph = pi)
+  // the dry friction holds the rotor at th0, unless the cogging is stronger there: then it sits in the nearest detent of
+  // the first line (ncog*mech + cogph = pi)
+  if (P.cog > 0 && !P.locked && std::fabs(cogging(th)) > std::max(P.tc, P.ts)) {
     double k = std::round((P.ncog * th / P.pp + P.cogph - M_PI) / (2 * M_PI));
     th = (M_PI - P.cogph + 2 * M_PI * k) * P.pp / P.ncog;
   }
   th_start = th;  // the encoder counts from the power-up position
   seed = P.seed ? P.seed : 1;
   updateHall();
+}
+
+// torque of the three cogging lines at the electrical angle x
+double Plant::cogging(double x) const {
+  double c = 0;
+  if (P.cog != 0) c += P.cog * std::sin(P.ncog * x / P.pp + P.cogph);
+  if (P.cog2 != 0) c += P.cog2 * std::sin(P.ncog2 * x / P.pp + P.cogph2);
+  if (P.cog3 != 0) c += P.cog3 * std::sin(P.ncog3 * x / P.pp + P.cogph3);
+  return c;
 }
 
 double Plant::gauss() {
@@ -370,8 +381,7 @@ void Plant::sub(double h, const int* st) {
   if (!P.locked) {
     double tl = t >= P.tload ? P.tl : 0;
     fr = P.tc + (P.brake ? tl : 0);
-    const double net = te - (P.brake ? 0 : tl) - P.B * w + (P.cog != 0 ? P.cog * std::sin(P.ncog * th / P.pp + P.cogph) : 0)
-        + (P.cog2 != 0 ? P.cog2 * std::sin(P.ncog2 * th / P.pp + P.cogph2) : 0) + (P.cog3 != 0 ? P.cog3 * std::sin(P.ncog3 * th / P.pp + P.cogph3) : 0);
+    const double net = te - (P.brake ? 0 : tl) - P.B * w + cogging(th);
     if (P.ts > P.tc) { const double x = P.vs > 0 ? w / P.vs : 1e9; fr += (P.ts - P.tc) * std::exp(-x * x); }
     if (std::fabs(w) < 1e-4) { if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J; }
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }
