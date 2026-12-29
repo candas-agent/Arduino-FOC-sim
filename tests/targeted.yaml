@@ -851,7 +851,7 @@ known_bugs:
   - about: >-
       STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
       TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
-    cases: ["stm32_two_motors/f103_TIM4_TIM1", "stm32_two_motors/f103_TIM2_TIM4", "stm32_two_motors/f103_irq_TIM[124]*"]
+    cases: ["stm32_two_motors/f103_TIM4_TIM1", "stm32_two_motors/f103_TIM2_TIM4", "stm32_two_motors/f103_irq_TIM[1248]*"]
     check: "*, motor 1 [[]*"
     passing: some
   - about: >-
