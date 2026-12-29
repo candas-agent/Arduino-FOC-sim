@@ -217,6 +217,9 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     # checked: without the run-time library of the compiler; stm32: a complete program, no ARM library to install
     link = [] if arch == "checked" else ["-static", "-no-pie"] if arch.startswith("stm32") else ARCH_FLAGS[arch]
     if arch in BOARD_ARCH:
+        # H7: its peripherals end at 0x5c002000, where Linux puts a program that can be placed anywhere (-pie): put it at 0x08048000
+        if stm32core.BOARDS[BOARD_ARCH[arch][0]]["family"] == "H7" and "-no-pie" not in link:
+            link = link + ["-no-pie"]
         link = link + ["-Wl,--wrap=pinmap_pinout"]  # sim/stm32/board/mcu.cpp
     r = subprocess.run([compiler(arch)] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None

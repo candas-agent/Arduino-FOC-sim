@@ -7,12 +7,31 @@
 #include <stdarg.h>
 #include <string.h>
 #include "sim_truth.h"
+// CLOCK_MAX: highest clock of the ADC [MHz], from the datasheet of the processor
 #ifdef STM32F1xx
-#define BOARD "F103"
+#define BOARD "F103"  // no CLOCK_MAX: on F1 the program chooses this clock (SystemClock_Config), not the library
+#elif defined(STM32F4xx)
+#define BOARD "F446"
+#define CLOCK_MAX 36
+#elif defined(STM32F7xx)
+#define BOARD "F746"
+#define CLOCK_MAX 36
+#elif defined(STM32L4xx)
+#define BOARD "L476"
+#define CLOCK_MAX 80
+#elif defined(STM32H7xx)
+#ifdef STM32H723xx
+#define BOARD "H723"
+#else
+#define BOARD "H743"
+#endif
+#define CLOCK_MAX 50
 #elif defined(ARDUINO_B_G431B_ESC1)
 #define BOARD "B-G431B-ESC1"
+#define CLOCK_MAX 60
 #else
 #define BOARD "G431"
+#define CLOCK_MAX 60
 #endif
 #ifdef SIMPLEFOC_STM32_ADC_INTERRUPT
 #define MODE ", ADC interrupt"
@@ -37,8 +56,25 @@ static const Wiring WIRINGS[] = {
     {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PC1, PC2}}}, {PC3, PC4}},
     {"first pin PA0", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PC3, PC4}},
     {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}, {{PB6, PB7, PB8}, {PA1, PA2, PA3}}}, {PC3, PC4}},
+    {"other pin read first", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
 #elif defined(ARDUINO_B_G431B_ESC1)
     {"TIM1", 1, {{{A_PHASE_UH, A_PHASE_VH, A_PHASE_WH}, {A_OP1_OUT, A_OP2_OUT, A_OP3_OUT}}}, {A_VBUS, A_POTENTIOMETER}},
+#elif defined(STM32F4xx) || defined(STM32F7xx) || defined(STM32L4xx)
+    {"TIM1", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"TIM2", 1, {{{PA15, PB3, PB10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"TIM3", 1, {{{PB4, PB5, PB0}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PC1, PC2}}}, {PC3, PC4}},
+    {"first pin PA0", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PC3, PC4}},
+    {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}, {{PB6, PB7, PB8}, {PA1, PA2, PA3}}}, {PC3, PC4}},
+    {"other pin read first", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+#elif defined(STM32H7xx)
+    {"TIM1", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PA3}}}, {PC4, PC5}},
+    {"TIM2", 1, {{{PA15, PB3, PB10}, {PC0, PC1, PA3}}}, {PC4, PC5}},
+    {"TIM3", 1, {{{PB4, PB5, PB0}, {PC0, PC1, PA3}}}, {PC4, PC5}},
+    {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PC1, PA3}}}, {PC4, PC5}},
+    {"pins of ADC3, first channel 0", 1, {{{PA8, PA9, PA10}, {PC2_C, PC3_C, PF9}}}, {PC4, PC5}},
+    {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PC0, PC1, PA3}}, {{PB6, PB7, PB8}, {PA4, PA5, PA7}}}, {PC4, PC5}},
+    {"other pin read first", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PA3}}}, {PC4, PC5}},
 #else
     {"TIM1", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PA3, PA4}},
     {"TIM2", 1, {{{PA15, PB3, PB10}, {PA0, PA1, PA2}}}, {PA3, PB0}},
@@ -46,6 +82,7 @@ static const Wiring WIRINGS[] = {
     {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PA1, PA2}}}, {PA3, PB0}},
     {"first pin PA3", 1, {{{PA8, PA9, PA10}, {PA3, PA1, PA2}}}, {PA0, PB0}},
     {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}, {{PB6, PB7, PB8}, {PA4, PA5, PA6}}}, {PA3, PB0}},
+    {"other pin read first", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PA3, PB0}},
 #endif
 };
 static const Wiring* W;
@@ -66,12 +103,16 @@ static void onError(const char* text, int value) {
 }
 
 // ---------------------------------------------------------------- what is wired to the ADC
-static const double PWM = 25000, T = 1 / PWM, MID = 1.65, LSB = 3.3 / 4096;
+static const double PWM = 25000, T = 1 / PWM, LSB = 3.3 / 4096;
 static double current[2][3];                    // true currents of the phases [A]
 static const double REGULAR[2] = {1.0, 2.2};   // voltages of the two other pins
 #ifdef ARDUINO_B_G431B_ESC1
-static const double VOLT_PER_A = -64.0 / 7 * 0.003;
+// Board: shunt of 3 mOhm, 1.5 kOhm from it to the + input of the op-amp, 22 kOhm to 3.3 V, 2.2 kOhm to the ground; - input at the ground.
+// The op-amp must multiply by 16: 16 x 4/7 = 64/7, the gain that users give to LowsideCurrentSense
+static const double SHUNT = 0.003, G_SHUNT = 1 / 1.5e3, G_UP = 1 / 22e3, G_DOWN = 1 / 2.2e3, G_ALL = G_SHUNT + G_UP + G_DOWN;
+static const double VOLT_PER_A = -64.0 / 7 * SHUNT, MID = 16 * 3.3 * G_UP / G_ALL;  // 2.06 V without current
 #else
+static const double MID = 1.65;
 static const double VOLT_PER_A = 0.05;
 #endif
 static bool lowOn(int m, int k, double t) {
@@ -82,16 +123,16 @@ static bool lowOn(int m, int k, double t) {
   return !simPinHigh(digitalPinToPinName(W->w[m].pwm[k]), t);  // the driver chip does the opposite of the high side
 #endif
 }
+#ifdef ARDUINO_B_G431B_ESC1
+static double shuntPin(PinName pin, double t) {  // the + inputs of the op-amps; the - inputs are at the ground
+  static const PinName plus[3] = {PA_1, PA_7, PB_0};
+  for (int k = 0; k < 3; k++)
+    if (pin == plus[k]) return ((lowOn(0, k, t) ? -current[0][k] * SHUNT : 0) * G_SHUNT + 3.3 * G_UP) / G_ALL;
+  return 0;
+}
+#endif
 static double phaseVolts(int m, int k, double t) { return MID + (lowOn(m, k, t) ? current[m][k] * VOLT_PER_A : 0); }
 static double analog(int adc, int channel, double t) {
-#ifdef ARDUINO_B_G431B_ESC1
-  // RM0440: the op-amps are inside, OPAMP1 on ADC1 channel 13, OPAMP2 on ADC2 channel 16, OPAMP3 on ADC2 channel 18, or
-  // through their output pins PA2, PA6, PB1
-  const int op = adc == 1 && (channel == 13 || channel == 3) ? 0 : adc == 2 && (channel == 16 || channel == 3) ? 1
-               : (adc == 2 && channel == 18) || (adc == 1 && channel == 12) ? 2 : -1;
-  OPAMP_TypeDef* const amps[3] = {OPAMP1, OPAMP2, OPAMP3};
-  if (op >= 0) return amps[op]->CSR & OPAMP_CSR_OPAMPxEN ? phaseVolts(0, op, t) : 0;
-#endif
   const PinName pin = simAdcPin(adc, channel);
   for (int m = 0; m < W->motors; m++)
     for (int k = 0; k < 3; k++)
@@ -162,24 +203,38 @@ static void follow(const char* name) {
 void setup() {
   SimpleFOCDebug::enable(&Serial);
   sim_analog = analog;
+#ifdef ARDUINO_B_G431B_ESC1
+  sim_opamp_pin = shuntPin;
+#endif
   sim_on_error = onError;
   W = &WIRINGS[(int)sim_cfg("wiring", 0)];
-#ifdef STM32F1xx
-  if (!strcmp(W->name, "TIM3")) {  // RM0008, external triggers of the injected channels: none from the TRGO of TIM3
+#if defined(STM32F1xx) || defined(STM32F4xx) || defined(STM32F7xx)
+  if (!strcmp(W->name, "TIM3")) {  // RM0008, RM0390, RM0385, external triggers of the injected channels: none from the TRGO of TIM3
     refused = true;
     const bool ok = start(0);
     check(!ok, "starts", ok ? "accepted, but TIM3 cannot start these conversions" : "refused as it must be: TIM3 cannot start these conversions");
     return;
   }
 #endif
+#ifndef ARDUINO_B_G431B_ESC1
+  if (!strcmp(W->name, "other pin read first")) {  // a temperature or a battery, before the start of the current sense
+    const double v = _readRegularADCVoltage(W->regular[0]);
+    check(fabs(v - REGULAR[0]) < 3 * LSB, "read first", "%.3f V read for %.1f V", v, REGULAR[0]);
+  }
+#endif
   for (int m = 0; m < W->motors; m++) if (!start(m)) return;
-  check(true, "starts", "ADC clock %.1f MHz", simAdcClock(1) / 1e6);
+  check(true, "starts", "%s", W->motors > 1 ? "both motors" : "the motor");
+#ifdef CLOCK_MAX
+  if (!strstr(W->name, "ADC3"))  // its limit is another one
+    check(simAdcClock(1) <= CLOCK_MAX * 1.0001e6, "ADC clock", "%.1f MHz, at most %d MHz in the datasheet", simAdcClock(1) / 1e6, CLOCK_MAX);
+#endif
 
-  // zero: the amplifiers give exactly 1.65 V without current
+  // zero: the voltage of the amplifiers without current, as the ADC gives it (a whole number of steps)
   double zero = 0;
+  const double truth = floor(MID / LSB + 0.5) * LSB;
   for (int m = 0; m < W->motors; m++) {
     const float o[3] = {sense[m]->offset_ia, sense[m]->offset_ib, sense[m]->offset_ic};
-    for (int k = 0; k < 3; k++) if (W->w[m].sense[k] != NO_PIN && fabs(o[k] - MID) > fabs(zero)) zero = o[k] - MID;
+    for (int k = 0; k < 3; k++) if (W->w[m].sense[k] != NO_PIN && fabs(o[k] - truth) > fabs(zero)) zero = o[k] - truth;
   }
   check(fabs(zero) < 0.4 * LSB, "zero", "zero of the calibration off by %.2f steps of the ADC (%.0f mA here)", zero / LSB, zero / fabs(VOLT_PER_A) * 1e3);
 

@@ -95,12 +95,13 @@ columns:
     stays in place: [stays in place after the open loop]
   stm32_adc:
     start: ["*: starts [[]*"]
+    clock: ["*: ADC clock [[]*"]
     zero: ["*: zero [[]*"]
     currents: ["*: currents [[]*"]
     duty changes: ["*: currents, duty changes [[]*"]
     instant: ["*: instant [[]*"]
     age: ["*: age [[]*"]
-    other pins: ["*: other pin [[]*", "*: two other pins [[]*", "*: currents, other pins read [[]*"]
+    other pins: ["*: other pin [[]*", "*: two other pins [[]*", "*: read first [[]*", "*: currents, other pins read [[]*"]
 
 families:
   current_sense_3:
@@ -453,8 +454,15 @@ families:
     sketch: targeted_stm32_adc
     motors: [gimbal]
     axes:
-      mcu: [f103, f103_irq, g431, g431_irq]
-      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors]
+      mcu: [f103, f103_irq, f446, f446_irq, f746, f746_irq, g431, g431_irq, h723, h723_irq, l476, l476_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors, read_first]
+  stm32_current_sense_h743:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32H743
+    about: the same on an STM32H743 (the other STM32H7 has another ADC3)
+    axes:
+      mcu: [h743]
+      mcu_wiring: [TIM1]
   stm32_current_sense_esc1:
     <<: *stm32_adc
     title: Low-side current sense on the B-G431B-ESC1
@@ -723,37 +731,77 @@ known_bugs:
     cases: [stm32_six_pwm/timer_outputs]
     check: "software, *: high side only"
   - about: >-
+      STM32F7 and H7: the library sets the clock of the ADC to half the bus clock (ADC_CLOCK_SYNC_PCLK_DIV2), above the limit
+      of the datasheet at the full speed of the processor. A quarter, as on the other families, is right
+    cases: ["stm32_current_sense/f746*_TIM[12]", stm32_current_sense/f746*_two_*, stm32_current_sense/f746*_read_first,
+            "stm32_current_sense/h723*_TIM?", stm32_current_sense/h723*_two_*, stm32_current_sense/h723*_read_first]
+    check: "*: ADC clock [[]*"
+  - about: >-
+      STM32L4, two sensors of which one on phase C: three conversions are announced to the driver of ST and only two are
+      given, so it never writes the sequence of the ADC. No conversion is made, every current is 0, init() reports no error
+    cases: [stm32_current_sense/l476*_two_sensors]
+  - about: >-
+      STM32L4: current_sense.init() fails when another pin of the same ADC was read before with _readRegularADCVoltage() ("ADC already
+      in use"). The other families accept it
+    cases: [stm32_current_sense/l476*_read_first]
+    check: "*: starts [[]*"
+  - about: >-
+      STM32H7, current sensors on ADC2 (the second motor, for example) and results read by the interrupt of the ADC: the library
+      switches on the interrupt of ADC3 instead of that of ADC1 and ADC2. The currents of this motor stay at 0, unless the first motor
+      has switched on the right interrupt
+    cases: [stm32_current_sense/h723_two_motors]
+  - about: >-
+      STM32H7 (the G4 and L4 are near it), motor on a timer without repetition counter: the interrupt of the ADC comes at the
+      first of the three conversions (ADC_EOC_SINGLE_CONV). Where it ends before the last one, a second interrupt follows, and the
+      sorting of the results (one group out of two) keeps the wrong half. Depends on the speed of the code: in the simulator
+      below 18 cycles for each access to a register on H7, 13 on G4 and L4 (17 are counted). None with ADC_EOC_SEQ_CONV
+    cases: ["stm32_current_sense/h723_TIM[23]"]
+    check: "*: currents*"
+  - about: >-
+      the library does not compile for the STM32H743 and the others of its kind (H742, H745, H747, H750, H753, H7A3...):
+      ADC3_SAMPLETIME_2CYCLES_5 only exists for the STM32H72x and H73x
+    cases: [stm32_current_sense_h743/*]
+    check: "compiles"
+  - about: >-
       low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
       0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
-    cases: ["stm32_current_sense/f103*_TIM[12]", stm32_current_sense/f103*_two_*, stm32_current_sense/g431*, stm32_current_sense_esc1/*]
+    cases: ["stm32_current_sense/f*_TIM[12]", stm32_current_sense/f*_two_*, stm32_current_sense/f*_read_first, "stm32_current_sense/[gh]*",
+            "stm32_current_sense/l476*_TIM?", stm32_current_sense/l476*_channel_0, stm32_current_sense/l476*_two_motors, stm32_current_sense_esc1/*]
     check: "*: zero [[]*"
   - about: >-
       STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
       TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
     cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
-            stm32_current_sense/f103_irq_two_*]
+            stm32_current_sense/f103_irq_two_*, stm32_current_sense/f103_irq_read_first]
     check: "*: currents*"
   - about: >-
       STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
       TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
     cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
-            stm32_current_sense/f103_irq_two_*]
+            stm32_current_sense/f103_irq_two_*, stm32_current_sense/f103_irq_read_first]
     check: "*: age [[]*"
   - about: >-
       STM32, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): such a timer starts the ADC twice per PWM period,
       and the library keeps one result out of two. Writing the duty cycles holds back the update of the timer (UDIS): when it falls in
       that moment, one start is lost, and the library then keeps the other half, read while the low sides are off, until the next loss
-    cases: [stm32_current_sense/g431_TIM2, stm32_current_sense/g431_TIM3, stm32_current_sense/g431_two_motors]
+    cases: ["stm32_current_sense/f[47]46_TIM2", "stm32_current_sense/f[47]46_two_motors", "stm32_current_sense/[gl]4*[16]_TIM[23]",
+            "stm32_current_sense/[gl]4*[16]_two_motors"]
     check: "*: currents, duty changes [[]*"
   - about: >-
       STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
       results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
-    cases: [stm32_current_sense/g431_irq_TIM2, stm32_current_sense/g431_irq_TIM3, stm32_current_sense/g431_irq_two_motors]
+    cases: ["stm32_current_sense/f[47]46_irq_TIM2", "stm32_current_sense/f[47]46_irq_two_motors", "stm32_current_sense/[ghl]*_irq_TIM[23]",
+                        "stm32_current_sense/[ghl]*_irq_two_motors"]
     check: "*: currents*"
   - about: >-
-      STM32F1, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library
+      STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: [stm32_current_sense/l476_irq_two_motors]
+    check: "*: age [[]*"
+  - about: >-
+      STM32F1, F4 and F7, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library
       takes for "not found" (_getADCChannelFromPinMap). init() never returns
-    cases: [stm32_current_sense/f103_channel_0, stm32_current_sense/f103_irq_channel_0]
+    cases: [stm32_current_sense/f*_channel_0]
     check: "*: starts [[]*"
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at

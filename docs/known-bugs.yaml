@@ -87,17 +87,55 @@ bugs:
       the duty cycles are written at the wrong moment, one start is lost: from then on the library keeps the measurements made while no current
       flows in the sensors, until the next loss. In the test, a third of the readings are wrong.
     tests: [targeted_stm32_current_sense]
+    seen: on a real board (STM32G431)
   - severity: severe
     title: "STM32, `SIMPLEFOC_STM32_ADC_INTERRUPT` with a timer such as TIM2, TIM3 or TIM4: every second current is 0"
     what: >-
       With this build option the library does not sort the two measurements of each PWM period: one out of two is made while no current
       flows in the sensors.
     tests: [targeted_stm32_current_sense]
+    seen: on a real board (STM32G431)
   - severity: medium
-    title: "STM32F1: the program stops for ever with a current sensor on pin PA0"
+    title: "STM32F1, F4, F7: the program stops for ever with a current sensor on pin PA0"
     what: >-
       PA0 is channel 0 of the ADC. The library takes this 0 for "no such channel", and `current_sense.init()` never returns, without a message.
     tests: [targeted_stm32_current_sense]
+    seen: on a real board (GD32F103)
+  - severity: severe
+    title: "STM32L4: no current is measured with two sensors when one is on phase C"
+    what: >-
+      The library announces three conversions and gives two, so the ADC never starts. Every current is 0, and `current_sense.init()`
+      reports a success.
+    tests: [targeted_stm32_current_sense]
+  - severity: severe
+    title: "STM32H7: the current sensors of a second motor on ADC2 always read 0"
+    what: >-
+      When the results come by interrupt, the library switches on the interrupt of ADC3 instead of that of ADC1 and ADC2.
+    tests: [targeted_stm32_current_sense]
+  - severity: medium
+    title: "STM32H743 and most other STM32H7: the library does not compile"
+    what: >-
+      The current sense code uses a name that only exists for the STM32H72x and H73x (`ADC3_SAMPLETIME_2CYCLES_5`).
+    tests: [targeted_stm32_current_sense_h743]
+  - severity: medium
+    title: "STM32L4: `current_sense.init()` fails after another analog pin was read"
+    what: >-
+      After one reading with `_readRegularADCVoltage()` (battery, temperature) on the same ADC, the library answers "ADC already in use". The other
+      STM32 families accept it.
+    tests: [targeted_stm32_current_sense]
+  - severity: medium
+    title: "STM32F7 and H7: the ADC runs faster than its datasheet allows"
+    what: >-
+      At the full speed of the processor, 54 MHz instead of 36 on an STM32F746 and 68 MHz instead of 50 on an STM32H723. The accuracy is then not
+      guaranteed.
+    tests: [targeted_stm32_current_sense]
+  - severity: medium
+    title: "STM32H7, motor on a timer such as TIM2, TIM3 or TIM4: currents that may be 0"
+    what: >-
+      The interrupt comes after the first of the three conversions. If it ends before the last one, a second one follows and the library keeps
+      the measurements made while no current flows. Whether it happens depends on the speed of the code.
+    tests: [targeted_stm32_current_sense]
+    seen: on the simulator only; the time taken by the code of an STM32H7 was not measured
   # ---- medium
   - severity: medium
     title: A current peak when a motor is enabled again after a short stop

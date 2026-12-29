@@ -115,11 +115,41 @@ mutants:
     old: "adc_val[1]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_2);\n    adc_val[2]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_3);"
     new: "adc_val[1]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_3);\n    adc_val[2]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_2);"
     filter: "stm32_current_sense/g431_irq_TIM1"
+  - name: stm32f4_wrong_trigger
+    about: STM32F4, the ADC waits for another timer than the one of the motor
+    file: src/current_sense/hardware_specific/stm32/stm32f4/stm32f4_utils.cpp
+    old: "return ADC_EXTERNALTRIGINJECCONV_T1_TRGO;"
+    new: "return ADC_EXTERNALTRIGINJECCONV_T4_TRGO;"
+    filter: "stm32_current_sense/f446_TIM1"
+  - name: stm32h7_resolution
+    about: STM32H7, the ADC gives 10 bits and the library counts 12
+    file: src/current_sense/hardware_specific/stm32/stm32h7/stm32h7_hal.cpp
+    old: "hadc[adc_num].Init.Resolution = ADC_RESOLUTION_12B;"
+    new: "hadc[adc_num].Init.Resolution = ADC_RESOLUTION_10B;"
+    filter: "stm32_current_sense/h723_TIM1"
+  - name: stm32l4_two_conversions
+    about: STM32L4, only two of the three sensors are converted
+    file: src/current_sense/hardware_specific/stm32/stm32l4/stm32l4_hal.cpp
+    old: "InjectedNbrOfConversion = _isset(cs_params->pins[2]) ? 3 : 2;"
+    new: "InjectedNbrOfConversion = 2;"
+    filter: "stm32_current_sense/l476_TIM1"
   - name: esc1_wrong_result
     about: B-G431B-ESC1, phase C takes the result of phase B
     file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
     old: "raw_adc = adcBuffer2[1];"
     new: "raw_adc = adcBuffer2[0];"
+    filter: "stm32_current_sense_esc1/esc1_TIM1"
+  - name: esc1_opamp_gain
+    about: B-G431B-ESC1, op-amps set to a gain of 8 instead of 16
+    file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
+    old: "OPAMP_PGA_GAIN_16_OR_MINUS_15"
+    new: "OPAMP_PGA_GAIN_8_OR_MINUS_7"
+    filter: "stm32_current_sense_esc1/esc1_TIM1"
+  - name: esc1_opamp_input
+    about: B-G431B-ESC1, op-amps connected to other pins than the shunts
+    file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
+    old: "OPAMP_NONINVERTINGINPUT_IO0"
+    new: "OPAMP_NONINVERTINGINPUT_IO1"
     filter: "stm32_current_sense_esc1/esc1_TIM1"
   - name: hall_speed_never_expires
     about: the hall speed does not go to 0 when the pulses stop
