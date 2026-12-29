@@ -120,6 +120,7 @@ struct Timer {
   int64_t h = 0;        // instant of pos
   uint32_t psc = 0, arr = 0xffff, rep = 0, ccr[4] = {0, 0, 0, 0};  // values in use (behind the preload)
   bool running = false;
+  bool was_down = false;  // DIR of a stopped timer: that of its last count, whatever is written in CNT
   uint32_t& r(const SimReg& x) const { return raw(x); }
   bool centre() const { return raw(t->CR1) & TIM_CR1_CMS; }
   int64_t period() const { return centre() ? 2 * (int64_t)arr : (int64_t)arr + 1; }
@@ -202,7 +203,7 @@ static void gates(int64_t now) {  // starts and stops the counters
         if (timNumber(y.second.t) == from) high = (raw(y.second.t->CR2) & TIM_CR2_MMS) == LL_TIM_TRGO_ENABLE && (raw(y.second.t->CR1) & TIM_CR1_CEN);
       run = high;
     }
-    if (run != T.running) { T.sync(now); T.running = run; T.h = now; }
+    if (run != T.running) { T.sync(now); T.was_down = T.centre() && T.pos >= T.arr; T.running = run; T.h = now; }
   }
 }
 static bool timClock(const TIM_TypeDef* t);
@@ -211,12 +212,13 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
   if (!timClock(t)) { simEvent("mcu_no_clock", timNumber(t), "write to a timer whose clock is off: lost"); return; }
   T.sync(now);
   if (a == (uintptr_t)&t->EGR) {
-    if (v & TIM_EGR_UG) { T.pos = 0; T.h = now; T.update(true); }
+    if (v & TIM_EGR_UG) { T.pos = 0; T.was_down = false; T.h = now; T.update(true); }
     return;
   }
   if (a == (uintptr_t)&t->SR) { at(a) &= v; return; }
   if (a == (uintptr_t)&t->CNT) {
-    const bool down = T.centre() && T.pos >= T.arr;
+    const bool down = T.centre() && (T.running ? T.pos >= T.arr : T.was_down);
+    if (v > T.arr) unsupported("count written above the auto-reload value");  // a real one goes on up to 65535
     if (v > T.arr) v = T.arr;
     T.pos = down && v ? 2 * (int64_t)T.arr - v : v;
     T.h = now;
@@ -226,7 +228,7 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
     const uint32_t old = at(a);
     const int64_t c = T.cnt(T.pos);
     at(a) = v;
-    if ((v & TIM_CR1_CMS) && !(old & TIM_CR1_CEN) && !(v & TIM_CR1_CEN)) T.pos = (v & TIM_CR1_DIR) && c ? 2 * (int64_t)T.arr - c : c;
+    if ((v & TIM_CR1_CMS) && !(old & TIM_CR1_CMS)) { T.pos = c; T.was_down = false; }  // DIR cannot be written in centre-aligned mode, even stopped
     else if (!(v & TIM_CR1_CMS)) { T.pos = c; if (v & TIM_CR1_DIR) unsupported("down-counting timer"); }
     if ((v & TIM_CR1_CEN) && (raw(t->DIER) & 0xff)) unsupported("interrupt of a timer");
     gates(now);
@@ -244,7 +246,7 @@ static void timWrite(Timer& T, uintptr_t a, uint32_t v, int64_t now) {
 static uint32_t timRead(Timer& T, uintptr_t a, int64_t now) {
   T.sync(now);
   if (a == (uintptr_t)&T.t->CNT) return T.cnt(T.pos);
-  if (a == (uintptr_t)&T.t->CR1 && T.centre()) return (at(a) & ~TIM_CR1_DIR) | (T.pos >= T.arr ? TIM_CR1_DIR : 0);
+  if (a == (uintptr_t)&T.t->CR1 && T.centre()) return (at(a) & ~TIM_CR1_DIR) | ((T.running ? T.pos >= T.arr : T.was_down) ? TIM_CR1_DIR : 0);
   if (a == (uintptr_t)&T.t->EGR) return 0;
   return at(a);
 }

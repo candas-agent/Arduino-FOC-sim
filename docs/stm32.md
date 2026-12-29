@@ -33,8 +33,27 @@ A register or a function that the code uses and that is not simulated is a faile
 - The other STM32 families, the motor (the currents are given), the noise and the accuracy of the ADC, the settling of the
   amplifiers.
 - The exact time of each instruction: a defect that needs two events within a few cycles can be missed.
-- Two points the manuals leave open or contradict, taken as real boards behave: the counter and its direction can be written while a
-  centre-aligned timer is stopped; the repetition counter starts again at an update held back by `UDIS`.
+
+## Checked on real chips
+
+A program without SimpleFOC, which only uses the registers, measured the timer and the ADC on an STM32G431 (B-G431B-ESC1) and on a
+GD32F103 (a copy of the STM32F103), then ran unchanged on the simulator. No STM32F103 made by ST was measured.
+
+| What | Simulator against the chips |
+| --- | --- |
+| Which end of the count starts the ADC, repetition counter 0 to 3 | the same |
+| Repetition counter while `UDIS` holds the updates back during 0 to 5 ends of the count (the manuals do not say it) | the same, 18 cases |
+| A new repetition counter is used from the next update; `UG` sets the count to 0 and starts the ADC | the same |
+| A start of the ADC during a sequence is lost | the same |
+| An injected sequence stops a regular conversion, which starts again from its beginning; flags after it | the same |
+| Time of each conversion, 3 sampling times | the same within about 10 cycles of the processor |
+| Instant when the input is read (STM32G431 only) | end of the sampling time, within about 15 cycles |
+| Start of the interrupt after a conversion | within about 45 cycles |
+| A stopped centre-aligned timer: the count can be written, its direction cannot | the simulator was wrong for the direction, corrected |
+| Count written at its top (or at 0 after counting down), then started | GD32F103: this end of the count comes at once, not one slope later. Not simulated; same starts of the ADC with the library |
+
+Three duty cycles written by the library hold the updates back during 95 to 245 cycles on the STM32G431, depending on what is in
+the cache of its flash memory; the simulator always takes 85. A defect of this kind is then up to 3 times more frequent on a board.
 
 ## Adding a board
 

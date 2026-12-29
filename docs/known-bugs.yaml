@@ -87,17 +87,20 @@ bugs:
       the duty cycles are written at the wrong moment, one start is lost: from then on the library keeps the measurements made while no current
       flows in the sensors, until the next loss. In the test, a third of the readings are wrong.
     tests: [targeted_stm32_current_sense]
+    seen: on a real board (STM32G431)
   - severity: severe
     title: "STM32, `SIMPLEFOC_STM32_ADC_INTERRUPT` with a timer such as TIM2, TIM3 or TIM4: every second current is 0"
     what: >-
       With this build option the library does not sort the two measurements of each PWM period: one out of two is made while no current
       flows in the sensors.
     tests: [targeted_stm32_current_sense]
+    seen: on a real board (STM32G431)
   - severity: medium
     title: "STM32F1: the program stops for ever with a current sensor on pin PA0"
     what: >-
       PA0 is channel 0 of the ADC. The library takes this 0 for "no such channel", and `current_sense.init()` never returns, without a message.
     tests: [targeted_stm32_current_sense]
+    seen: on a real board (GD32F103)
   # ---- medium
   - severity: medium
     title: A current peak when a motor is enabled again after a short stop
