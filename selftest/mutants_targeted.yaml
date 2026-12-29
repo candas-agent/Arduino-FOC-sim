@@ -97,6 +97,30 @@ mutants:
     old: "uint32_t duty2N = _constrain(dc_b + dead_zone, 0.0f, 1.0f)"
     new: "uint32_t duty2N = _constrain(dc_b - dead_zone, 0.0f, 1.0f)"
     filter: "stm32_six_pwm/timer_outputs"
+  - name: stm32_no_repetition_counter
+    about: STM32, the timer starts the ADC twice per PWM period, the second time with the low sides off
+    file: src/drivers/hardware_specific/stm32/stm32_mcu.cpp
+    old: "handle->Init.RepetitionCounter = 1;"
+    new: "handle->Init.RepetitionCounter = 0;"
+    filter: "stm32_current_sense/g431_TIM1"
+  - name: stm32_adc_wrong_side
+    about: STM32, the ADC starts in the middle of the time when the high sides conduct
+    file: src/current_sense/hardware_specific/stm32/stm32_adc_utils.cpp
+    old: "(cs_params->timer_handle->Instance->CR1 & TIM_CR1_DIR) == 0;"
+    new: "(cs_params->timer_handle->Instance->CR1 & TIM_CR1_DIR) != 0;"
+    filter: "stm32_current_sense/f103_TIM1"
+  - name: stm32_adc_ranks
+    about: STM32, the results of phases B and C exchanged
+    file: src/current_sense/hardware_specific/stm32/stm32_adc_utils.cpp
+    old: "adc_val[1]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_2);\n    adc_val[2]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_3);"
+    new: "adc_val[1]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_3);\n    adc_val[2]=HAL_ADCEx_InjectedGetValue(AdcHandle, ADC_INJECTED_RANK_2);"
+    filter: "stm32_current_sense/g431_irq_TIM1"
+  - name: esc1_wrong_result
+    about: B-G431B-ESC1, phase C takes the result of phase B
+    file: src/current_sense/hardware_specific/stm32/b_g431/b_g431_mcu.cpp
+    old: "raw_adc = adcBuffer2[1];"
+    new: "raw_adc = adcBuffer2[0];"
+    filter: "stm32_current_sense_esc1/esc1_TIM1"
   - name: hall_speed_never_expires
     about: the hall speed does not go to 0 when the pulses stop
     file: src/sensors/HallSensor.cpp
