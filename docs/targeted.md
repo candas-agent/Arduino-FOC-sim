@@ -190,6 +190,11 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-way"></a>way | 1: the motor turns forward, -1: backward |
 | <a name="case-pins-and-timer"></a>pins and timer | timer of the PWM pins given to the driver, three sensors on usual pins. `two_sensors`: TIM1, phases B and C only. `channel_0`: TIM1, a sensor on a pin that is channel 0 of the ADC. `two_motors`: on TIM1 and TIM4. `read_first`: TIM1, another pin of the same ADC is read before `current_sense.init()` |
 | <a name="case-sensor"></a>sensor | position sensor used |
+| <a name="case-what-is-read"></a>what is read | readings made with the ADC: `inline` the in-line current sense, `inline_two_motors` the one of two motors, `low_side_and_...` a low-side current sense with a pin, an analog magnetic sensor or the in-line current sense of another motor, `inline_and_regular` the in-line current sense with `_readRegularADCVoltage()` |
+| <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, or `short_pulse`, a pulse a little shorter than the one of the angle 0 |
+| <a name="case-what-the-port-does"></a>what the port does | text on the serial port: `sending`, `receiving`, `100_commands_per_s`, commands without a pause (`no_pause` with the default answers and `\r\n`, `no_pause_LF` with `\n`, `no_pause_no_answer`), or `monitor` |
+| <a name="case-what-stops-the-outputs"></a>what stops the outputs | emergency stop of the timer: `pin` its input BKIN, set after `driver.init()`, `pin_before_init` set before, `comparator_A` to `comparator_C` the comparator on the shunt of that phase |
+| <a name="case-what-the-program-does"></a>what the program does | with the watchdog: `loop` the loop of a motor goes on, `loop_stops` the program stops |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
 | <a name="case-modulation-align"></a>modulation_align | modulation used during the alignment |
 
