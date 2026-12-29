@@ -4,6 +4,14 @@
 #   head: commit of the pull request; short: a few words for the table; text: paragraphs of the report;
 #   checked: how it was checked
 causes:
+  616:
+    head: aa46d4e2fb
+    short: "not a defect: four more clock readings per loop move the instants of these tests"
+    text:
+      - "The filters and the PID controllers now read the clock also with a fixed sampling time (`Ts`), and `PIDController::reset()` reads it too. Here each reading takes 1 us, as an estimate of the real cost, so the loop is a little longer."
+      - "`drivers_top_speed/drone_observer_top_speed`: at 1000 rad/s the angle of the observer is 11.1 degrees late for 3.9 on dev (limit 10). This is the price of the longer loop, only visible at very high speed."
+      - "`stm32_two_motors` with TIM2 and TIM4: the readings of the two motors disturb each other on dev too (known bug). Which readings are wrong depends on the instants."
+    checked: "dev with only the same clock readings added, their values not used, gives the same numbers in the four tests. Without the readings, the observer tests pass."
   601:
     head: 34484b7234
     short: "`_adcToIndex()` answers 0 for every ADC, not only the first one"
