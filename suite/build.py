@@ -12,6 +12,8 @@ import platform
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
+import stm32core
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SIM = os.path.join(ROOT, "sim")
 CXX = os.environ.get("CXX", "g++")
@@ -36,6 +38,15 @@ ARCH_FLAGS["stm32"] = STM32_ABI + [
     "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit", "--param", "max-inline-insns-single=500", "-DNDEBUG",
     "-fno-stack-protector", "-U_FORTIFY_SOURCE"]
 ARCH_FLAGS["stm32_checked"] = ARCH_FLAGS["stm32"] + ARCH_FLAGS["checked"]
+# "f103", "g431", "esc1": the library as for this STM32 board, its STM32 files and the code of ST included, on the
+# simulated registers of sim/stm32/board (docs/stm32.md). "_irq": built with SIMPLEFOC_STM32_ADC_INTERRUPT. The addresses
+# of the peripherals need 32-bit pointers
+BOARD_ARCH = {b + i: (b, i) for b in stm32core.BOARDS for i in ("", "_irq")}
+for _a, (_b, _i) in list(BOARD_ARCH.items()):
+    _more = ["-std=gnu++17", "-fpermissive"] + (["-DSIMPLEFOC_STM32_ADC_INTERRUPT"] if _i else [])
+    ARCH_FLAGS[_a] = ARCH_FLAGS["32"] + _more
+    ARCH_FLAGS["stm32_" + _a] = ARCH_FLAGS["stm32"] + _more
+    BOARD_ARCH["stm32_" + _a] = (_b, _i)
 
 
 def on_arm(target):
@@ -81,18 +92,22 @@ def api_flags(lib):
         return []
 
 
-def includes(lib):
+def includes(lib, arch="64"):
+    if arch in BOARD_ARCH:
+        core = stm32core.fetch(os.path.join(ROOT, ".cache"))
+        return stm32core.flags(core, BOARD_ARCH[arch][0], SIM) + ["-I", os.path.join(SIM, "model"), "-I", os.path.join(lib, "src")]
     return ["-I", os.path.join(SIM, "arduino"), "-I", os.path.join(SIM, "model"), "-I", os.path.join(SIM, "stm32"),
             "-I", os.path.join(lib, "src")] + \
         api_flags(lib)
 
 
-def library_sources(lib):
+def library_sources(lib, arch="64"):
     src = os.path.join(lib, "src")
     out = []
     for d, _, files in os.walk(src):
         rel = os.path.relpath(d, src)
-        if "hardware_specific" in rel.split(os.sep):
+        path = rel.split(os.sep)
+        if "hardware_specific" in path and not (arch in BOARD_ARCH and "stm32" in path):
             continue
         out += [os.path.join(d, f) for f in files if f.endswith(".cpp")]
     out += [os.path.join(src, "drivers", "hardware_specific", "generic_mcu.cpp"),
@@ -127,7 +142,9 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
     # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
     h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, compiler(arch), FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
-    for d in ("arduino", "model"):
+    if arch in BOARD_ARCH:
+        h.update((arch + stm32core.version()).encode())
+    for d in ("arduino", "model") + ((os.path.join("stm32", "board"),) if arch in BOARD_ARCH else ()):
         for f in sorted(os.listdir(os.path.join(SIM, d))):
             if f.endswith(".h"):
                 with open(os.path.join(SIM, d, f), "rb") as fh:
@@ -135,13 +152,20 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     key = h.hexdigest()[:10]
     obj_dir = os.path.join(build_dir, "obj-" + key)
     os.makedirs(obj_dir, exist_ok=True)
-    inc = includes(lib)
+    inc = includes(lib, arch)
     work = []
-    for s in library_sources(lib):
+    for s in library_sources(lib, arch):
         rel = os.path.relpath(s, lib).replace(os.sep, "_").replace(".", "_")
         work.append((s, os.path.join(obj_dir, rel + ".o"), inc, reuse, arch))
+    own = inc
+    if arch in BOARD_ARCH:
+        own = includes(lib) + ["-DSIM_MCU"]
+        work.append((os.path.join(SIM, "stm32", "board", "mcu.cpp"), os.path.join(obj_dir, "sim_mcu.o"), inc, False, arch))
+        for s in stm32core.sources(stm32core.fetch(os.path.join(ROOT, ".cache")), BOARD_ARCH[arch][0]):
+            first = [] if "_hal_" in os.path.basename(s) else ["-include", "Arduino.h"]
+            work.append((s, os.path.join(obj_dir, "st_" + os.path.basename(s) + ".o"), inc + first + ["-x", "c++"], True, arch))
     for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
-        work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), inc, False, arch))
+        work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), own, False, arch))
     with ThreadPoolExecutor(jobs) as ex:
         errors = list(ex.map(_compile, work))
     failed = {}
@@ -165,7 +189,7 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     folders of the Arduino-FOC-drivers library). Returns None or the compiler error."""
     os.makedirs(os.path.dirname(out), exist_ok=True)
     obj = out + ".sketch.o"
-    inc = includes(lib) + (["-I", os.path.join(drivers, "src")] if drivers else [])
+    inc = includes(lib, arch) + (["-I", os.path.join(drivers, "src")] if drivers else [])
     dflags = ["-D%s=%s" % (k, v) for k, v in sorted((defines or {}).items())]  # sketch settings (tests/examples.yaml)
     err = compile_file(ino, obj, inc + dflags + ["-include", "Arduino.h", "-x", "c++"], arch)
     if err:
@@ -181,6 +205,8 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
     # checked: without the run-time library of the compiler; stm32: a complete program, no ARM library to install
     link = [] if arch == "checked" else ["-static", "-no-pie"] if arch.startswith("stm32") else ARCH_FLAGS[arch]
+    if arch in BOARD_ARCH:
+        link = link + ["-Wl,--wrap=pinmap_pinout"]  # sim/stm32/board/mcu.cpp
     r = subprocess.run([compiler(arch)] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None
 

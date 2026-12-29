@@ -59,8 +59,8 @@ It is **not** made for:
 
 - performance and timing (loop time, CPU load): the simulated MCU is infinitely fast, time is simulated;
 - MCU-specific code: `hardware_specific/` (timers, PWM and ADC registers, injected ADC, DMA, interrupt priorities and
-  latency) is not compiled, the simulated board replaces it; one exception, the STM32 timer code of a 6PWM driver, on
-  simulated registers (targeted tests `stm32_*`);
+  latency) is not compiled, the simulated board replaces it; two exceptions, on simulated registers (targeted tests `stm32_*`): the STM32
+  timer code of a 6PWM driver, and the low-side current sense of STM32F1 and STM32G4 ([docs/stm32.md](docs/stm32.md));
 - real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
   quality on a bus, noise of a real encoder);
 - compiling for each board and architecture: the workflows of the main library already build its examples for
@@ -183,7 +183,7 @@ table of the pull requests and the replays on made-up results, `test_docs.py` th
 run_tests.sh      one command: build, run, report
 suite/            the three suites (run_suite.py, phased.py, targeted.py), tests that test nothing (idle.py), measures, report, build, library fetch, PR workflow
 sim/              simulated hardware (hal.cpp), Arduino API for the PC (arduino/), motor and board model (model/),
-                  STM32 timer registers (stm32/)
+                  STM32 timer registers (stm32/), STM32 processor for the current sense (stm32/board/)
 tests/            examples, motors, variants, scenarios, edge cases, random campaign, reference
 sketches/         feature, edge-case, phased, targeted and Arduino-FOC-drivers sketches of this repository
 replay/           the web page of a replay

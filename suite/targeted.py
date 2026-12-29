@@ -28,6 +28,7 @@ import build  # noqa: E402
 import library  # noqa: E402
 import report as rep  # noqa: E402
 import run_suite  # noqa: E402
+import stm32core  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
@@ -60,6 +61,8 @@ CHOICES["top_speed_of"] = {
     "outrunner": dict(CHOICES["load"]["outrunner"], loop_us=100, run_s=2, vel_p=0.1, vel_i=1),
     "drone": dict(pp=7, R=0.060, L=15e-6, kv=1700, J=1e-5, tc=2e-4, B=1e-7, vbus=8, cs_gain=0.05, cs_noise=0.024, pwm=40000,
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
+# sketches/targeted_stm32_adc: number of each wiring there
+MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -124,6 +127,8 @@ def wiring(v):
     for k in ("modulation", "modulation_align"):
         if k in v:
             v[k] = MODULATIONS[v[k]]
+    if "mcu_wiring" in v:  # current sense on an STM32: pins and timer, sketches/targeted_stm32_adc
+        v["wiring"] = MCU_WIRINGS.index(v.pop("mcu_wiring"))
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)
@@ -140,14 +145,15 @@ def expand(spec):
             m = spec["motors"][motor]
             for values in itertools.product(*f["axes"].values()):
                 axes = dict(zip(f["axes"], values))
+                board = axes.get("mcu")  # an STM32 with its own code (suite/build.py, BOARD_ARCH)
                 settings = dict(motors[m["model"]]["model"], **spec["settings"]["model"])
                 settings.update(m["set"])
                 settings.update(f.get("set") or {})
-                settings.update(axes)
+                settings.update((k, x) for k, x in axes.items() if k != "mcu")
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted"), "arch": f.get("arch", "64"), "drivers": f.get("drivers", [])})
+                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": f.get("drivers", [])})
     return cases
 
 
@@ -229,7 +235,7 @@ def changed_checks(c, family):
     and still be better or worse. Not `broken` when the checks are steps that stop at the first wrong one: an error
     reported sooner is not a new one."""
     dev, now = ({n: all(ok for ok, m, _ in x if m == n) for _, n, _ in x} for x in (c.get("dev") or [], c["checks"]))
-    return {"broken": [] if family.get("columns") else [n for n, ok in now.items() if not ok and dev.get(n)],
+    return {"broken": [] if family.get("columns") and not family.get("no_motor") else [n for n, ok in now.items() if not ok and dev.get(n)],
             "repaired": [n for n, ok in now.items() if ok and dev.get(n) is False]}
 
 
@@ -363,15 +369,16 @@ def block(fam, f, cases, spec):
         rows = step_rows(cases, columns)
         same = [r for r in rows if all(x in ("✅", "") for x in r[2])]
         axes = [spec["labels"].get(x, x) for x in f["axes"]]
-        table = ["| " + " | ".join(titles(axes + ["motor"], "case") + titles(columns)) + " |",
-                 "|---|" + "---|" * (len(axes) + len(columns))]
+        motor = [] if f.get("no_motor") else ["motor"]
+        table = ["| " + " | ".join(titles(axes + motor, "case") + titles(columns)) + " |",
+                 "|" + "---|" * (len(axes) + len(motor) + len(columns))]
         if len(same) < len(rows):   # the cases without any failure: one row
             rows = [r for r in rows if r not in same]
         else:
             same = []
-        table += ["| %s | %s | %s |" % (name, ", ".join(motors), " | ".join(cells)) for name, motors, cells in rows]
+        table += ["| %s |" % " | ".join([name] + [", ".join(motors)][:len(motor)] + list(cells)) for name, motors, cells in rows]
         if same:
-            table.append("| **%d others** |%s %s |" % (sum(len(r[1]) for r in same), " |" * len(axes), " | ".join(same[0][2])))
+            table.append("| **%d others** |%s %s |" % (sum(len(r[1]) for r in same), " |" * (len(axes) + len(motor) - 1), " | ".join(same[0][2])))
     else:
         kinds, rows = math_rows(cases)
         what = "%d functions" % len(rows)
@@ -436,24 +443,31 @@ def play(cases, lib, out, a):
     folders = {c["sketch"]: c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
     drivers = library.resolve(a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
-        if arch not in objs:
-            objs[arch] = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
-                                             reuse=lib["repo"] != "local", arch=arch)
-        exes[sk] = os.path.join(out, "bin", sk)
-        if os.path.exists(exes[sk]):
-            os.remove(exes[sk])
-        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[sk], arch,
-                                  drivers if folders[sk] else None, folders[sk])
+        key = sk, arch
+        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.BOARD_ARCH else ""))
+        for f in (exes[key], exes[key] + ".error"):
+            if os.path.exists(f):
+                os.remove(f)
+        try:
+            if arch not in objs:
+                objs[arch] = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
+                                                 reuse=lib["repo"] != "local", arch=arch)
+            err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[key], arch,
+                                      drivers if folders[sk] else None, folders[sk])
+        except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST fail
+            objs.setdefault(arch, ([], {}))
+            err = str(e)
         if err:
             # a library file that does not compile is left out: its error is the cause, the link error only follows
-            errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
-            with open(exes[sk] + ".error", "w") as f:
-                f.write(build.build_error(errors[sk], lib["path"])["line"])
-    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32") and errors:
+            errors[key] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
+            os.makedirs(os.path.dirname(exes[key]), exist_ok=True)
+            with open(exes[key] + ".error", "w") as f:
+                f.write(build.build_error(errors[key], lib["path"])["line"])
+    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32" and arch not in build.BOARD_ARCH) and errors:
         return next(iter(errors.values()))
-    # one sketch alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
+    # one sketch or one STM32 alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     with ThreadPoolExecutor(a.jobs) as ex:
-        list(ex.map(lambda c: run_case(c, exes[c["sketch"]], out, a.timeout), cases))
+        list(ex.map(lambda c: run_case(c, exes[c["sketch"], c["arch"]], out, a.timeout), cases))
     return None
 
 
@@ -477,7 +491,7 @@ def main():
     cases = [c for c in expand(spec) if any(fnmatch.fnmatchcase(c["id"], p) for p in pats)]
     if a.build == "stm32":  # always 32 bits
         for c in cases:
-            c["arch"] = "stm32_checked" if c["arch"] == "checked" else "stm32"
+            c["arch"] = "stm32_" + c["arch"] if c["arch"] == "checked" or c["arch"] in build.BOARD_ARCH else "stm32"
     if not cases:
         print("no case matches %r (--list shows them)" % a.filter)
         return 2

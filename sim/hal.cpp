@@ -133,6 +133,11 @@ static double C(const char* k, double d) {
   return it->second.value;
 }
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
+#ifdef SIM_MCU  // the library runs its own STM32 code on simulated registers (stm32/board/mcu.cpp, docs/stm32.md)
+double simMcuNext();
+void simMcuRun();
+void simMcuStart();
+#endif
 static std::string g_out_dir;
 static FILE* g_serial = nullptr;
 static FILE* g_timed = nullptr; // what the sketch prints, each line with its simulated time (SIM_TIMED_SERIAL=1)
@@ -163,6 +168,10 @@ static void event(const std::string& kind, double value, const std::string& deta
   if (std::fabs(value) > std::fabs(e.peak) || std::isnan(value)) e.peak = value;
 }
 static double g_oc_since = -1;  // over-current start time (-1: below the limit)
+#ifdef SIM_MCU
+double simTime() { return g_m ? g_m->time() : 0; }
+void simEvent(const char* kind, double value, const char* detail) { event(kind, value, detail); }
+#endif
 static void monitor() {
   double a, b, c;
   g_m->currents(a, b, c);
@@ -193,6 +202,10 @@ static void monitor() {
 // step itself read the clock for free. loop() is padded to loop_us in total (main()).
 static void advance(double s);
 static bool g_in_advance = false;
+#ifdef SIM_MCU
+void simAdvance(double s) { advance(s); }
+bool simInAdvance() { return g_in_advance; }
+#endif
 static double g_clock_skip = 0;  // [us] sim_clock_skip()
 void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
 unsigned long micros() {
@@ -307,6 +320,7 @@ static int adcCounts(int pin, bool lowside) {
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
 int analogRead(int pin) { return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
+#ifndef SIM_MCU
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -316,7 +330,8 @@ float _readADCVoltageInline(const int pinA, const void*) {
 #endif
   return analogRead(pinA) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
-#ifndef SIM_HWAPI_V22
+#endif
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 // low-side current sense: same ADC, started by the PWM timer when the three low sides are on. Three phase motor: one
 // conversion after the other from the middle of the period, ls_tsamp [s] of sampling each, one every ls_tconv [s] (0: all
 // at once), amplifier with the time constant ls_settle [s], ls_off [A] read
@@ -427,7 +442,7 @@ static SimPwm g_pwm;
 static void calculate() { if (g_t_loop >= 0 && C("calc_us", 0) > 0) advance(C("calc_us", 0) * 1e-6); }
 static void configureStepper(long f);
 static void writeCoils(float ua, float ub);
-static void configure3(long f) {
+[[maybe_unused]] static void configure3(long f) {
   if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = g_stepper->P.hybrid = true; configureStepper(f); return; }
   if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
   g_pwm = {f};
@@ -477,17 +492,17 @@ static void writeCoils(float ua, float ub) {
 }
 static double dirSign(const char* pin) { return P(pin) < -999 || digitalRead(P(pin)) == 0 ? 1 : -1; }
 
-#ifndef SIM_HWAPI_V22
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 void* _configure2PWM(long f, const int, const int) { configureStepper(f); return &g_pwm; }
 void _writeDutyCycle2PWM(float a, float b, void*) { calculate(); writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
 void* _configure4PWM(long f, const int, const int, const int, const int) { configureStepper(f); return &g_pwm; }
 void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { calculate(); writeCoils(b1 - a1, b2 - a2); }
 #endif
 
-#ifndef SIM_HWAPI_V22
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 void* _configure3PWM(long f, const int, const int, const int) { configure3(f); return &g_pwm; }
 void _writeDutyCycle3PWM(float a, float b, float c, void*) { calculate(); writeDuty3(a, b, c); }
-#else  // library versions before v2.3.0: no driver parameter structure
+#elif !defined(SIM_MCU)  // library versions before v2.3.0: no driver parameter structure
 void _configure3PWM(long f, const int, const int, const int) { configure3(f); }
 void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { calculate(); writeDuty3(a, b, c); }
 #endif
@@ -499,7 +514,7 @@ void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { calculate()
 //   1: six independent outputs, the code subtracts dead_zone / 2 from the high side duty and adds it to the low side
 //      one: half of that time with a centre-aligned timer, and no full conduction of the low side at duty 0
 // This is a perfect low level: the code of the MCU ports is not run here (sketches/targeted_stm32 does, for STM32).
-#ifndef SIM_HWAPI_V22
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 static int g_six_leg[3] = {0, 1, 2};  // leg of the inverter on the pins given as phase A, B, C
 static int g_six_hi = 0, g_six_lo = 0;  // bit k: high / low side of leg k switches
 static void sixGates() {
@@ -629,7 +644,14 @@ static void advance(double s) {
   const double end = g_m->time() + s;
   g_in_advance = true;
   while (g_m->time() < end - 1e-12) {
-    g_m->advance(std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time())));
+    double dt = std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time()));
+#ifdef SIM_MCU
+    dt = std::min(dt, std::max(1e-12, simMcuNext() - g_m->time()));
+#endif
+    g_m->advance(dt);
+#ifdef SIM_MCU
+    if (simMcuNext() <= g_m->time() + 1e-12) simMcuRun();
+#endif
     while (g_m->time() >= magNext() - 1e-12) magEvent();
     monitor();
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
@@ -798,6 +820,9 @@ int main(int argc, char** argv) {
   // back in step with it, whatever the time it started
   const double start_s = C("start_us", 0) * 1e-6;
   if (start_s > 0) advance(start_s);
+#ifdef SIM_MCU
+  simMcuStart();
+#endif
   setup();
   if (start_s > 0) advance(start_s);
   g_t_setup = g_m->time();

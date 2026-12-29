@@ -24,3 +24,7 @@ current:  # between the measured current and the voltage: also played with a low
   - "src/common/lowpass_filter.*"
 stm32:
   - "src/drivers/hardware_specific/stm32/**"
+  - "src/current_sense/hardware_specific/stm32/*"
+  - "src/current_sense/hardware_specific/stm32/stm32f1/**"
+  - "src/current_sense/hardware_specific/stm32/stm32g4/**"
+  - "src/current_sense/hardware_specific/stm32/b_g431/**"

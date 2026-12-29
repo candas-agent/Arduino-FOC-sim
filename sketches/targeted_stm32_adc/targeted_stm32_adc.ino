@@ -1,0 +1,280 @@
+// Targeted test of the current reading on STM32 (suite/targeted.py, docs/tests/targeted_stm32_current_sense.md): the library's
+// own STM32 code, the drivers of ST and the STM32 Arduino core, as they are, on the simulated registers of
+// sim/stm32/board/mcu.cpp. The program is what a user writes: a driver, a low-side current sense, getPhaseCurrents().
+// Here the currents are given (no motor), and an amplifier shows the current of a phase only while its low side conducts.
+// Every check runs:  CHECK <ok|FAIL> <wiring>: <name> [<board>] | <detail>
+#include <SimpleFOC.h>
+#include <stdarg.h>
+#include <string.h>
+#include "sim_truth.h"
+#ifdef STM32F1xx
+#define BOARD "F103"
+#elif defined(ARDUINO_B_G431B_ESC1)
+#define BOARD "B-G431B-ESC1"
+#else
+#define BOARD "G431"
+#endif
+#ifdef SIMPLEFOC_STM32_ADC_INTERRUPT
+#define MODE ", ADC interrupt"
+#else
+#define MODE ""
+#endif
+#include "current_sense/hardware_specific/stm32/stm32_adc_utils.h"
+
+#define NO_PIN NOT_SET
+#ifdef ARDUINO_B_G431B_ESC1
+static const double DEAD = 0.8e-6;  // dead time of the library: the low side comes on later, the middle of its time moves by half
+#else
+static const double DEAD = 0;
+#endif
+struct Wires { int pwm[3], sense[3]; };
+struct Wiring { const char* name; int motors; Wires w[2]; int regular[2]; };
+static const Wiring WIRINGS[] = {
+#ifdef STM32F1xx
+    {"TIM1", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"TIM2", 1, {{{PA15, PB3, PB10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"TIM3", 1, {{{PA6, PA7, PB0}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PC1, PC2}}}, {PC3, PC4}},
+    {"first pin PA0", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PC3, PC4}},
+    {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}, {{PB6, PB7, PB8}, {PA1, PA2, PA3}}}, {PC3, PC4}},
+#elif defined(ARDUINO_B_G431B_ESC1)
+    {"TIM1", 1, {{{A_PHASE_UH, A_PHASE_VH, A_PHASE_WH}, {A_OP1_OUT, A_OP2_OUT, A_OP3_OUT}}}, {A_VBUS, A_POTENTIOMETER}},
+#else
+    {"TIM1", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PA3, PA4}},
+    {"TIM2", 1, {{{PA15, PB3, PB10}, {PA0, PA1, PA2}}}, {PA3, PB0}},
+    {"TIM3", 1, {{{PB4, PB5, PB0}, {PA0, PA1, PA2}}}, {PA3, PB1}},
+    {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PA1, PA2}}}, {PA3, PB0}},
+    {"first pin PA3", 1, {{{PA8, PA9, PA10}, {PA3, PA1, PA2}}}, {PA0, PB0}},
+    {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}, {{PB6, PB7, PB8}, {PA4, PA5, PA6}}}, {PA3, PB0}},
+#endif
+};
+static const Wiring* W;
+static const char* step = "starts";
+
+static void check(bool ok, const char* name, const char* fmt, ...) {
+  char detail[400], line[700];
+  va_list ap;
+  va_start(ap, fmt);
+  vsnprintf(detail, sizeof detail, fmt, ap);
+  va_end(ap);
+  snprintf(line, sizeof line, "CHECK %s %s: %s [%s%s] | %s", ok ? "ok" : "FAIL", W->name, name, BOARD, MODE, detail);
+  Serial.println(line);
+}
+static void onError(const char* text, int value) {
+  check(false, step, "the program stops for ever in the error handler of the core: %s (%d)", text, value);
+  sim_end();
+}
+
+// ---------------------------------------------------------------- what is wired to the ADC
+static const double PWM = 25000, T = 1 / PWM, MID = 1.65, LSB = 3.3 / 4096;
+static double current[2][3];                    // true currents of the phases [A]
+static const double REGULAR[2] = {1.0, 2.2};   // voltages of the two other pins
+#ifdef ARDUINO_B_G431B_ESC1
+static const double VOLT_PER_A = -64.0 / 7 * 0.003;
+#else
+static const double VOLT_PER_A = 0.05;
+#endif
+static bool lowOn(int m, int k, double t) {
+#ifdef ARDUINO_B_G431B_ESC1
+  static const int low[3] = {A_PHASE_UL, A_PHASE_VL, A_PHASE_WL};
+  return simPinHigh(digitalPinToPinName(low[k]), t);
+#else
+  return !simPinHigh(digitalPinToPinName(W->w[m].pwm[k]), t);  // the driver chip does the opposite of the high side
+#endif
+}
+static double phaseVolts(int m, int k, double t) { return MID + (lowOn(m, k, t) ? current[m][k] * VOLT_PER_A : 0); }
+static double analog(int adc, int channel, double t) {
+#ifdef ARDUINO_B_G431B_ESC1
+  // RM0440: the op-amps are inside, OPAMP1 on ADC1 channel 13, OPAMP2 on ADC2 channel 16, OPAMP3 on ADC2 channel 18, or
+  // through their output pins PA2, PA6, PB1
+  const int op = adc == 1 && (channel == 13 || channel == 3) ? 0 : adc == 2 && (channel == 16 || channel == 3) ? 1
+               : (adc == 2 && channel == 18) || (adc == 1 && channel == 12) ? 2 : -1;
+  OPAMP_TypeDef* const amps[3] = {OPAMP1, OPAMP2, OPAMP3};
+  if (op >= 0) return amps[op]->CSR & OPAMP_CSR_OPAMPxEN ? phaseVolts(0, op, t) : 0;
+#endif
+  const PinName pin = simAdcPin(adc, channel);
+  for (int m = 0; m < W->motors; m++)
+    for (int k = 0; k < 3; k++)
+      if (W->w[m].sense[k] != NO_PIN && pin == digitalPinToPinName(W->w[m].sense[k])) return phaseVolts(m, k, t);
+  for (int k = 0; k < 2; k++) if (pin == digitalPinToPinName(W->regular[k])) return REGULAR[k];
+  return 0;
+}
+
+// ---------------------------------------------------------------- the program
+static bool refused = false;  // the wiring is one that the processor cannot do
+static BLDCDriver* driver[2];
+static LowsideCurrentSense* sense[2];
+static bool start(int m) {
+  const Wires& w = W->w[m];
+#ifdef ARDUINO_B_G431B_ESC1
+  BLDCDriver6PWM* d = new BLDCDriver6PWM(A_PHASE_UH, A_PHASE_UL, A_PHASE_VH, A_PHASE_VL, A_PHASE_WH, A_PHASE_WL);
+#else
+  BLDCDriver3PWM* d = new BLDCDriver3PWM(w.pwm[0], w.pwm[1], w.pwm[2]);
+#endif
+  driver[m] = d;
+  d->voltage_power_supply = 12;
+  d->pwm_frequency = (long)PWM;
+  if (!d->init()) { check(false, "starts", "driver.init() failed"); return false; }
+  sense[m] = new LowsideCurrentSense((float)VOLT_PER_A, 1, w.sense[0], w.sense[1], w.sense[2]);
+  sense[m]->linkDriver(d);
+  d->enable();
+  if (!sense[m]->init()) {
+    if (!refused) check(false, "starts", "current_sense.init() failed%s", m ? " for the second motor" : "");
+    return false;
+  }
+  return true;
+}
+
+static const double SETS[4][3] = {{4, -9, 5}, {-12, 3, 9}, {7.5, 7.5, -15}, {0.5, -20, 19.5}};
+static float value(const PhaseCurrent_s& c, int k) { return k == 0 ? c.a : k == 1 ? c.b : c.c; }
+static double lsb(int m, int k) {  // error of the reading now, in steps of the ADC
+  return W->w[m].sense[k] == NO_PIN ? 0 : (value(sense[m]->getPhaseCurrents(), k) - current[m][k]) * fabs(VOLT_PER_A) / LSB;
+}
+static void waitS(double s) { delayMicroseconds((unsigned)(s * 1e6 + 0.5)); }
+
+static void follow(const char* name) {
+  double worst = 0, got = 0;
+  int wm = 0, wk = 0, ws = 0;
+  for (int s = 0; s < 4; s++) {
+    for (int m = 0; m < W->motors; m++) {
+      for (int k = 0; k < 3; k++) current[m][k] = SETS[(s + m) % 4][k];
+      driver[m]->setPwm(3 + s, 6, 9 - 1.5 * s);
+    }
+    waitS(3 * T);
+    for (int n = 0; n < 5; n++, waitS(0.37 * T))
+      for (int m = 0; m < W->motors; m++)
+        for (int k = 0; k < 3; k++) {
+          const double e = lsb(m, k);
+          if (fabs(e) > fabs(worst)) { worst = e; wm = m; wk = k; ws = s; got = value(sense[m]->getPhaseCurrents(), k); }
+        }
+  }
+  check(fabs(worst) <= 2.5, name, "largest error %.1f steps of the ADC: phase %c%s, %.2f A read for %.2f A", worst, 'A' + wk,
+        wm ? " of the second motor" : "", got, SETS[(ws + wm) % 4][wk]);
+}
+
+void setup() {
+  SimpleFOCDebug::enable(&Serial);
+  sim_analog = analog;
+  sim_on_error = onError;
+  W = &WIRINGS[(int)sim_cfg("wiring", 0)];
+#ifdef STM32F1xx
+  if (!strcmp(W->name, "TIM3")) {  // RM0008, external triggers of the injected channels: none from the TRGO of TIM3
+    refused = true;
+    const bool ok = start(0);
+    check(!ok, "starts", ok ? "accepted, but TIM3 cannot start these conversions" : "refused as it must be: TIM3 cannot start these conversions");
+    return;
+  }
+#endif
+  for (int m = 0; m < W->motors; m++) if (!start(m)) return;
+  check(true, "starts", "ADC clock %.1f MHz", simAdcClock(1) / 1e6);
+
+  // zero: the amplifiers give exactly 1.65 V without current
+  double zero = 0;
+  for (int m = 0; m < W->motors; m++) {
+    const float o[3] = {sense[m]->offset_ia, sense[m]->offset_ib, sense[m]->offset_ic};
+    for (int k = 0; k < 3; k++) if (W->w[m].sense[k] != NO_PIN && fabs(o[k] - MID) > fabs(zero)) zero = o[k] - MID;
+  }
+  check(fabs(zero) < 0.4 * LSB, "zero", "zero of the calibration off by %.2f steps of the ADC (%.0f mA here)", zero / LSB, zero / fabs(VOLT_PER_A) * 1e3);
+
+  step = "currents";
+  follow("currents");
+
+  // the duty cycles change at every instant of the PWM period, as in a real program: the currents stay right
+  step = "currents, duty changes";
+  int off = 0, at = 0;
+  for (int m = 0; m < W->motors; m++) for (int k = 0; k < 3; k++) current[m][k] = SETS[m][k];
+  waitS(3 * T);
+  for (int n = 1; n <= 1000; n++) {
+    waitS(T * (0.6 + fmod(n * 0.6180339887, 1)));
+    bool ok = true;
+    for (int m = 0; m < W->motors; m++) {
+      for (int k = 0; k < 3; k++) if (fabs(lsb(m, k)) > 2.5) ok = false;
+      driver[m]->setPwm(6 + (n & 1), 6, 5);
+    }
+    if (!ok && !off++) at = n;
+  }
+  check(!off, "currents, duty changes", "%d of 1000 readings wrong (first: number %d) while the duty cycles change at every instant of the PWM period", off, at);
+
+  // instant: the first conversion of each group starts in the middle of the time when the low side conducts, the others follow
+  driver[0]->setPwm(6, 6, 6);
+  waitS(3 * T);
+  sim_samples.clear();
+  waitS(20 * T);
+  double far = 0;
+  int groups = 0, wrong = 0;
+  double last = -1;
+  const std::vector<SimSample> list = sim_samples;
+#ifndef ARDUINO_B_G431B_ESC1
+  int phase0 = W->w[0].sense[0] == NO_PIN ? 1 : 0;
+#endif
+  for (const SimSample& x : list) {
+#ifdef ARDUINO_B_G431B_ESC1
+    const bool first = x.adc == 1 && x.channel == 13;
+#else
+    const bool first = x.injected && simAdcPin(x.adc, x.channel) == digitalPinToPinName(W->w[0].sense[phase0]);
+#endif
+    if (!first) continue;
+    if (!lowOn(0, 0, x.t0)) { wrong++; continue; }
+    double a = x.t0, b = x.t0;
+    while (lowOn(0, 0, a)) a -= 0.05e-6;
+    while (lowOn(0, 0, b)) b += 0.05e-6;
+    if (fabs(x.t0 - (a + b) / 2) > fabs(far)) far = x.t0 - (a + b) / 2;
+    groups++;
+    last = x.t0;
+  }
+  check(groups >= 19 && groups <= 21 && fabs(far) < 0.3e-6 + DEAD / 2, "instant",
+        "%d groups of conversions in 20 PWM periods with the low side on, at most %.2f us from the middle; %d more with the low side off",
+        groups, far * 1e6, wrong);
+
+  // age: a current that changes is read at the latest one PWM period later (and the time of the conversions)
+  double age = 0;
+  for (int n = 0; n < 12; n++) {
+    waitS(T * (3 + 0.08 * n));
+    for (int m = 0; m < W->motors; m++)
+      for (int k = 0; k < 3; k++) current[m][k] = SETS[n & 1][k];
+    const double t0 = simMcuTime();
+    bool ok = false;
+    while (!ok && simMcuTime() < t0 + 5 * T) {
+      waitS(1e-6);
+      ok = true;
+      for (int m = 0; m < W->motors; m++) for (int k = 0; k < 3; k++) if (fabs(lsb(m, k)) > 2.5) ok = false;
+    }
+    age = std::max(age, simMcuTime() - t0);
+  }
+  check(age < T * 1.2, "age", "a new current is read %.0f us later at most, PWM period %.0f us", age * 1e6, T * 1e6);
+
+  // another pin (temperature, battery...) read between the current readings
+  step = "other pin";
+  auto readOther = [](int k) {
+#ifdef ARDUINO_B_G431B_ESC1
+    waitS(T);
+    return (double)_readADCVoltageLowSide(W->regular[k], sense[0]->params);
+#else
+    return (double)_readRegularADCVoltage(W->regular[k]);
+#endif
+  };
+  double worst = 0;
+  int bad = 0;
+  for (int n = 0; n < 300; n++) {
+    const double e = readOther(0) - REGULAR[0];
+    if (fabs(e) > fabs(worst)) worst = e;
+    if (fabs(e) > 3 * LSB) bad++;
+    waitS(T * fmod(n * 0.6180339887, 1));
+  }
+  check(!bad, "other pin", "1.0 V on another pin: %d of 300 readings wrong, largest error %.3f V", bad, worst);
+  step = "two other pins";
+  worst = 0; bad = 0;
+  for (int n = 0; n < 300; n++) {
+    const double e = readOther(n & 1) - REGULAR[n & 1];
+    if (fabs(e) > fabs(worst)) worst = e;
+    if (fabs(e) > 3 * LSB) bad++;
+    waitS(T * fmod(n * 0.6180339887, 1));
+  }
+  check(!bad, "two other pins", "1.0 V and 2.2 V on two other pins, in turn: %d of 300 readings wrong, largest error %.3f V", bad, worst);
+  step = "currents, other pins read";
+  follow("currents, other pins read");
+}
+void loop() {
+  Serial.println("DONE");
+  sim_end();
+}

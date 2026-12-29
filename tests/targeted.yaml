@@ -12,10 +12,12 @@
 #   wires      motor phase connected to each leg of the driver ("ACB": legs B and C swapped)
 #   halls      hall sensor connected to each of the pins given to HallSensor
 #   reversed   sensor mounted the other way round
+#   mcu, mcu_wiring  the STM32 simulated with its own code, and the pins given to the library on it
 #   any other name: a simulator value (th0 start angle [electrical deg], enc_index [turn], mag_offset [turn]...)
 # columns: the report has one row per case and one column per step; each step holds the checks whose names match its
 #   patterns, in the order they are made. The math cases have one row per function and one column per kind of value
 #   instead, both taken from the names of the checks. title: short name in the report
+#   no_motor: the currents are given, and every check is made even after a wrong one
 # known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
 #   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
 #   failed check in the same case is a failure. processor: arm: only where the program runs as ARM code. Patterns as in the shell.
@@ -52,6 +54,8 @@ labels:   # names of the axes in the report
   cs_noise: noise [A]
   enc_index: index at [turn]
   th0: rotor at [deg]
+  mcu: processor
+  mcu_wiring: pins and timer
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -66,6 +70,14 @@ columns:
     angle at rest: [electrical angle at rest]
     angle turning: [electrical angle turning *]
     speed: [speed *]
+  stm32_adc:
+    start: ["*: starts [[]*"]
+    zero: ["*: zero [[]*"]
+    currents: ["*: currents [[]*"]
+    duty changes: ["*: currents, duty changes [[]*"]
+    instant: ["*: instant [[]*"]
+    age: ["*: age [[]*"]
+    other pins: ["*: other pin [[]*", "*: two other pins [[]*", "*: currents, other pins read [[]*"]
 
 families:
   current_sense_3:
@@ -347,6 +359,26 @@ families:
     motors: [gimbal]
     axes:
       group: [timer_choice, timer_outputs]
+  # mcu: the simulated processor, "_irq" with the build flag SIMPLEFOC_STM32_ADC_INTERRUPT (suite/build.py, docs/stm32.md)
+  stm32_current_sense: &stm32_adc
+    title: Low-side current sense on STM32
+    columns: stm32_adc
+    no_motor: true
+    about: >-
+      the library's own STM32 code for the current sense, on a simulated processor (timers, ADC, DMA, interrupts): start,
+      zero, currents read, instant and age of the reading, other pins read in between
+    sketch: targeted_stm32_adc
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f103_irq, g431, g431_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors]
+  stm32_current_sense_esc1:
+    <<: *stm32_adc
+    title: Low-side current sense on the B-G431B-ESC1
+    about: the same on the B-G431B-ESC1, which has its own code in the library (op-amps of the processor, DMA)
+    axes:
+      mcu: [esc1, esc1_irq]
+      mcu_wiring: [TIM1]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -607,6 +639,39 @@ known_bugs:
       register written to 0, which is 100 % for a low side); with the high side on, both conduct at the same time
     cases: [stm32_six_pwm/timer_outputs]
     check: "software, *: high side only"
+  - about: >-
+      low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
+      0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
+    cases: ["stm32_current_sense/f103*_TIM[12]", stm32_current_sense/f103*_two_*, stm32_current_sense/g431*, stm32_current_sense_esc1/*]
+    check: "*: zero [[]*"
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
+            stm32_current_sense/f103_irq_two_*]
+    check: "*: currents*"
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
+            stm32_current_sense/f103_irq_two_*]
+    check: "*: age [[]*"
+  - about: >-
+      STM32, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): such a timer starts the ADC twice per PWM period,
+      and the library keeps one result out of two. Writing the duty cycles holds back the update of the timer (UDIS): when it falls in
+      that moment, one start is lost, and the library then keeps the other half, read while the low sides are off, until the next loss
+    cases: [stm32_current_sense/g431_TIM2, stm32_current_sense/g431_TIM3, stm32_current_sense/g431_two_motors]
+    check: "*: currents, duty changes [[]*"
+  - about: >-
+      STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: [stm32_current_sense/g431_irq_TIM2, stm32_current_sense/g431_irq_TIM3, stm32_current_sense/g431_irq_two_motors]
+    check: "*: currents*"
+  - about: >-
+      STM32F1, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library
+      takes for "not found" (_getADCChannelFromPinMap). init() never returns
+    cases: [stm32_current_sense/f103_channel_0, stm32_current_sense/f103_irq_channel_0]
+    check: "*: starts [[]*"
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min

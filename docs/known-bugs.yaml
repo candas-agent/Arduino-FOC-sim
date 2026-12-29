@@ -77,8 +77,27 @@ bugs:
     what: >-
       When the current is read with the ADC interrupt, this interrupt is switched off after each conversion: the control goes
       on with an old value.
+    tests: [targeted_stm32_current_sense]
     seen: on real boards (STM32F103, GD32F103)
     prs: [594]
+  - severity: severe
+    title: "STM32, motor on a timer such as TIM2, TIM3 or TIM4: the measured currents drop to 0 from time to time"
+    what: >-
+      Such a timer (without repetition counter) starts the measurement twice per PWM period, and the library keeps one out of two. When
+      the duty cycles are written at the wrong moment, one start is lost: from then on the library keeps the measurements made while no current
+      flows in the sensors, until the next loss. In the test, a third of the readings are wrong.
+    tests: [targeted_stm32_current_sense]
+  - severity: severe
+    title: "STM32, `SIMPLEFOC_STM32_ADC_INTERRUPT` with a timer such as TIM2, TIM3 or TIM4: every second current is 0"
+    what: >-
+      With this build option the library does not sort the two measurements of each PWM period: one out of two is made while no current
+      flows in the sensors.
+    tests: [targeted_stm32_current_sense]
+  - severity: medium
+    title: "STM32F1: the program stops for ever with a current sensor on pin PA0"
+    what: >-
+      PA0 is channel 0 of the ADC. The library takes this 0 for "no such channel", and `current_sense.init()` never returns, without a message.
+    tests: [targeted_stm32_current_sense]
   # ---- medium
   - severity: medium
     title: A current peak when a motor is enabled again after a short stop
@@ -257,6 +276,7 @@ bugs:
   - severity: minor
     title: "Current offsets: the first reading is 0"
     what: With low side sensing, the calibration reads the ADC before the first conversion. The offsets are off by about one step of the ADC (30 mA on one board).
+    tests: [targeted_stm32_current_sense, targeted_stm32_current_sense_esc1]
     seen: on real boards (STM32F103, STM32G431)
     prs: [604]
   - severity: minor
