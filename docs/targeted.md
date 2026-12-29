@@ -49,7 +49,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `low_side_top_speed` | 4 | current control up to the top speed with a low-side sense, on a wheel and an outrunner of very low resistance, with and without enough time to measure |
 | `low_side_enable` | 2 | first readings after `enable()`, 6PWM driver |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
-| `stm32_current_sense`, `stm32_current_sense_esc1` | 26 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, STM32G431, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, six sets of pins; no motor |
+| `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1` | 87 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
 | `observer` | 1 group | angle of the MXLEMMING observer (Arduino-FOC-drivers, the version pinned in `suite/run_suite.py`; `--drivers` for another one) from exact voltages and currents; no motor |
@@ -62,7 +62,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: the ADC code of the low-side current sense other than on STM32F1 and STM32G4, and the PWM code of processors other than STM32.
+Not covered yet: the ADC and PWM code of processors other than STM32.
 
 ## How a case is judged
 
@@ -178,8 +178,8 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-reversed"></a>reversed | 1: sensor mounted the other way round, its angle decreases when the motor turns forward |
 | <a name="case-index-at-turn"></a>index at [turn] | place of the encoder index on the turn |
 | <a name="case-rotor-at-deg"></a>rotor at [deg] | electrical angle of the rotor at power-up |
-| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `g431`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT` |
-| <a name="case-pins-and-timer"></a>pins and timer | timer of the PWM pins given to the driver, three sensors on usual pins. `two_sensors`: TIM1, phases B and C only. `channel_0`: TIM1, a sensor on PA0 (STM32F103) or PA3 (STM32G431). `two_motors`: on TIM1 and TIM4 |
+| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT` |
+| <a name="case-pins-and-timer"></a>pins and timer | timer of the PWM pins given to the driver, three sensors on usual pins. `two_sensors`: TIM1, phases B and C only. `channel_0`: TIM1, a sensor on a pin that is channel 0 of the ADC. `two_motors`: on TIM1 and TIM4. `read_first`: TIM1, another pin of the same ADC is read before `current_sense.init()` |
 | <a name="case-sensor"></a>sensor | position sensor used |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
 | <a name="case-modulation-align"></a>modulation_align | modulation used during the alignment |
@@ -256,7 +256,7 @@ give the sector, half a sector more: 0.67 rad (38.6°).
 | <a name="stm32_six_pwm-usual"></a>usual | every check of the case, one case per row. `timer_choice`: twelve sets of six pins, then a second motor. `timer_outputs`: for the accepted sets, five sets of duties, one phase off, high or low side only | the right answer for these pins (hardware 6PWM, software 6PWM or refused), then the state of the six pins worked out from the timer registers over a whole period | a set is accepted or refused by mistake, or gets the wrong timer outputs; a timer does not run at the frequency asked (0.2 %); both sides of a leg are on; the mean voltage is off by more than 0.2 % of the supply; the dead time is not between half of `dead_zone` and `dead_zone` (3 % margin) |
 
 <a name="stm32_adc"></a>
-### Low-side current sense on STM32 (`stm32_current_sense`, `stm32_current_sense_esc1`)
+### Low-side current sense on STM32 (`stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`)
 
 25 kHz PWM, currents up to 20 A, three amplifiers with their zero in the middle of the range. One step of the ADC is 0.8 mV. On the
 B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them, behind the shunts and the resistors of the board:
@@ -264,7 +264,8 @@ B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them
 
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
-| <a name="stm32_adc-start"></a>start | `driver.init()`, `linkDriver()`, `current_sense.init()` | the reference manual: TIM3 of an STM32F103 cannot start these conversions, everything else must work | a set of pins is accepted or refused by mistake, or the program stops for ever |
+| <a name="stm32_adc-start"></a>start | `driver.init()`, `linkDriver()`, `current_sense.init()` | the reference manual: TIM3 cannot start these conversions on an STM32F1, F4 or F7, everything else must work | a set of pins is accepted or refused by mistake, or the program stops for ever |
+| <a name="stm32_adc-clock"></a>clock | the clock of the ADC that the library has set, at the full speed of the processor; not on the STM32F103 (its clocks come from the board files) nor for sensors on ADC3 | the datasheets: 36 MHz (F4, F7), 50 MHz (H7), 60 MHz (G4), 80 MHz (L4) | above the limit |
 | <a name="stm32_adc-zero"></a>zero | the zeros found by the calibration of the library | the voltage of the amplifiers without current, as the ADC gives it | off by more than 0.4 step of the ADC |
 | <a name="stm32_adc-currents"></a>currents | four sets of currents and duty cycles, each phase read by `getPhaseCurrents()` at five instants | the current given to this phase | off by more than 2.5 steps |
 | <a name="stm32_adc-duty-changes"></a>duty changes | 1000 readings while the duty cycles are written at every instant of the PWM period, as a real program does; made last | the same | one of them is off by more than 2.5 steps |

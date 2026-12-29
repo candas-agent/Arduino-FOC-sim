@@ -6,17 +6,18 @@ and sensors: it is an STM32, at the level of its registers. What runs on it is w
 - a sketch: driver, `LowsideCurrentSense`, `getPhaseCurrents()`;
 - the library, with its files of `hardware_specific/stm32`;
 - the drivers of ST (HAL and LL) and the pin tables of the STM32 Arduino core, version 2.7.1, downloaded the first time
-  into `.cache/` ([suite/stm32core.py](../suite/stm32core.py), about 40 MB). In this copy each register becomes an object that tells the
+  into `.cache/` ([suite/stm32core.py](../suite/stm32core.py), about 200 MB). In this copy each register becomes an object that tells the
   simulator when it is read or written; nothing else changes.
 
-Three boards: STM32F103RE, STM32G431CB (generic) and B-G431B-ESC1, each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT`.
+One processor of each family for which the library has its own code: STM32F103RE, F446RE, F746ZG, G431CB, H723ZG, H743ZI and L476RG, and the
+B-G431B-ESC1. Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743).
 The programs are 32-bit ones, for the addresses of the peripherals. With `--build stm32` they need a real ARM machine: `qemu-user` puts
 the stack of the program at these addresses, and the test then says that they are not free. The other suites do not use any of this.
 
 ## What is simulated
 
-[sim/stm32/board/mcu.cpp](../sim/stm32/board/mcu.cpp), written from the reference manuals of ST (RM0008 for the STM32F103, RM0440 for the
-STM32G4), not from the library:
+[sim/stm32/board/mcu.cpp](../sim/stm32/board/mcu.cpp), written from the reference manuals of ST (RM0008 for the STM32F103, RM0390 F446,
+RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from the library:
 
 - **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
   gated slave, PWM outputs with their dead time;
@@ -33,14 +34,18 @@ A register or a function that the code uses and that is not simulated is a faile
 
 ## What is not
 
-- The other STM32 families, the motor (the currents are given), the noise and the accuracy of the ADC, the offset,
+- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The exact time of each instruction: a defect that needs two events within a few cycles can be missed.
+- The time counted is that of a Cortex-M4 (G4). The F7 and H7 (Cortex-M7) may be faster or slower: on them, a defect that depends on the
+  length of an interrupt is only a warning.
+- On the STM32H72x and H73x, ADC3 is taken to have the same divider by 2 of its clock as ADC1 and ADC2; no document read says it.
 
 ## Checked on real chips
 
 A program without SimpleFOC, which only uses the registers, measured the timer and the ADC on an STM32G431 (B-G431B-ESC1) and on a
-GD32F103 (a copy of the STM32F103), then ran unchanged on the simulator. No STM32F103 made by ST was measured.
+GD32F103 (a copy of the STM32F103), then ran unchanged on the simulator. No STM32F103 made by ST was measured, and no
+STM32F4, F7, H7 or L4: what the tests say of these four families was seen on the simulator only.
 
 | What | Simulator against the chips |
 | --- | --- |

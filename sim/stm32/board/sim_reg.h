@@ -4,11 +4,16 @@
 #pragma once
 #include <stdint.h>
 #ifdef __cplusplus
+#ifdef STM32H7xx  // the only one with peripherals that high (RCC, PWR, ADC3); its programs are linked below 0x40000000 (suite/build.py)
+#define SIM_REG_END 0x5c002000u
+#else
+#define SIM_REG_END 0x50060000u
+#endif
 uint32_t simRegRead(uintptr_t address);
 void simRegWrite(uintptr_t address, uint32_t value);
 struct SimReg {
   uint32_t v;
-  bool peripheral() const { const uintptr_t a = (uintptr_t)this; return a >= 0x40000000u && a < 0x50060000u; }
+  bool peripheral() const { const uintptr_t a = (uintptr_t)this; return a >= 0x40000000u && a < SIM_REG_END; }
   uint32_t get() const { return peripheral() ? simRegRead((uintptr_t)this) : v; }
   void set(uint32_t x) { if (peripheral()) simRegWrite((uintptr_t)this, x); else v = x; }
   SimReg() = default;
@@ -27,9 +32,10 @@ struct SimReg {
   uint32_t operator++(int) { const uint32_t x = get(); set(x + 1); return x; }
   uint32_t operator--(int) { const uint32_t x = get(); set(x - 1); return x; }
 };
-// The pointer to the registers in the handle of an ADC. Address 0 can be read on an STM32: it holds the start of the program
+// The pointer to the registers in the handle of an ADC or of a timer. Address 0 can be read on an STM32: it holds the start of the program
 // memory (the initial stack pointer), so a field read through a null pointer gives that value there and stops a PC. The
-// library does it on the B-G431B-ESC1 (_driverSyncLowSide, adc_handle not set), without any harm.
+// library does it on the B-G431B-ESC1 (_driverSyncLowSide, adc_handle not set), without any harm; on F7 and H7 it does
+// it with the handle of a timer (_adc_init, when no timer of the motor can start the ADC).
 extern "C++" {  // the headers of ST include this file inside extern "C"
 template <class T> struct SimPtr {
   T* p;

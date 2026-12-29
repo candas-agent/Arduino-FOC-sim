@@ -1,6 +1,6 @@
 """The code of ST and of the STM32 Arduino core, for the tests that run the library's own STM32 code on simulated registers
 (sim/stm32/board): fetched at run time from github.com/stm32duino/Arduino_Core_STM32 (BSD-3-Clause / Apache-2.0), the exact
-version below, into .cache/. Only the few folders used are downloaded (about 40 MB, a few seconds).
+version below, into .cache/. Only the few folders used are downloaded (about 200 MB, a few seconds).
 
 One thing is changed in the copy: each peripheral register (`__IO uint32_t`) becomes a SimReg (sim/stm32/board/sim_reg.h),
 so that the simulated microcontroller sees every read and write as the real one does (and the pointer to an ADC in its
@@ -15,13 +15,25 @@ TAG, SHA = "2.7.1", "08ab4549b71076c8fc80ee0b1d0e557f099e6e55"  # the version of
 F1 = "variants/STM32F1xx/F103R(C-D-E)T"
 G4 = "variants/STM32G4xx/G431C(6-8-B)U_G441CBU"
 PATHS = ["/cores/arduino/*.h", "/cores/arduino/pins_arduino.c", "/cores/arduino/stm32/*.h", "/cores/arduino/stm32/LL/", "/libraries/SrcWrapper/"]
-for _f in ("F1", "G4"):
+F4 = "variants/STM32F4xx/F446R(C-E)T"
+F7 = "variants/STM32F7xx/F745Z(E-G)T_F746Z(E-G)(T-Y)_F750Z8T_F756ZG(T-Y)"
+L4 = "variants/STM32L4xx/L475R(C-E-G)T_L476R(C-E-G)T_L486RGT"
+H7 = "variants/STM32H7xx/H742Z(G-I)T_H743Z(G-I)T_H747A(G-I)I_H747I(G-I)T_H750ZBT_H753ZIT_H757AII_H757IIT"
+H72 = "variants/STM32H7xx/H723Z(E-G)T_H730ZBT_H733ZGT"
+for _f in ("F1", "F4", "F7", "G4", "H7", "L4"):
     PATHS += ["/system/Drivers/STM32%sxx_HAL_Driver/Inc/" % _f, "/system/Drivers/STM32%sxx_HAL_Driver/Src/" % _f,
               "/system/Drivers/CMSIS/Device/ST/STM32%sxx/Include/" % _f, "/system/STM32%sxx/" % _f]
-PATHS += ["/%s/" % F1, "/%s/" % G4]
+PATHS += ["/%s/" % v for v in (F1, F4, F7, G4, H7, H72, L4)]
 
 # the simulated boards. files: of the HAL (drivers of ST) and of the variant that are compiled
 _HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio"]
+
+
+def _generic(family, variant, chip, board, more):
+    return {"family": family, "variant": variant, "defines": ["STM32%sxx" % family, chip, board], "variant_h": "variant_generic.h",
+            "hal": _HAL + more, "sources": ["PeripheralPins.c", "variant_generic.cpp", "generic_clock.c"]}
+
+
 BOARDS = {
     "f103": {"family": "F1", "variant": F1, "defines": ["STM32F1xx", "STM32F103xE", "ARDUINO_GENERIC_F103RETX"],
              "variant_h": "variant_generic.h", "hal": _HAL,
@@ -32,6 +44,13 @@ BOARDS = {
     "esc1": {"family": "G4", "variant": G4, "defines": ["STM32G4xx", "STM32G431xx", "ARDUINO_B_G431B_ESC1", "HAL_OPAMP_MODULE_ENABLED"],
              "variant_h": "variant_B_G431B_ESC1.h", "hal": _HAL + ["dma_ex", "opamp", "opamp_ex", "pwr_ex"],
              "sources": ["PeripheralPins_B_G431B_ESC1.c", "variant_B_G431B_ESC1.cpp"]},
+    "f446": _generic("F4", F4, "STM32F446xx", "ARDUINO_GENERIC_F446RETX", ["pwr", "pwr_ex"]),
+    "f746": _generic("F7", F7, "STM32F746xx", "ARDUINO_GENERIC_F746ZGTX", ["pwr", "pwr_ex"]),
+    "l476": _generic("L4", L4, "STM32L476xx", "ARDUINO_GENERIC_L476RGTX", ["pwr", "pwr_ex"]),
+    "h723": _generic("H7", H72, "STM32H723xx", "ARDUINO_GENERIC_H723ZGTX", ["pwr", "pwr_ex"]),
+    # not the generic board: it runs its buses at 480 MHz, twice the limit of the processor
+    "h743": {"family": "H7", "variant": H7, "defines": ["STM32H7xx", "STM32H743xx", "ARDUINO_NUCLEO_H743ZI"], "variant_h": "variant_NUCLEO_H743ZI.h",
+             "hal": _HAL + ["pwr", "pwr_ex"], "sources": ["PeripheralPins.c", "variant_NUCLEO_H743ZI.cpp"]},
 }
 
 
@@ -44,7 +63,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-5" % SHA[:12]  # last number: version of _prepare
+    return "%s-9" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -82,8 +101,11 @@ def _prepare(root):
             with open(path, encoding="latin-1", newline="") as fh:
                 text = fh.read()
             new = re.sub(r"\b__IO(\s+)uint32_t\b", r"SimReg\1", text)
+            new = re.sub(r"\buint32_t(\s+)__IO\b", r"SimReg\1", new)  # H7, same thing
             new = re.sub(r"register uint32_t \*pReg = \(uint32_t \*\)", "register SimReg *pReg = (SimReg *)", new)  # F1, same thing
             new = re.sub(r"\bADC_TypeDef(\s+)\*Instance;", r"SimPtr<ADC_TypeDef>\1Instance;", new)
+            new = re.sub(r"\bTIM_TypeDef(\s+)\*Instance;", r"SimPtr<TIM_TypeDef>\1Instance;", new)
+            new = new.replace("(__IO uint8_t *)ACR_BYTE0_ADDRESS", "(SimReg *)ACR_BYTE0_ADDRESS")  # F4: wait states of the flash
             # compiled as C++, where a constant is private to its file unless it says otherwise
             new = re.sub(r"^WEAK const PinMap\b", "extern WEAK const PinMap", new, flags=re.M)
             if new != text:
@@ -108,4 +130,4 @@ def sources(core, board):
     fam = "stm32%sxx" % b["family"].lower()
     j = lambda *x: os.path.join(core, *x)
     return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"]] + \
-        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c")] + [j("cores/arduino/pins_arduino.c")]
+        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp")] + [j("cores/arduino/pins_arduino.c")]
