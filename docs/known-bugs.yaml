@@ -183,13 +183,13 @@ bugs:
     what: The missing pulse is taken for the angle 0. Around 0.8 turn, the turn counter is then wrong for good.
     tests: [targeted_read_pwm_faults]
     seen: on real boards (STM32G431, GD32F103)
-    seen: on real boards (STM32G431, GD32F103)
   - severity: medium
     title: "PWM magnetic sensor without interrupt: a speed peak at each turn"
     what: >-
       The time of the angle is taken when the reading starts, not when the pulse does. Once per turn, the speed is 2 times
       (sensor at 920 Hz) to 15 times (115 Hz) too high.
     tests: [targeted_read_pwm]
+    seen: on real boards (STM32G431, GD32F103)
   - severity: medium
     title: "Hall sensors: after a missed interrupt, the motor can stay blocked"
     what: >-
