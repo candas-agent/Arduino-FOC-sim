@@ -69,6 +69,10 @@ CHOICES["top_speed_of"] = {
 MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first"]
 # sketches/targeted_stm32_inline: number of each use of analogRead() there
 ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
+# sketches/targeted_stm32_sensors: number of each sensor there
+MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000"]
+# sketches/targeted_stm32_pwm_input: number of each signal there
+PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -141,6 +145,10 @@ def wiring(v):
         v["wiring"] = MCU_WIRINGS.index(v.pop("mcu_wiring"))
     if "analog_use" in v:  # sketches/targeted_stm32_inline
         v["use"] = ANALOG_USES.index(v.pop("analog_use"))
+    if "mcu_sensor" in v:  # sketches/targeted_stm32_sensors
+        v["use"] = MCU_SENSORS.index(v.pop("mcu_sensor"))
+    if "pwm_signal" in v:  # sketches/targeted_stm32_pwm_input
+        v["use"] = PWM_SIGNALS.index(v.pop("pwm_signal"))
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)

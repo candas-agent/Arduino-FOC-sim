@@ -60,6 +60,8 @@ labels:   # names of the axes in the report
   mcu: processor
   mcu_wiring: pins and timer
   analog_use: what is read
+  mcu_sensor: sensor
+  pwm_signal: signal
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -101,6 +103,15 @@ columns:
     currents with analogRead: ["currents after analogRead()*", "currents with MagneticSensorAnalog*", "currents, low-side and in-line*", "currents, other pin*"]
     12 bits: ["currents after analogReadResolution*"]
     other pin: ["other pin*", "angle*"]
+  stm32_sensors:
+    start: ["starts*"]
+    speed: ["speed*"]
+    position: ["position [[]*"]
+    index: ["index*", "position after the index*"]
+  stm32_pwm_input:
+    duty cycle: ["duty cycle*", "period*"]
+    position: ["position [[]*"]
+    short pulse: ["short pulse*"]
   stm32_adc:
     start: ["*: starts [[]*"]
     clock: ["*: ADC clock [[]*"]
@@ -490,6 +501,30 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
+  stm32_sensors:
+    title: Position sensors with interrupts on STM32
+    columns: stm32_sensors
+    no_motor: true
+    about: >-
+      encoder, hall and PWM sensors read with the interrupts of the pins and pulseIn() of an STM32, and the encoder counted by a timer
+    sketch: targeted_stm32_sensors
+    drivers: [encoders/stm32hwencoder]
+    motors: [gimbal]
+    axes:
+      mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
+      mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000]
+  stm32_pwm_input:
+    title: PWM sensors measured by a timer of an STM32
+    columns: stm32_pwm_input
+    no_motor: true
+    about: >-
+      the length of the pulses of a PWM sensor measured by a timer (STM32PWMInput and STM32MagneticSensorPWM of the drivers library)
+    sketch: targeted_stm32_pwm_input
+    drivers: [encoders/stm32pwmsensor, utilities/stm32pwm]
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      pwm_signal: [1_kHz, 200_Hz, short_pulse]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -798,6 +833,30 @@ known_bugs:
       set up. From the second reading on, it returns -1 V
     cases: [stm32_analog_read/*_inline_and_regular]
     check: "other pin, read again*"
+  - about: >-
+      STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
+      to 0 too early, position and speed are wrong
+    cases: [stm32_sensors/*_hw_encoder_80000]
+    check: "speed*"
+  - about: >-
+      STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
+      to 0 too early, position and speed are wrong
+    cases: [stm32_sensors/*_hw_encoder_80000]
+    check: "position*"
+  - about: >-
+      STM32MagneticSensorPWM (Arduino-FOC-drivers): the frequency given to the constructor is not passed on to STM32PWMInput, which
+      always takes 1 kHz. A slower signal overflows a 16-bit timer, the angle is wrong
+    cases: [stm32_pwm_input/*_200_Hz]
+    check: "position*"
+  - about: >-
+      STM32MagneticSensorPWM (Arduino-FOC-drivers): a pulse shorter than min_ticks, by one tick is enough, gives a negative number in an unsigned
+      one: an angle of hundreds of thousands of radians
+    cases: [stm32_pwm_input/*_short_pulse]
+    check: "short pulse*"
+  - about: >-
+      STM32H7: STM32PWMInput of Arduino-FOC-drivers does not compile, the register field RCC_CFGR_PPRE1 does not exist there
+    cases: [stm32_pwm_input/h723_*]
+    check: "compiles"
   - about: >-
       STM32L4, two sensors of which one on phase C: three conversions are announced to the driver of ST and only two are
       given, so it never writes the sequence of the ADC. No conversion is made, every current is 0, init() reports no error

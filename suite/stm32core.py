@@ -63,7 +63,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-12" % SHA[:12]  # last number: version of _prepare
+    return "%s-13" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -104,6 +104,7 @@ def _prepare(root):
             new = re.sub(r"\b__IO(\s+)uint32_t\b", r"SimReg\1", text)
             new = re.sub(r"\buint32_t(\s+)__IO\b", r"SimReg\1", new)  # H7, same thing
             new = re.sub(r"register uint32_t \*pReg = \(uint32_t \*\)", "register SimReg *pReg = (SimReg *)", new)  # F1, same thing
+            new = new.replace("volatile uint32_t *CRxRegister;", "SimReg *CRxRegister;")  # F1, same thing
             new = re.sub(r"\bADC_TypeDef(\s+)\*Instance;", r"SimPtr<ADC_TypeDef>\1Instance;", new)
             new = re.sub(r"\bTIM_TypeDef(\s+)\*Instance;", r"SimPtr<TIM_TypeDef>\1Instance;", new)
             new = new.replace("(__IO uint8_t *)ACR_BYTE0_ADDRESS", "(SimReg *)ACR_BYTE0_ADDRESS")  # F4: wait states of the flash
@@ -133,5 +134,5 @@ def sources(core, board):
     fam = "stm32%sxx" % b["family"].lower()
     j = lambda *x: os.path.join(core, *x)
     return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"]] + \
-        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
-        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c")]
+        [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c", "interrupt.cpp")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
+        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp")]

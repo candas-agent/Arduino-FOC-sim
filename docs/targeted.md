@@ -342,6 +342,34 @@ The in-line current sense of the library reads its pins with `analogRead()`. The
 The report of the in-line cases also gives the time that one reading of the three phases takes, and the time between the first and the last phase. They
 follow from an estimate of the waiting loops of ST (11 cycles per turn), not from a measurement on a board.
 
+<a name="stm32_sensors"></a>
+### Position sensors with interrupts on STM32 (`stm32_sensors`)
+
+The sensors of the library run with the real `attachInterrupt()`, `digitalRead()`, `pulseIn()` and `micros()` of the STM32 Arduino core, and
+`STM32HWEncoder` of the drivers library with a simulated timer ([docs/stm32.md](stm32.md)). The signals change at exact instants. One case per
+processor and per sensor: `encoder` (4096 counts per turn), `encoder_index`, `encoder_and_low_side` (with a low-side current sense read by
+interrupts, which take precedence), `hall` (15 pole pairs), `pwm_pulse_in`, `pwm_interrupts` (1 kHz), `hw_encoder`, `hw_encoder_80000`
+(80000 counts per turn on a timer that counts to 65535).
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_sensors-start"></a>start | `init()` of the driver, of the current sense and of `STM32HWEncoder` | all must work | one of them fails |
+| <a name="stm32_sensors-speed"></a>speed | both directions, 300 to 1000000 signals per second, `update()` and `getVelocity()` each millisecond | the speed of the signals | off by more than 2 % |
+| <a name="stm32_sensors-position"></a>position | the angle at the end; for the PWM sensors, five lengths of pulse | the number of signals given, the length of the pulse | off by more than 1 % of a count, or 0.5 % of a turn (PWM) |
+| <a name="stm32_sensors-index"></a>index | the index comes once per turn, the program starts 100 counts after it | `needsSearch()`, then the angle counted from the index | the index is not seen, or the angle is off |
+
+<a name="stm32_pwm_input"></a>
+### PWM sensors measured by a timer of an STM32 (`stm32_pwm_input`)
+
+`STM32PWMInput` and `STM32MagneticSensorPWM` of the drivers library: a timer measures the pulses alone. Signals of 1 kHz, of 200 Hz (the frequency
+is given to the constructor), and pulses 0.5 us shorter than the one of the angle 0.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="stm32_pwm_input-duty-cycle"></a>duty cycle | `STM32PWMInput` reads pulses of 40 % of the period | the signal | off by more than 0.5 %; at 200 Hz, also a period off by more than 1 % |
+| <a name="stm32_pwm_input-position"></a>position | `STM32MagneticSensorPWM`, five angles | the length of the pulses | off by more than 0.5 % of a turn |
+| <a name="stm32_pwm_input-short-pulse"></a>short pulse | the same, pulse a little shorter than `min_ticks` | the angle 0 | off by more than 0.03 rad |
+
 <a name="math"></a>
 ### Calculations (`math`)
 

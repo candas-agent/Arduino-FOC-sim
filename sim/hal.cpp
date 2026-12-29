@@ -208,6 +208,7 @@ bool simInAdvance() { return g_in_advance; }
 #endif
 static double g_clock_skip = 0;  // [us] sim_clock_skip()
 void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
+#ifndef SIM_MCU  // a simulated STM32 has its own (sim/stm32/board/io.h)
 unsigned long micros() {
   if (!g_m) return 0;
   if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
@@ -218,6 +219,7 @@ unsigned long millis() {
   micros();
   return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip) / 1000);
 }
+#endif
 void delay(unsigned long ms) { advance(ms * 1e-3); }
 void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
 void yield() {}

@@ -23,3 +23,7 @@ double simTimerClock(TIM_TypeDef* t);     // [Hz]
 long simIrqCount(int irq);                // interrupts served since the start
 void simStopAdcTrigger(bool on);          // nothing starts the ADC any more (to check the checks)
 extern bool sim_adc_no_clock_ok;          // a write to an ADC whose clock is off is lost all the same, but is no event: analogRead() does it on F1
+void simPinAt(PinName pin, double t, bool high);   // the world outside sets this level on the pin at t [s] (an edge if it changes)
+void simPin(PinName pin, bool high);                // the same, now
+bool simPinLevel(PinName pin);                      // what the program reads on the pin now
+long simEdgesLost();                                // edges that came while the interrupt of the one before was still waiting

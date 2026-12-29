@@ -12,7 +12,13 @@
 #define digitalRead sim_digitalRead
 #define interrupts sim_interrupts
 #define noInterrupts sim_noInterrupts
+#define attachInterrupt sim_attachInterrupt
+#define detachInterrupt sim_detachInterrupt
+#define pulseIn sim_pulseIn
 #include_next <Arduino.h>
+#undef pulseIn
+#undef detachInterrupt
+#undef attachInterrupt
 #undef word
 #undef analogRead
 #undef analogWrite
@@ -53,6 +59,9 @@
 #include "wiring_digital.h"
 #include "digital_io.h"
 #include "stm32/interrupt.h"
+#undef digitalPinToInterrupt
+#include "WInterrupts.h"
+#include "wiring_pulse.h"
 #include "pins_arduino.h"
 #include "PeripheralPins.h"
 #include "timer.h"

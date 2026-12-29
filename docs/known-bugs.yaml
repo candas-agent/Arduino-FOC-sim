@@ -131,6 +131,26 @@ bugs:
       This function of the library, made to read another pin next to the currents, works once. The `analogRead()` of the in-line sense then switches the
       converter off, and the function does not set it up again.
     tests: [targeted_stm32_analog_read]
+  - severity: severe
+    title: "STM32, `STM32MagneticSensorPWM` (drivers library): the angle jumps by hundreds of thousands of radians"
+    what: >-
+      When a pulse is shorter than `min_ticks`, by one tick is enough, a negative number becomes a very large one. This happens near the angle 0.
+    tests: [targeted_stm32_pwm_input]
+  - severity: medium
+    title: "STM32, `STM32MagneticSensorPWM` (drivers library): wrong angle when the signal is slower than 1 kHz"
+    what: >-
+      The frequency given to the constructor is not used. The timer is set for 1 kHz, and overflows during a slower pulse.
+    tests: [targeted_stm32_pwm_input]
+  - severity: medium
+    title: "STM32, `STM32HWEncoder` (drivers library): wrong position with more than 65536 counts per turn"
+    what: >-
+      Most timers count up to 65535 only. `init()` accepts such an encoder all the same, and the count goes back to 0 before the end of the turn.
+    tests: [targeted_stm32_sensors]
+  - severity: medium
+    title: "STM32H7: `STM32PWMInput` (drivers library) does not compile"
+    what: >-
+      It uses a register field that these processors do not have (`RCC_CFGR_PPRE1`).
+    tests: [targeted_stm32_pwm_input]
   - severity: medium
     title: "STM32H743 and most other STM32H7: the library does not compile"
     what: >-
