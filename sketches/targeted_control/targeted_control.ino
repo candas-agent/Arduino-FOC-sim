@@ -27,6 +27,15 @@ struct Port : Stream {
   void send(const char* text) { for (; *text; text++) in.push_back(*text); }
 };
 
+// The motor as init() and initFOC() leave it, without playing them. sensor_calibrated: only in versions that have it.
+template <class M> static auto calibrated(M& m, int) -> decltype(m.sensor_calibrated, void()) { m.sensor_calibrated = true; }
+template <class M> static void calibrated(M&, long) {}
+static void make_ready(FOCMotor& motor) {
+  motor.enabled = 1;
+  motor.motor_status = FOCMotorStatus::motor_ready;
+  calibrated(motor, 0);
+}
+
 struct FakeDriver : BLDCDriver {
   FakeDriver() { voltage_power_supply = voltage_limit = 12; initialized = true; }
   int init() override { return 1; }
@@ -60,7 +69,7 @@ struct Bench {
     motor.current_limit = 5;
     motor.sensor_direction = Direction::CW;
     motor.zero_electric_angle = 0;
-    motor.enabled = 1;
+    make_ready(motor);
   }
 };
 
@@ -503,7 +512,7 @@ static void measure() {
       motor.voltage_limit = 6;
       motor.sensor_direction = Direction::CW;
       motor.zero_electric_angle = 0;
-      motor.enabled = 1;
+      make_ready(motor);
       if (by_command) {
         Commander com(port);
         com.add('M', on_motor, "motor");
@@ -628,7 +637,7 @@ static void stop_restart() {
     motor.zero_electric_angle = 0;
     motor.controller = MotionControlType::torque;
     motor.torque_controller = TorqueControlType::voltage;
-    motor.enabled = 1;
+    make_ready(motor);
     const char* const which = stepper ? "stepper" : "BLDC";
     auto on = [&]() { return stepper ? coils.on : legs.on; };
     auto most = [&]() { return stepper ? coils.most : legs.most; };
