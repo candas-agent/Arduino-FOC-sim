@@ -30,6 +30,7 @@ import report  # noqa: E402
 import run_suite as rs  # noqa: E402
 import split  # noqa: E402
 import spread  # noqa: E402
+import unchanged  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -1138,6 +1139,9 @@ def main():
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--alone", action="store_true",
                     help="play each scenario from power-up, even when others start the same way (suite/share.py)")
+    ap.add_argument("--programs", metavar="FILE", help="only build, and write what identifies each program (suite/unchanged.py)")
+    ap.add_argument("--same", metavar="FILE", help="the programs that are the same as with the reference: their runs are not "
+                    "played (suite/unchanged.py); also with --plan and --merge")
     ap.add_argument("--reuse-runs", action="store_true",
                     help="keep the result of a run already in --out with the same scenario and an older binary "
                          "(analysis or report changes without playing everything again)")
@@ -1179,13 +1183,17 @@ def main():
     scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     if args.only:
         scen = [s for s in scen if split.unit(s) in args.only.split(",")]
+    whole = scen
+    if args.no_reference or args.save_reference:
+        args.same = None  # no result to take
+    scen, kept = unchanged.split(scen, unchanged.read(args.same, "low_side" if args.low_side else "phased"))
     if args.plan:
-        if not scen:
+        if not whole:
             raise SystemExit("no run matches --filter %s" % args.filter)
         lib = rs.library.resolve(args.lib, os.path.join(args.cache, "lib"))  # the same commit on every machine
         with open(args.plan_out, "w") as f:
             json.dump({"library": args.lib if lib["repo"] == "local" else "%s@%s" % (lib["repo"], lib["sha"]),
-                       "machines": [",".join(m) for m in split.plan(scen, args.plan)]}, f)
+                       "machines": [",".join(m) for m in split.plan(scen, split.fewer(args.plan, scen, whole))]}, f)
         return 0
     scen = [spread.varied(s, (args.inertia, args.start_us)) for s in scen]
     if args.list:
@@ -1195,7 +1203,12 @@ def main():
         return 0
     os.makedirs(args.out, exist_ok=True)
     if args.merge:
-        lib, ref_label, allscen, results = split.load_parts(args.merge, scen)
+        lib, ref_label, allscen, results = split.load_parts(args.merge, scen, args.lib)
+        if kept:
+            with open(args.reference) as f:
+                stored = json.load(f)
+            ref_label, scen = stored["library"]["label"], whole
+            allscen = with_kept(whole, kept, allscen, results, stored["scenarios"])
         write_report(args.out, lib, allscen, results, spec, cs, ref_label)
         return summary(args, lib, scen, allscen, results)
     ref, ref_label = None, None
@@ -1300,6 +1313,8 @@ def main():
         v["checks"].append({"name": "same trace as the code drive", "ok": same, "phase": "prologue", "detail": diff})
         if not same:
             v["status"] = "fail"
+    if kept and not args.part:
+        scen, allscen = whole, with_kept(whole, kept, allscen, results, ref)
     if args.part:  # judged in the report of --merge
         split.save_part(args.part, lib, ref_label, allscen, results)
         summary(args, lib, scen, allscen, results)
@@ -1322,6 +1337,13 @@ def main():
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "scenarios": refd})
         print("reference written: %s" % args.save_reference)
     return summary(args, lib, scen, allscen, results)
+
+
+def with_kept(whole, kept, played, results, ref):
+    """Adds the result of the runs that were not played (suite/unchanged.py). Returns all the runs, in the order of a complete
+    suite: the continuations at the end."""
+    results.update({s["id"]: unchanged.phased(s, ref.get(s["id"]) or {}) for s in kept})
+    return whole + [s for s in played if s.get("round")]
 
 
 def summary(args, lib, scen, allscen, results):
@@ -1499,6 +1521,9 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
                  lib.get("repo", "?"), rs.library.short(lib.get("sha", "?")), len(cs), len(scen)), "",
              "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
              "known on dev does not. `from angle`: played again from that phase, with the true alignment.", ""]
+    n = sum(bool(results[s["id"]][1].get("same")) for s in scen)
+    if n:
+        lines += [unchanged.line(n, len(scen)) + " Status: *as dev*.", ""]
     broken = {s["id"]: results[s["id"]][0]["build_error"] for s in scen if results[s["id"]][0].get("build_error")}
     top = lines + report.build_section(lib, broken, len(scen))
     lines = []
@@ -1521,7 +1546,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
             dev_init, bad = dev.get("prologue"), [n for n, x in init.items() if x == "fail"] or list(init)[-1:]
             was = {n: "pass" if dev_init == "pass" or dev_init and n not in bad else dev_init for n in init}
             rows.append(([s["id"].replace("phased/", ""),
-                          "<b>does not compile</b>" if v.get("no_build") else v["status"]],
+                          "<b>does not compile</b>" if v.get("no_build") else v["status"] + (" (as dev)" if v.get("same") else "")],
                          [(cell("fail" if v.get("no_build") else "pass", "pass" if dev else None), {})] +
                          [group(init, was, INIT_GROUPS[g]) for g in icols] +
                          [played(s, v, p, dev.get(p)) for p in cols]))
@@ -1563,7 +1588,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
                       "stopped_by": results[s["id"]][1].get("stopped_by"),
                       "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1]),
                       "repaired": results[s["id"]][1].get("repaired", []),  # phases that fail on dev and pass now
-                      "marks": s["marks"]} for s in scen}
+                      "same": bool(results[s["id"]][1].get("same")), "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
 

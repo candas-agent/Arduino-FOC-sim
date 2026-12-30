@@ -4,11 +4,13 @@ import math
 import json
 import math
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "suite"))
+import build  # noqa: E402
 import idle  # noqa: E402
 import measures  # noqa: E402
 import phased  # noqa: E402
@@ -16,6 +18,7 @@ import run_suite as rs  # noqa: E402
 import share  # noqa: E402
 import split  # noqa: E402
 import spread  # noqa: E402
+import unchanged  # noqa: E402
 
 DT = 1e-3
 
@@ -662,6 +665,61 @@ class Split(unittest.TestCase):
                 summary = json.load(f)
         self.assertEqual([summary[s["id"]]["marks"] for s in scen], [s["marks"] for s in scen])
         self.assertEqual([summary[s["id"]]["status"] for s in scen], ["pass", "fail"])
+
+
+class Unchanged(unittest.TestCase):
+    """The tests that are not played because their program is the one of dev (suite/unchanged.py)."""
+
+    def test_only_what_the_program_does_counts(self):
+        code = "int f(int x) { return x * %s; }\nint unused(int x) { return x + %s; }\nint main(int n, char**) { return f(n); }\n"
+        with tempfile.TemporaryDirectory() as d:
+            def of(text):
+                src, exe = os.path.join(d, "a.cpp"), os.path.join(d, "a")
+                with open(src, "w") as f:
+                    f.write(text)
+                subprocess.run([build.CXX, "-O2", "-ffunction-sections", "-Wl,--gc-sections", "-o", exe, src], check=True)
+                return unchanged.fingerprint(exe, "64")
+            dev = of(code % (3, 1))
+            self.assertEqual(of("// a comment\n" + code % (3, 1)), dev)
+            self.assertEqual(of(code % (3, 2)), dev)  # a function that the program does not use
+            self.assertNotEqual(of(code % (5, 1)), dev)
+
+    def test_programs_in_common(self):
+        dev = {"examples": {"a": "1", "b": "2"}, "phased": {"c": "3"}}
+        self.assertEqual(unchanged.common({"examples": {"a": "1", "b": "x", "new": "2"}, "phased": {}}, dev), {"examples": ["a"], "phased": []})
+        self.assertEqual(unchanged.common(dev, {}), {"examples": [], "phased": []})  # dev unknown: everything is played
+
+    def test_result_of_dev(self):
+        """Never a failure of the change, nor a fix."""
+        s = {"id": "phased/x", "phase_list": ["prologue", "3 velocity"], "known_bugs": [{"match": "phased/x", "about": "bug 1"}]}
+        for was, status in (("pass", "pass"), ("fail", "dev fails too"), ("known bug", "known bug")):
+            ref = {"_status": was, "_phases": {"prologue": "pass", "3 velocity": "pass" if was == "pass" else "fail"}}
+            v = unchanged.phased(s, ref)[1]
+            self.assertEqual((v["status"], v["phases"], v["repaired"]), (status, ref["_phases"], []))
+            self.assertEqual(v["known_bug"], "bug 1" if was == "known bug" else None)
+            self.assertEqual(unchanged.example({"id": "x"}, ref)[1]["status"], status)
+
+    def test_report_and_machines(self):
+        spec, variants = phased.load("phased.yaml"), phased.load("variants.yaml")["variants"]
+        motors = phased.load("motors.yaml")["motors"]
+        cs = phased.combos(spec, motors, variants)[:4]
+        scen = [phased.make(c, spec["config_variants"], motors, variants, spec) for c in cs]
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "same.json"), "w") as f:
+                json.dump({"phased": sorted({s["example"] for s in scen})}, f)
+            play, kept = unchanged.split(scen, unchanged.read(os.path.join(d, "same.json"), "phased"))
+            self.assertEqual((play, kept), ([], scen))
+            self.assertEqual(unchanged.split(scen, unchanged.read(None, "phased")), (scen, []))
+            lib, _, played, results = split.load_parts(os.path.join(d, "none"), play, "o/r@abc")  # no machine at all
+            order = phased.with_kept(scen, kept, played, results, {})
+            phased.write_report(d, lib, order, results, spec, cs, "dev")
+            with open(os.path.join(d, "summary.json")) as f:
+                summary = json.load(f)
+            with open(os.path.join(d, "report.md")) as f:
+                self.assertIn("4 of the 4 tests were not played", f.read())
+        self.assertEqual([(x["status"], x["same"]) for x in summary.values()], [("pass", True)] * 4)
+        self.assertEqual((split.fewer(18, scen, scen), split.fewer(18, [], scen)), (18, 1))
+        self.assertLess(split.fewer(18, scen[:1], scen), 18)
 
 
 if __name__ == "__main__":

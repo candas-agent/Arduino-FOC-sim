@@ -45,7 +45,11 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    the sketch of those tests does not compile with the change: that says nothing about the change.
    The low-side sense has enough time to measure there (`driver.voltage_limit`), so a wrong reading is due to the change and not
    to a setting. The targeted tests `low_side_*` also show what happens without this margin.
-3. **Comparison with dev.** *Breaks*: passes on `dev`, fails with the change; also a new failure in a group of independent checks
+3. **Only what can change.** Every program of the examples and end-to-end suites is compiled with `dev` and with the pull request.
+   When both are the same byte for byte, its tests are not played: the same program gives the same run, so they get the result of
+   `dev`. The report says how many. `--play-same` (*Play also the tests whose program is the same* of the button) plays them all the same
+   ([suite/unchanged.py](../suite/unchanged.py)).
+4. **Comparison with dev.** *Breaks*: passes on `dev`, fails with the change; also a new failure in a group of independent checks
    (calculations, sensors without a motor) that already fails on `dev`. *Fixes*: the opposite; also a test with several known bugs when
    some of them are gone. *Fails differently*: fails on
    both, but on another check (an error reported sooner, for example); listed in the report only. What fails on both in the same way is not counted, nor an example that `dev` fails

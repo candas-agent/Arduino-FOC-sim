@@ -40,6 +40,7 @@ import build  # noqa: E402
 import library  # noqa: E402
 import path_filter  # noqa: E402
 import report  # noqa: E402
+import unchanged  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
@@ -276,28 +277,57 @@ def plan(args):
                 g for x in play if s in x["suites"] for g in x["filter"][s].split(","))) for s in base})
         todo.insert(0, p)
         play.insert(0, p)
+    if not main_lib and not args.play_same:
+        same_programs(args, dev, [p for p in play if p["pr"]])
     long = {}
     for s, options in LONG.items():
         todo_long, machines, long[s] = [p for p in play if s in p["suites"]], {}, []
         most = DRIVERS_SHARES_MAX if main_lib else SHARES_MAX
         for p in todo_long:
-            tests = filter_of(p, s)
-            if tests not in machines:
+            tests, same = filter_of(p, s), same_file(args, p, s)
+            if (tests, same) not in machines:
                 f = os.path.join(args.out, "shares.json")
                 subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", p["lib"], "--filter", tests, "--plan",
-                                str(max(1, min(most, JOBS_MAX // len(todo_long)))), "--plan-out", f] + options, check=True)
-                machines[tests] = read(f)["machines"]
-            long[s] += [{"suite": s, "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": tests, "pairs": m, **with_drivers(p)}
-                        for k, m in enumerate(machines[tests])]
+                                str(max(1, min(most, JOBS_MAX // len(todo_long)))), "--plan-out", f] + options + with_same(same), check=True)
+                machines[tests, same] = read(f)["machines"]
+            long[s] += [{"suite": s, "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": tests, "pairs": m, **with_drivers(p),
+                         **({"same": os.path.basename(same)} if same else {})}
+                        for k, m in enumerate(machines[tests, same])]
     write(os.path.join(args.out, "plan.json"), {
         "repo": args.repo, "dev": dev, "all": args.prs == "open", "prs": todo,
         # shares of .github/workflows/arm-shares.yml
-        "tests": [{"suite": "examples", "name": str(p["pr"]), "lib": p["lib"], "series": "full", "filter": filter_of(p, "examples"), **with_drivers(p)}
+        "tests": [{"suite": "examples", "name": str(p["pr"]), "lib": p["lib"], "series": "full", "filter": filter_of(p, "examples"), **with_drivers(p),
+                   **({"same": os.path.basename(same_file(args, p, "examples"))} if same_file(args, p, "examples") else {})}
                   for p in play if "examples" in p["suites"]],
         "targeted": [{"suite": "targeted", "name": str(p["pr"]), "lib": p["lib"], "against": p["lib"].split("+")[0],
                       "filter": filter_of(p, "targeted"), **with_drivers(p)} for p in play if "targeted" in p["suites"]],
         **long,
         "reports": [p["pr"] for p in todo if "kept" not in p]})
+
+
+def same_programs(args, dev, prs):
+    """Finds, for each pull request, the programs that are the same as with dev, byte for byte: their tests are not played
+    (suite/unchanged.py). Writes same-<N>.json."""
+    def built(spec, suites):
+        return unchanged.programs(library.resolve(spec, CACHE)["path"], suites, args.out, args.build, os.path.dirname(CACHE))
+    suites = [s for s in unchanged.SUITES if any(s in p["suites"] for p in prs)]
+    base = built("%s@%s" % (args.repo, dev), suites) if suites else {}
+    if suites and not base:
+        print("the programs cannot be compared with those of dev here: every test is played")
+    for p in prs if base else []:
+        p["same"] = unchanged.common(built(p["lib"], [s for s in p["suites"] if s in base]), base)
+        write(os.path.join(args.out, "same-%d.json" % p["pr"]), p["same"])
+        print("#%d, programs that are the same as with dev: %s" % (p["pr"], ", ".join(
+            "%s %d of %d" % (SUITES[s], len(x), len(base[s])) for s, x in p["same"].items()) or "unknown"), flush=True)
+
+
+def same_file(args, p, suite):
+    """The list of its programs that are the same as with dev, None if there is none in this suite."""
+    return os.path.join(args.out, "same-%d.json" % p["pr"]) if (p.get("same") or {}).get(suite) else None
+
+
+def with_same(path):
+    return ["--same", path] if path else []
 
 
 # ------------------------------------------------------------------------------------------------ playing one
@@ -326,7 +356,7 @@ def test(args, p):
     cmds = []
     if "examples" in p["suites"]:
         cmds.append(["run_suite.py", "--lib", p["lib"], "--series", "full", "--plots", "fail", "--out", os.path.join(d, "examples"),
-                     "--filter", filter_of(p, "examples")] + drivers)
+                     "--filter", filter_of(p, "examples")] + drivers + with_same(same_file(args, p, "examples")))
     if "targeted" in p["suites"]:
         cmds.append(["targeted.py", "--lib", p["lib"], "--against", p["lib"].split("+")[0], "--out", os.path.join(d, "targeted"),
                      "--filter", filter_of(p, "targeted")] + drivers + (["--against-drivers", with_drivers(p)["against_drivers"]] if drivers else []))
@@ -362,7 +392,7 @@ def result_examples(d, dev=None):
     live = read(os.path.join(dev, "examples", "results.json")) if dev else None
     if not res:
         return None
-    r = {"n": len(res["verdicts"]), "breaks": {}, "fixes": {}, "changed": 0, "compared": 0,
+    r = {"n": len(res["verdicts"]), "same": sum(bool(v.get("same")) for v in res["verdicts"].values()), "breaks": {}, "fixes": {}, "changed": 0, "compared": 0,
          "errors": sorted({e["line"] for e in (res["meta"]["library"].get("build_errors") or {}).values()})}
     skip = not_as_on_a_pc() if "stm32" in res["meta"].get("build", "") else set()
     for sid, v in res["verdicts"].items():
@@ -380,6 +410,8 @@ def result_examples(d, dev=None):
         if group in skip:
             continue
         r["compared"] += 1
+        if v.get("same"):  # not played: the same program as dev
+            continue
         now = {k: x["values"] for k, x in res["results"][sid]["measures"].items()}
         was = {k: x["values"] for k, x in live["results"][sid]["measures"].items()} if live and sid in live["results"] else \
             {k: x for k, x in was.items() if not k.startswith("_")}
@@ -421,7 +453,7 @@ def result_phased(d, dev=None, suite="phased"):
     runs = {i: v for i, v in res.items() if "~from" not in i}  # a continuation is the same run, played further
     if any(v["phases"] and set(v["phases"].values()) == {"not played"} for v in runs.values()):
         return None  # a machine stopped before the end (split.load_parts): no result, rather than failures that are not
-    r = {"n": len(runs), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
+    r = {"n": len(runs), "same": sum(bool(v.get("same")) for v in runs.values()), "breaks": {}, "differs": {}, "fixes": {}, "errors": []}
     for i, v in runs.items():
         sensor, was = i.split("/")[1].split("-")[1], (ref.get(i) or {}).get("_status", "pass")
         if v["status"] == "fail":
@@ -547,6 +579,9 @@ def overview(p, dev, res):
         L.append("| %s | %s |" % (suite_link(s), "%d | %d | %d" % (r["n"], len(r["breaks"]), len(r["fixes"])) if r else
                                   "no result: did not run to the end | |"))
     L.append("")
+    same, total = (sum(r.get(k, 0) for r in res.values() if r and "same" in r) for k in ("same", "n"))
+    if same:
+        L += [unchanged.line(same, total), ""]
     errors = sorted({e for r in res.values() if r for e in r["errors"]})
     if errors:
         L += ["## A test of the simulator does not compile with it: not played"
@@ -607,25 +642,26 @@ def short(p, res):
         s: {"n": r["n"], **{k: {g[0]: g[1] for g in grouped(r[k])} for k in ("breaks", "fixes")}} for s, r in res.items() if r}}
 
 
-def merge_parts(p, d):
+def merge_parts(args, p, d):
     """One report of each suite of phased.py from the shares of the machines."""
     for s, options in LONG.items():
         parts = os.path.join(d, "parts", s)
-        if s in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
+        same = same_file(args, p, s)
+        if s in p["suites"] and (same or glob.glob(os.path.join(parts, "**", "*.json"), recursive=True)):
             subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, s),
-                            "--filter", filter_of(p, s)] + options)
+                            "--filter", filter_of(p, s), "--lib", p["lib"]] + options + with_same(same))
 
 
 def make_report(args, p, dev):
     """overview.md, one page per suite (cut to what GitHub accepts) and result.json."""
     d = folder(args, p["pr"])
-    merge_parts(p, d)
+    merge_parts(args, p, d)
     # dev itself was played: what it breaks since the stored reference is not the fault of the pull request
     here = read(os.path.join(args.out, "plan.json"))["prs"] if p["pr"] else []
     base = next((x for x in here if x["pr"] == 0), None)
     dev_dir = folder(args, 0) if base else None
     if base:
-        merge_parts(base, dev_dir)
+        merge_parts(args, base, dev_dir)
     res = {s: RESULTS[s](d, dev_dir) for s in p["suites"]} if p["merge"] != "conflict" else {}
     if base:
         res = {s: without_dev(r, RESULTS[s](dev_dir) if s in base["suites"] else None) if r else r for s, r in res.items()}
@@ -745,6 +781,8 @@ def main():
                     "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
     ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
     ap.add_argument("--again", action="store_true", help="test again what did not change since the last time")
+    ap.add_argument("--play-same", action="store_true", help="play also the tests whose program is the same as with dev "
+                    "(suite/unchanged.py): slower, a check that the result does not depend on it")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "prs"))
     ap.add_argument("--state", default=None, help="results kept from one time to the next (default <out>/state.json)")
     g = ap.add_mutually_exclusive_group()
@@ -753,6 +791,7 @@ def main():
     g.add_argument("--table", action="store_true", help="only write the table")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
+    args.build = "stm32" if args.plan else "computer"  # what the machines of GitHub play, or this computer
     args.state = args.state or os.path.join(args.out, "state.json")
     if args.report is None and not args.table:
         plan(args)
@@ -768,7 +807,7 @@ def main():
             for s in [s for s in LONG if s in prs[n]["suites"]]:
                 subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", prs[n]["lib"],
                                 "--out", os.path.join(folder(args, n), s), "--filter", filter_of(prs[n], s)] +
-                               (["--drivers", prs[n]["drivers"]] if "drivers" in prs[n] else []) + LONG[s])
+                               (["--drivers", prs[n]["drivers"]] if "drivers" in prs[n] else []) + LONG[s] + with_same(same_file(args, prs[n], s)))
             make_report(args, prs[n], the_plan["dev"])
         make_table(args, the_plan)
     return 0

@@ -59,6 +59,11 @@ def compiler(arch):
     return STM32_CXX if arch.startswith("stm32") else CXX
 
 
+def objcopy(arch):
+    """The tool that rewrites a compiled file, of the same family as the compiler."""
+    return re.sub(r"g\+\+(-\d+)?$", "objcopy", STM32_CXX) if arch.startswith("stm32") else "objcopy"
+
+
 def compile_command(src, obj, more, arch="64"):
     """The command that compiles one file; more: include paths and defines."""
     simulator = src.startswith(SIM + os.sep)
@@ -72,7 +77,7 @@ def compile_file(src, obj, more, arch="64"):
     if r.returncode == 0 and arch.startswith("stm32"):
         # the linker refuses to mix microcontroller (M) and Linux (A) code, which share these instructions: without the
         # attributes it does not know
-        r = subprocess.run([re.sub(r"g\+\+(-\d+)?$", "objcopy", STM32_CXX), "--remove-section", ".ARM.attributes", obj],
+        r = subprocess.run([objcopy(arch), "--remove-section", ".ARM.attributes", obj],
                            capture_output=True, text=True)
     return None if r.returncode == 0 else r.stderr or "%s: the compiler failed (exit code %d)" % (src, r.returncode)
 

@@ -70,6 +70,12 @@ def main():
         "meta": {"library": {}, "build": "stm32"}, "verdicts": {arm: gone, other: gone},
         "results": {arm: {"measures": {}}, other: {"measures": {}}}})
     r7 = up.result_examples(os.path.join(d, "pr-7"))
+    kept = {"status": "pass", "checks": [], "same": True}
+    up.write(os.path.join(d, "pr-11", "examples", "results.json"), {"meta": {"library": {}, "build": "stm32"}, "verdicts": {
+        arm: kept, other: kept, lucky: dict(kept, status="dev fails too")}, "results": {i: {"measures": {}} for i in (arm, other, lucky)}})
+    r11 = up.result_examples(os.path.join(d, "pr-11"))
+    check((r11["same"], r11["breaks"], r11["fixes"], r11["changed"]) == (3, {}, {}, 0) and "3 of the 3 tests were not played" in up.overview(
+        pr(11, ["src/BLDCMotor.cpp"]), "a" * 40, {"examples": r11}), "examples: those with the program of dev are not played, and said so")
     check(list(r7["fixes"]) == [arm] and r7["compared"] == 1, "examples: a bug that only shows on ARM is seen as fixed")
     runs = [i for i, v in ref["phased"].items() if v["_status"] == "pass"][:2]
     up.write(os.path.join(d, "pr-1", "phased", "summary.json"), {
