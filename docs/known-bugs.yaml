@@ -30,6 +30,7 @@ bugs:
       speeded up alone with a target of 0. Disabling it works, enabling it again brings the problem back. `nan` removes the limit.
     tests: [targeted_serial]
     seen: on a real board (STM32F103)
+    prs: [615]
   - severity: severe
     title: "STM32, 6PWM: the three low side transistors are on after `init()`"
     what: >-
@@ -79,7 +80,7 @@ bugs:
     what: The gain of the d axis is calculated from an inductance that is not set, and becomes minus several millions.
     tests: [commander_cs_encoder]
     seen: on a real board (STM32G431)
-    prs: [606]
+    prs: [606, 618]
   - severity: severe
     title: "STM32F1: the measured currents freeze after the first reading"
     what: >-
@@ -228,6 +229,7 @@ bugs:
       motor was off, up to half a second: 13.6 A for a limit of 2 A in the hub motor, off for 0.4 s, 1.9 A with the time reset.
     tests: [targeted_math]
     seen: the current peak, on a simulated motor outside these suites
+    prs: [616]
   - severity: medium
     title: "`feed_forward_current` is added again and again"
     what: >-
@@ -235,6 +237,7 @@ bugs:
       time: 1 A asked with 0.2 A of feed-forward becomes 3 A after ten calls, up to the current limit plus the feed-forward.
     tests: [targeted_torque_loop]
     seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
+    prs: [615]
   - severity: medium
     title: "`monitor()` changes the voltage of the motor"
     what: >-
@@ -334,7 +337,7 @@ bugs:
     what: The bit mask of the first sensor is used for all of them. After a 12-bit sensor, a 14-bit one gives a wrong angle.
     tests: [targeted_read_spi]
     seen: on real boards (STM32G431, GD32F103), with given SPI answers
-    prs: [578]
+    prs: [578, 619]
   - severity: medium
     title: "I2C sensor: a reading without an answer is taken for the largest angle"
     what: The angle jumps for one reading. Around 0.2 turn, the turn counter is then wrong for good.
@@ -359,7 +362,7 @@ bugs:
     what: After `tuneCurrentController()` refuses a bandwidth, the library still thinks it is calibrating and no longer follows any target.
     tests: [commander_cs_encoder]
     seen: on a real board (STM32G431)
-    prs: [606]
+    prs: [606, 618]
   - severity: medium
     title: "`Trapezoid_150`: the angle found by the alignment is about 30 degrees off"
     what: These are electrical degrees. The motor turns, with more current than needed.
@@ -429,6 +432,7 @@ bugs:
     what: For a few negative angles, just below a multiple of the turn less 30 degrees, or for an angle that is not a number.
     tests: [targeted_extremes]
     seen: in the calculations of a real board (STM32F103)
+    prs: [621]
   - severity: minor
     title: One bad value stays in the PID or in the low-pass filter
     what: After one input that is not a number, the output never is again until `reset()`, and the filter has no `reset()`. An infinite value stays in the filter too.
@@ -446,12 +450,14 @@ bugs:
     what: "`MM#` without a value should only read it."
     tests: [targeted_serial]
     seen: on real boards (STM32G431, GD32F103)
+    prs: [621]
   - severity: minor
     title: "Commander: a stepper motor is measured with the factor of a BLDC motor"
     what: The command that measures resistance and inductance always uses the factor 1.5. The function of the stepper motor uses 1.
       The resistance is a third too low.
     tests: [targeted_serial]
     seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
+    prs: [618]
   - severity: minor
     title: "`dc_current`: up to 3.4 % of error on the current"
     what: It comes from the approximate square root. 0.512 A was measured for 0.5 A.

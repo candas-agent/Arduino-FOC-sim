@@ -475,11 +475,11 @@ def no_build(out, lib, err):
     return 2
 
 
-def play(cases, lib, out, a):
+def play(cases, lib, out, a, drivers=None):
     """Builds the library and plays the cases with it. Returns the compiler error, None when they ran."""
     exes, errors, objs = {}, {}, {}
     folders = {c["sketch"]: c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
-    drivers = library.resolve(a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
+    drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
         key = sk, arch
         exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.BOARD_ARCH else ""))
@@ -515,11 +515,12 @@ def main():
     ap.add_argument("--against", default="dev", help="library to compare with, played in the same run; none: no comparison. "
                     "Nothing is played twice when it is the tested library")
     ap.add_argument("--drivers", default=run_suite.DEFAULT_DRIVERS, help="Arduino-FOC-drivers version, for the observer and the SmoothingSensor")
+    ap.add_argument("--against-drivers", help="Arduino-FOC-drivers version to compare with (default: the same)")
     ap.add_argument("--filter", default="*", help="only the case ids matching this glob; several separated by commas")
     ap.add_argument("--list", action="store_true", help="list the cases and stop")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
-    ap.add_argument("--timeout", type=float, default=20, help="longest computing time of one case [s]")
+    ap.add_argument("--timeout", type=float, default=60, help="longest computing time of one case [s] (up to 13 on a computer, more on a slow GitHub machine)")
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
     ap.add_argument("-v", action="store_true", help="print every check")
@@ -544,11 +545,11 @@ def main():
     for c in cases:
         judge_known(c, [k for k in spec.get("known_bugs") or [] if k.get("processor") != "arm" or build.on_arm(a.build)])
     ref = None if a.against in ("", "none") else library.resolve(a.against, os.path.join(ROOT, ".cache"))
-    if ref and ref["path"] == lib["path"]:  # one folder per commit; the sha of a local copy may be that of another repository
+    if ref and ref["path"] == lib["path"] and a.against_drivers in (None, a.drivers):  # one folder per commit; the sha of a local copy may be that of another repository
         ref = None
     if ref:
         before = [dict(c) for c in cases]
-        err = play(before, ref, os.path.join(a.out, "against"), a)
+        err = play(before, ref, os.path.join(a.out, "against"), a, a.against_drivers)
         if err:
             print("no comparison, %s does not compile:\n%s" % (ref["label"], err))
             ref = None

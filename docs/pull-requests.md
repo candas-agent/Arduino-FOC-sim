@@ -2,7 +2,7 @@
 
 `suite/upstream_prs.py` lists the open pull requests of simplefoc/Arduino-FOC and says for each one what it breaks and
 what it fixes compared with `dev`, whether it compiles and whether it still merges. Each one has its own report.
-Nothing is written in the pull requests.
+Nothing is written in the pull requests. The pull requests of simplefoc/Arduino-FOC-drivers have [a table of their own](#the-drivers-library).
 
 ## Run it
 
@@ -11,6 +11,7 @@ anyone else can fork the repository, enable the workflows in the Actions tab of 
 
 | Input | Meaning |
 |---|---|
+| `repository` | the main library, or the drivers library |
 | `prs` | `open`: all of them; or some numbers: `123,456` (closed ones too) |
 | `end_to_end` | also the end-to-end suite ([phased.md](phased.md)): about 110 minutes of machine time for each pull request, 160 if it is about the current |
 | `again` | test again those that did not change |
@@ -27,6 +28,7 @@ at once take a few hours, a single one about 20 minutes.
 python3 suite/upstream_prs.py --prs 123             # examples and targeted tests, about 15 min on 4 cores
 python3 suite/upstream_prs.py --prs 123 --phased    # and the end-to-end suite
 python3 suite/upstream_prs.py                       # all the open ones
+python3 suite/upstream_prs.py --repo simplefoc/Arduino-FOC-drivers --phased    # those of the drivers library
 ```
 
 The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
@@ -51,6 +53,19 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    played too (first line of the table) and its own differences are not counted against the pull requests.
 
 A pull request already tested keeps its result until its commit, `dev` or the tests change.
+
+## The drivers library
+
+Same table, same reports, at <https://candas-agent.github.io/Arduino-FOC-sim/drivers/>. What is different:
+
+- Each pull request is merged into `dev` of the drivers library. The main library is the version of `dev` that made the stored
+  references, the same for all.
+- Only the tests that compile a changed folder are played. The folders are read in the files of the tests (`drivers:`); the page lists them. For
+  the end-to-end suite: the SmoothingSensor and the MXLEMMING observer. A change of any other folder (SPI sensors, communication,
+  settings...) is *not testable here*.
+- The targeted tests are compared with `dev` of the drivers library, played in the same run (`--against-drivers`). If this
+  `dev` is newer than the one of the references, it is also played in the other suites.
+- In [pr-causes.yaml](pr-causes.yaml), the number is written `drivers#110`.
 
 ## Likely causes
 
