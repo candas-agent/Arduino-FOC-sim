@@ -902,7 +902,9 @@ int main(int argc, char** argv) {
   pp.vf = C("vf", 0.8); pp.rds = C("rds", 0.005);
   pp.dta = C("dta", 0); pp.dtb = C("dtb", 0); pp.dtc = C("dtc", 0);  // per leg dead time and edge shift [s]
   pp.dsa = C("dsa", 0); pp.dsb = C("dsb", 0); pp.dsc = C("dsc", 0);
-  pp.cog = C("cog", 0); pp.ncog = C("ncog", 132); pp.h5 = C("h5", 0); pp.h7 = C("h7", 0);
+  pp.cog = C("cog", 0); pp.ncog = C("ncog", 132); pp.cogph = C("cogph", 0);
+  pp.cog2 = C("cog2", 0); pp.ncog2 = C("ncog2", 0); pp.cogph2 = C("cogph2", 0); pp.cog3 = C("cog3", 0); pp.ncog3 = C("ncog3", 0); pp.cogph3 = C("cogph3", 0);
+  pp.h5 = C("h5", 0); pp.h7 = C("h7", 0);
   pp.hea = C("hea", 0); pp.heb = C("heb", 0); pp.hec = C("hec", 0); pp.hjit = C("hjit", 0);
   pp.R = C("R", 5); pp.Ld = C("Ld", C("L", 2e-3)); pp.Lq = C("Lq", C("L", 2e-3)); pp.kv = C("kv", 100);
   pp.lsat = C("lsat", 0); pp.isat = C("isat", 10);  // magnetic saturation, eddy currents (sim/model/plant.h)
