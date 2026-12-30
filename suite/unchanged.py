@@ -46,7 +46,7 @@ def programs(lib, suites, out, how, cache):
     os.symlink(os.path.abspath(lib), link)
     env = dict(os.environ)
     if shutil.which("ccache"):
-        for name in {os.path.basename(build.STM32_CXX), os.path.basename(build.CXX)}:
+        for name in {os.path.basename(c) for c in (build.STM32_CXX, build.NOFPU_CXX, build.CXX)}:
             if not os.path.lexists(os.path.join(here, "bin", name)):
                 os.symlink(shutil.which("ccache"), os.path.join(here, "bin", name))
         env["PATH"] = os.path.join(here, "bin") + os.pathsep + env["PATH"]

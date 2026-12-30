@@ -40,7 +40,7 @@ LOW_SIDE_REFERENCE = os.path.join(TESTS, "reference", "low_side.json")  # the sa
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
           "8 endurance"]
-ARCH = "64"  # --build: "stm32" compiles the library as for a board (suite/build.py)
+BUILD = "computer"  # --build: "stm32" compiles the library as for a board (suite/build.py)
 # --board, --stm32: a combination with a "board" plays the library with its own STM32 code, on this simulated processor
 # (docs/stm32.md)
 BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
@@ -762,14 +762,14 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["ino_root"] = "suite"
     s["derive"] = None
     s["serial_ok"] = ["Phased sketch ready"]
-    s["arch"] = ARCH if "board" not in c else c["board"] if ARCH == "64" else "stm32_" + c["board"]
+    s["arch"] = build.arch_of(BUILD, c.get("board", "64"))
     s["defines"] = defines
     s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else \
         ["encoders/smoothing"] if sensor == "hall_smooth" else []
     s["marks"] = marks
     s["step_s"] = step
     s["extra"] = extra
-    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or build.on_arm(ARCH)]
+    s["known_bugs"] = [k for k in spec.get("known_bugs", []) if k.get("processor") != "arm" or build.on_arm(BUILD)]
     s["phase_list"] = [p for p in PHASES if p in marks or p == "prologue"]
     return s
 
@@ -1164,8 +1164,7 @@ def main():
     ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
-    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
-                    help="stm32: the library compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
     ap.add_argument("--board", choices=BOARDS,
                     help="the library with its own STM32 code on this simulated processor, three phase motors only (docs/stm32.md)")
     ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
@@ -1230,7 +1229,7 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE, ARCH, LOW_SIDE, BOARD_TIM2
+    global ENDURANCE, BUILD, LOW_SIDE, BOARD_TIM2
     if args.board:
         BOARD_TIM2 = args.tim2
         cs = [dict(c, board=args.board) for c in cs if on_board(c, motors)]
@@ -1238,7 +1237,7 @@ def main():
         cs = on_stm32(spec, cs, args.stm32)
     LOW_SIDE = args.low_side
     ENDURANCE = args.endurance
-    ARCH = {"computer": "64", "stm32": "stm32"}[args.build]
+    BUILD = args.build
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()

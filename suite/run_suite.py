@@ -958,8 +958,7 @@ def main():
     ap.add_argument("--cache", default=os.path.join(ROOT, ".cache"), help="library and object cache")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=300, help="wall-clock limit per scenario [s]")
-    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
-                    help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
     ap.add_argument("--alone", action="store_true",
                     help="play each scenario from power-up, even when others start the same way (suite/share.py)")
     ap.add_argument("--programs", metavar="FILE", help="only build, and write what identifies each program (suite/unchanged.py)")
@@ -995,9 +994,8 @@ def main():
         for s in scen:
             print("%-45s %-6s %s" % (s["id"], s["series"], " ".join("@%g %s" % c for c in s["commands"])))
         return 0
-    if args.build == "stm32":  # always 32 bits
-        for s in scen:
-            s["arch"] = "stm32"
+    for s in scen:
+        s["arch"] = build.arch_of(args.build, s["arch"])
     if not scen:
         print("no scenario matches")
         return 2
@@ -1037,8 +1035,8 @@ def main():
         judge_often(play, ref, verdicts, again)
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
-            "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
-            "flags": " ".join(build.FLAGS + (build.ARCH_FLAGS["stm32"] if args.build == "stm32" else []))}
+            "compiler": build.compiler_version(build.BUILDS[args.build]), "reference": ref_info,
+            "flags": " ".join(build.FLAGS + build.ARCH_FLAGS[build.BUILDS[args.build]])}
     if args.save_reference and lib.get("build_errors"):
         print("reference not written: the library does not compile")
     elif args.save_reference:

@@ -177,14 +177,22 @@ column `negative` of the open loop).
 - Registers, timers, interrupts and the time a calculation takes are still not tested: only the generic code of the library
   runs.
 
-On a computer the default is a normal build. `--build stm32` needs `g++-13-arm-linux-gnueabihf` and an ARM machine that runs 32-bit
+`--build stm32-nofpu` compiles the library for a **processor without FPU** (Cortex-M3, STM32F1) instead: `__ARM_FP` is not
+defined, so the code that the library has for these processors is played, and every operation on a float is a call to a
+function of the compiler, as on the board. These functions round as an FPU does: same numbers and same reference, as long as the
+library has the same code for both. On GitHub: *Simulation suite*, *Run workflow*, build = `stm32-nofpu`, for each of the three
+suites; to be used for a change that depends on the FPU. Without asking for it, the targeted tests always play `math_no_fpu` and the
+simulated STM32F103 ([stm32.md](stm32.md)) this way. Not covered: a Cortex-M0 (STM32F0, G0), an AVR, the ESP32.
+
+On a computer the default is a normal build, where `__ARM_FP` is not defined either: a library that tests it takes its code without FPU. `--build stm32`
+needs `g++-13-arm-linux-gnueabihf`, `stm32-nofpu` and the STM32F103 also need `g++-13-arm-linux-gnueabi`, and an ARM machine that runs 32-bit
 programs, or `qemu-user-static` (about 25 times slower). On Ubuntu, `g++-multilib` (32-bit tests of a normal build) and the
 ARM compilers cannot be installed together.
 
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
-`--low-side` (below), `--board f103` (the STM32 code of the library on a simulated processor: [stm32.md](stm32.md)), `--stm32 <boards>` (below), `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+`--low-side` (below), `--board f103` (the STM32 code of the library on a simulated processor: [stm32.md](stm32.md)), `--stm32 <boards>` (below), `--build stm32` or `stm32-nofpu`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes), `--alone` (each run from power-up, see "Common starts" in [scenarios.md](scenarios.md)), `--inertia <factor>` and `--start-us <us>` (e.g. 1.0007 and 7: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
 

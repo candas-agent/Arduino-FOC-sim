@@ -58,7 +58,7 @@ jobs:
           key: prs-table-${{ github.run_id }}
           restore-keys: prs-table-
       # to find the tests that a pull request cannot change (suite/unchanged.py): the compiler of the ARM machines
-      - run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf ccache
+      - run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi ccache
         if: ${{ !inputs.play_same }}
       - name: List the pull requests, merge each one into dev
         id: plan

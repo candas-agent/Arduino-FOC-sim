@@ -57,6 +57,11 @@ BOARDS = {
 }
 
 
+def has_fpu(board):
+    """F1: Cortex-M3, no floating point unit. The others are Cortex-M4 or M7."""
+    return BOARDS[board]["family"] != "F1"
+
+
 class NotFetched(Exception):
     """The code of ST could not be downloaded."""
 
