@@ -203,7 +203,13 @@ class Plant {
   void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
   void zeroCurrents(const bool* z);
   void trig() const;
+  void phaseCurrents_(double& a, double& b, double& c) const;
   double cogging(double x) const;
+  // the three cogging lines (amplitude, lines per turn, phase), sine and cosine at the rotor angle, computed once per angle
+  void cogTrig() const;
+  mutable double th_cog = NAN, sn_cog[3] = {0, 0, 0}, cs_cog[3] = {0, 0, 0};
+  double psi() const { return 1 / (P.kv * 1.7320508075688772 * 0.104719755) / P.pp; }  // flux of the magnets
+  double psi_now = 0;  // the same, for the steps of one advance()
   double t_diode[3] = {0, 0, 0}, e_coss = 0;  // last step: share with a body diode conducting; energy lost by charging the nodes hard [J]
   mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
@@ -219,6 +225,8 @@ class Plant {
   uint32_t seed;
   double gauss();
   int hall = -1;
+  // no hall edge while the angle [electrical deg] is less than hall_slack away from hall_at (< 0: not known)
+  double hall_at = 0, hall_slack = -1;
   double hjr[3] = {0, 0, 0}, hjf[3] = {0, 0, 0};  // random offsets of the next rising / falling edge of each hall (hjit)
   void updateHall();
   void updateEnc();

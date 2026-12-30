@@ -129,11 +129,20 @@ static Plant* g_plant = nullptr;            // three phase motor (nullptr for a 
 static StepperPlant* g_stepper = nullptr;   // stepper motor (nullptr for a three phase motor)
 struct Setting { double value = 0; bool read = false; };  // read: the simulator asked for it at least once
 static std::map<std::string, Setting> cfg;
-static double C(const char* k, double d) {
+static bool g_cfg_loaded = false;  // the scenario file is read: the settings do not change any more
+static Setting* findSetting(const char* k) {
   auto it = cfg.find(k);
-  if (it == cfg.end()) return d;
-  it->second.read = true;
-  return it->second.value;
+  return it == cfg.end() ? nullptr : &it->second;
+}
+// Value of a setting. k: a string literal, never a buffer: some settings are asked for at every step of the model, so the
+// answer is remembered for the address of the name (sim_cfg() takes any string)
+static double C(const char* k, double d) {
+  static struct { const char* k = nullptr; Setting* s = nullptr; } memo[256];
+  auto& m = memo[((uintptr_t)k ^ (uintptr_t)k >> 8) & 255];
+  if (m.k != k || !g_cfg_loaded) { m.s = findSetting(k); m.k = g_cfg_loaded ? k : nullptr; }
+  if (!m.s) return d;
+  m.s->read = true;
+  return m.s->value;
 }
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
 #ifdef SIM_MCU  // the library runs its own STM32 code on simulated registers (stm32/board/mcu.cpp, docs/stm32.md)
@@ -591,7 +600,12 @@ static void sixGates() {}
 // sim_check_hall: the hall state the library decoded (HallSensor::hall_state), compared after every loop with the
 // true hall state of the model: events hall_state_invalid (000 / 111) and hall_state_wrong (other than the model).
 static std::vector<std::string> g_script;
-double sim_cfg(const char* k, double d) { return C(k, d); }
+double sim_cfg(const char* k, double d) {
+  Setting* s = findSetting(k);
+  if (!s) return d;
+  s->read = true;
+  return s->value;
+}
 bool sim_script_next(char* buf, int n) {
   if (g_script.empty()) return false;
   snprintf(buf, n, "%s", g_script.front().c_str());
@@ -764,6 +778,7 @@ int main(int argc, char** argv) {
     const size_t eq = ln.find('=');
     if (eq != std::string::npos) cfg[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
   }
+  g_cfg_loaded = true;
   g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
   g_serial = fopen((g_out_dir + "/serial.log").c_str(), "w");
   if (getenv("SIM_TIMED_SERIAL")) g_timed = fopen((g_out_dir + "/serial_timed.log").c_str(), "w");
