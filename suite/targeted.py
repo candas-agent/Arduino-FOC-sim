@@ -519,7 +519,7 @@ def main():
     ap.add_argument("--list", action="store_true", help="list the cases and stop")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
-    ap.add_argument("--timeout", type=float, default=20, help="longest computing time of one case [s]")
+    ap.add_argument("--timeout", type=float, default=60, help="longest computing time of one case [s] (up to 13 on a computer, more on a slow GitHub machine)")
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
     ap.add_argument("-v", action="store_true", help="print every check")
