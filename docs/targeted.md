@@ -193,7 +193,7 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-timers-of-the-two-motors"></a>timers of the two motors | timer of the PWM pins of motor 1, then of motor 2. `TIM8_TIM1`, `TIM4_TIM1`, `TIM1_TIM8_6PWM`: both drivers start before the two current senses; the others: one motor after the other. `TIM1_PC6`: PC6, PC7 and PC8 (PB4, PB5 and PB0 on the STM32G431) for motor 2, the library chooses the timer, TIM3 or TIM8; in the cases with TIM8 the program keeps TIM3 for itself (`stm32_reserveTimer()`). `TIM1_TIM3+4`: motor 2 on two timers |
 | <a name="case-sensor"></a>sensor | position sensor used |
 | <a name="case-what-is-read"></a>what is read | readings made with the ADC: `inline` the in-line current sense, `inline_two_motors` the one of two motors, `low_side_and_...` a low-side current sense with a pin, an analog magnetic sensor or the in-line current sense of another motor, `inline_and_regular` the in-line current sense with `_readRegularADCVoltage()` |
-| <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, or `short_pulse`, a pulse a little shorter than the one of the angle 0 |
+| <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, `short_pulse`, a pulse a little shorter than the one of the angle 0, or `speed_and_direction`, 200 Hz read by `STM32SpeedDirInput` |
 | <a name="case-what-the-port-does"></a>what the port does | text on the serial port: `sending`, `receiving`, `100_commands_per_s`, commands without a pause (`no_pause` with the default answers and `\r\n`, `no_pause_LF` with `\n`, `no_pause_no_answer`), or `monitor` |
 | <a name="case-what-stops-the-outputs"></a>what stops the outputs | emergency stop of the timer: `pin` its input BKIN, set after `driver.init()`, `pin_before_init` set before, `comparator_A` to `comparator_C` the comparator on the shunt of that phase |
 | <a name="case-what-the-program-does"></a>what the program does | with the watchdog: `loop` the loop of a motor goes on, `loop_stops` the program stops |
@@ -356,12 +356,12 @@ The sensors of the library run with the real `attachInterrupt()`, `digitalRead()
 `STM32HWEncoder` of the drivers library with a simulated timer ([docs/stm32.md](stm32.md)). The signals change at exact instants. One case per
 processor and per sensor: `encoder` (4096 counts per turn), `encoder_index`, `encoder_and_low_side` (with a low-side current sense read by
 interrupts, which take precedence), `hall` (15 pole pairs), `pwm_pulse_in`, `pwm_interrupts` (1 kHz), `hw_encoder`, `hw_encoder_80000`
-(80000 counts per turn on a timer that counts to 65535).
+(80000 counts per turn on a timer that counts to 65535), `hw_encoder_set_angle` (`setCurrentAngle()` four times, at rest).
 
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
 | <a name="stm32_sensors-start"></a>start | `init()` of the driver, of the current sense and of `STM32HWEncoder` | all must work | one of them fails |
-| <a name="stm32_sensors-speed"></a>speed | both directions, 300 to 1000000 signals per second, `update()` and `getVelocity()` each millisecond | the speed of the signals | off by more than 2 % |
+| <a name="stm32_sensors-speed"></a>speed | both directions, 300 to 1000000 signals per second, `update()` and `getVelocity()` each millisecond | the speed of the signals | off by more than 2 %; more than 0.1 rad/s at rest, after `setCurrentAngle()` |
 | <a name="stm32_sensors-position"></a>position | the angle at the end; for the PWM sensors, five lengths of pulse | the number of signals given, the length of the pulse | off by more than 1 % of a count, or 0.5 % of a turn (PWM) |
 | <a name="stm32_sensors-index"></a>index | the index comes once per turn, the program starts 100 counts after it | `needsSearch()`, then the angle counted from the index | the index is not seen, or the angle is off |
 
@@ -376,6 +376,7 @@ is given to the constructor), and pulses 0.5 us shorter than the one of the angl
 | <a name="stm32_pwm_input-duty-cycle"></a>duty cycle | `STM32PWMInput` reads pulses of 40 % of the period | the signal | off by more than 0.5 %; at 200 Hz, also a period off by more than 1 % |
 | <a name="stm32_pwm_input-position"></a>position | `STM32MagneticSensorPWM`, five angles | the length of the pulses | off by more than 0.5 % of a turn |
 | <a name="stm32_pwm_input-short-pulse"></a>short pulse | the same, pulse a little shorter than `min_ticks` | the angle 0 | off by more than 0.03 rad |
+| <a name="stm32_pwm_input-speed-and-direction"></a>speed and direction | `STM32SpeedDirInput`, pulses of 50 % at 200 Hz | half of the range of speed | off by more than 0.5 rad/s, or a timer that overflows before the end of the period |
 
 <a name="stm32_serial"></a>
 ### Serial port of an STM32 (`stm32_serial`)

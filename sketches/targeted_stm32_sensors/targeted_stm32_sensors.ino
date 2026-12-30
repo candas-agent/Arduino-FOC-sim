@@ -2,7 +2,8 @@
 // that count or measure the signals. The library, the drivers library, the STM32 Arduino core and the drivers of ST run as they are on
 // the simulated registers of sim/stm32/board. The signals are given at exact instants (no motor).
 //   use: 0 Encoder, 1 Encoder with an index, 2 Encoder and low-side current sense, 3 HallSensor, 4 MagneticSensorPWM with pulseIn(),
-//        5 MagneticSensorPWM with interrupts, 6 STM32HWEncoder, 7 STM32HWEncoder of more than 65536 counts per turn
+//        5 MagneticSensorPWM with interrupts, 6 STM32HWEncoder, 7 STM32HWEncoder of more than 65536 counts per turn,
+//        8 STM32HWEncoder, setCurrentAngle()
 // Every check runs:  CHECK <ok|FAIL> <name> [<board>] | <detail>
 #include <SimpleFOC.h>
 #include "encoders/stm32hwencoder/STM32HWEncoder.h"
@@ -133,6 +134,36 @@ void setup() {
     hw.init();
     if (hw.initialized) speeds(hw, 80000, encoderTurn, {1000000, 1000000, 1000000}, 0.02);
     else check(true, "position", "refused by init(): the timer counts up to 65535 only");
+  } else if (use == 8) {
+    simPin(digitalPinToPinName(A), a4(0)); simPin(digitalPinToPinName(B), b4(0));
+    static STM32HWEncoder hw(1024, A, B);
+    hw.init();
+    check(hw.initialized, "starts", "initialized = %d", hw.initialized);
+    turn(500, 20000);
+    waitUntil(g_end + 0.01);
+    hw.update(); hw.getVelocity();
+    waitUntil(simMcuTime() + 0.005);
+    hw.update(); hw.getVelocity();  // the motor stands still
+    double fastest = 0;
+    // -1e-8: rounded to a whole turn by _normalizeAngle(), the count is then one more than the timer can hold
+    for (float set : {20.0f, -3.0f, 0.0f, -1e-8f}) {
+      hw.setCurrentAngle(set);
+      waitUntil(simMcuTime() + 0.001);
+      hw.update();
+      const double v = hw.getVelocity();
+      if (fabs(v) > fabs(fastest)) fastest = v;
+      const double x = hw.getAngle();
+      check(fabs(x - set) < 1.01 * _2PI / 4096, "position", "%.4f rad after setCurrentAngle(%.3g)", x, set);
+      turn(100, 20000);
+      waitUntil(g_end + 0.002);
+      hw.update();
+      const double y = hw.getAngle(), truth = set + 100 / 4096.0 * _2PI;
+      check(fabs(y - truth) < 1.01 * _2PI / 4096, "position", "%.4f rad for %.4f rad, 100 signals after setCurrentAngle(%.3g)", y, truth, set);
+      hw.getVelocity();
+      waitUntil(simMcuTime() + 0.005);
+      hw.update(); hw.getVelocity();
+    }
+    check(fabs(fastest) < 0.1, "speed after setCurrentAngle()", "at most %.1f rad/s, the motor stands still", fastest);
   }
 }
 void loop() {
