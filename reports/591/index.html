@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/591">#591</a> Return failure value on i2c read errors</h1>
-<p>By tschundler. Commit <code>63de6fb39c</code>, tested on 2026-12-29.</p>
+<p>By tschundler. Commit <code>63de6fb39c</code>, tested on 2026-12-30.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: pass</li>
@@ -29,26 +29,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
-<td>675</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
+<td>862</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
-<td>0</td>
+<td>1</td>
 </tr>
 </tbody>
 </table></div>
-<p>841 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>788 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
 <p>Nothing.</p>
 <h2>What fails on dev and passes with this change</h2>
@@ -65,10 +65,17 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/targeted_read_i2c_faults.md">I2C sensor, faults</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_read_i2c_faults.md">I2C sensor, faults</a></td>
 <td>1</td>
 <td><code>read_i2c_faults/i2c_faults</code></td>
 <td>MagneticSensorI2C: a reading that the chip does not answer is taken for the largest angle (the two bytes read as -1), currWireError is set but not used: the angle jumps for one reading, and one turn is lost for good when it happens around 0.2 turn</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
+<td>1</td>
+<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
+<td>failed on dev</td>
 </tr>
 </tbody>
 </table></div>

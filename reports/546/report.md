@@ -1,12 +1,21 @@
 # [#546](https://github.com/simplefoc/Arduino-FOC/pull/546) stm32: do not declare ADC interrupts unless using SIMPLEFOC_STM32_ADC_INTERRUPT
 
-By Moddingear. Commit `cb1f4fb4de`, tested on 2026-12-29.
+By Moddingear. Commit `cb1f4fb4de`, tested on 2026-12-30.
 
 - Merges into dev `ae7b3add93`: yes
-- Compiles: not compiled in the simulator; boards: pass
+- Compiles: yes; boards: pass
 
-Not played: the simulator does not compile the files it changes.
+| Suite | Played | Breaks | Fixes |
+|---|---|---|---|
+| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md) | 89 | 0 | 0 |
 
+## What passes on dev and fails with this change
+
+Nothing.
+
+## What fails on dev and passes with this change
+
+Nothing.
 
 ## Files changed
 
@@ -20,3 +29,5 @@ Not played: the simulator does not compile the files it changes.
 - `src/current_sense/hardware_specific/stm32/stm32h7/stm32h7_mcu.cpp`
 - `src/current_sense/hardware_specific/stm32/stm32l4/stm32l4_hal.cpp`
 - `src/current_sense/hardware_specific/stm32/stm32l4/stm32l4_mcu.cpp`
+
+Played again on a computer: `python3 suite/upstream_prs.py --prs 546`

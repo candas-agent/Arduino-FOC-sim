@@ -13,16 +13,57 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/594">#594</a> STM32F1: re-enable the injected ADC interrupt after each conversion</h1>
-<p>By Candas1. Commit <code>3fe8bfef41</code>, tested on 2026-12-29.</p>
+<p>By Candas1. Commit <code>3fe8bfef41</code>, tested on 2026-12-30.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
-<li>Compiles: not compiled in the simulator; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
+<li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
 </ul>
-<p>Not played: the simulator does not compile the files it changes.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
+<td>89</td>
+<td>0</td>
+<td>6</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What passes on dev and fails with this change</h2>
+<p>Nothing.</p>
+<h2>What fails on dev and passes with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td>6</td>
+<td><code>stm32_current_sense/f103_TIM2</code></td>
+<td>a part of it: TIM2: currents [F103], TIM2: age [F103], TIM2: currents, other pins read [F103]</td>
+</tr>
+</tbody>
+</table></div>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/current_sense/hardware_specific/stm32/stm32f1/stm32f1_mcu.cpp</code></li>
 </ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 594</code></p>
 <p><a href="../../">All the pull requests</a></p>
 </body>
 </html>

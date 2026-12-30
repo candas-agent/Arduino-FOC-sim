@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/611">#611</a> Limit combined d/q voltage vector magnitude in loopFOC</h1>
-<p>By KY-google. Commit <code>3320b43cd8</code>, tested on 2026-12-29.</p>
+<p>By KY-google. Commit <code>3320b43cd8</code>, tested on 2026-12-30.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,33 +29,33 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>1</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
-<td>675</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
+<td>862</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>49</td>
-<td>9</td>
+<td>10</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
-<td>1</td>
+<td>2</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>816 of the 847 simulations of the examples compared give the same numbers as dev.</p>
-<p>1 of the 1 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
+<p>763 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>2 of the 2 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
 <h2>Likely cause</h2>
 <p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
 <p>Dev limits d and q separately, so the total voltage can reach 1.41 times <code>voltage_limit</code>. This change scales both down to the limit, always, without an option. A motor that needed the extra voltage loses torque or speed: this is a consequence of the change, not a coding error.</p>
@@ -76,28 +76,35 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/edge_hub_hall.md">edge_hub_hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/edge_hub_hall.md">edge_hub_hall</a></td>
 <td>1</td>
 <td><code>edge_hub_hall/limits</code></td>
 <td>p2 M20 speed ripple_pp 0.1337 (dev 0.0735) +2 more</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_angle.md">angle (encoder)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_angle.md">angle (encoder)</a></td>
 <td>28</td>
 <td><code>phased/nema17-encoder-4pwm_cs-foc_current-nocascade-sine-slow_mcu-none</code></td>
 <td>p11 P4 move -3 angle settling_time 0.1042 (dev 0.09119)</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_angle.md">angle (magnetic)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_angle.md">angle (magnetic)</a></td>
 <td>21</td>
 <td><code>phased/nema17_load-magnetic-2pwm-estimated_current-cascade-sine-perfect-none</code></td>
 <td>p8 P4 move 3 angle settling_time 0.18 (dev 0.08899) +1 more</td>
 </tr>
 <tr>
 <td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/step_velocity.md">velocity (openloop)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_sensor.md">start-up, zero (encoder)</a></td>
+<td>1</td>
+<td><code>phased/gimbal_load-encoder-3pwm_cs-voltage-nocascade-sine-cogging-none</code></td>
+<td>align setup zero zero_error 0.05892 (dev 0.005774)</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_velocity.md">velocity (openloop)</a></td>
 <td>1</td>
 <td><code>phased/gimbal_load-openloop-3pwm_cs_ac-foc_current-cascade-svpwm-bemf_harmonics-none</code></td>
 <td>3 velocity mean speed 2 0.0509 (limit 0.05)</td>
@@ -118,9 +125,9 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/sensor_encoder.md">encoder</a></td>
-<td>9</td>
-<td><code>phased/nema17-encoder-4pwm_cs-estimated_current-cascade_ff-sine-perfect-none</code></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
+<td>10</td>
+<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
 <td>failed on dev</td>
 </tr>
 </tbody>

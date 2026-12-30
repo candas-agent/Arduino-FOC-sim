@@ -13,12 +13,33 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/546">#546</a> stm32: do not declare ADC interrupts unless using SIMPLEFOC_STM32_ADC_INTERRUPT</h1>
-<p>By Moddingear. Commit <code>cb1f4fb4de</code>, tested on 2026-12-29.</p>
+<p>By Moddingear. Commit <code>cb1f4fb4de</code>, tested on 2026-12-30.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
-<li>Compiles: not compiled in the simulator; boards: pass</li>
+<li>Compiles: yes; boards: pass</li>
 </ul>
-<p>Not played: the simulator does not compile the files it changes.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
+<td>89</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What passes on dev and fails with this change</h2>
+<p>Nothing.</p>
+<h2>What fails on dev and passes with this change</h2>
+<p>Nothing.</p>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/current_sense/hardware_specific/stm32/stm32f1/stm32f1_hal.cpp</code></li>
@@ -32,6 +53,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <li><code>src/current_sense/hardware_specific/stm32/stm32l4/stm32l4_hal.cpp</code></li>
 <li><code>src/current_sense/hardware_specific/stm32/stm32l4/stm32l4_mcu.cpp</code></li>
 </ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 546</code></p>
 <p><a href="../../">All the pull requests</a></p>
 </body>
 </html>

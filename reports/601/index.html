@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/601">#601</a> Preliminary port to HALv2</h1>
-<p>By Moddingear. Commit <code>34484b7234</code>, tested on 2026-12-29.</p>
+<p>By Moddingear. Commit <code>34484b7234</code>, tested on 2026-12-30.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,15 +29,38 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
-<td>2</td>
-<td>0</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
+<td>89</td>
+<td>70</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>The new <code>_adcToIndex()</code> returns 0 for ADC1 and also for ADC2 to ADC5 (dev: 0 to 4). Each pin is then counted several times on the first ADC, no ADC seems to have the right number of pins, and <code>current_sense.init()</code> stops with <code>Pin does not belong to any ADC!</code>.</p>
+<p>Checked: with the numbers 0 to 4 put back, the 14 tests of the STM32F103 give the same results as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td>70</td>
+<td><code>stm32_current_sense/f103_TIM1</code></td>
+<td>TIM1: starts [F103]: current_sense.init() failed</td>
+</tr>
+</tbody>
+</table></div>
 <h2>What fails on dev and passes with this change</h2>
 <p>Nothing.</p>
 <h2>Files changed</h2>

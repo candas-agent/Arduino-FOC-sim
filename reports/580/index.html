@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/580">#580</a> fix(trapezoid commutation): non-centred modulation produced no output for Uq &lt; 0</h1>
-<p>By stijncarelsbergh. Commit <code>2f9e967087</code>, tested on 2026-12-29.</p>
+<p>By stijncarelsbergh. Commit <code>2f9e967087</code>, tested on 2026-12-30.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,34 +29,54 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/targeted.md">targeted</a></td>
-<td>675</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
+<td>862</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
-<td>0</td>
+<td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
-<td>0</td>
+<td>1</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>842 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>789 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>1 of the 1 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
 <h2>What passes on dev and fails with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_sensor.md">start-up, zero (encoder)</a></td>
+<td>1</td>
+<td><code>phased/gimbal_load-encoder-3pwm_cs-voltage-nocascade-sine-cogging-none</code></td>
+<td>align setup zero zero_error 0.05892 (dev 0.005774)</td>
+</tr>
+</tbody>
+</table></div>
 <h2>What fails on dev and passes with this change</h2>
 <div class="t"><table>
 <thead>
@@ -71,10 +91,17 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c2a2f76642f6114036170b786693061fcfd08ffe/docs/tests/targeted_math.md">Calculations</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_math.md">Calculations</a></td>
 <td>1</td>
 <td><code>math/modulation</code></td>
 <td>a part of it: Trapezoid_120 pulled to 0: direction of the voltage within 30 deg [negative], Trapezoid_120 pulled to 0: direction of the voltage within 30 deg [several turns], Trapezoid_120 pulled to 0</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
+<td>1</td>
+<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
+<td>failed on dev</td>
 </tr>
 </tbody>
 </table></div>
