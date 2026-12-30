@@ -29,8 +29,45 @@
 //                         Commander only sets absolute targets, unknown to the scenario after the velocity phase)
 //   ffv <x>               motor.feed_forward_velocity (no Commander command: always code)
 //   ramp <rad/s>          the target moves at this rate, a little at every loop (no Commander command); 0 stops
+//
+// On a simulated STM32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board, three phase motors only.
 #include <SimpleFOC.h>
-#ifdef SENSOR_ENCODER
+#ifdef SIM_BOARD
+#ifdef BOARD_TIM2
+#define PIN_PWM_A PA15
+#define PIN_PWM_B PB3
+#define PIN_PWM_C PB10
+#else
+#define PIN_PWM_A PA8
+#define PIN_PWM_B PA9
+#define PIN_PWM_C PA10
+#endif
+#define PIN_EN_A PB12
+#define PIN_EN_B PB13
+#define PIN_EN_C PB14
+#define PIN_CS_A PC0
+#define PIN_CS_B PC1
+#define PIN_CS_C PC2
+#define PIN_IN_A PB6
+#define PIN_IN_B PB7
+#define PIN_IN_C PB8
+#define PIN_SPI_CS PA4
+#else
+#define PIN_PWM_A 9
+#define PIN_PWM_B 5
+#define PIN_PWM_C 6
+#define PIN_EN_A 8
+#define PIN_EN_B 7
+#define PIN_EN_C 12
+#define PIN_CS_A A0
+#define PIN_CS_B A2
+#define PIN_CS_C A3
+#define PIN_IN_A 2
+#define PIN_IN_B 3
+#define PIN_IN_C 4
+#define PIN_SPI_CS 10
+#endif
+#if defined(SENSOR_ENCODER) && !defined(SIM_BOARD)
 #include <PciManager.h>
 #include <PciListenerImp.h>
 #endif
@@ -65,11 +102,11 @@ StepperDriver2PWM driver = StepperDriver2PWM(5, in1, 6, in2, A3, A4);
 StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6, 8);
 #else
 // one enable pin per phase: Trapezoid_120 lets the third phase float (setPhaseState)
-BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8, 7, 12);
+BLDCDriver3PWM driver = BLDCDriver3PWM(PIN_PWM_A, PIN_PWM_B, PIN_PWM_C, PIN_EN_A, PIN_EN_B, PIN_EN_C);
 #endif
 
 #if defined(SENSOR_MAGNETIC)
-MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, 10);
+MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, PIN_SPI_CS);
 #elif defined(SENSOR_MAGNETIC_I2C)
 MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
 #elif defined(SENSOR_MAGNETIC_ANALOG)
@@ -78,13 +115,19 @@ MagneticSensorAnalog sensor = MagneticSensorAnalog(A1, 14, 1020);
 MagneticSensorPWM sensor = MagneticSensorPWM(2, 920, 4351, 128, 4223);  // AS5600 at 920 Hz
 void doPWM() { sensor.handlePWM(); }
 #elif defined(SENSOR_ENCODER)
+#ifdef SIM_BOARD
+Encoder sensor = Encoder(PIN_IN_A, PIN_IN_B, SENSOR_ENCODER, PIN_IN_C);
+#else
 Encoder sensor = Encoder(2, 3, SENSOR_ENCODER, A1);
+#endif
 void doA() { sensor.handleA(); }
 void doB() { sensor.handleB(); }
 void doIndex() { sensor.handleIndex(); }
+#ifndef SIM_BOARD
 PciListenerImp listenerIndex(sensor.index_pin, doIndex);
+#endif
 #elif defined(SENSOR_HALL)
-HallSensor sensor = HallSensor(2, 3, 4, POLE_PAIRS);
+HallSensor sensor = HallSensor(PIN_IN_A, PIN_IN_B, PIN_IN_C, POLE_PAIRS);
 void doA() { sensor.handleA(); }
 void doB() { sensor.handleB(); }
 void doC() { sensor.handleC(); }
@@ -103,13 +146,13 @@ MXLEMMINGObserverSensor sensor = MXLEMMINGObserverSensor(motor);
 #define SENSE InlineCurrentSense
 #endif
 #if defined(CS_PHASES_AC)
-SENSE current_sense = SENSE((float)CS_MV_PER_A, A0, _NC, A3);
+SENSE current_sense = SENSE((float)CS_MV_PER_A, PIN_CS_A, _NC, PIN_CS_C);
 #elif defined(CS_PHASES_BC)
-SENSE current_sense = SENSE((float)CS_MV_PER_A, _NC, A2, A3);
+SENSE current_sense = SENSE((float)CS_MV_PER_A, _NC, PIN_CS_B, PIN_CS_C);
 #elif defined(CS_PHASES_ABC)
-SENSE current_sense = SENSE((float)CS_MV_PER_A, A0, A2, A3);
+SENSE current_sense = SENSE((float)CS_MV_PER_A, PIN_CS_A, PIN_CS_B, PIN_CS_C);
 #else
-SENSE current_sense = SENSE((float)CS_MV_PER_A, A0, A2);
+SENSE current_sense = SENSE((float)CS_MV_PER_A, PIN_CS_A, PIN_CS_B);
 #endif
 #endif
 
@@ -179,13 +222,38 @@ static void script(char* line) {
   }
 }
 
+#ifdef SIM_BOARD
+static void connectMotor() {
+  SimMotorPins p = {{PIN_PWM_A, PIN_PWM_B, PIN_PWM_C}, {PIN_EN_A, PIN_EN_B, PIN_EN_C}, {-1, -1, -1}, false, {-1, -1, -1, -1, -1, -1}, -1};
+#ifdef CS_MV_PER_A
+  p.cs[0] = PIN_CS_A; p.cs[1] = PIN_CS_B; p.cs[2] = PIN_CS_C;
+#endif
+#ifdef CS_LOW_SIDE
+  p.low_side = true;
+#endif
+#if defined(SENSOR_HALL)
+  p.in[0] = PIN_IN_A; p.in[1] = PIN_IN_B; p.in[2] = PIN_IN_C;
+#elif defined(SENSOR_ENCODER)
+  p.in[3] = PIN_IN_A; p.in[4] = PIN_IN_B; p.in[5] = PIN_IN_C;
+#elif defined(SENSOR_MAGNETIC)
+  p.spi_cs = PIN_SPI_CS;
+#endif
+  simConnectMotor(p);
+}
+#endif
+
 void setup() {
+#ifdef SIM_BOARD
+  connectMotor();
+#endif
   Serial.begin(115200);
   SimpleFOCDebug::enable(&Serial);
 #ifndef SENSOR_NONE
   sensor.init();
 #endif
-#if defined(SENSOR_ENCODER)
+#if defined(SENSOR_ENCODER) && defined(SIM_BOARD)
+  sensor.enableInterrupts(doA, doB, doIndex);
+#elif defined(SENSOR_ENCODER)
   sensor.enableInterrupts(doA, doB);
   PciManager.registerListener(&listenerIndex);
 #elif defined(SENSOR_HALL)

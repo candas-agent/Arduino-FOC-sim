@@ -7,6 +7,7 @@
      (suite/share.py), gives exactly the same files; none of its tests tests nothing (suite/idle.py)
   4. bug injection: the quick series must fail on every broken library copy of mutants.yaml
   5. broken builds and endless loops: the report says so, and the tests that can run still run
+  6. end-to-end scenarios on a simulated STM32F103 (suite/phased.py --board): the motor turns, with a sensor of each kind
 
     python3 selftest/run_selftests.py [--lib dev] [--skip-mutants]
 """
@@ -25,6 +26,13 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "suite"))
 import build  # noqa: E402
 import library  # noqa: E402
+
+
+# hall sensors, encoder, SPI sensor and no sensor; these pass the fixed limits (docs/stm32.md)
+BOARD_RUNS = ["phased/gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none",
+              "phased/gimbal-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none",
+              "phased/gimbal-magnetic-3pwm_cs-foc_current-cascade-sine-perfect-none",
+              "phased/gimbal-openloop-3pwm_cs-voltage-cascade-sine-slow_mcu-none"]
 
 
 def step(title):
@@ -194,6 +202,15 @@ def main():
 
     step("5. broken builds and endless loops")
     failures += broken_builds(lib["path"], args.out)
+
+    step("6. a motor on a simulated STM32F103")
+    r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", args.lib, "--board", "f103", "--low-side",
+                        "--no-reference", "--out", os.path.join(args.out, "board"), "--filter", ",".join(BOARD_RUNS)],
+                       capture_output=True, text=True)
+    print("   " + (r.stdout.strip().splitlines() or ["(no output)"])[-1])
+    if r.returncode:
+        print(r.stdout[-2000:] + r.stderr[-2000:])
+        failures.append("scenarios on a simulated STM32F103")
 
     print("\nself-tests: %s" % ("all passed" if not failures else "FAILED: " + ", ".join(failures)))
     return 1 if failures else 0

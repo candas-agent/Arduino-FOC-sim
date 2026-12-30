@@ -133,6 +133,14 @@ class Plant {
   // PWM frequency and dead time as configured by the driver (takes effect at the next period)
   void configure(double fpwm, double td) { P.fpwm = fpwm; P.td = td; Ts = 1.0 / fpwm; tdf = (P.td + P.tsw) / Ts; }
   void retime() { tdf = (P.td + P.tsw) / Ts; }  // after a change of P.tsw (per leg values: read at each period)
+  // the legs are switched from outside (the outputs of a simulated timer) from now on, no PWM period of the model's own.
+  // st: 1 high side on, 0 low side on, 2 both off; duty: for the trace only; mask: legs enabled
+  void setLegs(const int* st, const double* duty, int mask) {
+    ext = true; en = en_hi = en_lo = mask;
+    for (int x = 0; x < 3; x++) { st_ext[x] = st[x]; D[x] = duty[x]; }
+  }
+  bool ext = false;
+  bool pause = false;  // set by onHall / onEnc with setLegs(): advance() stops there, the caller first deals with the edge
   void advance(double dt);                     // run the model for dt seconds
   double time() const { return t; }
   // current sense: phase currents sampled at the start of the period (low sides on) + noise
@@ -220,6 +228,7 @@ class Plant {
   double g_hh[3] = {0, 0, 0}, g_ll[3] = {1, 1, 1};  // compare values of the current period (newPeriod)
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;
+  int st_ext[3] = {2, 2, 2};
   size_t si = 0;
   double low_ok[3] = {0, 0, 0}, qres[3] = {0, 0, 0};  // tasym: end of a dead time that runs into the next period; qboot: charge left
   uint32_t seed;

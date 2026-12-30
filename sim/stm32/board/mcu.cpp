@@ -64,16 +64,12 @@ static void unsupported(const char* what) { simEvent("mcu_unsupported", 0, what)
 // ---------------------------------------------------------------- registers and time
 typedef std::array<uint32_t, 256> Page;
 static std::unordered_map<uint32_t, Page> g_mem;
+static Page* g_page[(SIM_REG_END - 0x40000000u) >> 10];  // those of the peripherals, found at once
 static uint32_t& at(uintptr_t a) {
-  static uint32_t last = 0;
-  static Page* p = nullptr;
-  const uint32_t n = (uint32_t)(a >> 10);
-  if (!p || n != last) {
-    auto it = g_mem.find(n);
-    if (it == g_mem.end()) it = g_mem.emplace(n, Page{}).first;
-    p = &it->second; last = n;
-  }
-  return (*p)[a >> 2 & 255];
+  const uint32_t n = (uint32_t)(a >> 10), k = n - (0x40000000u >> 10);
+  if (k >= sizeof g_page / sizeof *g_page) return g_mem[n][a >> 2 & 255];
+  if (!g_page[k]) g_page[k] = &g_mem[n];
+  return (*g_page[k])[a >> 2 & 255];
 }
 static uint32_t& raw(const SimReg& r) { return at((uintptr_t)&r); }  // the value itself, without any effect
 
@@ -123,6 +119,7 @@ void simWaitTurn() {
 #define ADC_CLOCK_SOURCE RCC_PERIPHCLK_ADC
 #endif
 // ---------------------------------------------------------------- clocks: computed by the code of ST from the registers
+static long g_changes = 0;  // counts what can change the outputs of the timers: writes to registers, events
 struct Clocks { double sys = 8e6, tim1 = 8e6, tim2 = 8e6, adc = 0, adc3 = 0; bool ok = false; };
 static Clocks g_clk;
 static const Clocks& clocks() {
@@ -173,7 +170,13 @@ struct Timer {
   uint32_t& r(const SimReg& x) const { return raw(x); }
   bool centre() const { return raw(t->CR1) & TIM_CR1_CMS; }
   int64_t period() const { return centre() ? 2 * (int64_t)arr : (int64_t)arr + 1; }
-  int64_t tick() const { return (psc + 1) * halfCycles(simTimerClock(t)); }
+  mutable int64_t clock = 0;  // [half cycles] of its clock
+  mutable double of_sys = 0, of1 = 0, of2 = 0;  // the clocks it was computed from
+  int64_t tick() const {
+    const Clocks& c = clocks();
+    if (!clock || of_sys != c.sys || of1 != c.tim1 || of2 != c.tim2) { of_sys = c.sys; of1 = c.tim1; of2 = c.tim2; clock = halfCycles(simTimerClock(t)); }
+    return (psc + 1) * clock;
+  }
   int cc4() const {  // is channel 4 connected to the ADC: 1 through the trigger output (OC4REF), 2 by its own line
     return ((raw(t->CR2) & TIM_CR2_MMS) == LL_TIM_TRGO_OC4REF ? 1 : 0) | (raw(t->CCER) & TIM_CCER_CC4E && ocm(3) >> 4 & 7 ? 2 : 0);
   }
@@ -1059,7 +1062,7 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   }
   spend();
   const int64_t now = nowH();
-  g_next = -1;
+  g_next = -1; g_changes++;
   if (Timer* T = timer(p)) timWrite(*T, p, v, now);
   else if (Adc* a = adc(p)) adcWrite(*a, p, v, now);
   else if (GPIO_TypeDef* g = gpio(p)) gpioWrite(g, p, v);
@@ -1167,7 +1170,7 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
     if (bus < n) { n = bus; T = nullptr; A = nullptr; }
     const int64_t tick = toH(g_tick0 + 1e-3), edge = g_edges.empty() ? INT64_MAX : toH(g_edges.begin()->first);
     if (std::min(n, std::min(tick, edge)) > now) return;
-    g_next = -1;
+    g_next = -1; g_changes++;
     if (tick < n && tick <= edge) { g_tick0 += 1e-3; g_tick_pending = true; }
     else if (edge < n) {
       const SimEdge e = g_edges.begin()->second;
@@ -1182,6 +1185,8 @@ static void runEvents(int64_t now) {  // what the timers and the ADC do until no
   }
 }
 void simMcuRun() { runEvents(toH(simTime())); g_next = -1; }
+
+#include "motor_link.h"
 
 // ---------------------------------------------------------------- start: reset values, then the clock of the board
 extern "C" {

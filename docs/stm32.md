@@ -53,9 +53,33 @@ sequence, nor can that of TIM3 (F7: TIM3 only): the library, which only uses thi
 too: the ADC starts on the rising edge of the channel 4, enabled by `CC4E`. A trial of the library with it, on the STM32F103 and F446, passes all the
 cases of `stm32_two_motors`. No real chip was measured for the channel 4.
 
+## With a motor: the end-to-end scenarios on a simulated processor
+
+`python3 suite/phased.py --board f103` plays the scenarios of [phased.md](phased.md) with the STM32 code of the library instead of the
+generic board: the timer outputs switch the legs of the power stage at the instant of each edge, the currents of the motor come back on the
+pins of the ADC, the hall sensors and the encoder on pins with interrupts, the AS5047 on SPI1 (`sim/stm32/board/motor_link.h`). STM32F103 at
+64 MHz, PWM on TIM1, or on TIM2 with `--tim2`; `--low-side` works too. Same motors, faults and sensor errors: the
+amplifiers have a gain 0.66 times lower, so that the 3.3 V range of the ADC covers the same currents as the 5 V one of the generic board.
+
+What it shows on `dev`, on 52 low-side and 52 inline scenarios of the gimbal, hub and drone motors (30/12/2026): the same behaviour as the generic
+board, plus the limits of the processor and the known defects of its code.
+
+- **The references of the generic board do not fit**: 45 of 52 and 37 of 52 scenarios leave them. Judge a change against `dev` played on the same
+  board (`--save-reference`, `--reference`), or on the fixed limits only (`--no-reference`).
+- The PWM has 1280 steps, 12.5 mV on the drone motor at 16 V: 0.2 A in its 0.06 Ohm. The generic board has no steps.
+- `analogRead()` gives 10 bits: the inline currents have steps four times larger than on the generic board (its variant `adc_10bit`).
+- Zero of the current wrong by one step (open PR #604): 88 speed ripples out of their limits, 9 with that PR.
+- PWM on TIM2: no motor starts, `initFOC()` finds a current of 0 (open PR #594). With that PR one of three scenarios is still refused, and
+  another one has an overcurrent of 25 A: the lost start of the ADC. Both are right once this is corrected too.
+
+- Left out: steppers, 2PWM and 6PWM drivers, the I2C, analog and PWM sensors, the loss of the sensor, ADCs of 10 and 16 bits.
+- Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Four scenarios are played by the self-tests, the suite is not played by the workflows.
+- `info.txt` gives the mean time taken by `loop()` (`loop_taken_us`): computation time of the settings, plus the registers and the interrupts.
+  An encoder edge that comes while the interrupt of the one before is still waiting is reported (`mcu_edges_lost`).
+
 ## What is not
 
-- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor (the currents are given), the noise and the accuracy of the ADC, the offset,
+- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:
   0.06 ms for one on a GD32F103.
