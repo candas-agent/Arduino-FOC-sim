@@ -184,7 +184,7 @@ ARM compilers cannot be installed together.
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
-`--low-side` (below), `--board f103` (the STM32 code of the library on a simulated processor: [stm32.md](stm32.md)), `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+`--low-side` (below), `--board f103` (the STM32 code of the library on a simulated processor: [stm32.md](stm32.md)), `--stm32 <boards>` (below), `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes), `--alone` (each run from power-up, see "Common starts" in [scenarios.md](scenarios.md)), `--inertia <factor>` and `--start-us <us>` (e.g. 1.0007 and 7: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
 
@@ -194,3 +194,8 @@ inline one, with the [conversion times of an STM32F103](faults.md#low-side) (`lo
 supply. Off by default; played for the pull requests about the current ([pull-requests.md](pull-requests.md)). These runs have their own reference,
 `tests/reference/low_side.json`, to be made again whenever `phased.json` is: `--low-side --no-reference --save-reference
 tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits only, unless `--reference` names one.
+
+`--stm32 f103,g431`: 50 of these combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none) with the STM32 code of the
+library, on the simulated processors named: `f103`, `f446`, `f746`, `g431`, `h723`, `l476`, or `all`. `shared` plays each one on one of the six only. The runs are
+named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 300 runs and is to be made
+again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all --no-reference --save-reference tests/reference/stm32.json`.

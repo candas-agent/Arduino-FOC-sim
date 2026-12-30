@@ -18,9 +18,10 @@ RUN_KEYS = ("id", "combo", "drive", "phase_list", "phases", "start_phase", "pare
 # ------------------------------------------------------------------------------------------------ share of each machine
 def unit(s):
     """Runs that stay together: same motor and sensor (a Commander run is compared with its code run). The hybrid
-    steppers are apart: with them the steppers with an encoder would be twice as long as the next group."""
+    steppers are apart: with them the steppers with an encoder would be twice as long as the next group. --stm32: also
+    the same board."""
     c = s["combo"]
-    return "%s-%s%s" % (c["motor"], c["sensor"], "-hybrid" if c["driver"].startswith("hybrid") else "")
+    return "%s%s-%s%s" % (c["group"] + "/" if "group" in c else "", c["motor"], c["sensor"], "-hybrid" if c["driver"].startswith("hybrid") else "")
 
 
 def work(scen):

@@ -34,6 +34,7 @@ jobs:
       targeted: ${{ steps.plan.outputs.targeted }}
       phased: ${{ steps.plan.outputs.phased }}
       low_side: ${{ steps.plan.outputs.low_side }}
+      stm32: ${{ steps.plan.outputs.stm32 }}
     steps:
       - uses: actions/checkout@v4
         with: &simulator     # this repository at the version called, not the one of the library
@@ -54,7 +55,7 @@ jobs:
         run: |
           [[ "$PR" =~ ^[0-9]+$ ]] || { echo "::error::no pull request: call it on pull_request, or give pr"; exit 1; }
           python3 suite/upstream_prs.py --plan --repo "$LIBRARY" --prs "$PR" --no-checks $PHASED
-          for k in tests targeted phased low_side; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
+          for k in tests targeted phased low_side stm32; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
       - uses: actions/upload-artifact@v4
         with:
           name: plan
@@ -93,9 +94,18 @@ jobs:
     with:
       shares: ${{ needs.plan.outputs.low_side }}
 
+  # end-to-end runs on simulated STM32: changes of the STM32 code
+  stm32:
+    name: STM32 end-to-end
+    needs: [plan, targeted]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.stm32 != '[]' }}
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.stm32 }}
+
   result:
     name: Result
-    needs: [plan, examples, targeted, phased, low_side]
+    needs: [plan, examples, targeted, phased, low_side, stm32]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}   # also when a machine stopped: "no result"
     runs-on: ubuntu-24.04
     steps:
@@ -115,10 +125,10 @@ jobs:
         run: |
           mkdir -p out/prs
           mv parts/plan/plan.json out/prs/
-          for d in parts/{examples,targeted,phased,low_side}-*/; do   # <suite>-<pull request, 0 = dev itself>[-<machine>]
+          for d in parts/{examples,targeted,phased,low_side,stm32}-*/; do   # <suite>-<pull request, 0 = dev itself>[-<machine>]
             [ -d "$d" ] || continue
             name=$(basename "$d"); suite=${name%%-*}; pr=${name#*-}; pr=${pr%%-*}
-            case $suite in phased|low_side) suite=parts/$suite ;; esac
+            case $suite in phased|low_side|stm32) suite=parts/$suite ;; esac
             mkdir -p "out/prs/pr-$pr/$suite"
             cp -r "$d." "out/prs/pr-$pr/$suite/"
           done
@@ -135,6 +145,8 @@ jobs:
         run: cat out/result/pages/phased.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: End-to-end runs with a low-side current sense
         run: cat out/result/pages/low_side.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: End-to-end runs on simulated STM32
+        run: cat out/result/pages/stm32.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         with:
           name: simulator-result     # for library-pr-comment.yml

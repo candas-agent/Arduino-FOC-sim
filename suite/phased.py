@@ -35,14 +35,18 @@ import unchanged  # noqa: E402
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
 DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
+STM32_REFERENCE = os.path.join(TESTS, "reference", "stm32.json")  # --stm32
 LOW_SIDE_REFERENCE = os.path.join(TESTS, "reference", "low_side.json")  # the same with --low-side margin
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
           "8 endurance"]
 ARCH = "64"  # --build: "stm32" compiles the library as for a board (suite/build.py)
+# --board, --stm32: a combination with a "board" plays the library with its own STM32 code, on this simulated processor
+# (docs/stm32.md)
+BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
+BOARD_PWM_STEPS = 1280  # of the slowest one, the F103: 64 MHz / (2 x 25 kHz)
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
-BOARD = None  # --board: the library with its own STM32 code, on this simulated processor (docs/stm32.md)
-BOARD_TIM2 = False
+BOARD_TIM2 = False  # --tim2
 LOW_SIDE = None  # --low-side: "margin" or "no-margin"
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
@@ -249,7 +253,36 @@ def low_side_limit(c, spec, pwm):
 
 def low_side(c):
     """--low-side: the run has a low-side current sense (three phase motor with a current sense)."""
-    return bool(LOW_SIDE) and c["driver"].startswith("3pwm") and has_cs(c)
+    return bool(c.get("low_side", LOW_SIDE)) and c["driver"].startswith("3pwm") and has_cs(c)
+
+
+def known_as(sid, match):
+    """Is a known bug of tests/phased.yaml about this run? The same ones for the runs of --stm32 (f103/... for phased/...)."""
+    return fnmatch.fnmatch("phased/" + sid.split("/", 1)[1], match)
+
+
+def on_stm32(spec, cs, which):
+    """The runs of --stm32: those chosen in tests/phased.yaml on the boards of `which`, comma separated: names, "all", or
+    "shared": each run on one board only, a change of the code common to every STM32."""
+    sense = {tag: name == "low_side" for name, tags in spec["stm32"].items() for tag in tags}
+    chosen = [c for c in cs if tag_of(c) in sense]
+    if len(chosen) != len(sense):
+        raise SystemExit("tests/phased.yaml, stm32: a run that does not exist")
+    chosen.sort(key=lambda c: (not sense[tag_of(c)], c["motor"], c["sensor"], tag_of(c)))  # every board gets some of each
+    names, out = BOARDS, []
+    for b in which.split(","):
+        if b not in names + ["all", "shared"]:
+            raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(names)))
+        for k, c in enumerate(chosen):
+            for board in names if b == "all" else [names[k % len(names)]] if b == "shared" else [b]:
+                x = dict(c, board=board, group=board, low_side=sense[tag_of(c)])
+                if x not in out:
+                    out.append(x)
+    return out
+
+
+def tag_of(c):
+    return "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"], c["fault"]])
 
 
 def dead_time_loss(m, vbus, pwm):
@@ -261,7 +294,7 @@ def dead_time_loss(m, vbus, pwm):
 def build_key(c):
     # the dead time variant has its own alignment voltage (make)
     return "phased_%s_%s_%s%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "",
-                                    "_%s%s%s" % (BOARD, "_tim2" if BOARD_TIM2 else "", "_ls" if low_side(c) else "") if BOARD else "")
+                                    "_%s%s%s" % (c["board"], "_tim2" if BOARD_TIM2 else "", "_ls" if low_side(c) else "") if "board" in c else "")
 
 
 def on_board(c, motors):
@@ -313,7 +346,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             defines["CS_PHASES_" + cs_phases(c).upper()] = 1
         if low_side(c):
             defines["CS_LOW_SIDE"] = 1
-            if LOW_SIDE == "margin":
+            if LOW_SIDE != "no-margin":
                 defines["DRIVER_LIMIT"] = num(model["vbus"] * low_side_limit(c, spec, mp.get("pwm", defaults()["pwm"])))
     wiring = {"pin_en_a": 8, "pin_en_b": 7, "pin_en_c": 12}  # one enable per phase (Trapezoid_120 floats one)
     if c["driver"] == "2pwm":
@@ -326,10 +359,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     if cs:
         wiring.update({"pin_cs_" + p: {"a": 14, "b": 16, "c": 17}[p] for p in cs_phases(c)})
         wiring["cs_gain"] = mp["cs_mv_per_a"] / 1000.0
-        if BOARD:  # an ADC of 3.3 V instead of 5 V: same range and same step in amps
+        if "board" in c:  # an ADC of 3.3 V instead of 5 V: same range and same step in amps
             defines["CS_MV_PER_A"] = num(mp["cs_mv_per_a"] * 0.66)
             wiring.update(cs_gain=mp["cs_mv_per_a"] * 0.66 / 1000, cs_mid=1.65, cs_vref=3.3)
-    if BOARD and BOARD_TIM2:
+    if "board" in c and BOARD_TIM2:
         defines["BOARD_TIM2"] = 1
     if sensor == "magnetic_i2c":
         wiring["i2c_chip"] = 1  # AS5600
@@ -684,9 +717,12 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         if c["variant"] == "adc_10bit":
             extra_i = max(extra_i, ADC_RANGE / 1024 / (mp["cs_mv_per_a"] / 1000.0))
         s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + extra_i)
-    tag = "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"],
-                    c["fault"]])
-    sid = "phased/%s%s%s" % (tag, "" if drive == "code" else "@commander",
+    if "board" in c:  # what an STM32 cannot do better: one step of the PWM (or as much of zero error), one of analogRead() (10 bits)
+        steps = max(model["vbus"] / BOARD_PWM_STEPS / model["R"],
+                    ADC_RANGE / 1024 / (mp["cs_mv_per_a"] / 1000.0) if cs and not low_side(c) else 0)
+        s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + steps)
+    tag = tag_of(c)
+    sid = "%s/%s%s%s" % (c.get("group", "phased"), tag, "" if drive == "code" else "@commander",
                               "" if not start_phase else "~from%d" % start_phase)
     s.update(id=sid, combo=c, drive=drive, start_phase=start_phase, example=build_key(c), motor=mname,
              series="phased", variant=c["variant"], summary=tag, src=("tests/phased.yaml", 1), about="")
@@ -699,7 +735,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
                 "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                 "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
     if low_side(c):  # without margin the readings are wrong at the highest duty cycles: not an error by itself
-        cfg.update(spec["low_side"], **({} if LOW_SIDE == "margin" else {"mon_ls_err": 0}))
+        cfg.update(spec["low_side"], **({} if LOW_SIDE != "no-margin" else {"mon_ls_err": 0}))
     if sensor == "observer" and spec.get("observer_cs_noise_lsb"):
         # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits) so that the observer's
         # flux does not stay at exactly (0, 0), where _atan2(0, 0) is NaN (#583: kept in the main suite's
@@ -726,7 +762,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["ino_root"] = "suite"
     s["derive"] = None
     s["serial_ok"] = ["Phased sketch ready"]
-    s["arch"] = ARCH
+    s["arch"] = ARCH if "board" not in c else c["board"] if ARCH == "64" else "stm32_" + c["board"]
     s["defines"] = defines
     s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else \
         ["encoders/smoothing"] if sensor == "hall_smooth" else []
@@ -968,7 +1004,7 @@ def known_checks(s, failed, was, dev):
     made on a PC, where they do not show: returns (bug or None, was, dev) with the phase failed in the reference too, unless
     another check fails there."""
     for k in s.get("known_bugs", []):
-        if "check" not in k or k["phase"] not in s["phase_list"] or not fnmatch.fnmatch(s["id"], k["match"]):
+        if "check" not in k or k["phase"] not in s["phase_list"] or not known_as(s["id"], k["match"]):
             continue
         if any(c["phase"] == k["phase"] and not fnmatch.fnmatch(c["name"], k["check"]) for c in failed):
             return None, was, dev
@@ -1080,7 +1116,7 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
                 for d in (was, dev)]
     first = next((p for p in s["phase_list"] if per[p] == "fail"), None)
     status = "fail" if failed else "pass"
-    kb = next((k for k in s.get("known_bugs", []) if "check" not in k and fnmatch.fnmatch(s["id"], k["match"])), None)
+    kb = next((k for k in s.get("known_bugs", []) if "check" not in k and known_as(s["id"], k["match"])), None)
     here, was, dev = known_checks(s, failed, was, dev)
     if here and per.get(here["phase"]) == "fail":
         if kb:
@@ -1130,9 +1166,11 @@ def main():
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: the library compiled as for a board, run by an ARM machine (docs/phased.md)")
-    ap.add_argument("--board", choices=["f103"],
+    ap.add_argument("--board", choices=BOARDS,
                     help="the library with its own STM32 code on this simulated processor, three phase motors only (docs/stm32.md)")
     ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
+    ap.add_argument("--stm32", metavar="BOARDS", help="the 50 runs of tests/phased.yaml (stm32) on simulated STM32, with their own reference: "
+                    "names of --board, comma separated, all, or shared (each run on one of the boards)")
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
@@ -1172,6 +1210,13 @@ def main():
     args = ap.parse_args()
     if args.save_reference and (args.part or args.merge):
         ap.error("--save-reference needs the whole suite on one machine")
+    if args.stm32:
+        if args.board or args.tim2 or args.low_side:
+            ap.error("--stm32 already chooses the board and the current sense")
+        if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
+            ap.error("--stm32: the stored reference is the one of the generic board, save another file")
+        if args.reference == DEFAULT_REFERENCE:
+            args.reference = STM32_REFERENCE
     if args.low_side:
         if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
             ap.error("--low-side: the stored reference is the one of the inline sense, save another file")
@@ -1185,19 +1230,19 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE, ARCH, LOW_SIDE, BOARD, BOARD_TIM2
+    global ENDURANCE, ARCH, LOW_SIDE, BOARD_TIM2
     if args.board:
-        BOARD, BOARD_TIM2 = args.board, args.tim2
-        cs = [c for c in cs if on_board(c, motors)]
+        BOARD_TIM2 = args.tim2
+        cs = [dict(c, board=args.board) for c in cs if on_board(c, motors)]
+    if args.stm32:
+        cs = on_stm32(spec, cs, args.stm32)
     LOW_SIDE = args.low_side
     ENDURANCE = args.endurance
     ARCH = {"computer": "64", "stm32": "stm32"}[args.build]
-    if BOARD:
-        ARCH = BOARD if args.build == "computer" else "stm32_" + BOARD
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
-    for c in cs:
+    for c in cs if not args.stm32 else []:
         if c["sensor"] not in seen:
             seen.add(c["sensor"])
             scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
@@ -1209,7 +1254,7 @@ def main():
     whole = scen
     if args.no_reference or args.save_reference:
         args.same = None  # no result to take
-    scen, kept = unchanged.split(scen, unchanged.read(args.same, "low_side" if args.low_side else "phased"))
+    scen, kept = unchanged.split(scen, unchanged.read(args.same, "stm32" if args.stm32 else "low_side" if args.low_side else "phased"))
     if args.plan:
         if not whole:
             raise SystemExit("no run matches --filter %s" % args.filter)
@@ -1353,8 +1398,8 @@ def main():
                     for sid, (a, v) in res.items()}
         # the same runs a little varied: what this version covers by itself
         refd = spread.add_spread(stored(results), [
-            stored(play([spread.varied(s, c) for s in allscen], "varied%d" % k)[1])
-            for k, c in enumerate(spread.REFERENCE)])
+            stored(play([spread.reference(s, k) for s in allscen], "varied%d" % k)[1])
+            for k in range(len(spread.REFERENCE))])
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "scenarios": refd})
@@ -1539,7 +1584,8 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
         was = "pass" if before == "pass" else None
         return one, {n: cell(x, was) for n, x in steps.items()}
     inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
-    lines = ["# Phased suite" + (" on a simulated STM32%s%s" % (BOARD.upper(), ", PWM on TIM2" if BOARD_TIM2 else "") if BOARD else ""), "",
+    boards = sorted({s["combo"]["board"] for s in scen if "board" in s["combo"]})
+    lines = ["# Phased suite" + (" on a simulated STM32%s%s" % (", ".join(boards).upper(), ", PWM on TIM2" if BOARD_TIM2 else "") if boards else ""), "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), rs.library.short(lib.get("sha", "?")), len(cs), len(scen)), "",
              "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "
