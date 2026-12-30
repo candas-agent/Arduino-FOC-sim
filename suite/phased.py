@@ -41,6 +41,8 @@ PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle",
           "8 endurance"]
 ARCH = "64"  # --build: "stm32" compiles the library as for a board (suite/build.py)
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
+BOARD = None  # --board: the library with its own STM32 code, on this simulated processor (docs/stm32.md)
+BOARD_TIM2 = False
 LOW_SIDE = None  # --low-side: "margin" or "no-margin"
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
@@ -258,7 +260,15 @@ def dead_time_loss(m, vbus, pwm):
 
 def build_key(c):
     # the dead time variant has its own alignment voltage (make)
-    return "phased_%s_%s_%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "")
+    return "phased_%s_%s_%s%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "",
+                                    "_%s%s%s" % (BOARD, "_tim2" if BOARD_TIM2 else "", "_ls" if low_side(c) else "") if BOARD else "")
+
+
+def on_board(c, motors):
+    """The combinations that --board can play: what is on its pins (sim/stm32/board/motor_link.h)."""
+    return c["driver"].startswith("3pwm") and not is_stepper(motors, c["motor"]) and \
+        c["sensor"] in HALLS + ("encoder", "magnetic", "observer", "openloop") and \
+        c["variant"] not in ("adc_10bit", "adc_16bit") and c["fault"] != "sensor_loss"
 
 
 def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=False):
@@ -316,6 +326,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     if cs:
         wiring.update({"pin_cs_" + p: {"a": 14, "b": 16, "c": 17}[p] for p in cs_phases(c)})
         wiring["cs_gain"] = mp["cs_mv_per_a"] / 1000.0
+        if BOARD:  # an ADC of 3.3 V instead of 5 V: same range and same step in amps
+            defines["CS_MV_PER_A"] = num(mp["cs_mv_per_a"] * 0.66)
+            wiring.update(cs_gain=mp["cs_mv_per_a"] * 0.66 / 1000, cs_mid=1.65, cs_vref=3.3)
+    if BOARD and BOARD_TIM2:
+        defines["BOARD_TIM2"] = 1
     if sensor == "magnetic_i2c":
         wiring["i2c_chip"] = 1  # AS5600
     if sensor == "magnetic_analog":
@@ -1115,6 +1130,9 @@ def main():
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: the library compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--board", choices=["f103"],
+                    help="the library with its own STM32 code on this simulated processor, three phase motors only (docs/stm32.md)")
+    ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
@@ -1167,10 +1185,15 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE, ARCH, LOW_SIDE
+    global ENDURANCE, ARCH, LOW_SIDE, BOARD, BOARD_TIM2
+    if args.board:
+        BOARD, BOARD_TIM2 = args.board, args.tim2
+        cs = [c for c in cs if on_board(c, motors)]
     LOW_SIDE = args.low_side
     ENDURANCE = args.endurance
     ARCH = {"computer": "64", "stm32": "stm32"}[args.build]
+    if BOARD:
+        ARCH = BOARD if args.build == "computer" else "stm32_" + BOARD
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
@@ -1516,7 +1539,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
         was = "pass" if before == "pass" else None
         return one, {n: cell(x, was) for n, x in steps.items()}
     inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
-    lines = ["# Phased suite", "",
+    lines = ["# Phased suite" + (" on a simulated STM32%s%s" % (BOARD.upper(), ", PWM on TIM2" if BOARD_TIM2 else "") if BOARD else ""), "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), rs.library.short(lib.get("sha", "?")), len(cs), len(scen)), "",
              "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "

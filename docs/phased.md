@@ -184,7 +184,7 @@ ARM compilers cannot be installed together.
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
-`--low-side` (below), `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+`--low-side` (below), `--board f103` (the STM32 code of the library on a simulated processor: [stm32.md](stm32.md)), `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes), `--alone` (each run from power-up, see "Common starts" in [scenarios.md](scenarios.md)), `--inertia <factor>` and `--start-us <us>` (e.g. 1.0007 and 7: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
 

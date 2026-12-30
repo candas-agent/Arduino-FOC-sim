@@ -531,6 +531,12 @@ void Plant::advance(double dt) {
   const double target = t + dt, hmax = Ts / P.hdiv;
   // the caller can have changed the parameters or the state since the last call
   psi_now = psi(); hall_slack = -1; th_cog = NAN;
+  if (ext) {
+    const bool dead = en && (st_ext[0] == 2 || st_ext[1] == 2 || st_ext[2] == 2);
+    pause = false;
+    while (target - t > 1e-12 && !pause) sub(std::min(dead ? std::min(hmax, 0.2e-6) : hmax, target - t), st_ext);
+    return;
+  }
   while (target - t > 1e-12) {
     if (t >= per_end - 1e-12) { t = per_end; newPeriod(); }
     while (si < segs.size() && segs[si].b <= t + 1e-12) si++;

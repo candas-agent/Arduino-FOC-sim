@@ -150,6 +150,18 @@ static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: 
 double simMcuNext();
 void simMcuRun();
 void simMcuStart();
+// the motor on the pins of the simulated STM32 (stm32/board/motor_link.h)
+bool simMotorLinked();
+bool simMotorLowSide();
+long simMotorChanges();
+bool simMotorLegEnabled(int k);
+bool simMotorHigh(int k, double t);
+double simMotorDuty(int k);
+double simMotorEdge(double t);
+long simEdgesLost();
+static double g_loop_sum = 0;  // time taken by the calls of loop(), before the wait up to loop_us
+static long g_loops = 0;
+void simMotorPinEdge(int which);
 #endif
 static std::string g_out_dir;
 static FILE* g_serial = nullptr;
@@ -307,6 +319,7 @@ static double lowSideRead(int x) {
     event("lowside_window", err, "low side on for too short a time for the current reading: error [A] above mon_ls_err");
   return g_plant->adc_last[m];
 }
+static double senseVolts(int pin, double i);
 [[maybe_unused]] static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
@@ -316,6 +329,11 @@ static double lowSideRead(int x) {
   if (leg < 0) return 0;
   i = lowside && g_lowside ? lowSideRead(leg) : leg == 0 ? a : leg == 1 ? b : c;
   if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
+  const double full = std::pow(2.0, C("cs_bits", 12)), v = senseVolts(pin, i);
+  return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
+}
+// output of the amplifier on this pin for the current i [A]
+static double senseVolts(int pin, double i) {
   // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
   // of phase A (an offset after the start-up calibration)
   static uint32_t rng = 987654321u;
@@ -329,10 +347,9 @@ static double lowSideRead(int x) {
       (pin == P("pin_cs_c") && C("cs_inv_c", 0) != 0)) i = -i;
   if (pin == P("pin_cs_a")) i = i * (1 + C("cs_gain_err", 0)) + C("cs_off", 0);
   if (C("cs_noise", 0) > 0) i += C("cs_noise", 0) * gauss();
-  const double full = std::pow(2.0, C("cs_bits", 12)), v = C("cs_mid", 2.5) + i * C("cs_gain", 0.5) +
+  return C("cs_mid", 2.5) + i * C("cs_gain", 0.5) +
       // cs_zero_a / cs_zero_b / cs_zero_c: zero of that amplifier away from cs_mid [V], from power-up
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
-  return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
 #ifndef SIM_MCU
 int analogRead(int pin) {
@@ -403,6 +420,9 @@ static void hallEdge(int k) {
   for (int j = 0; j < 3; j++) {
     if (g_hall_map[j] != k || (g_hall_open >> j & 1)) continue;
     if (g_hall_drop > 0) { g_hall_drop--; continue; }
+#ifdef SIM_MCU
+    if (simMotorLinked()) { simMotorPinEdge(j); g_plant->pause = true; }
+#endif
     pinEdge(j == 0 ? P("pin_hall_a") : j == 1 ? P("pin_hall_b") : P("pin_hall_c"));
   }
 }
@@ -451,12 +471,20 @@ static void applyFault(const std::string& line) {
 static void encEdge(int k) {
   if (C("sensor_rev", 0) != 0) k = 1 - k;
   pinEdge(k == 0 ? P("pin_enc_a") : P("pin_enc_b"));
+#ifdef SIM_MCU
+  if (simMotorLinked()) { simMotorPinEdge(3 + k); g_plant->pause = true; }
+#endif
   const long cpr = (long)(4 * C("ppr", 0));
   if (cpr > 0 && P("pin_enc_i") > -1000) {
     const long at = (long)(C("enc_index", 0.3) * cpr);
     const long pos = (((g_m->encCount() - at) % cpr) + cpr) % cpr;
     const int idx = pos < 4;
-    if (idx != g_index) { g_index = idx; pinEdge(P("pin_enc_i")); }
+    if (idx != g_index) {
+      g_index = idx; pinEdge(P("pin_enc_i"));
+#ifdef SIM_MCU
+      simMotorPinEdge(5);
+#endif
+    }
   }
 }
 
@@ -667,6 +695,54 @@ static void record() {
   fprintf(g_power, "%.6f,%.6g,%.6g,%d,%.6g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.5g,%.6g\n", p.time(), p.vb, i, p.bms.trip, p.e_av,
           p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts, p.e_brake);
 }
+#ifdef SIM_MCU
+// ---------------------------------------------------------------- the motor on the pins of the simulated STM32
+static bool g_leg_high[3] = {false, false, false};
+static double g_leg_edge[3] = {-1, -1, -1};  // last switching of the leg
+static double legDead() { return C("td", 0) + C("tsw", 0); }  // made by the driver chip
+static double linkLegs() {  // the state of the legs now; returns the instant of the next change
+  const double t = g_m->time();
+  static double until = -1;
+  static long changes = -1;
+  if (t < until - 1e-12 && changes == simMotorChanges()) return until;
+  changes = simMotorChanges();
+  int st[3], mask = 0;
+  double duty[3], next = simMotorEdge(t);
+  for (int k = 0; k < 3; k++) {
+    const int m = g_bldc->wire[k];
+    const bool high = simMotorHigh(k, t);
+    if (high != g_leg_high[k]) { g_leg_high[k] = high; g_leg_edge[k] = t; }
+    const double ready = g_leg_edge[k] + legDead();
+    const bool on = simMotorLegEnabled(k), wait = t < ready - 1e-12;
+    if (wait) next = std::min(next, ready);
+    st[m] = !on || wait ? 2 : high;
+    duty[m] = simMotorDuty(k);
+    mask |= on << m;
+  }
+  g_plant->setLegs(st, duty, mask);
+  return until = next;
+}
+double simSenseVolts(int k, double t) {
+  double x[3];
+  g_m->currents(x[0], x[1], x[2]);
+  double i = x[k];
+  if (simMotorLowSide()) {
+    // the shunt carries the current while the low side is on; amplifier with the time constant ls_settle
+    const double on = t - g_leg_edge[k] - legDead(), settle = C("ls_settle", 0);
+    if (!simMotorLegEnabled(k) || simMotorHigh(k, t) || on < 0) i = C("ls_off", 0);
+    else if (settle > 0) i *= 1 - std::exp(-on / settle);
+  }
+  return senseVolts(P(k == 0 ? "pin_cs_a" : k == 1 ? "pin_cs_b" : "pin_cs_c"), i);
+}
+bool simMotorPinLevel(int which) {
+  static const char* k[6] = {"pin_hall_a", "pin_hall_b", "pin_hall_c", "pin_enc_a", "pin_enc_b", "pin_enc_i"};
+  return digitalRead(P(k[which])) != 0;
+}
+void simMotorCalculate(float a, float b, float c) {
+  if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(c)) event("nan_duty", NAN, "the library wrote a duty cycle that is not finite");
+  calculate();
+}
+#endif
 static void finish(int code);
 static void advance(double s) {
   if (!g_m) return;
@@ -678,6 +754,7 @@ static void advance(double s) {
     double dt = std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time()));
 #ifdef SIM_MCU
     dt = std::min(dt, std::max(1e-12, simMcuNext() - g_m->time()));
+    if (simMotorLinked()) dt = std::min(dt, std::max(1e-12, linkLegs() - g_m->time()));
 #endif
     g_m->advance(dt);
 #ifdef SIM_MCU
@@ -706,6 +783,9 @@ static double g_t_last_loop = -1;
 static double energyMissing() { return g_stepper ? g_stepper->energy.missing() : g_plant->energyMissing(); }
 static double energySize() { return g_stepper ? g_stepper->energy.size() : g_plant->energy.size(); }
 static void finish(int code) {
+#ifdef SIM_MCU
+  if (simMotorLinked() && simEdgesLost()) event("mcu_edges_lost", simEdgesLost(), "edges of the sensor that came while the interrupt of the one before was still waiting");
+#endif
   if (std::fabs(energyMissing()) > 0.005 * energySize() + 1e-3)
     event("energy_balance", energyMissing(), "fault of the simulator: energy made or lost by the motor model [J]");
   const itimerval off = {};
@@ -720,6 +800,9 @@ static void finish(int code) {
   const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_wall0).count();
   fprintf(f, "t_setup=%.6f\nt_loop=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_t_last_loop, g_m->time(),
           wall, code);
+#ifdef SIM_MCU
+  if (g_loops) fprintf(f, "loop_taken_us=%.3f\n", g_loop_sum / g_loops * 1e6);
+#endif
   fprintf(f, "energy_missing=%.6g\nenergy_size=%.6g\n", energyMissing(), energySize());
   fclose(f);
   f = fopen((g_out_dir + "/unread.txt").c_str(), "w");  // settings of the scenario that nothing asked for (suite/idle.py)
@@ -912,6 +995,10 @@ int main(int argc, char** argv) {
     g_t_loop = g_t_last_loop = t_loop;
     loop();
     g_t_loop = -1;
+#ifdef SIM_MCU
+    g_loop_sum += g_m->time() - t_loop;
+    g_loops++;
+#endif
     advance(std::max(0.0, loop_s - (g_m->time() - t_loop)));
   }
   finish(0);
