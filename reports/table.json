@@ -40,7 +40,7 @@
   },
   {
    "author": "AdoHaha",
-   "breaks": "1 example<br>4 targeted<br>2 end-to-end",
+   "breaks": "1 example<br>2 targeted<br>2 end-to-end",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -53,7 +53,7 @@
    ],
    "fixes": "1 targeted<br>13 end-to-end<br>1 low-side",
    "head": "aa46d4e2fb8a770785e54464de8192b46136bf9b",
-   "key": "fd3d5868a41e93dfd485576cbc5c92d7e842aac9",
+   "key": "eed5da5dd124bedce8c243e3df8a7b1af7307450",
    "merge": "clean",
    "played": [
     "examples",
@@ -62,7 +62,7 @@
     "low_side"
    ],
    "pr": 616,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663929",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52781857285#summary-163408157095",
    "test_only": false,
    "title": "Guard LowPassFilter/PID against zero/neg dt NaN, re-clamp after ramp, and keep timestamps synced",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/616",
@@ -124,35 +124,6 @@
    "test_only": false,
    "title": "Align Trapezoid_150 with the other modulation modes",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/609",
-   "verdict": "breaks"
-  },
-  {
-   "author": "Candas1",
-   "breaks": "5 targeted",
-   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/current_sense/LowsideCurrentSense.cpp"
-   ],
-   "fixes": "157 targeted",
-   "head": "ddd124ac1c860a7ed7875e25ed1bf2e044f98c26",
-   "key": "156b463b7f37e61d43407d9e2d2bcaf0ec220503",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 604,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663930",
-   "test_only": false,
-   "title": "LowsideCurrentSense: wait for the first ADC conversion before calibrating the offsets",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/604",
    "verdict": "breaks"
   },
   {
@@ -281,32 +252,6 @@
    "test_only": false,
    "title": "Share timestep value for all of move() and loopFOC()",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/597",
-   "verdict": "breaks"
-  },
-  {
-   "author": "Candas1",
-   "breaks": "1 targeted",
-   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/current_sense/hardware_specific/stm32/stm32f1/stm32f1_mcu.cpp"
-   ],
-   "fixes": "17 targeted",
-   "head": "3fe8bfef418bbb38f81a68eef70024997a4b8e79",
-   "key": "9676a7a49a1d9ee10f06233f0ebcaaccade92ffc",
-   "merge": "clean",
-   "played": [
-    "targeted"
-   ],
-   "pr": 594,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663963",
-   "test_only": false,
-   "title": "STM32F1: re-enable the injected ADC interrupt after each conversion",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/594",
    "verdict": "breaks"
   },
   {
@@ -758,6 +703,61 @@
    "test_only": false,
    "title": "open_loop_position example: V command sets the velocity limit",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/605",
+   "verdict": "fixes"
+  },
+  {
+   "author": "Candas1",
+   "breaks": "",
+   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/current_sense/LowsideCurrentSense.cpp"
+   ],
+   "fixes": "162 targeted",
+   "head": "ddd124ac1c860a7ed7875e25ed1bf2e044f98c26",
+   "key": "b548f6f5141fac103f026538da9e4a7ad0c8e872",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 604,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52781857285#summary-163408156996",
+   "test_only": false,
+   "title": "LowsideCurrentSense: wait for the first ADC conversion before calibrating the offsets",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/604",
+   "verdict": "fixes"
+  },
+  {
+   "author": "Candas1",
+   "breaks": "",
+   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/current_sense/hardware_specific/stm32/stm32f1/stm32f1_mcu.cpp"
+   ],
+   "fixes": "18 targeted",
+   "head": "3fe8bfef418bbb38f81a68eef70024997a4b8e79",
+   "key": "3fec3ab1595492cc72641bcb71e6d96b0e3dd82b",
+   "merge": "clean",
+   "played": [
+    "targeted"
+   ],
+   "pr": 594,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52781857285#summary-163408157002",
+   "test_only": false,
+   "title": "STM32F1: re-enable the injected ADC interrupt after each conversion",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/594",
    "verdict": "fixes"
   },
   {

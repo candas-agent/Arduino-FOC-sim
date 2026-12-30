@@ -7,20 +7,18 @@ By Candas1. Commit `3fe8bfef41`, tested on 2026-12-30.
 
 | Suite | Played | Breaks | Fixes |
 |---|---|---|---|
-| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md) | 404 | 1 | 17 |
+| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/targeted.md) | 416 | 0 | 18 |
 
 ## What passes on dev and fails with this change
 
-| Suite | Tests | Failed tests | Failing test | Why |
-|---|---|---|---|---|
-| targeted | [Two motors on one STM32](https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md) | 1 | `stm32_two_motors/f103_TIM4_TIM1` | TIM4 and TIM1: age, motor 2 [F103]: a new current is read 50 us later at most, PWM period 40 us |
+Nothing.
 
 ## What fails on dev and passes with this change
 
 | Suite | Tests | Fixed tests | Fixed test | Why |
 |---|---|---|---|---|
-| targeted | [Two motors on one STM32](https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md) | 11 | `stm32_two_motors/f103_TIM1_TIM4` | a part of it: TIM1 and TIM4: currents, motor 2 [F103], TIM1 and TIM4: age, motor 2 [F103], TIM1 and TIM4: closed loop, motor 2 [F103] |
-| targeted | [Low-side current sense on STM32](https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md) | 6 | `stm32_current_sense/f103_TIM2` | a part of it: TIM2: currents [F103], TIM2: age [F103], TIM2: currents, other pins read [F103] |
+| targeted | [Two motors on one STM32](https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/targeted_stm32_two_motors.md) | 12 | `stm32_two_motors/f103_TIM1_TIM4` | a part of it: TIM1 and TIM4: currents, motor 2 [F103], TIM1 and TIM4: age, motor 2 [F103], TIM1 and TIM4: closed loop, motor 2 [F103] |
+| targeted | [Low-side current sense on STM32](https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/targeted_stm32_current_sense.md) | 6 | `stm32_current_sense/f103_TIM2` | a part of it: TIM2: currents [F103], TIM2: age [F103], TIM2: currents, other pins read [F103] |
 
 ## Files changed
 

@@ -29,25 +29,25 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>1</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
-<td>1177</td>
-<td>4</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/targeted.md">targeted</a></td>
+<td>1189</td>
+<td>2</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>2</td>
 <td>13</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
 <td>0</td>
 <td>1</td>
@@ -59,9 +59,8 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
 <p>The filters and the PID controllers now read the clock also with a fixed sampling time (<code>Ts</code>), and <code>PIDController::reset()</code> reads it too. Here each reading takes 1 us, as an estimate of the real cost, so the loop is a little longer.</p>
 <p><code>drivers_top_speed/drone_observer_top_speed</code>: at 1000 rad/s the angle of the observer is 11.1 degrees late for 3.9 on dev (limit 10). This is the price of the longer loop, only visible at very high speed.</p>
-<p><code>stm32_two_motors</code> with TIM2 and TIM4: the readings of the two motors disturb each other on dev too (known bug). Which readings are wrong depends on the instants.</p>
 <p><code>fuzz/edge_hub_hall/36</code>: a script of random commands, with a hub motor and Hall sensors, whose current runs away or not depending on the exact start. It is a matter of chance: played 20 times with slightly different starts, dev fails 2 times and this version 1 time.</p>
-<p>Checked: dev with only the same clock readings added, their values not used, gives the same numbers in the four tests. Without the readings, the observer tests pass.</p>
+<p>Checked: dev with only the same clock readings added, their values not used, gives the same numbers in these tests. Without the readings, the observer tests pass.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>
@@ -76,28 +75,21 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/fuzz.md">fuzz</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/fuzz.md">fuzz</a></td>
 <td>1</td>
 <td><code>fuzz/edge_hub_hall/36</code></td>
 <td>overcurrent (peak 8.42485)</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_drivers_top_speed.md">SmoothingSensor and observer, top speed</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/targeted_drivers_top_speed.md">SmoothingSensor and observer, top speed</a></td>
 <td>2</td>
 <td><code>drivers_top_speed/drone_observer_top_speed_way1</code></td>
 <td>MXLEMMING observer, speed control, 70 % of the top speed: electrical angle [usual]: mean error 11.1 deg (limit 10), largest 12.2 deg at 1007 rad/s (limit 30)</td>
 </tr>
 <tr>
-<td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
-<td>2</td>
-<td><code>stm32_two_motors/g431_TIM2_TIM4</code></td>
-<td>TIM2 and TIM4: closed loop, motor 2 [G431]: true current at most 2.979 A away from its target (1 A)</td>
-</tr>
-<tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
 <td>2</td>
 <td><code>phased/drone-hall_smooth-3pwm_cs-foc_current-cascade-svpwm-perfect-none</code></td>
 <td>p9 P4 hold angle ripple_pp 0.467 (dev 0.2493)</td>
@@ -118,42 +110,42 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">Calculations</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/targeted_math.md">Calculations</a></td>
 <td>1</td>
 <td><code>math/pid</code></td>
 <td>PIDController::reset() does not reset the time of the last call: when the sampling time is measured, the first step after it integrates over the whole pause (up to 0.5 s). enable() resets the controllers: a motor disabled for 0.4 s starts with a peak of current far above its limit</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_encoder.md">encoder</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/sensor_encoder.md">encoder</a></td>
 <td>8</td>
 <td><code>phased/nema17-encoder-hybrid-estimated_current-cascade_ff-sine-perfect-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
 <td>3</td>
 <td><code>phased/gimbal_light-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_hall.md">hall</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/sensor_hall.md">hall</a></td>
 <td>1</td>
 <td><code>phased/drone-hall-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none</code></td>
 <td>a part of it: limits</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_magnetic.md">magnetic</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/sensor_magnetic.md">magnetic</a></td>
 <td>1</td>
 <td><code>phased/drone-magnetic-3pwm_cs-dc_current-cascade_ff-sine-slow_mcu-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
 <td>1</td>
 <td><code>phased/gimbal_light-hall_smooth-3pwm_cs_ac-dc_current-cascade_ff-sine-perfect-none</code></td>
 <td>failed on dev</td>
