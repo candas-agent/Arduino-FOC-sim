@@ -6,6 +6,7 @@
 """
 import glob
 import json
+import math
 import os
 
 import share
@@ -22,6 +23,16 @@ def unit(s):
     return "%s-%s%s" % (c["motor"], c["sensor"], "-hybrid" if c["driver"].startswith("hybrid") else "")
 
 
+def work(scen):
+    """Length of these runs, see plan()."""
+    return sum(share.length(g) * g[0]["cfg"]["pwm"] for g in share.groups(scen))
+
+
+def fewer(machines, scen, whole):
+    """How many machines for a part of the runs, so that each one has as much to do as with all of them."""
+    return max(1, math.ceil(machines * work(scen) / work(whole)))
+
+
 def plan(scen, machines):
     """[[unit, ...], ...], one list per machine: the longest unit first, each to the machine with the least to do.
     Length of a run: simulated time (once for what several runs share) x PWM frequency (one simulation step per PWM period)."""
@@ -29,7 +40,7 @@ def plan(scen, machines):
     for s in scen:
         runs.setdefault(unit(s), []).append(s)
     for u, r in runs.items():
-        cost[u] = sum(share.length(g) * g[0]["cfg"]["pwm"] for g in share.groups(r))
+        cost[u] = work(r)
     bins = [[0, []] for _ in range(min(machines, len(cost)))]
     for u in sorted(cost, key=lambda u: (-cost[u], u)):
         b = min(bins, key=lambda b: b[0])
@@ -48,7 +59,7 @@ def save_part(path, lib, ref_label, scen, results):
         json.dump({"library": {k: v for k, v in lib.items() if k != "path"}, "reference": ref_label, "runs": runs}, f)
 
 
-def load_parts(directory, scen):
+def load_parts(directory, scen, spec=""):
     """(library, reference label, runs, results) of all the parts, in the order of a run on one machine. A run of
     `scen` that is in no part (its machine stopped) is a failed run."""
     files = sorted(glob.glob(os.path.join(directory, "**", "*.json"), recursive=True))
@@ -56,6 +67,9 @@ def load_parts(directory, scen):
     for p in files:
         with open(p) as f:
             parts.append(json.load(f))
+    if not parts and not scen:  # nothing had to be played: every program is the one of dev (unchanged.py)
+        repo, _, sha = spec.rpartition("@")
+        return {"repo": repo, "sha": sha, "label": spec}, None, [], {}
     if not parts:
         raise SystemExit("no result in %s" % directory)
     if len({(p["library"]["repo"], p["library"]["sha"], p["reference"]) for p in parts}) > 1:

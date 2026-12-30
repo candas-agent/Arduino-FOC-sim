@@ -31,6 +31,7 @@ import fuzz  # noqa: E402
 import report  # noqa: E402
 import share  # noqa: E402
 import spread  # noqa: E402
+import unchanged  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -801,6 +802,9 @@ def run_library(spec, scen, args, out_dir, post=None):
             else:
                 bins[ex] = exe
     print("  built in %.1f s" % (time.time() - t0), flush=True)
+    if getattr(args, "programs", None):
+        unchanged.write_programs(args.programs, bins, scen)
+        raise SystemExit(0)
 
     def directory(s):
         return os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
@@ -958,6 +962,9 @@ def main():
                     help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
     ap.add_argument("--alone", action="store_true",
                     help="play each scenario from power-up, even when others start the same way (suite/share.py)")
+    ap.add_argument("--programs", metavar="FILE", help="only build, and write what identifies each program (suite/unchanged.py)")
+    ap.add_argument("--same", metavar="FILE", help="the programs that are the same as with the reference: their scenarios are "
+                    "not played (suite/unchanged.py)")
     ap.add_argument("--plots", default="all", choices=["all", "fail", "none"])
     ap.add_argument("--list", action="store_true", help="list the scenarios and exit")
     args = ap.parse_args()
@@ -1012,9 +1019,12 @@ def main():
         ref_info = {"source": os.path.relpath(args.reference, ROOT), "library": stored["library"],
                     "compiler": stored.get("compiler")}
 
-    lib, results = run_library(args.lib, scen, args, os.path.join(args.out, "lib"))
+    play, kept = unchanged.split(scen, unchanged.read(args.same, "examples") if ref is not None else ())
+    lib, results = run_library(args.lib, play, args, os.path.join(args.out, "lib"))
     verdicts = {}
-    for s in scen:
+    for s in kept:
+        results[s["id"]], verdicts[s["id"]] = unchanged.example(s, ref.get(s["id"]) or {})
+    for s in play:
         r = ref.get(s["id"]) if ref is not None else None
         if ref is not None and r is None:
             r = {}
@@ -1023,8 +1033,8 @@ def main():
     def again(batch, sub):
         return run_library(args.lib, batch, args, os.path.join(args.out, sub))[1]
     if ref is not None:
-        confirm(scen, ref, results, verdicts, again)
-        judge_often(scen, ref, verdicts, again)
+        confirm(play, ref, results, verdicts, again)
+        judge_often(play, ref, verdicts, again)
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
             "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
@@ -1050,6 +1060,8 @@ def main():
     nfail = sum(v["status"] == "fail" for v in verdicts.values())
     nknown = sum(v["status"] == "known bug" for v in verdicts.values())
     ndev = sum(v["status"] == "dev fails too" for v in verdicts.values())
+    if kept:
+        print("  " + unchanged.line(len(kept), len(scen)))
     for k, title in (("fail", "FAILED"), ("known bug", "known bug"), ("dev fails too", "fails on the reference too")):
         for sid in sorted(i for i, v in verdicts.items() if v["status"] == k):
             print("  %-26s %s" % ("DOES NOT COMPILE" if k == "fail" and verdicts[sid].get("no_build") else title, sid))
