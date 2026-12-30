@@ -3,7 +3,8 @@
 
   1. measures on known signals (test_measures.py)
   2. motor model against hand formulas (model_check.cpp)
-  3. reproducibility: the quick series twice on the same library gives exactly the same measures; none of its tests tests nothing (suite/idle.py)
+  3. reproducibility: the quick series twice on the same library, the second time with each run alone from power-up
+     (suite/share.py), gives exactly the same files; none of its tests tests nothing (suite/idle.py)
   4. bug injection: the quick series must fail on every broken library copy of mutants.yaml
   5. broken builds and endless loops: the report says so, and the tests that can run still run
 
@@ -35,6 +36,22 @@ def suite(lib, out, extra=()):
     r = subprocess.run(cmd + list(extra), capture_output=True, text=True)
     print("   " + (r.stdout.strip().splitlines() or ["(no output)"])[-1])
     return r.returncode
+
+
+def different_files(a, b):
+    """The files of the runs that are not the same byte for byte in two outputs (the computing time apart)."""
+    def files(out):
+        top, found = os.path.join(out, "lib", "runs"), {}
+        for d, _, names in os.walk(top):
+            for n in names:
+                with open(os.path.join(d, n), "rb") as f:
+                    text = f.read()
+                if n == "info.txt":
+                    text = b"\n".join(x for x in text.split(b"\n") if not x.startswith(b"wall_s="))
+                found[os.path.relpath(os.path.join(d, n), top)] = text
+        return found
+    x, y = files(a), files(b)
+    return sorted(n for n in set(x) | set(y) if x.get(n) != y.get(n)) if x else ["no run"]
 
 
 def measures_of(out):
@@ -138,17 +155,17 @@ def main():
     if subprocess.run([exe]).returncode:
         failures.append("model")
 
-    step("3. reproducibility (quick series twice)")
+    step("3. reproducibility (quick series twice, the second time each run alone)")
     lib = library.resolve(args.lib, os.path.join(ROOT, ".cache", "lib"))
     a, b = os.path.join(args.out, "repro1"), os.path.join(args.out, "repro2")
-    rc = [suite(lib["path"], a, ["--no-reference"]), suite(lib["path"], b, ["--no-reference"])]
+    rc = [suite(lib["path"], a, ["--no-reference"]), suite(lib["path"], b, ["--no-reference", "--alone"])]
     if rc != [0, 0]:
         failures.append("quick series does not pass on %s" % args.lib)
-    elif measures_of(a) != measures_of(b):
+    elif measures_of(a) != measures_of(b) or different_files(a, b):
         failures.append("reproducibility")
-        print("   FAIL: two runs gave different measures")
+        print("   FAIL: two runs gave different results: %s" % ", ".join(different_files(a, b)[:5]))
     else:
-        print("   PASS: identical measures")
+        print("   PASS: identical files")
     if subprocess.run([sys.executable, os.path.join(ROOT, "suite", "idle.py"), a]).returncode:
         failures.append("a test that tests nothing")
 

@@ -13,6 +13,7 @@
 // the bus and stays there, unless the back-EMF is higher than the bus and two diodes: it then flows back to the bus.
 // With a three phase driver (hybrid) the coils share leg C: with the driver off the diodes of the three legs decide together.
 #pragma once
+#include <cmath>
 #include <cstdint>
 #include "power.h"
 
@@ -61,6 +62,9 @@ class StepperPlant {
   void step(double h);
   void sharedLegOff(const double* e, double* v) const;
   double stored() const;
+  // sine and cosine of 4 theta_e (detent torque and its energy), computed once per angle
+  void detentTrig(double e) const { if (e != e_det) { e_det = e; sn_det = std::sin(4 * e); cs_det = std::cos(4 * e); } }
+  mutable double e_det = NAN, sn_det = 0, cs_det = 1;
   void updateEnc();
   double t = 0, Ts, per_end = 0;
   double th = 0, th_start = 0;

@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+#include <cerrno>
 
 HardwareSerial Serial;
 #ifndef SIM_MCU  // a simulated STM32 has those of its core
@@ -129,11 +130,20 @@ static Plant* g_plant = nullptr;            // three phase motor (nullptr for a 
 static StepperPlant* g_stepper = nullptr;   // stepper motor (nullptr for a three phase motor)
 struct Setting { double value = 0; bool read = false; };  // read: the simulator asked for it at least once
 static std::map<std::string, Setting> cfg;
-static double C(const char* k, double d) {
+static bool g_cfg_loaded = false;  // the scenario file is read: the settings do not change any more
+static Setting* findSetting(const char* k) {
   auto it = cfg.find(k);
-  if (it == cfg.end()) return d;
-  it->second.read = true;
-  return it->second.value;
+  return it == cfg.end() ? nullptr : &it->second;
+}
+// Value of a setting. k: a string literal, never a buffer: some settings are asked for at every step of the model, so the
+// answer is remembered for the address of the name (sim_cfg() takes any string)
+static double C(const char* k, double d) {
+  static struct { const char* k = nullptr; Setting* s = nullptr; } memo[256];
+  auto& m = memo[((uintptr_t)k ^ (uintptr_t)k >> 8) & 255];
+  if (m.k != k || !g_cfg_loaded) { m.s = findSetting(k); m.k = g_cfg_loaded ? k : nullptr; }
+  if (!m.s) return d;
+  m.s->read = true;
+  return m.s->value;
 }
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
 #ifdef SIM_MCU  // the library runs its own STM32 code on simulated registers (stm32/board/mcu.cpp, docs/stm32.md)
@@ -591,7 +601,12 @@ static void sixGates() {}
 // sim_check_hall: the hall state the library decoded (HallSensor::hall_state), compared after every loop with the
 // true hall state of the model: events hall_state_invalid (000 / 111) and hall_state_wrong (other than the model).
 static std::vector<std::string> g_script;
-double sim_cfg(const char* k, double d) { return C(k, d); }
+double sim_cfg(const char* k, double d) {
+  Setting* s = findSetting(k);
+  if (!s) return d;
+  s->read = true;
+  return s->value;
+}
 bool sim_script_next(char* buf, int n) {
   if (g_script.empty()) return false;
   snprintf(buf, n, "%s", g_script.front().c_str());
@@ -731,7 +746,12 @@ static void onTick(int) {
   if (g_m->time() != last) { last = g_m->time(); same = 0; return; }
   if (++same >= g_frozen_s) finish(4);
 }
-static void onTerm(int) { g_stop = 1; }
+static void startTicks() {
+  const itimerval every = {{1, 0}, {1, 0}};
+  setitimer(ITIMER_PROF, &every, nullptr);
+}
+#include "shared_start.h"
+static void onTerm(int) { g_stop = 1; if (g_child > 0) kill(g_child, SIGTERM); }
 static void watch() {
   g_frozen_s = (int)C("frozen_s", 10);
   g_loop_max = C("loop_max", 30);
@@ -741,29 +761,43 @@ static void watch() {
   sigaction(SIGPROF, &sa, nullptr);
   sa.sa_handler = onTerm;
   sigaction(SIGTERM, &sa, nullptr);
-  const itimerval every = {{1, 0}, {1, 0}};
-  setitimer(ITIMER_PROF, &every, nullptr);
+  startTicks();
 }
 
-int main(int argc, char** argv) {
-  if (argc < 3) { fprintf(stderr, "usage: %s <scenario.cfg> <output dir>\n", argv[0]); return 2; }
-  g_wall0 = std::chrono::steady_clock::now();
-  std::ifstream f(argv[1]);
-  if (!f) { fprintf(stderr, "cannot read %s\n", argv[1]); return 2; }
-  g_out_dir = argv[2];
-  struct Cmd { double t; std::string line; };
-  std::vector<Cmd> cmds;
+static bool readScenario(const char* path, const char* dir, std::map<std::string, Setting>& settings) {
+  std::ifstream f(path);
+  if (!f) { fprintf(stderr, "cannot read %s\n", path); return false; }
+  Scenario s;
+  s.dir = dir;
   std::string ln;
   while (std::getline(f, ln)) {
     if (ln.empty() || ln[0] == '#') continue;
     if (ln[0] == '@') {
       const size_t sp = ln.find(' ');
-      cmds.push_back({atof(ln.c_str() + 1), sp == std::string::npos ? "" : ln.substr(sp + 1)});
+      s.cmds.push_back({atof(ln.c_str() + 1), sp == std::string::npos ? "" : ln.substr(sp + 1)});
       continue;
     }
     const size_t eq = ln.find('=');
-    if (eq != std::string::npos) cfg[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
+    if (eq != std::string::npos) settings[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
   }
+  s.tsim = settings.count("tsim") ? settings["tsim"].value : 5;
+  g_group.push_back(s);
+  return true;
+}
+
+int main(int argc, char** argv) {
+  if (argc < 3 || argc % 2 == 0) { fprintf(stderr, "usage: %s <scenario.cfg> <output dir> [more of them, same settings]\n", argv[0]); return 2; }
+  g_wall0 = std::chrono::steady_clock::now();
+  g_out_dir = argv[2];
+  if (!readScenario(argv[1], argv[2], cfg)) return 2;
+  for (int k = 3; k + 1 < argc; k += 2) {
+    std::map<std::string, Setting> other;
+    if (!readScenario(argv[k], argv[k + 1], other)) return 2;
+    bool same = other.size() == cfg.size();
+    for (auto& kv : cfg) same = same && other.count(kv.first) && (kv.first == "tsim" || other[kv.first].value == kv.second.value);
+    if (!same) { fprintf(stderr, "%s: not the settings of %s\n", argv[k], argv[1]); return 2; }
+  }
+  g_cfg_loaded = true;
   g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
   g_serial = fopen((g_out_dir + "/serial.log").c_str(), "w");
   if (getenv("SIM_TIMED_SERIAL")) g_timed = fopen((g_out_dir + "/serial_timed.log").c_str(), "w");
@@ -833,7 +867,8 @@ int main(int argc, char** argv) {
   record();
   g_next_rec = C("rec_dt", 1e-3);
 
-  const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
+  const double loop_s = C("loop_us", 100) * 1e-6;
+  C("tsim", 5);  // read above
   watch();
   // start_us: the board starts a little later (suite/spread.py): the program runs at other instants of the PWM period
   // and of the trace. Once more after setup(): a setup() that waits for a pulse of the sensor (MagneticSensorPWM) is
@@ -848,7 +883,10 @@ int main(int argc, char** argv) {
   g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);
   size_t ci = 0;
-  while (g_m->time() < g_t_setup + tsim) {
+  while (true) {
+    separateIfNeeded(g_m->time(), g_t_setup);
+    const std::vector<Command>& cmds = g_group[0].cmds;
+    if (!(g_m->time() < g_t_setup + g_group[0].tsim)) break;
     while (ci < cmds.size() && g_t_setup + cmds[ci].t <= g_m->time()) {
       fineFrom(g_m->time());
       if (!cmds[ci].line.empty() && cmds[ci].line[0] == '!') {

@@ -29,6 +29,7 @@ import library  # noqa: E402
 import measures  # noqa: E402
 import fuzz  # noqa: E402
 import report  # noqa: E402
+import share  # noqa: E402
 import spread  # noqa: E402
 
 ROOT = build.ROOT
@@ -574,10 +575,10 @@ def failures(batches, names):
 def count_often(scen, names, play):
     """{scenario: {check: runs that fail it, out of spread.MANY}} for the checks `names` ({scenario: checks})."""
     todo, seen = [s for s in scen if names.get(s["id"])], {}
-    for k, change in enumerate(spread.MANY if todo else ()):
-        for sid, a in play([spread.varied(s, change) for s in todo], "often%d" % k).items():
-            s = next(x for x in todo if x["id"] == sid)
-            seen.setdefault(sid, []).append(judge(s, a, None)["checks"])
+    runs = [(s, dict(spread.varied(s, change), id="%s~%d" % (s["id"], k))) for k, change in enumerate(spread.MANY) for s in todo]
+    results = play([v for _, v in runs], "often") if runs else {}
+    for s, v in runs:
+        seen.setdefault(s["id"], []).append(judge(s, results[v["id"]], None)["checks"])
     return {sid: failures(x, names[sid]) for sid, x in seen.items()}
 
 
@@ -761,38 +762,55 @@ def run_library(spec, scen, args, out_dir, post=None):
         drivers = library.resolve(args.drivers, os.path.join(args.cache, "lib"))
         lib["drivers"] = {k: v for k, v in drivers.items() if k != "path"}
         print("drivers %s: %s" % (args.drivers, drivers["sha"]), flush=True)
-    bins, build_err = {}, {}
-    for ex in sorted({s["example"] for s in scen}):
-        first = next(s for s in scen if s["example"] == ex)
+    firsts = {}
+    for s in scen:
+        firsts.setdefault(s["example"], s)
+
+    def built(ex):
+        """(program, None) or (None, build error) of an example."""
+        first = firsts[ex]
         paths, base = first["ino"], (ROOT if first["ino_root"] == "suite" else lib["path"])
         ino = next((os.path.join(base, p) for p in paths if os.path.exists(os.path.join(base, p))), None)
         exe = os.path.join(out_dir, "bin", ex)
         if ino is None:
-            build_err[ex] = build.build_error("example not found in this library version: %s" % paths[0], lib["path"])
-            continue
+            return None, build.build_error("example not found in this library version: %s" % paths[0], lib["path"])
         if first.get("derive"):
+            os.makedirs(os.path.dirname(exe), exist_ok=True)
             derived = os.path.join(out_dir, "bin", ex + ".ino")
             err = build.derive(first["derive"], ino, derived)
             if err:
-                build_err[ex] = build.build_error(err, lib["path"])
-                continue
+                return None, build.build_error(err, lib["path"])
             ino = derived
         arch = first.get("arch", "64")
         err = build.build_example(lib["path"], ino, objs[arch], exe, arch,
                                   drivers["path"] if drivers and first["drivers"] else None, first["drivers"],
                                   first["defines"])
-        if err:
-            e = build.build_error(err, lib["path"])
-            if lib_err and e["line"].startswith("link error: undefined reference"):
-                # the sketch needs a library file left out because it does not compile: that file is the cause
-                e = dict(next(iter(lib_err.values())), files=sorted(lib_err))
-            build_err[ex] = e
-        else:
-            bins[ex] = exe
+        if not err:
+            return exe, None
+        e = build.build_error(err, lib["path"])
+        if lib_err and e["line"].startswith("link error: undefined reference"):
+            # the sketch needs a library file left out because it does not compile: that file is the cause
+            e = dict(next(iter(lib_err.values())), files=sorted(lib_err))
+        return None, e
+
+    bins, build_err = {}, {}
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for ex, (exe, e) in zip(sorted(firsts), pool.map(built, sorted(firsts))):
+            if e:
+                build_err[ex] = e
+            else:
+                bins[ex] = exe
     print("  built in %.1f s" % (time.time() - t0), flush=True)
 
-    def one(s):
-        d = os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
+    def directory(s):
+        return os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
+
+    def result(s):
+        return (s["id"], {"dir": directory(s)}) if os.path.exists(os.path.join(directory(s), "info.txt")) else None
+
+    def prepared(s):
+        """The result of a scenario that does not have to run, or None once its directory is ready."""
+        d = directory(s)
         os.makedirs(d, exist_ok=True)
         if s["example"] not in bins:
             return s["id"], {"build_error": build_err[s["example"]]}
@@ -812,7 +830,13 @@ def run_library(spec, scen, args, out_dir, post=None):
         info = os.path.join(d, "info.txt")
         if os.path.exists(info):  # of an earlier run in this directory
             os.remove(info)
-        p = subprocess.Popen([bins[s["example"]], cfg, d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def start(group):
+        files = [f for s in group for f in (os.path.join(directory(s), "scenario.cfg"), directory(s))]
+        return subprocess.Popen([bins[group[0]["example"]]] + files, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def one(s):
+        p = start([s])
         try:
             p.wait(args.timeout)
         except subprocess.TimeoutExpired:
@@ -823,17 +847,43 @@ def run_library(spec, scen, args, out_dir, post=None):
                 p.kill()
                 p.wait()
                 return s["id"], {"timeout": args.timeout}
-        if not os.path.exists(os.path.join(d, "info.txt")):  # the simulated firmware crashed (e.g. segfault)
-            return s["id"], {"crash": "the simulator stopped without a result (exit code %d): the sketch or the "
-                                      "library crashed, see %s" % (p.returncode, d)}
-        return s["id"], {"dir": d}
+        # no file: the simulated firmware crashed (e.g. segfault)
+        return result(s) or (s["id"], {"crash": "the simulator stopped without a result (exit code %d): the sketch or the "
+                                                "library crashed, see %s" % (p.returncode, directory(s))})
+
+    def together(group):
+        """Runs that start the same way (share.py), in one process. Those without a result, or not finished, are played alone:
+        what the report says of them does not depend on the others."""
+        out = [(s, prepared(s)) for s in group]
+        done, todo = [r for _, r in out if r], [s for s, r in out if not r]
+        if len(todo) > 1:
+            p = start(todo)
+            try:
+                p.wait(args.timeout * len(todo))
+            except subprocess.TimeoutExpired:
+                p.kill()  # its copies stop with it
+                p.wait()
+            left = []
+            for s in todo:
+                r = result(s)
+                if r and "\nexit=0\n" in _read(os.path.join(directory(s), "info.txt")):
+                    done.append(r)
+                else:
+                    left.append(s)
+            todo = left
+            for s in todo:
+                if result(s):
+                    os.remove(os.path.join(directory(s), "info.txt"))
+        return done + [one(s) for s in todo]
 
     t0 = time.time()
+    batches = [[s] for s in scen] if getattr(args, "alone", False) else share.groups(scen)
+    batches.sort(key=lambda b: -share.length(b) * b[0]["cfg"].get("pwm", 25000))  # the longest first: no long run left at the end
     with ThreadPoolExecutor(args.jobs) as ex:
-        runs = dict(ex.map(one, scen))
+        runs = dict(r for rs in ex.map(together, batches) for r in rs)
     print("  ran %d scenarios in %.1f s" % (len(scen), time.time() - t0), flush=True)
-    results = {}
-    for s in scen:
+
+    def analysed(s):
         r = runs[s["id"]]
         if "dir" in r:
             a = analyse(s, r["dir"])
@@ -845,8 +895,8 @@ def run_library(spec, scen, args, out_dir, post=None):
         else:
             detail = r["crash"] if "crash" in r else "no result after %d s (wall clock)" % r["timeout"]
             a = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}], "info": {}, "events": []}
-        results[s["id"]] = post(s, a) if post else a
-    return lib, results
+        return post(s, a) if post else a
+    return lib, dict(zip([s["id"] for s in scen], share.on_all_processors(analysed, scen, args.jobs)))
 
 
 def reference_of(results, verdicts=None, failed=False):
@@ -906,6 +956,8 @@ def main():
     ap.add_argument("--timeout", type=int, default=300, help="wall-clock limit per scenario [s]")
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--alone", action="store_true",
+                    help="play each scenario from power-up, even when others start the same way (suite/share.py)")
     ap.add_argument("--plots", default="all", choices=["all", "fail", "none"])
     ap.add_argument("--list", action="store_true", help="list the scenarios and exit")
     args = ap.parse_args()

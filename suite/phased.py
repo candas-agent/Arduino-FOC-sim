@@ -1136,6 +1136,8 @@ def main():
     ap.add_argument("--keep-going", action="store_true",
                     help="judge every phase, also after a new failure in a phase the next ones depend on")
     ap.add_argument("--list", action="store_true")
+    ap.add_argument("--alone", action="store_true",
+                    help="play each scenario from power-up, even when others start the same way (suite/share.py)")
     ap.add_argument("--reuse-runs", action="store_true",
                     help="keep the result of a run already in --out with the same scenario and an older binary "
                          "(analysis or report changes without playing everything again)")

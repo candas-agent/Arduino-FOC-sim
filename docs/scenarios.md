@@ -64,6 +64,11 @@ a feed-forward d current); give it a settling band and a reference tolerance in 
 **Long runs**: the model step can be made coarser for one scenario (`override: {model: {model_div: 8}}`, 2.6x
 faster, speed within 0.01 rad/s): `full_control_magnetic/long_run` turns for 16 simulated minutes in about a minute.
 
+**Common starts**: scenarios with the same program and the same settings are the same run until their first different command.
+This part (start-up of the board included) is simulated once, then the process is copied ([suite/share.py](../suite/share.py),
+[sim/shared_start.h](../sim/shared_start.h)). The results are the same bit for bit; `--alone` plays each scenario from power-up,
+as a check. So keep the settings of a new scenario equal to those of the others where nothing asks for a change.
+
 **Random campaign** ([tests/fuzz.yaml](../tests/fuzz.yaml), full series): for each seed, a script of random Commander
 commands (targets, motion and torque modes, disable / enable) and simulator events (supply drops, load, late loops,
 hall faults). Only the health checks apply. A failure is replayed with `--filter 'fuzz/<sketch>/<seed>'`.

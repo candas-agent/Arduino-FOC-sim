@@ -29,6 +29,13 @@ double Plant::cogging(double x) const {
   return c;
 }
 
+void Plant::cogTrig() const {
+  if (th == th_cog) return;
+  th_cog = th;
+  const double c[3] = {P.cog, P.cog2, P.cog3}, n[3] = {P.ncog, P.ncog2, P.ncog3}, ph[3] = {P.cogph, P.cogph2, P.cogph3};
+  for (int k = 0; k < 3; k++) if (c[k] != 0) { const double x = n[k] * th / P.pp + ph[k]; sn_cog[k] = std::sin(x); cs_cog[k] = std::cos(x); }
+}
+
 double Plant::gauss() {
   auto rnd = [&]() { seed = (uint32_t)((uint64_t)seed * 16807 % 2147483647); return seed / 2147483647.0; };
   double u1 = rnd() + 1e-12, u2 = rnd();
@@ -42,13 +49,14 @@ void Plant::trig() const {
   if (th != th_trig) { th_trig = th; cs_th = std::cos(th); sn_th = std::sin(th); }
 }
 
-void Plant::phaseCurrents(double& a, double& b, double& c) const {
+inline void Plant::phaseCurrents_(double& a, double& b, double& c) const {
   trig();
   const double cs = cs_th, sn = sn_th;
   a = id * cs - iq * sn;
   b = -a / 2 + S3 / 2 * (id * sn + iq * cs);
   c = -a - b;
 }
+void Plant::phaseCurrents(double& a, double& b, double& c) const { phaseCurrents_(a, b, c); }
 
 // Hall signals as square waves on the true electrical angle. Edges placed so that the library with the bench
 // settings (HallSensor + SmoothingSensor, zero_electric_angle 2.09 = 2pi/3, Direction::CCW) sees the sector centres
@@ -60,13 +68,16 @@ void Plant::phaseCurrents(double& a, double& b, double& c) const {
 void Plant::updateHall() {
   auto m = [](double x) { x = std::fmod(x, 360.0); return x < 0 ? x + 360 : x; };
   const double d = th * 180 / M_PI, hy = P.hhyst / 2;
+  if (std::fabs(d - hall_at) < hall_slack) return;
   const double ph[3] = {30 + P.hoff + P.hea + hjr[0], 270 + P.hoff + P.heb + hjr[1], 150 + P.hoff + P.hec + hjr[2]};
   const double hd[3] = {P.hda, P.hdb, P.hdc};
   int code = 0;
+  double slack = 360;  // distance to the nearest edge
   for (int k = 0; k < 3; k++) {
     int bit = 4 >> k, old = hall < 0 ? -1 : (hall & bit) ? 1 : 0;
     double x = m(d - ph[k]), fall = 180 + hd[k] + hjf[k] - hjr[k];
     int on = x < fall;
+    slack = on == old ? std::min({slack, x, std::fabs(x - fall), 360 - x}) : -1;
     if (old >= 0 && on != old && hy > 0) {  // inside the hysteresis band of an edge: keep the old level
       double dist = std::min(std::fabs(x), std::min(std::fabs(x - fall), std::fabs(x - 360)));
       if (dist < hy) on = old;
@@ -76,6 +87,8 @@ void Plant::updateHall() {
   if (hall < 0) { hall = code; return; }
   int ch = code ^ hall;
   hall = code;
+  // margin: rounding errors of the angle, which grow with the number of turns
+  hall_at = d; hall_slack = ch ? -1 : slack - 1e-6 - 1e-12 * std::fabs(d);
   if (ch) edges.push_back({t, code});
   for (int k = 0; k < 3; k++) if (ch & (4 >> k)) {
     if (P.hjit > 0) {  // only drawn when used: same random sequence without jitter
@@ -87,11 +100,11 @@ void Plant::updateHall() {
 }
 
 // electrical state equations at one instant, without the voltages of the terminals: did/dt = did + vd / Ld ...
-Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double th_, double we) const {
+inline Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double th_, double we) const {
   Elec e;
   if (th_ == th) { trig(); e.cs = cs_th; e.sn = sn_th; }
   else { e.cs = std::cos(th_); e.sn = std::sin(th_); }
-  const double psi = 1 / (P.kv * S3 * 0.104719755) / P.pp;
+  const double psi = psi_now;
   const double Ld = P.Ld, Lq = P.Lq;
   // back-EMF per unit of we*psi in d/q (fundamental: 0, 1); harmonics 5, 7 in the phases
   double gd = 0, gq = 1;
@@ -256,7 +269,8 @@ void Plant::newPeriod() {
   }
   double t0 = per_end;
   per_end = t0 + Ts;
-  std::vector<double> pts = {0, Ts};
+  double pts[32] = {0, Ts};
+  int np = 2;
   double hh[3], ll[3];
   const double dt[3] = {P.dta, P.dtb, P.dtc}, ds[3] = {P.dsa, P.dsb, P.dsc};
   for (int x = 0; x < 3; x++) {
@@ -267,13 +281,13 @@ void Plant::newPeriod() {
     // (dead time made by two compare values: the edges remain)
     if (split_compare) {} else if (D[x] <= 0) { hh[x] = -1; ll[x] = -1; } else if (D[x] >= 1) { hh[x] = 2; ll[x] = 2; }
     g_hh[x] = hh[x]; g_ll[x] = ll[x];
-    for (double v : {hh[x], ll[x]}) if (v > 0 && v < 1) { pts.push_back((1 - v) * Ts / 2); pts.push_back((1 + v) * Ts / 2); }
-    if (P.tasym != 0) for (double v : {(1 - hh[x]) * Ts / 2 - P.tasym, (1 + ll[x]) * Ts / 2 + P.tasym, low_ok[x] - t0}) if (v > 0 && v < Ts) pts.push_back(v);
+    for (double v : {hh[x], ll[x]}) if (v > 0 && v < 1) { pts[np++] = (1 - v) * Ts / 2; pts[np++] = (1 + v) * Ts / 2; }
+    if (P.tasym != 0) for (double v : {(1 - hh[x]) * Ts / 2 - P.tasym, (1 + ll[x]) * Ts / 2 + P.tasym, low_ok[x] - t0}) if (v > 0 && v < Ts) pts[np++] = v;
     qres[x] = P.qboot > 0 && D[x] > 0 && D[x] < 1 ? P.qboot * D[x] / (1 - D[x]) : 0;
   }
-  std::sort(pts.begin(), pts.end());
+  std::sort(pts, pts + np);
   segs.clear(); si = 0;
-  for (size_t i = 0; i + 1 < pts.size(); i++) {
+  for (int i = 0; i + 1 < np; i++) {
     double s0 = pts[i], s1 = pts[i + 1];
     if (s1 - s0 < 1e-12) continue;
     double tm = (s0 + s1) / 2, cm = tm < Ts / 2 ? 1 - 2 * tm / Ts : 2 * tm / Ts - 1;
@@ -307,7 +321,7 @@ void Plant::scopePush(const double* ii, const int* st) {
 void Plant::sub(double h, const int* st) {
   double ii[3], vv[3], rs[3] = {0, 0, 0};
   if (!energy.begun) energy.store(stored());
-  phaseCurrents(ii[0], ii[1], ii[2]);
+  phaseCurrents_(ii[0], ii[1], ii[2]);
   if (scope_on && scope.empty()) scopePush(ii, st);
   if (P.cbus <= 0) vb = P.vbus;
   else if (P.esr > 0) {  // the current of the capacitor jumps at each edge, and the bus voltage with it
@@ -380,11 +394,13 @@ void Plant::sub(double h, const int* st) {
   vsum_t += h;
   for (int x = 0; x < 3; x++) if (diode[x]) { vn[x] = vv[x]; if (!nofl[x] && vv[x] > V) on[x] = 1; }
   double dw = 0, fr = 0;
+  const bool cogs = P.cog != 0 || P.cog2 != 0 || P.cog3 != 0;
   const double w0 = w;
   if (!P.locked) {
-    double tl = t >= P.tload ? P.tl : 0;
+    double tl = t >= P.tload ? P.tl : 0, cog = 0;
+    if (cogs) { cogTrig(); if (P.cog != 0) cog += P.cog * sn_cog[0]; if (P.cog2 != 0) cog += P.cog2 * sn_cog[1]; if (P.cog3 != 0) cog += P.cog3 * sn_cog[2]; }
     fr = P.tc + (P.brake ? tl : 0);
-    const double net = te - (P.brake ? 0 : tl) - P.B * w + cogging(th);
+    const double net = te - (P.brake ? 0 : tl) - P.B * w + cog;
     if (P.ts > P.tc) { const double x = P.vs > 0 ? w / P.vs : 1e9; fr += (P.ts - P.tc) * std::exp(-x * x); }
     if (std::fabs(w) < 1e-4) { if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J; }
     else { dw = (net - fr * (w > 0 ? 1 : -1)) / P.J; if ((w + dw * h) * w < 0) { w = 0; dw = 0; } }
@@ -394,14 +410,18 @@ void Plant::sub(double h, const int* st) {
   if (P.ed > 0 || P.eq > 0)  // heat of the eddy currents
     energy.out += 1.5 * 2 * M_PI * h * (P.fe * P.ed * P.Ld * square(id - idl + (did - didl) * h / 2) +
                                         (P.feq > 0 ? P.feq : P.fe) * P.eq * P.Lq * square(iq - iql + (diq - diql) * h / 2));
-  id += did * h; iq += diq * h; idl += didl * h; iql += diql * h; th += (we + dw * h / 2 * P.pp) * h; w += dw * h; t += h;
+  id += did * h; iq += diq * h; idl += didl * h; iql += diql * h;
+  // currents that fade away never reach zero, and the processor computes several times slower with the numbers too small for
+  // a normal double that they become: 0 below 1e-140 A (its square is still a normal double)
+  for (double* i : {&id, &iq, &idl, &iql}) if (std::fabs(*i) < 1e-140) *i = 0;
+  th += (we + dw * h / 2 * P.pp) * h; w += dw * h; t += h;
   double nw[3];
-  phaseCurrents(nw[0], nw[1], nw[2]);
+  phaseCurrents_(nw[0], nw[1], nw[2]);
   if (any) {  // a diode stops the current when it reaches zero
     bool z[3];
     for (int x = 0; x < 3; x++) z[x] = nofl[x] || (diode[x] && std::fabs(ii[x]) >= 1e-9 && ii[x] * nw[x] <= 0);
     zeroCurrents(z);
-    phaseCurrents(nw[0], nw[1], nw[2]);
+    phaseCurrents_(nw[0], nw[1], nw[2]);
   }
   for (int x = 0; x < 3; x++) ibus += on[x] * (ii[x] + nw[x]) / 2;
   busStep(h, ibus);
@@ -411,7 +431,7 @@ void Plant::sub(double h, const int* st) {
   updateHall();
   if (P.ppr > 0) updateEnc();
   if (P.rec_dt > 0) while (t >= rec_next) {
-    double a, b, c; phaseCurrents(a, b, c);
+    double a, b, c; phaseCurrents_(a, b, c);
     rec.push_back({(float)t, (float)a, (float)b, (float)c, (float)id, (float)iq, (float)w, (float)th, (float)te});
     rec_next += P.rec_dt;
   }
@@ -436,7 +456,7 @@ double Plant::busNode(double h, double ibus) {
   return std::max(0.0, v);
 }
 
-void Plant::busStep(double h, double ibus) {
+inline void Plant::busStep(double h, double ibus) {
   if (P.cbus <= 0) { isup = ibus; vb = P.vbus; }
   else {
     if (P.rbrake > 0) braking = vb > (braking ? P.vbrake - P.vbrake_hyst : P.vbrake);
@@ -458,7 +478,7 @@ void Plant::busStep(double h, double ibus) {
 }
 
 // kinetic, magnetic and capacitor energy; the cogging torque comes from the angle, so it is stored too
-double Plant::stored() const {
+inline double Plant::stored() const {
   const double Ld = (1 - P.ed) * P.Ld, Lq = (1 - P.eq) * P.Lq, li2 = Ld * id * id + Lq * iq * iq;
   double e = P.J * w * w / 2 + 0.75 * (P.ed * P.Ld * idl * idl + P.eq * P.Lq * iql * iql);
   if (P.lsat > 0) {  // flux x current less the integral of the flux over the current
@@ -467,14 +487,17 @@ double Plant::stored() const {
   } else e += 0.75 * li2;
   if (P.cbus > 0) e += P.cbus * vc * vc / 2;
   if (P.coss > 0) for (int x = 0; x < 3; x++) e += P.coss * vn[x] * vn[x] / 2;
-  if (P.cog != 0) e += P.cog / P.ncog * std::cos(P.ncog * th / P.pp + P.cogph);
-  if (P.cog2 != 0) e += P.cog2 / P.ncog2 * std::cos(P.ncog2 * th / P.pp + P.cogph2);
-  if (P.cog3 != 0) e += P.cog3 / P.ncog3 * std::cos(P.ncog3 * th / P.pp + P.cogph3);
+  if (P.cog != 0 || P.cog2 != 0 || P.cog3 != 0) {
+    cogTrig();
+    if (P.cog != 0) e += P.cog / P.ncog * cs_cog[0];
+    if (P.cog2 != 0) e += P.cog2 / P.ncog2 * cs_cog[1];
+    if (P.cog3 != 0) e += P.cog3 / P.ncog3 * cs_cog[2];
+  }
   return e;
 }
 
 // account of one step: currents and speed before and after it, state of the legs, dry friction with the brake
-void Plant::account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr) {
+inline void Plant::account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr) {
   double p = 0;
   for (int x = 0; x < 3; x++) {
     const double i = (i0[x] + i1[x]) / 2;
@@ -488,6 +511,8 @@ void Plant::account(double h, const double* i0, const double* i1, const int* st,
 
 void Plant::advance(double dt) {
   const double target = t + dt, hmax = Ts / P.hdiv;
+  // the caller can have changed the parameters or the state since the last call
+  psi_now = psi(); hall_slack = -1; th_cog = NAN;
   while (target - t > 1e-12) {
     if (t >= per_end - 1e-12) { t = per_end; newPeriod(); }
     while (si < segs.size() && segs[si].b <= t + 1e-12) si++;
@@ -519,7 +544,7 @@ double Plant::shuntReading(int k, double i) const {
 void Plant::adcSample(int k) {
   nconv++;
   double ii[3];
-  phaseCurrents(ii[0], ii[1], ii[2]);
+  phaseCurrents_(ii[0], ii[1], ii[2]);
   const double now = t, t0 = per_end - Ts;
   double v;
   if (P.adc_shunt) v = (1 + (k == 0 ? P.gaina : k == 1 ? P.gainb : 0)) * shuntReading(k, ii[k]) + (k == 0 ? P.offa : k == 1 ? P.offb : 0);

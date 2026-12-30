@@ -28,8 +28,9 @@ void StepperPlant::advance(double dt) {
 }
 
 // kinetic and magnetic energy, and the one of the detent torque
-double StepperPlant::stored() const {
-  return P.J * w * w / 2 + P.L * (i[0] * i[0] + i[1] * i[1]) / 2 - P.det * std::cos(4 * elAngle()) / (4 * P.pp);
+inline double StepperPlant::stored() const {
+  detentTrig(elAngle());
+  return P.J * w * w / 2 + P.L * (i[0] * i[0] + i[1] * i[1]) / 2 - P.det * cs_det / (4 * P.pp);
 }
 
 // Three phase driver off: voltages v of the two coils, leg voltage A - C and B - C. A leg with a current conducts through
@@ -88,9 +89,11 @@ void StepperPlant::step(double h) {
       i[x] = ni * i[x] <= 0 ? 0 : ni;
     } else if (std::fabs(emf[x]) > vc) i[x] = next(x, emf[x] > 0 ? vc : -vc);
   }
+  for (double& x : i) if (std::fabs(x) < 1e-140) x = 0;  // as in plant.cpp: numbers too small are slow
+  detentTrig(e);
   te = P.kt * (-i[0] * sn + i[1] * cs);
   const double tl = t >= P.tload ? P.tl : 0, fr = P.tc + tl;
-  const double net = te - P.B * w - P.det * std::sin(4 * e);
+  const double net = te - P.B * w - P.det * sn_det;
   double dw;
   if (std::fabs(w) < 1e-4) {  // at rest: the dry friction holds the rotor up to its value
     if (std::fabs(net) <= fr) { dw = 0; w = 0; } else dw = (net - fr * (net > 0 ? 1 : -1)) / P.J;

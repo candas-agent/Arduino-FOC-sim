@@ -8,6 +8,8 @@ import glob
 import json
 import os
 
+import share
+
 # what a report needs to know of a run
 RUN_KEYS = ("id", "combo", "drive", "phase_list", "phases", "start_phase", "parent", "round", "marks")
 
@@ -22,10 +24,12 @@ def unit(s):
 
 def plan(scen, machines):
     """[[unit, ...], ...], one list per machine: the longest unit first, each to the machine with the least to do.
-    Length of a run: simulated time x PWM frequency (one simulation step per PWM period)."""
-    cost = {}
+    Length of a run: simulated time (once for what several runs share) x PWM frequency (one simulation step per PWM period)."""
+    cost, runs = {}, {}
     for s in scen:
-        cost[unit(s)] = cost.get(unit(s), 0) + s["tsim"] * s["cfg"]["pwm"]
+        runs.setdefault(unit(s), []).append(s)
+    for u, r in runs.items():
+        cost[u] = sum(share.length(g) * g[0]["cfg"]["pwm"] for g in share.groups(r))
     bins = [[0, []] for _ in range(min(machines, len(cost)))]
     for u in sorted(cost, key=lambda u: (-cost[u], u)):
         b = min(bins, key=lambda b: b[0])
