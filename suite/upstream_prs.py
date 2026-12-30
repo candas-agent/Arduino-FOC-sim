@@ -4,7 +4,8 @@ report per pull request (docs/pull-requests.md).
 
 Each pull request is merged into today's dev on this computer (nothing is written on GitHub), then goes through the
 three suites: examples (full series), targeted tests, end-to-end (phased.py, long: --phased); one that is about the
-current also plays the end-to-end runs that measure it with a low-side sense (phased.py --low-side). One that changes no code
+current also plays the end-to-end runs that measure it with a low-side sense (phased.py --low-side). One that changes the
+STM32 code plays 50 end-to-end runs on simulated STM32 (phased.py --stm32), with or without --phased. One that changes no code
 the suites compile (tests/paths.yaml) is listed, not played. One already tested with the same dev, the same commit and
 the same tests keeps its result (state.json), unless --again.
 
@@ -44,9 +45,9 @@ import unchanged  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
-SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end", "low_side": "low-side"}  # name in the reports
-LONG = {"phased": [], "low_side": ["--low-side"]}  # the suites of phased.py, with their options
-REFERENCES = {"examples": "dev.json", "phased": "phased.json", "low_side": "low_side.json"}
+SUITES = {"examples": "examples", "targeted": "targeted", "phased": "end-to-end", "low_side": "low-side", "stm32": "STM32 end-to-end"}  # name in the reports
+LONG = {"phased": [], "low_side": ["--low-side"], "stm32": []}  # the suites of phased.py, with their options (long_options)
+REFERENCES = {"examples": "dev.json", "phased": "phased.json", "low_side": "low_side.json", "stm32": "stm32.json"}
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
 DRIVERS = "simplefoc/Arduino-FOC-drivers"
@@ -109,9 +110,20 @@ def suites_for(files, phased):
     """The suites a list of changed files can change."""
     rel = path_filter.relevant(files)
     if any(f.startswith("src/") for f in rel):
-        return ["examples", "targeted"] + (["phased"] + (["low_side"] if path_filter.current(files) else []) if phased else [])
+        return ["examples", "targeted"] + (["phased"] + (["low_side"] if path_filter.current(files) else []) if phased else []) + \
+            (["stm32"] if boards_for(files) else [])
     # only examples of the library: the other suites have their own sketches
-    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) else [])
+    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) else []) + (["stm32"] if boards_for(files) else [])
+
+
+def boards_for(files):
+    """The simulated STM32 of the end-to-end runs (phased.py --stm32), "" if none: those of the families that change."""
+    return ",".join(b for b in path_filter.stm32_boards(files) if b != "esc1")
+
+
+def long_options(p, s):
+    """The options of phased.py for one of the LONG suites of a pull request."""
+    return LONG[s] + (["--stm32", p["boards"]] if s == "stm32" else [])
 
 
 def of_drivers(repo):
@@ -232,7 +244,7 @@ def examine(repo, pr, dev, phased, checks=True, main_lib=None):
         p.update(drivers=p["lib"], lib=main_lib, filter=driver_filters(p["files"], phased))
         p["suites"] = list(p["filter"])
     else:
-        p["suites"] = suites_for(p["files"], phased)
+        p["suites"], p["boards"] = suites_for(p["files"], phased), boards_for(p["files"])
     return p
 
 
@@ -266,12 +278,14 @@ def plan(args):
         print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
     refs = {(reference(f)["library"]["drivers"] if main_lib else reference(f)["library"])["sha"] for f in REFERENCES.values()}
     play = [p for p in todo if p["suites"] and p["merge"] != "conflict" and "kept" not in p]
-    base = ["examples"] + (list(LONG) if args.phased else [])  # the suites with a stored reference
+    base = ["examples"] + (["phased", "low_side"] if args.phased else [])  # the suites with a stored reference
     base = [s for s in base if any(s in p["suites"] for p in play)] if main_lib else base
+    base += ["stm32"] if any("stm32" in p["suites"] for p in play) else []
     if play and base and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
         p = {"pr": 0, "title": "dev itself", "author": "", "draft": False, "head": dev, "merge": "clean", "conflicts": [],
              "files": [], "checks": "?", "url": "https://github.com/%s/tree/dev" % args.repo, "key": "",
-             "suites": base, "lib": "%s@%s" % (args.repo, dev)}
+             "suites": base, "lib": "%s@%s" % (args.repo, dev),
+             "boards": ",".join(sorted({b for x in play for b in x.get("boards", "").split(",") if b}))}
         if main_lib:  # every test that one of the pull requests plays
             p.update(drivers=p["lib"], lib=main_lib, filter={s: ",".join(dict.fromkeys(
                 g for x in play if s in x["suites"] for g in x["filter"][s].split(","))) for s in base})
@@ -280,19 +294,22 @@ def plan(args):
     if not main_lib and not args.play_same:
         same_programs(args, dev, [p for p in play if p["pr"]])
     long = {}
-    for s, options in LONG.items():
+    for s in LONG:
         todo_long, machines, long[s] = [p for p in play if s in p["suites"]], {}, []
         most = DRIVERS_SHARES_MAX if main_lib else SHARES_MAX
         for p in todo_long:
-            tests, same = filter_of(p, s), same_file(args, p, s)
-            if (tests, same) not in machines:
+            tests, same, options = filter_of(p, s), same_file(args, p, s), long_options(p, s)
+            if s == "stm32":  # one machine for each list of 50 runs
+                most = len(p["boards"].split(","))
+            key = (tests, same, *options)
+            if key not in machines:
                 f = os.path.join(args.out, "shares.json")
                 subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", p["lib"], "--filter", tests, "--plan",
                                 str(max(1, min(most, JOBS_MAX // len(todo_long)))), "--plan-out", f] + options + with_same(same), check=True)
-                machines[tests, same] = read(f)["machines"]
+                machines[key] = read(f)["machines"]
             long[s] += [{"suite": s, "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": tests, "pairs": m, **with_drivers(p),
-                         **({"same": os.path.basename(same)} if same else {})}
-                        for k, m in enumerate(machines[tests, same])]
+                         **({"same": os.path.basename(same)} if same else {}), **({"boards": p["boards"]} if s == "stm32" else {})}
+                        for k, m in enumerate(machines[key])]
     write(os.path.join(args.out, "plan.json"), {
         "repo": args.repo, "dev": dev, "all": args.prs == "open", "prs": todo,
         # shares of .github/workflows/arm-shares.yml
@@ -475,7 +492,7 @@ def result_phased(d, dev=None, suite="phased"):
 
 
 RESULTS = {"examples": result_examples, "targeted": result_targeted, "phased": result_phased,
-           "low_side": functools.partial(result_phased, suite="low_side")}
+           "low_side": functools.partial(result_phased, suite="low_side"), "stm32": functools.partial(result_phased, suite="stm32")}
 
 
 def without_dev(res, base):
@@ -522,7 +539,7 @@ def page(path):
 
 
 ABOUT = {"examples": "docs/tests/README.md", "targeted": "docs/targeted.md", "phased": "docs/phased.md",
-         "low_side": "docs/tests/low_side.md"}  # what a suite plays
+         "low_side": "docs/tests/low_side.md", "stm32": "docs/tests/stm32_end_to_end.md"}  # what a suite plays
 
 
 def suite_link(s):
@@ -644,12 +661,12 @@ def short(p, res):
 
 def merge_parts(args, p, d):
     """One report of each suite of phased.py from the shares of the machines."""
-    for s, options in LONG.items():
+    for s in LONG:
         parts = os.path.join(d, "parts", s)
         same = same_file(args, p, s)
         if s in p["suites"] and (same or glob.glob(os.path.join(parts, "**", "*.json"), recursive=True)):
             subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, s),
-                            "--filter", filter_of(p, s), "--lib", p["lib"]] + options + with_same(same))
+                            "--filter", filter_of(p, s), "--lib", p["lib"]] + long_options(p, s) + with_same(same))
 
 
 def make_report(args, p, dev):
@@ -734,7 +751,7 @@ def table_text(repo, dev, rows, links=None):
     for p, r in rows:
         name = RESULT[r["verdict"]]
         # a result kept from an older version also lists the tests
-        broken, fixed = ("<br>".join("**%s** [%s](%s)" % (n, x, page(ABOUT[keys[x]])) for n, x in re.findall(r"(\d+) (examples?|targeted|end-to-end|low-side)", r[k])) for k in ("breaks", "fixes"))
+        broken, fixed = ("<br>".join("**%s** [%s](%s)" % (n, x, page(ABOUT[keys[x]])) for n, x in re.findall(r"(\d+) (examples?|targeted|end-to-end|low-side|STM32 end-to-end)", r[k])) for k in ("breaks", "fixes"))
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
         replay = "<br>[▶ replay](%s)" % links[p["pr"]] if p["pr"] in (links or {}) else ""
@@ -807,7 +824,7 @@ def main():
             for s in [s for s in LONG if s in prs[n]["suites"]]:
                 subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", prs[n]["lib"],
                                 "--out", os.path.join(folder(args, n), s), "--filter", filter_of(prs[n], s)] +
-                               (["--drivers", prs[n]["drivers"]] if "drivers" in prs[n] else []) + LONG[s] + with_same(same_file(args, prs[n], s)))
+                               (["--drivers", prs[n]["drivers"]] if "drivers" in prs[n] else []) + long_options(prs[n], s) + with_same(same_file(args, prs[n], s)))
             make_report(args, prs[n], the_plan["dev"])
         make_table(args, the_plan)
     return 0

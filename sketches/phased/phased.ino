@@ -45,9 +45,19 @@
 #define PIN_EN_A PB12
 #define PIN_EN_B PB13
 #define PIN_EN_C PB14
+#if defined(STM32G4xx)  // the small package has no PC0 to PC3
+#define PIN_CS_A PA0
+#define PIN_CS_B PA1
+#define PIN_CS_C PA2
+#else
 #define PIN_CS_A PC0
 #define PIN_CS_B PC1
+#ifdef STM32H7xx
+#define PIN_CS_C PA3
+#else
 #define PIN_CS_C PC2
+#endif
+#endif
 #define PIN_IN_A PB6
 #define PIN_IN_B PB7
 #define PIN_IN_C PB8

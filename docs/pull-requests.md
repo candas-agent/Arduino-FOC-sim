@@ -40,8 +40,9 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    ESP32 driver...) the version of the pull request is taken. One suite can do the same: `--lib dev+pull/123`.
 2. **Choice of the tests.** [tests/paths.yaml](../tests/paths.yaml) says which files the suites compile. A change of
    `src/` goes through the three suites; if it is about the current (`current` in the same file: measurement, control, voltage sent to
-   the motor), the end-to-end runs that measure the current are played again with a [low-side sense](tests/low_side.md); of the library's examples only, the examples suite; of the STM32 drivers only, the
-   targeted tests `stm32_*`; of anything else, none (*not testable here*). The same when
+   the motor), the end-to-end runs that measure the current are played again with a [low-side sense](tests/low_side.md); of the library's examples only, the examples suite; of the STM32 code only, the
+   targeted tests `stm32_*` and 50 [end-to-end runs on simulated STM32](tests/stm32_end_to_end.md), on the families that change (`stm32_boards`), or shared between
+   the six for the code they have in common; of anything else, none (*not testable here*). The same when
    the sketch of those tests does not compile with the change: that says nothing about the change.
    The low-side sense has enough time to measure there (`driver.voltage_limit`), so a wrong reading is due to the change and not
    to a setting. The targeted tests `low_side_*` also show what happens without this margin.

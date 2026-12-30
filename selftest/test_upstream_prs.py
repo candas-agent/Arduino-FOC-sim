@@ -36,18 +36,28 @@ def main():
     check(up.suites_for(["src/BLDCMotor.cpp"], True) == ["examples", "targeted", "phased", "low_side"], "about the current: low-side sense too")
     check(up.suites_for(["src/sensors/HallSensor.cpp"], True) == ["examples", "targeted", "phased"], "library code: three suites")
     check(up.suites_for(["src/BLDCMotor.cpp"], False) == ["examples", "targeted"], "without the end-to-end suite")
-    check(up.suites_for(["src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["targeted"], "STM32 driver: targeted")
+    check(up.suites_for(["src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], False) == ["targeted", "stm32"], "STM32 driver: targeted, and end-to-end on simulated STM32")
+    cs = "src/current_sense/hardware_specific/stm32/"
+    check([up.boards_for(x) for x in ([cs + "stm32g4/stm32g4_hal.cpp"], [cs + "stm32f1/a.cpp", cs + "stm32f4/a.h"], [cs + "stm32_mcu.cpp"],
+                                      [cs + "stm32_mcu.cpp", cs + "stm32h7/a.cpp"], [cs + "b_g431/a.cpp"], ["src/BLDCMotor.cpp"])]
+          == ["g431", "f103,f446", "shared", "shared,h723", "", ""], "STM32 end-to-end: on the families that change, a few on each for what they share")
+    check(up.long_options({"boards": "g431"}, "stm32") == ["--stm32", "g431"] and up.long_options({}, "low_side") == ["--low-side"], "options of each long suite")
     check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
 
     check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
           "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")
 
     d = tempfile.mkdtemp()
-    ref = {f: up.reference(f + ".json")["scenarios"] for f in ("dev", "phased", "low_side")}
+    ref = {f: up.reference(f + ".json")["scenarios"] for f in ("dev", "phased", "low_side", "stm32")}
     inline = {i for i in ref["phased"] if "~from" not in i}
     low = {i for i in ref["low_side"] if "~from" not in i}
     check(low <= inline and up.reference("low_side.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
           "low-side reference: same runs and same library as the end-to-end one (docs/phased.md, --low-side)")
+    with open(os.path.join(up.ROOT, "tests", "phased.yaml")) as f:
+        runs = [x for v in up.yaml.safe_load(f)["stm32"].values() for x in v]
+    check({i for i in ref["stm32"] if "~from" not in i} == {"%s/%s" % (b, x) for b in phased.BOARDS for x in runs} and {"phased/" + x for x in runs} <= inline
+          and up.reference("stm32.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
+          "STM32 reference: every run of tests/phased.yaml (stm32) on every board, same library as the end-to-end one")
     ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]
     known = next(i for i, v in ref["dev"].items() if v["_status"] == "known bug")
     same = {k: {"values": x} for k, x in ref["dev"][ok[0]].items() if not k.startswith("_")}
@@ -125,8 +135,8 @@ def main():
     up.write(os.path.join(d, "pr-8", "phased", "summary.json"), {
         dead: {"status": "known bug", "phases": {}, "repaired": ["4 angle"]}, runs[0]: {"status": "pass", "phases": {}, "repaired": []}})
     check(up.result_phased(os.path.join(d, "pr-8"))["fixes"][dead]["why"] == "a part of it: angle", "end-to-end: one of two bugs fixed")
-    check(up.suites_for(["examples/motion_control/x.ino", "src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["examples", "targeted"],
-          "an example and an STM32 driver: both suites")
+    check(up.suites_for(["examples/motion_control/x.ino", "src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["examples", "targeted", "stm32"],
+          "an example and an STM32 driver: both")
 
     # dev is newer than the stored reference: what it breaks by itself is not in the report of a pull request
     p9 = dict(pr(9, ["src/BLDCMotor.cpp"]), suites=["examples"])
@@ -205,7 +215,7 @@ def main():
     page += up.overview(prs[0], "a" * 40, {"examples": r})
     check("| Failed tests | Failing test |" in page and "| Fixed tests | Fixed test |" in page, "a number says what it counts")
     check("| Pull request | Result | Breaks | Fixes |" in page and "docs/phased.md)" in page, "a suite links to its description")
-    groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("low_side", "torque (hall)"), ("phased", "start-up, index (encoder)")]
+    groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("low_side", "torque (hall)"), ("stm32", "velocity (encoder)"), ("phased", "start-up, index (encoder)")]
     with open(os.path.join(up.ROOT, "tests", "phased.yaml")) as f:  # what is fixed is grouped by sensor
         y = up.yaml.safe_load(f)
         groups += [("phased", k) for a in [y["axes"]] + y["added_values"] for k in a.get("sensor", [])]
@@ -220,7 +230,7 @@ def main():
     # the drivers library: its own tests, table and reports
     f = up.driver_filters
     check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*"}, "drivers: the tests of the changed folder only")
-    check(list(f(["src/encoders/smoothing/SmoothingSensor.h"], True)) == list(up.SUITES) and
+    check(list(f(["src/encoders/smoothing/SmoothingSensor.h"], True)) == ["examples", "targeted", "phased", "low_side"] and
           list(f(["src/encoders/smoothing/SmoothingSensor.h"], False)) == ["examples", "targeted"], "drivers: SmoothingSensor, the four suites")
     check(not f(["src/encoders/tle5012b/STM32TLE5012B.cpp", "src/encoders/smoothing/README.md"], True), "drivers: no test, or documentation only")
     used = {s: [i for i in list(ref[{"examples": "dev"}.get(s, s)]) for g in gs if fnmatch.fnmatch(i, g)] for s in ("examples", "phased", "low_side")

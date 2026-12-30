@@ -52,6 +52,61 @@ observer_cs_noise_lsb: 1
 # --low-side: conversion times of an STM32F103 with its ADC at 10.7 MHz (docs/faults.md#low-side)
 low_side: {ls_tsamp: 0.14e-6, ls_tconv: 1.31e-6, ls_settle: 0.3e-6}
 
+# --stm32: the runs on the simulated STM32 (docs/stm32.md), each with one current sense
+stm32:
+  low_side:
+    - drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-bemf_harmonics-none
+    - drone-encoder-3pwm_cs-voltage-cascade_ff-svpwm-perfect-none
+    - drone-encoder-3pwm_cs_ac-estimated_current-cascade_ff-svpwm-slow_mcu-none
+    - drone-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - drone-magnetic-3pwm_cs-dc_current-cascade_ff-svpwm-cogging-none
+    - drone-magnetic-3pwm_cs-estimated_current-cascade_ff-svpwm-perfect-none
+    - drone-magnetic-3pwm_cs-foc_current-cascade_ff-sine-sense_errors-none
+    - drone-magnetic-3pwm_cs-foc_current-nocascade-svpwm-perfect-none
+    - drone-observer-3pwm_cs-voltage-cascade-sine-cogging-none
+    - drone-openloop-3pwm_cs-dc_current-cascade-svpwm-motor_values-none
+    - gimbal-encoder-3pwm_cs-estimated_current-cascade-svpwm-cogging-none
+    - gimbal-encoder-3pwm_cs-foc_current-cascade-svpwm-motor_values-none
+    - gimbal-encoder-3pwm_cs-foc_current-nocascade-svpwm-dead_time-none
+    - gimbal-hall-3pwm_cs-foc_current-cascade-sine-dead_time-none
+    - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-cogging-none
+    - gimbal-hall_smooth-3pwm_cs-voltage-cascade_ff-sine-perfect-none
+    - gimbal-magnetic-3pwm_cs-voltage-cascade-sine-sense_errors-none
+    - gimbal-observer-3pwm_cs-estimated_current-cascade-svpwm-perfect-none
+    - gimbal-observer-3pwm_cs-voltage-cascade-svpwm-bemf_harmonics-none
+    - gimbal-openloop-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+    - gimbal-openloop-3pwm_cs-voltage-cascade-sine-slow_mcu-none
+    - hub-encoder-3pwm_cs-dc_current-cascade_ff-sine-dead_time-none
+    - hub-encoder-3pwm_cs-dc_current-nocascade-sine-slow_mcu-none
+    - hub-encoder-3pwm_cs-dc_current-nocascade-svpwm-perfect-none
+    - hub-hall-3pwm_cs-voltage-cascade_ff-sine-perfect-none
+    - hub-hall_smooth-3pwm_cs-foc_current-nocascade-sine-slow_mcu-none
+    - hub-hall_smooth-3pwm_cs-voltage-cascade_ff-svpwm-perfect-none
+    - hub-hall_smooth-3pwm_cs_abc-voltage-nocascade-sine-hall_errors-none
+    - hub-magnetic-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - hub-observer-3pwm_cs-foc_current-cascade-sine-sense_errors-none
+    - hub-observer-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+    - hub-openloop-3pwm_cs-dc_current-cascade-sine-sense_errors-none
+    - hub-openloop-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+  inline:
+    - drone-hall-3pwm-voltage-cascade-svpwm-cogging-none
+    - drone-hall_smooth-3pwm_cs-foc_current-cascade_ff-sine-motor_values-none
+    - drone-hall_smooth-3pwm_cs_bc-voltage-cascade-svpwm-cogging-none
+    - drone-observer-3pwm_cs-estimated_current-cascade-svpwm-bemf_harmonics-none
+    - drone-openloop-3pwm-estimated_current-cascade-svpwm-slow_mcu-none
+    - drone-openloop-3pwm_cs-foc_current-cascade-sine-dead_time-none
+    - gimbal-hall_smooth-3pwm_cs-estimated_current-nocascade-svpwm-hall_errors-none
+    - gimbal-magnetic-3pwm-voltage-cascade_ff-sine-perfect-none
+    - gimbal-openloop-3pwm-voltage-cascade-svpwm-cogging-none
+    - gimbal-openloop-3pwm_cs-dc_current-cascade-svpwm-sense_errors-none
+    - hub-encoder-3pwm-voltage-cascade_ff-svpwm-motor_values-none
+    - hub-encoder-3pwm_cs-dc_current-nocascade-sine-cogging-none
+    - hub-encoder-3pwm_cs-foc_current-cascade_ff-svpwm-bemf_harmonics-none
+    - hub-magnetic-3pwm-voltage-nocascade-svpwm-perfect-none
+    - hub-magnetic-3pwm_cs_ac-voltage-nocascade-sine-sense_errors-none
+    - hub-openloop-3pwm_cs-dc_current-cascade-svpwm-dead_time-none
+
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
   # known limits: not library bugs, shown like known bugs so that they do not count as failures (checked 19-20/12)

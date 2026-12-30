@@ -2,7 +2,7 @@ name: Play one share of a suite on an ARM machine
 description: Runs suite/run_suite.py, suite/phased.py, suite/targeted.py or suite/replays.py, compiled as for an STM32, and stores the results (arm-share.yml)
 inputs:
   share:
-    description: 'JSON {"suite": "examples", "phased", "low_side" (the runs of phased.py --low-side), "targeted" or "replay" (name: the pull request; its report is the artifact replay-report), "name", "lib", "filter", "series" (examples), "pairs" (phased, low_side), "against" (examples, targeted), "drivers" (version of Arduino-FOC-drivers), "against_drivers" (targeted), "same" (examples, phased, low_side: file of the artifact plan, the programs not to play, suite/unchanged.py), "report" (examples, targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
+    description: 'JSON {"suite": "examples", "phased", "low_side" (the runs of phased.py --low-side), "stm32" (those of phased.py --stm32), "targeted" or "replay" (name: the pull request; its report is the artifact replay-report), "name", "lib", "filter", "series" (examples), "pairs" (phased, low_side, stm32), "boards" (stm32), "against" (examples, targeted), "drivers" (version of Arduino-FOC-drivers), "against_drivers" (targeted), "same" (examples, phased, low_side: file of the artifact plan, the programs not to play, suite/unchanged.py), "report" (examples, targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
     required: true
 outputs:
   played:
@@ -55,6 +55,7 @@ runs:
         DRIVERS: ${{ fromJson(inputs.share).drivers }}
         AGAINST_DRIVERS: ${{ fromJson(inputs.share).against_drivers }}
         LOW_SIDE: ${{ fromJson(inputs.share).suite == 'low_side' && 'yes' || '' }}
+        BOARDS: ${{ fromJson(inputs.share).boards }}
         REPORT: ${{ fromJson(inputs.share).report }}
         SAME: ${{ fromJson(inputs.share).same }}
       run: |
@@ -63,8 +64,8 @@ runs:
         if [ -n "$SAME" ]; then same=(--same "out/prs/$SAME"); fi
         drivers=()
         if [ -n "$DRIVERS" ]; then drivers=(--drivers "$DRIVERS"); fi
-        if [ "$SUITE" = phased ] || [ "$SUITE" = low_side ]; then
-          python3 suite/phased.py ${LOW_SIDE:+--low-side} --build stm32 --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "results/$NAME.json" "${drivers[@]}" "${same[@]}"
+        if [ "$SUITE" = phased ] || [ "$SUITE" = low_side ] || [ "$SUITE" = stm32 ]; then
+          python3 suite/phased.py ${LOW_SIDE:+--low-side} ${BOARDS:+--stm32 "$BOARDS"} --build stm32 --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "results/$NAME.json" "${drivers[@]}" "${same[@]}"
           rc=$?
           [ -f "results/$NAME.json" ] && rc=0   # its failures are in the report of the whole suite
         elif [ "$SUITE" = replay ]; then
@@ -101,7 +102,7 @@ runs:
         REPORT: ${{ fromJson(inputs.share).report }}
         RC: ${{ steps.run.outputs.rc }}
       run: |
-        if [ "$SUITE" = phased ] || [ "$SUITE" = low_side ] || [ "$SUITE" = replay ]; then exit "$RC"; fi
+        if [ "$SUITE" = phased ] || [ "$SUITE" = low_side ] || [ "$SUITE" = stm32 ] || [ "$SUITE" = replay ]; then exit "$RC"; fi
         page=results/report.md
         if [ "$SUITE" = examples ]; then page=results/summary.md; fi
         if [ "$REPORT" = yes ]; then

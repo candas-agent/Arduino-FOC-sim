@@ -1,7 +1,8 @@
 # Which library changes can change a result of the suite (used to skip pull requests that cannot, e.g. a change
 # in an ESP32 driver). Globs on paths inside the library repository; a change matches if it matches `include` and
 # not `exclude`. The MCU-specific code (hardware_specific/) is not compiled by the scenarios, except the generic weak
-# functions. `stm32`: compiled only by the targeted tests stm32_*, which are run instead when one of these changes.
+# functions. `stm32`: compiled only by the tests of the simulated STM32 (the targeted tests stm32_*, and end-to-end runs), which are run
+# instead when one of these changes.
 include:
   - "src/**"
   - "examples/motion_control/**"
@@ -32,3 +33,11 @@ stm32:
   - "src/current_sense/hardware_specific/stm32/stm32h7/**"
   - "src/current_sense/hardware_specific/stm32/stm32l4/**"
   - "src/current_sense/hardware_specific/stm32/b_g431/**"
+stm32_boards:  # the simulated STM32 that plays the end-to-end runs of a family (phased.py --stm32); any other file of `stm32`: a few on each
+  f103: "src/current_sense/hardware_specific/stm32/stm32f1/**"
+  f446: "src/current_sense/hardware_specific/stm32/stm32f4/**"
+  f746: "src/current_sense/hardware_specific/stm32/stm32f7/**"
+  g431: "src/current_sense/hardware_specific/stm32/stm32g4/**"
+  h723: "src/current_sense/hardware_specific/stm32/stm32h7/**"
+  l476: "src/current_sense/hardware_specific/stm32/stm32l4/**"
+  esc1: "src/current_sense/hardware_specific/stm32/b_g431/**"  # targeted tests only: no motor on its pins

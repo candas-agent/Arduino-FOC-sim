@@ -740,6 +740,7 @@ bool simMotorPinLevel(int which) {
 }
 void simMotorCalculate(float a, float b, float c) {
   if (!std::isfinite(a) || !std::isfinite(b) || !std::isfinite(c)) event("nan_duty", NAN, "the library wrote a duty cycle that is not finite");
+  if (g_t_loop < 0) advance(C("micros_us", 1) * 1e-6);  // start-up: a turn of less than 1 us is not one of 0 us (search of the index on an H7)
   calculate();
 }
 #endif
