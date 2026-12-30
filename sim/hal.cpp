@@ -821,6 +821,7 @@ int main(int argc, char** argv) {
   pp.R = C("R", 5); pp.Ld = C("Ld", C("L", 2e-3)); pp.Lq = C("Lq", C("L", 2e-3)); pp.kv = C("kv", 100);
   pp.lsat = C("lsat", 0); pp.isat = C("isat", 10);  // magnetic saturation, eddy currents (sim/model/plant.h)
   pp.ed = C("ed", 0); pp.eq = C("eq", 0); pp.fe = C("fe", 3000); pp.feq = C("feq", 0);
+  pp.ed2 = C("ed2", 0); pp.eq2 = C("eq2", 0); pp.fe2 = C("fe2", 15000); pp.feq2 = C("feq2", 0);
   pp.pp = (int)C("pp", 11);
   pp.J = C("J", 1e-4); pp.tc = C("tc", 0.002); pp.B = C("B", 1e-5); pp.ts = C("ts", 0); pp.vs = C("vs", 0.05);
   pp.tl = C("tl", 0); pp.tload = C("tload", 0); pp.brake = C("brake", 1) != 0;
