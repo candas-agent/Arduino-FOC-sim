@@ -10,6 +10,9 @@ the same tests keeps its result (state.json), unless --again.
 
     python3 suite/upstream_prs.py                       # all of them, on this computer (15 min each on 4 cores)
     python3 suite/upstream_prs.py --prs 123,456 --phased
+    python3 suite/upstream_prs.py --repo simplefoc/Arduino-FOC-drivers    # those of the drivers library
+The drivers library: its pull requests are merged into its own dev, and play only the tests that compile a folder they change, with
+the version of the main library that made the stored references.
 Reports: out/prs/summary.md (the table), out/prs/pr-<N>/overview.md and the report of each suite next to it.
 
 On GitHub, one machine per step (.github/workflows/upstream-prs.yml): --plan, then the shares of the
@@ -45,6 +48,10 @@ LONG = {"phased": [], "low_side": ["--low-side"]}  # the suites of phased.py, wi
 REFERENCES = {"examples": "dev.json", "phased": "phased.json", "low_side": "low_side.json"}
 JOBS_MAX = 240    # GitHub starts at most 256 machines from one list
 SHARES_MAX = 18   # machines for one pull request in the end-to-end suite
+DRIVERS = "simplefoc/Arduino-FOC-drivers"
+DRIVER_SENSORS = {"observer": "encoders/MXLEMMING_observer", "hall_smooth": "encoders/smoothing"}  # of the end-to-end suite (phased.py)
+CODE = (".h", ".hpp", ".c", ".cpp")
+DRIVERS_SHARES_MAX = 4  # the same for one of the drivers library: a few of the runs only
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
 NO_BUILD = "does not compile"  # the group of the tests that could not run
@@ -106,6 +113,51 @@ def suites_for(files, phased):
     return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) else [])
 
 
+def of_drivers(repo):
+    """The drivers library, or a fork of it."""
+    return repo.endswith("-drivers")
+
+
+def repo_of(p):
+    """The repository of a pull request."""
+    m = re.match(r"https://github\.com/([^/]+/[^/]+)/", p.get("url", ""))
+    return m.group(1) if m else library.DEFAULT_REPO
+
+
+def known_as(p):
+    """Its name in pr-causes.yaml, known-bugs.yaml and state.json: 573, or drivers#109."""
+    return "drivers#%d" % p["pr"] if of_drivers(repo_of(p)) else p["pr"]
+
+
+@functools.lru_cache(None)
+def driver_tests():
+    """{suite: {folder of the drivers library: globs of the tests that compile it}}, from the files of the tests."""
+    def load(name):
+        with open(os.path.join(ROOT, "tests", name + ".yaml"), encoding="utf-8") as f:
+            return yaml.safe_load(f)
+    out = {s: {} for s in SUITES}
+    for name in ("examples", "calibration", "features"):
+        for ex, x in (load(name).get("examples") or {}).items():
+            for d in x.get("drivers", []):
+                out["examples"].setdefault(d, []).extend([ex + "/*", "fuzz/%s/*" % ex])
+    for family, x in load("targeted")["families"].items():
+        for d in x.get("drivers", []):
+            out["targeted"].setdefault(d, []).append(family + "/*")
+    for sensor, d in DRIVER_SENSORS.items():
+        out["phased"][d] = out["low_side"][d] = ["*/*-%s-*" % sensor]
+    return out
+
+
+def driver_filters(files, phased):
+    """{suite: filter} for a list of changed files of the drivers library: the tests that compile one of them."""
+    out = {}
+    for s, folders in driver_tests().items():
+        globs = [g for d, gs in folders.items() if any(f.startswith("src/%s/" % d) and f.endswith(CODE) for f in files) for g in gs]
+        if globs and (phased or s not in LONG):
+            out[s] = ",".join(dict.fromkeys(globs))
+    return out
+
+
 def checks_of(repo, sha):
     """The library's own checks on GitHub (it compiles for each family of boards): {"n": how many ended, "fail": names},
     None if unknown."""
@@ -141,7 +193,7 @@ def notes():
 
 def cause(p):
     """The likely cause of what this pull request breaks, None if nobody looked at this commit."""
-    c = (notes()["causes"] or {}).get(p["pr"])
+    c = (notes()["causes"] or {}).get(known_as(p))
     return c if c and p.get("head") and p["head"][:10] == c["head"][:10] else None
 
 
@@ -162,8 +214,8 @@ def tests_id():
     return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith(PRESENT)).encode()).hexdigest()
 
 
-def examine(repo, pr, dev, phased, checks=True):
-    """What is known of a pull request before playing it."""
+def examine(repo, pr, dev, phased, checks=True, main_lib=None):
+    """What is known of a pull request before playing it. main_lib: the main library to play one of the drivers library with."""
     n, head = pr["number"], pr["head"]["sha"]
     p = {"pr": n, "title": pr["title"], "author": pr["user"]["login"], "draft": bool(pr.get("draft")), "head": head,
          "url": "https://github.com/%s/pull/%d" % (repo, n), "conflicts": [], "checks": checks_of(repo, head) if checks else None}
@@ -174,8 +226,12 @@ def examine(repo, pr, dev, phased, checks=True):
     except library.Conflict as e:
         p["merge"], p["conflicts"], p["head"] = "conflict", e.files, e.head
     p["files"] = library.changed(repo, dev, p["head"], CACHE)
-    p["suites"] = suites_for(p["files"], phased)
     p["lib"] = "%s@%s+%s" % (repo, dev, p["head"])
+    if main_lib:
+        p.update(drivers=p["lib"], lib=main_lib, filter=driver_filters(p["files"], phased))
+        p["suites"] = list(p["filter"])
+    else:
+        p["suites"] = suites_for(p["files"], phased)
     return p
 
 
@@ -188,11 +244,12 @@ def plan(args):
         missing = wanted - {p["number"] for p in prs}
         prs = [p for p in prs if p["number"] in wanted] + [api("repos/%s/pulls/%d" % (args.repo, n)) for n in sorted(missing)]
     state, tests = read(args.state, {}), tests_id()
+    main_lib = "%s@%s" % (library.DEFAULT_REPO, reference("dev.json")["library"]["sha"]) if of_drivers(args.repo) else None
     todo = []
     for pr in prs:
-        p = examine(args.repo, pr, dev, args.phased, not args.no_checks)
-        p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"], tests, p["suites"])).encode()).hexdigest()
-        old = state.get(str(p["pr"]))
+        p = examine(args.repo, pr, dev, args.phased, not args.no_checks, main_lib)
+        p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"] + p.get("drivers", ""), tests, p["suites"])).encode()).hexdigest()
+        old = state.get(str(known_as(p)))
         if old and old["key"] == p["key"] and not args.again:
             p["kept"] = old
         todo.append(p)
@@ -206,32 +263,39 @@ def plan(args):
     for p in todo:
         p["checks"] = checks_text(p["checks"], others)
         print("#%d, the library's own checks: %s" % (p["pr"], p["checks"]))
-    refs = {reference(f)["library"]["sha"] for f in REFERENCES.values()}
+    refs = {(reference(f)["library"]["drivers"] if main_lib else reference(f)["library"])["sha"] for f in REFERENCES.values()}
     play = [p for p in todo if p["suites"] and p["merge"] != "conflict" and "kept" not in p]
-    if play and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
+    base = ["examples"] + (list(LONG) if args.phased else [])  # the suites with a stored reference
+    base = [s for s in base if any(s in p["suites"] for p in play)] if main_lib else base
+    if play and base and refs != {dev}:  # dev moved since the reference was stored: its own differences are not theirs
         p = {"pr": 0, "title": "dev itself", "author": "", "draft": False, "head": dev, "merge": "clean", "conflicts": [],
              "files": [], "checks": "?", "url": "https://github.com/%s/tree/dev" % args.repo, "key": "",
-             "suites": ["examples"] + (list(LONG) if args.phased else []), "lib": "%s@%s" % (args.repo, dev)}
+             "suites": base, "lib": "%s@%s" % (args.repo, dev)}
+        if main_lib:  # every test that one of the pull requests plays
+            p.update(drivers=p["lib"], lib=main_lib, filter={s: ",".join(dict.fromkeys(
+                g for x in play if s in x["suites"] for g in x["filter"][s].split(","))) for s in base})
         todo.insert(0, p)
         play.insert(0, p)
     long = {}
     for s, options in LONG.items():
-        todo_long = [p for p in play if s in p["suites"]]
-        machines = []
-        if todo_long:
-            f = os.path.join(args.out, "shares.json")
-            subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", todo_long[0]["lib"], "--plan",
-                            str(max(1, min(SHARES_MAX, JOBS_MAX // len(todo_long)))), "--plan-out", f] + options, check=True)
-            machines = read(f)["machines"]
-        long[s] = [{"suite": s, "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": "*", "pairs": m}
-                   for p in todo_long for k, m in enumerate(machines)]
+        todo_long, machines, long[s] = [p for p in play if s in p["suites"]], {}, []
+        most = DRIVERS_SHARES_MAX if main_lib else SHARES_MAX
+        for p in todo_long:
+            tests = filter_of(p, s)
+            if tests not in machines:
+                f = os.path.join(args.out, "shares.json")
+                subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", p["lib"], "--filter", tests, "--plan",
+                                str(max(1, min(most, JOBS_MAX // len(todo_long)))), "--plan-out", f] + options, check=True)
+                machines[tests] = read(f)["machines"]
+            long[s] += [{"suite": s, "name": "%d-%d" % (p["pr"], k), "lib": p["lib"], "filter": tests, "pairs": m, **with_drivers(p)}
+                        for k, m in enumerate(machines[tests])]
     write(os.path.join(args.out, "plan.json"), {
         "repo": args.repo, "dev": dev, "all": args.prs == "open", "prs": todo,
         # shares of .github/workflows/arm-shares.yml
-        "tests": [{"suite": "examples", "name": str(p["pr"]), "lib": p["lib"], "series": "full", "filter": "*"}
+        "tests": [{"suite": "examples", "name": str(p["pr"]), "lib": p["lib"], "series": "full", "filter": filter_of(p, "examples"), **with_drivers(p)}
                   for p in play if "examples" in p["suites"]],
         "targeted": [{"suite": "targeted", "name": str(p["pr"]), "lib": p["lib"], "against": p["lib"].split("+")[0],
-                      "filter": targeted_filter(p)} for p in play if "targeted" in p["suites"]],
+                      "filter": filter_of(p, "targeted"), **with_drivers(p)} for p in play if "targeted" in p["suites"]],
         **long,
         "reports": [p["pr"] for p in todo if "kept" not in p]})
 
@@ -241,20 +305,31 @@ def folder(args, n):
     return os.path.join(args.out, "pr-%d" % n)
 
 
-def targeted_filter(p):
-    """The targeted tests that a pull request can change."""
+def with_drivers(p):
+    """The part of a share that names the drivers library, when it is the one that changes."""
+    return {"drivers": p["drivers"], "against_drivers": p["drivers"].split("+")[0]} if "drivers" in p else {}
+
+
+def filter_of(p, suite):
+    """The tests of a suite that a pull request can change."""
+    if "filter" in p:
+        return p["filter"][suite]
+    if suite != "targeted":
+        return "*"
     return "*" if any(f.startswith("src/") for f in path_filter.relevant(p["files"])) else "stm32_*"
 
 
 def test(args, p):
     """The examples suite and the targeted tests of one pull request."""
     d = folder(args, p["pr"])
+    drivers = ["--drivers", p["drivers"]] if "drivers" in p else []
     cmds = []
     if "examples" in p["suites"]:
-        cmds.append(["run_suite.py", "--lib", p["lib"], "--series", "full", "--plots", "fail", "--out", os.path.join(d, "examples")])
+        cmds.append(["run_suite.py", "--lib", p["lib"], "--series", "full", "--plots", "fail", "--out", os.path.join(d, "examples"),
+                     "--filter", filter_of(p, "examples")] + drivers)
     if "targeted" in p["suites"]:
         cmds.append(["targeted.py", "--lib", p["lib"], "--against", p["lib"].split("+")[0], "--out", os.path.join(d, "targeted"),
-                     "--filter", targeted_filter(p)])
+                     "--filter", filter_of(p, "targeted")] + drivers + (["--against-drivers", with_drivers(p)["against_drivers"]] if drivers else []))
     for c in cmds:
         print("+ " + " ".join(c), flush=True)
         subprocess.run([sys.executable, os.path.join(ROOT, "suite", c[0])] + c[1:])  # what it found is in its files
@@ -460,6 +535,8 @@ def overview(p, dev, res):
               "conflict": "**no**, conflict in " + ", ".join(p["conflicts"])}[p["merge"]]),
          "- Compiles: %s" % (compiles(
              p, [e for r in res.values() if r for e in r["errors"]], test_only(res), any(res.values()))), ""]
+    if "drivers" in p:
+        L.insert(-1, "- Played with the main library, dev `%s`; only the tests that use what it changes" % p["lib"].split("@")[1][:10])
     if not res:
         L += ["Not played: %s." % ("it has to be merged with dev first" if p["merge"] == "conflict" else
                                    "the simulator does not compile the files it changes"), ""]
@@ -497,7 +574,7 @@ def overview(p, dev, res):
         L.append("- ... %d more" % (len(p["files"]) - 40))
     if res:
         L += ["", "Played again on a computer: `python3 suite/upstream_prs.py%s --prs %d%s`" % (
-            "" if home(p) else " --repo " + p["lib"].split("@")[0], p["pr"], " --phased" if "phased" in p["suites"] else "")]
+            "" if home(p) else " --repo " + p.get("drivers", p["lib"]).split("@")[0], p["pr"], " --phased" if "phased" in p["suites"] else "")]
     return "\n".join(L + [""])
 
 
@@ -519,8 +596,8 @@ def with_notes(text, p, links):
 
 
 def home(p):
-    """A pull request of the library itself, not of a fork."""
-    return p.get("lib", library.DEFAULT_REPO).split("@")[0] == library.DEFAULT_REPO
+    """A pull request of the library itself, not of a fork nor of the drivers library."""
+    return p.get("drivers", p.get("lib", library.DEFAULT_REPO)).split("@")[0] == library.DEFAULT_REPO
 
 
 def short(p, res):
@@ -535,7 +612,8 @@ def merge_parts(p, d):
     for s, options in LONG.items():
         parts = os.path.join(d, "parts", s)
         if s in p["suites"] and glob.glob(os.path.join(parts, "**", "*.json"), recursive=True):
-            subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, s)] + options)
+            subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--merge", parts, "--out", os.path.join(d, s),
+                            "--filter", filter_of(p, s)] + options)
 
 
 def make_report(args, p, dev):
@@ -555,8 +633,8 @@ def make_report(args, p, dev):
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)
     write(os.path.join(d, "short.json"), short(p, res))
-    if home(p):  # the replays and the causes are those of the pull requests of simplefoc/Arduino-FOC
-        text = with_notes(text, p, replays())
+    if home(p) or p.get("drivers", "").startswith(DRIVERS + "@"):  # not for a fork; the replays are those of the main library
+        text = with_notes(text, p, replays() if home(p) else {})
     print(text)
     os.makedirs(os.path.join(d, "pages"), exist_ok=True)
     write(os.path.join(d, "pages", "overview.md"), text)
@@ -612,6 +690,9 @@ def table_text(repo, dev, rows, links=None):
              len(count), dev[:10], ", ".join("%d %s" % (count.count(v), t) for v, t in RESULT.items() if v in count)), "",
          "*Breaks*: tests that pass on dev and fail with the change; *fixes*: the opposite. One cause can fail hundreds of tests. "
          "Click a result for the details, the name of a suite for its tests.", ""]
+    if of_drivers(repo):
+        L += ["The simulator has tests for these folders only: %s. A change elsewhere is *not testable here*." % ", ".join(
+            "`%s`" % d for d in sorted({d for folders in driver_tests().values() for d in folders})), ""]
     L += ["| Pull request | Result | Breaks | Fixes | Likely cause (written by an AI) |", "|---|---|---|---|---|"]
     keys = {"example": "examples", **{v: k for k, v in SUITES.items()}}
     for p, r in rows:
@@ -644,12 +725,12 @@ def make_table(args, the_plan):
                    "report": links.get(n) or ("pr-%d/overview.md" % n if os.path.exists(os.path.join(folder(args, n), "overview.md")) else None),
                    "played": [s for s in p["suites"] if res.get(s)]}
             if n and row["verdict"] != "error":  # without a result: played again next time
-                state[str(n)] = row
+                state[str(known_as(p))] = row
         rows.append((p, row))
     write(args.state, state)
     rows.sort(key=lambda x: position(dict(x[1], pr=x[0]["pr"])))
     count = [r["verdict"] for p, r in rows if p["pr"]]
-    text = table_text(the_plan["repo"], the_plan["dev"], rows, replays())
+    text = table_text(the_plan["repo"], the_plan["dev"], rows, {} if of_drivers(the_plan["repo"]) else replays())
     write(os.path.join(args.out, "summary.md"), text)
     write(os.path.join(args.out, "summary.json"), {"repo": the_plan["repo"], "dev": the_plan["dev"], "rows": [
         dict({k: p[k] for k in ("pr", "title", "author", "draft", "url", "head", "files", "conflicts")}, **r) for p, r in rows]})
@@ -686,7 +767,8 @@ def main():
             test(args, prs[n])
             for s in [s for s in LONG if s in prs[n]["suites"]]:
                 subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", prs[n]["lib"],
-                                "--out", os.path.join(folder(args, n), s)] + LONG[s])
+                                "--out", os.path.join(folder(args, n), s), "--filter", filter_of(prs[n], s)] +
+                               (["--drivers", prs[n]["drivers"]] if "drivers" in prs[n] else []) + LONG[s])
             make_report(args, prs[n], the_plan["dev"])
         make_table(args, the_plan)
     return 0

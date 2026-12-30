@@ -711,7 +711,8 @@ The test moves the magnet, the simulated chip answers. Compared with the true an
 
 The same cases are played on dev in the same run (`--against`, dev by default; nothing more when dev is the tested
 library): no stored reference. ✅→❌ passed on dev and fails now, ❌→✅ the reverse, one symbol: same result. A known bug
-only excuses the checks that fail on dev too.
+only excuses the checks that fail on dev too. To test a change of Arduino-FOC-drivers: `--drivers simplefoc/Arduino-FOC-drivers@dev+pull/N
+--against-drivers simplefoc/Arduino-FOC-drivers@dev`.
 
 ## Changing the cases
 
