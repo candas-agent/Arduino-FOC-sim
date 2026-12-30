@@ -667,6 +667,19 @@ class Split(unittest.TestCase):
         self.assertEqual([summary[s["id"]]["status"] for s in scen], ["pass", "fail"])
 
 
+class Builds(unittest.TestCase):
+    def test_processor(self):
+        """--build: with or without FPU, and what an STM32 asks for does not depend on it."""
+        for how, arch, want, soft in (("computer", "no_fpu", "64", False), ("computer", "32", "32", False), ("computer", "f103", "f103", False),
+                                      ("stm32", "64", "stm32", False), ("stm32", "32", "stm32", False), ("stm32", "checked", "stm32_checked", False),
+                                      ("stm32", "no_fpu", "stm32-nofpu", True), ("stm32-nofpu", "64", "stm32-nofpu", True),
+                                      ("stm32-nofpu", "checked", "stm32-nofpu_checked", True), ("stm32", "f103_irq", "stm32_f103_irq", True),
+                                      ("stm32-nofpu", "g431", "stm32_g431", False)):
+            got = build.arch_of(how, arch)
+            self.assertEqual((got, build.no_fpu(got), "-mfloat-abi=soft" in build.ARCH_FLAGS[got]), (want, soft, soft))
+            self.assertEqual(build.on_arm(how) or how == "computer", True)
+
+
 class Unchanged(unittest.TestCase):
     """The tests that are not played because their program is the one of dev (suite/unchanged.py)."""
 

@@ -19,6 +19,11 @@ on:
         type: choice
         options: [examples, phased, targeted]
         default: examples
+      build:
+        description: "Processor the library is compiled for: stm32 (Cortex-M4 with FPU: G4, F4) or stm32-nofpu (Cortex-M3 without FPU: F1)"
+        type: choice
+        options: [stm32, stm32-nofpu]
+        default: stm32
       against:
         description: "Optional: compare with a live run of this library (e.g. dev) instead of tests/reference/dev.json"
         default: ""
@@ -41,7 +46,7 @@ jobs:
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: >-
-        [{"suite": "targeted", "name": "all", "report": "yes", "lib": ${{ toJson(inputs.library || 'dev') }},
+        [{"suite": "targeted", "name": "all", "report": "yes", "build": ${{ toJson(inputs.build || 'stm32') }}, "lib": ${{ toJson(inputs.library || 'dev') }},
         "filter": ${{ toJson(inputs.filter || '*') }}}]
 
   # examples of the library and features (run_tests.sh), the same way
@@ -50,7 +55,7 @@ jobs:
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: >-
-        [{"suite": "examples", "name": "all", "report": "yes", "lib": ${{ toJson(inputs.library || 'dev') }},
+        [{"suite": "examples", "name": "all", "report": "yes", "build": ${{ toJson(inputs.build || 'stm32') }}, "lib": ${{ toJson(inputs.library || 'dev') }},
         "series": ${{ toJson(inputs.series || 'quick') }}, "against": ${{ toJson(inputs.against || '') }},
         "filter": ${{ toJson(inputs.filter || '*') }}}]
 
@@ -72,10 +77,11 @@ jobs:
         env:
           LIB: ${{ inputs.library }}
           FILTER: ${{ inputs.filter }}
+          BUILD: ${{ inputs.build }}
         run: |
           python3 suite/phased.py --lib "$LIB" --filter "$FILTER" --plan 18
-          echo "shares=$(jq -c --arg filter "$FILTER" '.library as $lib | [.machines | to_entries[] |
-            {suite: "phased", name: "\(.key)", lib: $lib, filter: $filter, pairs: .value}]' plan.json)" >> "$GITHUB_OUTPUT"
+          echo "shares=$(jq -c --arg filter "$FILTER" --arg build "$BUILD" '.library as $lib | [.machines | to_entries[] |
+            {suite: "phased", name: "\(.key)", lib: $lib, filter: $filter, build: $build, pairs: .value}]' plan.json)" >> "$GITHUB_OUTPUT"
 
   phased:   # on ARM machines, the library compiled as for an STM32
     needs: phased-plan

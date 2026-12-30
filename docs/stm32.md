@@ -11,7 +11,8 @@ and sensors: it is an STM32, at the level of its registers. What runs on it is w
   simulator when it is read or written; nothing else changes, except `Wire.setClock()` (below), the waiting loops of the serial port, and its name (`CoreSerial`, for `Serial` is the output of the tests).
 
 One processor of each family for which the library has its own code: STM32F103RE, F446RE, F746ZG, G431CB, H723ZG, H743ZI and L476RG, and the
-B-G431B-ESC1. Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743).
+B-G431B-ESC1. Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743). With `--build stm32` the code of the STM32F103
+is compiled for its Cortex-M3, without FPU, and that of the others for a Cortex-M4 with FPU.
 The programs are 32-bit ones, for the addresses of the peripherals. With `--build stm32` they need a real ARM machine: `qemu-user` puts
 the stack of the program at these addresses, and the test then says that they are not free. The other suites do not use any of this.
 

@@ -400,7 +400,7 @@ def block(fam, f, cases, spec):
     """One foldable part of the report: open when a case fails unexpectedly."""
     n = {s: sum(c["status"] == s for c in cases) for s in ("pass", "fail", "known bug", "fixed")}
     helps = doc_help()
-    section = f.get("columns") or fam
+    section = f.get("columns") or f.get("section") or fam
 
     def titles(names, where=section):
         return [doc_link(anchor(where, x), x, helps) for x in names]
@@ -486,7 +486,7 @@ def play(cases, lib, out, a, drivers=None):
     drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
         key = sk, arch
-        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.BOARD_ARCH else ""))
+        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.BOARD_ARCH or arch == "stm32-nofpu" else ""))
         for f in (exes[key], exes[key] + ".error"):
             if os.path.exists(f):
                 os.remove(f)
@@ -525,16 +525,14 @@ def main():
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=float, default=60, help="longest computing time of one case [s] (up to 13 on a computer, more on a slow GitHub machine)")
-    ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
-                    help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
     ap.add_argument("-v", action="store_true", help="print every check")
     a = ap.parse_args()
     spec = load("targeted.yaml")
     pats = a.filter.split(",")
     cases = [c for c in expand(spec) if any(fnmatch.fnmatchcase(c["id"], p) for p in pats)]
-    if a.build == "stm32":  # always 32 bits
-        for c in cases:
-            c["arch"] = "stm32_" + c["arch"] if c["arch"] == "checked" or c["arch"] in build.BOARD_ARCH else "stm32"
+    for c in cases:
+        c["arch"] = build.arch_of(a.build, c["arch"])
     if not cases:
         print("no case matches %r (--list shows them)" % a.filter)
         return 2

@@ -33,11 +33,23 @@ ARCH_FLAGS["checked"] = ["-fsanitize=bounds,float-cast-overflow"]
 # programs, or through qemu-user (about 25 times slower)
 STM32_CXX = os.environ.get("STM32_CXX", "arm-linux-gnueabihf-g++-13")
 STM32_ABI = ["-fshort-enums", "-fno-pie"]  # the same for the simulator: both exchange enums
-ARCH_FLAGS["stm32"] = STM32_ABI + [
-    "-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard", "-mthumb", "-Os", "-std=gnu++17", "-fno-threadsafe-statics",
-    "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit", "--param", "max-inline-insns-single=500", "-DNDEBUG",
-    "-fno-stack-protector", "-U_FORTIFY_SOURCE"]
-ARCH_FLAGS["stm32_checked"] = ARCH_FLAGS["stm32"] + ARCH_FLAGS["checked"]
+_CORE = ["-mthumb", "-Os", "-std=gnu++17", "-fno-threadsafe-statics",
+         "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit", "--param", "max-inline-insns-single=500", "-DNDEBUG",
+         "-fno-stack-protector", "-U_FORTIFY_SOURCE"]
+ARCH_FLAGS["stm32"] = STM32_ABI + ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"] + _CORE
+# "stm32-nofpu": the same for a Cortex-M3, without FPU (STM32F1): __ARM_FP is not defined, so the library takes the code it has
+# for these processors, and each operation on a float is a call to a function of the compiler, as on the board. These functions
+# round as an FPU does: same numbers, same reference. Their arguments are in other registers than with an FPU: another
+# compiler, whose libraries expect that, for the whole program. The simulator itself still uses the FPU of the ARM machine
+NOFPU_CXX = os.environ.get("NOFPU_CXX", "arm-linux-gnueabi-g++-13")
+NOFPU_ABI = STM32_ABI + ["-march=armv7-a", "-mfpu=vfpv3-d16", "-mfloat-abi=softfp", "-mthumb"]
+NOFPU_CORE = STM32_ABI + ["-mcpu=cortex-m3", "-mfloat-abi=soft"] + _CORE
+ARCH_FLAGS["stm32-nofpu"] = NOFPU_CORE
+for _a in ("stm32", "stm32-nofpu"):
+    ARCH_FLAGS[_a + "_checked"] = ARCH_FLAGS[_a] + ARCH_FLAGS["checked"]
+# --build of the suites: what the generic code of the library is compiled for
+BUILDS = {"computer": "64", "stm32": "stm32", "stm32-nofpu": "stm32-nofpu"}
+BUILD_HELP = "stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md); stm32-nofpu: for a board without FPU"
 # "f103", "g431", "esc1": the library as for this STM32 board, its STM32 files and the code of ST included, on the
 # simulated registers of sim/stm32/board (docs/stm32.md). "_irq": built with SIMPLEFOC_STM32_ADC_INTERRUPT. The addresses
 # of the peripherals need 32-bit pointers
@@ -46,7 +58,7 @@ for _a, (_b, _i) in list(BOARD_ARCH.items()):
     # -UNDEBUG: _Error_Handler() of the core is then a function, which sim/stm32/board/mcu.cpp makes visible, not an empty endless loop
     _more = ["-std=gnu++17", "-fpermissive", "-UNDEBUG"] + (["-DSIMPLEFOC_STM32_ADC_INTERRUPT"] if _i else [])
     ARCH_FLAGS[_a] = ARCH_FLAGS["32"] + _more
-    ARCH_FLAGS["stm32_" + _a] = ARCH_FLAGS["stm32"] + _more
+    ARCH_FLAGS["stm32_" + _a] = (ARCH_FLAGS["stm32"] if stm32core.has_fpu(_b) else NOFPU_CORE) + _more
     BOARD_ARCH["stm32_" + _a] = (_b, _i)
 
 
@@ -55,20 +67,37 @@ def on_arm(target):
     return target.startswith("stm32") or platform.machine() in ("aarch64", "arm64")
 
 
+def arch_of(how, arch):
+    """What a sketch is compiled for with --build how. arch: what it asks for: 64, 32, checked, no_fpu or an STM32. An STM32 has an FPU or
+    not whatever the --build; on a computer, no_fpu is a normal build: __ARM_FP is not defined there either."""
+    if how == "computer":
+        return "64" if arch == "no_fpu" else arch
+    if arch in BOARD_ARCH:
+        return "stm32_" + arch
+    if arch == "no_fpu":
+        return "stm32-nofpu"
+    return BUILDS[how] + ("_checked" if arch == "checked" else "")  # always 32 bits
+
+
+def no_fpu(arch):
+    """ARM code for a processor without FPU."""
+    return arch.startswith("stm32-nofpu") or arch.startswith("stm32_") and arch in BOARD_ARCH and not stm32core.has_fpu(BOARD_ARCH[arch][0])
+
+
 def compiler(arch):
-    return STM32_CXX if arch.startswith("stm32") else CXX
+    return NOFPU_CXX if no_fpu(arch) else STM32_CXX if arch.startswith("stm32") else CXX
 
 
 def objcopy(arch):
     """The tool that rewrites a compiled file, of the same family as the compiler."""
-    return re.sub(r"g\+\+(-\d+)?$", "objcopy", STM32_CXX) if arch.startswith("stm32") else "objcopy"
+    return re.sub(r"g\+\+(-\d+)?$", "objcopy", compiler(arch)) if arch.startswith("stm32") else "objcopy"
 
 
 def compile_command(src, obj, more, arch="64"):
     """The command that compiles one file; more: include paths and defines."""
     simulator = src.startswith(SIM + os.sep)
-    return [compiler(arch)] + FLAGS + \
-        (STM32_ABI if arch.startswith("stm32") and simulator else ARCH_FLAGS[arch]) + more + ["-c", src, "-o", obj]
+    own = NOFPU_ABI if no_fpu(arch) else STM32_ABI if arch.startswith("stm32") else ARCH_FLAGS[arch]
+    return [compiler(arch)] + FLAGS + (own if simulator else ARCH_FLAGS[arch]) + more + ["-c", src, "-o", obj]
 
 
 def compile_file(src, obj, more, arch="64"):
@@ -151,7 +180,7 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
     files that do not compile: they are left out, so the sketches that do not need them still build and run. reuse: keep object files of an
     earlier build (only for a fetched commit, which cannot change; a local checkout is always rebuilt)."""
     # the object files depend on the library, the compiler, the flags and the simulated Arduino headers
-    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, compiler(arch), FLAGS, api_flags(lib), ARCH_FLAGS[arch])).encode())
+    h = hashlib.sha1(("%s|%s|%s|%s|%s" % (lib, compiler(arch), FLAGS, api_flags(lib), ARCH_FLAGS[arch] + (NOFPU_ABI if no_fpu(arch) else []))).encode())
     st = hashlib.sha1()  # the code of ST does not depend on the library: compiled once for all of them
     if arch in BOARD_ARCH:
         h.update((arch + stm32core.version()).encode())

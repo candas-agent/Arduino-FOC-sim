@@ -56,6 +56,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1` | 87 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
 | `stm32_two_motors` | 96 cases | two drivers and two low-side current senses on one simulated STM32, then both motors in closed loop: six processors, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, eight pairs of timers |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
+| `math_no_fpu` | 5 groups | the same, compiled for a processor without FPU ([phased.md](phased.md#compiled-as-for-a-board)); on a computer, the same as `math` |
 | `extremes` | 5 groups | functions of `foc_utils`, modulation, PID and filter with extreme values: 0, tiny, huge, infinite, NaN; accuracy of `_sin`, `_cos`, `_sincos`, `_atan2`, `_sqrt`; no motor |
 | `observer` | 1 group | angle of the MXLEMMING observer (Arduino-FOC-drivers, the version pinned in `suite/run_suite.py`; `--drivers` for another one) from exact voltages and currents; no motor |
 | `observer_motion` | 1 group | angle, position and speed of the same observer over a whole movement, three motors, up to 24 000 rpm; no motor simulated |

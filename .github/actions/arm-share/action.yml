@@ -2,7 +2,7 @@ name: Play one share of a suite on an ARM machine
 description: Runs suite/run_suite.py, suite/phased.py, suite/targeted.py or suite/replays.py, compiled as for an STM32, and stores the results (arm-share.yml)
 inputs:
   share:
-    description: 'JSON {"suite": "examples", "phased", "low_side" (the runs of phased.py --low-side), "stm32" (those of phased.py --stm32), "targeted" or "replay" (name: the pull request; its report is the artifact replay-report), "name", "lib", "filter", "series" (examples), "pairs" (phased, low_side, stm32), "boards" (stm32), "against" (examples, targeted), "drivers" (version of Arduino-FOC-drivers), "against_drivers" (targeted), "same" (examples, phased, low_side: file of the artifact plan, the programs not to play, suite/unchanged.py), "report" (examples, targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
+    description: 'JSON {"suite": "examples", "phased", "low_side" (the runs of phased.py --low-side), "stm32" (those of phased.py --stm32), "targeted" or "replay" (name: the pull request; its report is the artifact replay-report), "name", "lib", "filter", "series" (examples), "pairs" (phased, low_side, stm32), "boards" (stm32), "against" (examples, targeted), "build" (stm32 when absent, or stm32-nofpu: for a processor without FPU), "drivers" (version of Arduino-FOC-drivers), "against_drivers" (targeted), "same" (examples, phased, low_side: file of the artifact plan, the programs not to play, suite/unchanged.py), "report" (examples, targeted: "yes" shows the report on the page of the run and a failed test fails the job)}'
     required: true
 outputs:
   played:
@@ -17,10 +17,10 @@ runs:
       run: |
         if lscpu | grep -q '32-bit, 64-bit'; then echo "arm32=yes" >> "$GITHUB_OUTPUT"
         else echo "arm32=no" >> "$GITHUB_OUTPUT"; echo "::notice::64-bit only: this share goes to another machine"; fi
-    - name: Compiler for 32-bit ARM
+    - name: Compilers for 32-bit ARM, with and without FPU
       if: steps.cpu.outputs.arm32 == 'yes'
       shell: bash
-      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf
+      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi
     - uses: actions/setup-python@v5
       if: steps.cpu.outputs.arm32 == 'yes'
       with:
@@ -58,6 +58,7 @@ runs:
         BOARDS: ${{ fromJson(inputs.share).boards }}
         REPORT: ${{ fromJson(inputs.share).report }}
         SAME: ${{ fromJson(inputs.share).same }}
+        BUILD: ${{ fromJson(inputs.share).build || 'stm32' }}
       run: |
         set +e
         same=()
@@ -65,14 +66,14 @@ runs:
         drivers=()
         if [ -n "$DRIVERS" ]; then drivers=(--drivers "$DRIVERS"); fi
         if [ "$SUITE" = phased ] || [ "$SUITE" = low_side ] || [ "$SUITE" = stm32 ]; then
-          python3 suite/phased.py ${LOW_SIDE:+--low-side} ${BOARDS:+--stm32 "$BOARDS"} --build stm32 --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "results/$NAME.json" "${drivers[@]}" "${same[@]}"
+          python3 suite/phased.py ${LOW_SIDE:+--low-side} ${BOARDS:+--stm32 "$BOARDS"} --build "$BUILD" --lib "$LIB" --filter "$FILTER" --only "$PAIRS" --part "results/$NAME.json" "${drivers[@]}" "${same[@]}"
           rc=$?
           [ -f "results/$NAME.json" ] && rc=0   # its failures are in the report of the whole suite
         elif [ "$SUITE" = replay ]; then
-          python3 suite/replays.py "$NAME" --record --build stm32 --out results
+          python3 suite/replays.py "$NAME" --record --build "$BUILD" --out results
           rc=$?
         elif [ "$SUITE" = examples ]; then
-          args=(--build stm32 --lib "$LIB" --series "$SERIES" --filter "$FILTER" --out results "${drivers[@]}" "${same[@]}")
+          args=(--build "$BUILD" --lib "$LIB" --series "$SERIES" --filter "$FILTER" --out results "${drivers[@]}" "${same[@]}")
           if [ -n "$AGAINST" ]; then args+=(--against "$AGAINST"); fi
           if [ "$REPORT" != yes ]; then args+=(--plots fail); fi
           python3 suite/run_suite.py "${args[@]}"
@@ -82,7 +83,7 @@ runs:
           rm -rf results/lib/bin results/against/bin
           if [ "$REPORT" != yes ]; then rm -rf results/lib results/against; fi   # traces: only for one library
         else
-          python3 suite/targeted.py --build stm32 --lib "$LIB" --filter "$FILTER" --against "${AGAINST:-dev}" "${drivers[@]}" ${AGAINST_DRIVERS:+--against-drivers "$AGAINST_DRIVERS"}
+          python3 suite/targeted.py --build "$BUILD" --lib "$LIB" --filter "$FILTER" --against "${AGAINST:-dev}" "${drivers[@]}" ${AGAINST_DRIVERS:+--against-drivers "$AGAINST_DRIVERS"}
           rc=$?
           mkdir -p results
           cp out/targeted/report.md out/targeted/results.json results/
