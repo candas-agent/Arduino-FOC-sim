@@ -1,6 +1,7 @@
 # Likely causes shown in the table of the pull requests (docs/pull-requests.md), found by an AI (Claude) reading the
 # code, then checked by changing it and playing the tests again. A cause is shown only for the commit it was written
 # for: when the pull request changes, it disappears until somebody looks again.
+#   number of the pull request; drivers#110 (between quotes) for one of the drivers library
 #   head: commit of the pull request; short: a few words for the table; text: paragraphs of the report;
 #   checked: how it was checked
 causes:

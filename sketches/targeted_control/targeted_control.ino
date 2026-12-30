@@ -466,19 +466,22 @@ static void no_sensor(std::initializer_list<const char*> sent) {
   }
 }
 
-// a motor that is only a resistor: the current read is the voltage set divided by 2 Ohm
+// a motor that stands still: the current read is the voltage set divided by 2 Ohm, reached with a time constant of 300 us (0.6 mH)
+static const float RISE_US = 300;
 struct TwoCoils : StepperDriver {
   float a = 0, b = 0;
   TwoCoils() { voltage_power_supply = voltage_limit = 12; initialized = true; }
   int init() override { return 1; }
   void enable() override {}
   void disable() override {}
-  void setPwm(float Ua, float Ub) override { a = Ua, b = Ub; }
+  unsigned long since = 0;
+  void setPwm(float Ua, float Ub) override { a = Ua, b = Ub, since = _micros(); }
   void setPhaseState(PhaseState, PhaseState) override {}
 };
 struct ThreeLegs : FakeDriver {
   float a = 0, b = 0, c = 0;
-  void setPwm(float Ua, float Ub, float Uc) override { a = Ua, b = Ub, c = Uc; }
+  unsigned long since = 0;
+  void setPwm(float Ua, float Ub, float Uc) override { a = Ua, b = Ub, c = Uc, since = _micros(); }
 };
 struct Resistor : CurrentSense {
   TwoCoils* coils = nullptr;
@@ -486,9 +489,10 @@ struct Resistor : CurrentSense {
   Resistor() { pinA = pinB = pinC = 1; initialized = true; }
   int init() override { return 1; }
   PhaseCurrent_s getPhaseCurrents() override {
-    if (coils) return {coils->a / 2, coils->b / 2, 0};
+    const float ohm = 2 / (1 - expf(-(float)(_micros() - (coils ? coils->since : legs->since)) / RISE_US));
+    if (coils) return {coils->a / ohm, coils->b / ohm, 0};
     const float mid = (legs->a + legs->b + legs->c) / 3;
-    return {(legs->a - mid) / 2, (legs->b - mid) / 2, (legs->c - mid) / 2};
+    return {(legs->a - mid) / ohm, (legs->b - mid) / ohm, (legs->c - mid) / ohm};
   }
 };
 
