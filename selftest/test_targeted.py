@@ -22,10 +22,14 @@ import run_suite  # noqa: E402
 import targeted  # noqa: E402
 
 
-def play(lib, out, pattern="*", against="none", drivers=run_suite.DEFAULT_DRIVERS):
+def play(lib, out, pattern="*", against="none", drivers=run_suite.DEFAULT_DRIVERS, show=False):
     r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "targeted.py"), "--lib", lib, "--out", out,
                         "--filter", pattern, "--against", against, "--drivers", drivers], capture_output=True, text=True)
     print("   " + (r.stdout.strip().splitlines() or [r.stderr[-300:]])[-1], flush=True)
+    if show and r.returncode:
+        for c in results(out):  # which one, readable in the log of GitHub
+            if c[1] == "fail":
+                print("      %s: %s" % (c[0], "; ".join("%s: %s" % (x[1], x[2]) for x in c[2] if not x[0])[:400]), flush=True)
     return r.returncode
 
 
@@ -48,7 +52,7 @@ def main():
             failures.append(what)
 
     one, two = os.path.join(a.out, "one"), os.path.join(a.out, "two")
-    check(play(lib, one) == 0, "no unexpected failure on %s" % a.lib)
+    check(play(lib, one, show=True) == 0, "no unexpected failure on %s" % a.lib)
     # each column title of the report has its explanation in docs/targeted.md, and nothing there is left over
     with open(os.path.join(one, "report.md")) as f:
         lines = f.read().splitlines()
