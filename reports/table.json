@@ -629,9 +629,9 @@
     "src/common/base_classes/FOCMotor.h",
     "src/communication/Commander.cpp"
    ],
-   "fixes": "2 examples",
+   "fixes": "2 examples<br>1 targeted",
    "head": "d0a23413877c748406403838eb831ad4abfd9e55",
-   "key": "719decaaf5520fdd82d4d4903d4dd94a7012a3db",
+   "key": "e56013c5486f2230a5d5cda951f4de3207100bc5",
    "merge": "clean",
    "played": [
     "examples",
@@ -640,7 +640,7 @@
     "low_side"
    ],
    "pr": 618,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663805",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52714570748#summary-163318935706",
    "test_only": false,
    "title": "Make characteriseMotor(voltage) virtual and guard tuneCurrentController/inductance cycles against NaN and uninit",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/618",
