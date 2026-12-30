@@ -185,7 +185,7 @@ suites; to be used for a change that depends on the FPU. Without asking for it, 
 simulated STM32F103 ([stm32.md](stm32.md)) this way. Not covered: a Cortex-M0 (STM32F0, G0), an AVR, the ESP32.
 
 On a computer the default is a normal build, where `__ARM_FP` is not defined either: a library that tests it takes its code without FPU. `--build stm32`
-needs `g++-13-arm-linux-gnueabihf`, `stm32-nofpu` and the STM32F103 need `g++-13-arm-linux-gnueabi`, and an ARM machine that runs 32-bit
+needs `g++-13-arm-linux-gnueabihf`, `stm32-nofpu` and the STM32F103 also need `g++-13-arm-linux-gnueabi`, and an ARM machine that runs 32-bit
 programs, or `qemu-user-static` (about 25 times slower). On Ubuntu, `g++-multilib` (32-bit tests of a normal build) and the
 ARM compilers cannot be installed together.
 

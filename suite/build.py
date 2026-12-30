@@ -164,6 +164,22 @@ def build_error(text, lib):
     return {"line": " ".join(first.split()), "text": text}
 
 
+def fpu_math(obj):
+    """The mathematical functions of the ARM compiler with FPU, in one object file, for sim/nofpu_math.cpp. Returns None or an error."""
+    with open(os.path.join(SIM, "nofpu_math.cpp")) as f:
+        names = sorted(set(re.findall(r"^extern .*? fpu_(\w+)\(|\b(?:ONE|TWO)\((\w+)\)", re.sub(r"#define.*", "", f.read()), re.M)))
+    names = [a or b for a, b in names]
+    part = "%s.%d.o" % (obj, os.getpid())
+    libm = subprocess.run([STM32_CXX, "-print-file-name=libm.a"], capture_output=True, text=True).stdout.strip()
+    r = subprocess.run([STM32_CXX, "-r", "-nostdlib", "-o", part] + ["-Wl,-u," + n for n in names] + [libm], capture_output=True, text=True)
+    if r.returncode == 0:
+        r = subprocess.run([objcopy("stm32"), "--remove-section", ".ARM.attributes"] + [
+            x for n in names for x in ("--redefine-sym", "%s=fpu_%s" % (n, n), "--keep-global-symbol", "fpu_" + n)] + [part], capture_output=True, text=True)
+    if r.returncode == 0:
+        os.replace(part, obj)
+    return r.stderr if r.returncode else None
+
+
 def _compile(args):
     src, obj, inc, reuse, arch = args
     if reuse and os.path.exists(obj) and os.path.getmtime(obj) >= os.path.getmtime(src):
@@ -214,8 +230,13 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
             work.append((s, os.path.join(st_dir, os.path.basename(s) + ".o"), inc + first + ["-x", "c++"], True, arch))
     for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), own, False, arch))
+    if no_fpu(arch):
+        work.append((os.path.join(SIM, "nofpu_math.cpp"), os.path.join(obj_dir, "sim_nofpu_math.o"), ["-fno-builtin"], False, arch))
     with ThreadPoolExecutor(jobs) as ex:
         errors = list(ex.map(_compile, work))
+    if no_fpu(arch):
+        work.append((os.path.join(SIM, "nofpu_math.cpp"), os.path.join(obj_dir, "sim_fpu_math.o")))
+        errors.append(fpu_math(work[-1][1]))
     failed = {}
     for w, e in zip(work, errors):
         if e:
