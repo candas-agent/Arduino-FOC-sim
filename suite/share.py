@@ -1,8 +1,23 @@
 """Scenarios that start the same way: same program and same settings, so the same run until their first different command.
 The simulator plays the common part once (sim/shared_start.h), start-up of the board included. --alone in run_suite.py and
 phased.py: one run per scenario from power-up, as a check of this (the results must be the same bit for bit)."""
+import multiprocessing
 
 SETUP = 4.0  # simulated length of a typical setup() [s], only to share the work between machines
+
+
+def _call(k):
+    return _work[0](_work[1][k])
+
+
+def on_all_processors(f, items, jobs=None):
+    """[f(x) for x in items], in copies of this process: they already have everything f needs."""
+    global _work
+    if len(items) < 2:
+        return [f(x) for x in items]
+    _work = (f, items)
+    with multiprocessing.get_context("fork").Pool(jobs) as pool:
+        return pool.map(_call, range(len(items)), chunksize=1)
 
 
 def groups(scen):

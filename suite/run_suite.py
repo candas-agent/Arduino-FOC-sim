@@ -762,34 +762,44 @@ def run_library(spec, scen, args, out_dir, post=None):
         drivers = library.resolve(args.drivers, os.path.join(args.cache, "lib"))
         lib["drivers"] = {k: v for k, v in drivers.items() if k != "path"}
         print("drivers %s: %s" % (args.drivers, drivers["sha"]), flush=True)
-    bins, build_err = {}, {}
-    for ex in sorted({s["example"] for s in scen}):
-        first = next(s for s in scen if s["example"] == ex)
+    firsts = {}
+    for s in scen:
+        firsts.setdefault(s["example"], s)
+
+    def built(ex):
+        """(program, None) or (None, build error) of an example."""
+        first = firsts[ex]
         paths, base = first["ino"], (ROOT if first["ino_root"] == "suite" else lib["path"])
         ino = next((os.path.join(base, p) for p in paths if os.path.exists(os.path.join(base, p))), None)
         exe = os.path.join(out_dir, "bin", ex)
         if ino is None:
-            build_err[ex] = build.build_error("example not found in this library version: %s" % paths[0], lib["path"])
-            continue
+            return None, build.build_error("example not found in this library version: %s" % paths[0], lib["path"])
         if first.get("derive"):
+            os.makedirs(os.path.dirname(exe), exist_ok=True)
             derived = os.path.join(out_dir, "bin", ex + ".ino")
             err = build.derive(first["derive"], ino, derived)
             if err:
-                build_err[ex] = build.build_error(err, lib["path"])
-                continue
+                return None, build.build_error(err, lib["path"])
             ino = derived
         arch = first.get("arch", "64")
         err = build.build_example(lib["path"], ino, objs[arch], exe, arch,
                                   drivers["path"] if drivers and first["drivers"] else None, first["drivers"],
                                   first["defines"])
-        if err:
-            e = build.build_error(err, lib["path"])
-            if lib_err and e["line"].startswith("link error: undefined reference"):
-                # the sketch needs a library file left out because it does not compile: that file is the cause
-                e = dict(next(iter(lib_err.values())), files=sorted(lib_err))
-            build_err[ex] = e
-        else:
-            bins[ex] = exe
+        if not err:
+            return exe, None
+        e = build.build_error(err, lib["path"])
+        if lib_err and e["line"].startswith("link error: undefined reference"):
+            # the sketch needs a library file left out because it does not compile: that file is the cause
+            e = dict(next(iter(lib_err.values())), files=sorted(lib_err))
+        return None, e
+
+    bins, build_err = {}, {}
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for ex, (exe, e) in zip(sorted(firsts), pool.map(built, sorted(firsts))):
+            if e:
+                build_err[ex] = e
+            else:
+                bins[ex] = exe
     print("  built in %.1f s" % (time.time() - t0), flush=True)
 
     def directory(s):
@@ -872,8 +882,8 @@ def run_library(spec, scen, args, out_dir, post=None):
     with ThreadPoolExecutor(args.jobs) as ex:
         runs = dict(r for rs in ex.map(together, batches) for r in rs)
     print("  ran %d scenarios in %.1f s" % (len(scen), time.time() - t0), flush=True)
-    results = {}
-    for s in scen:
+
+    def analysed(s):
         r = runs[s["id"]]
         if "dir" in r:
             a = analyse(s, r["dir"])
@@ -885,8 +895,8 @@ def run_library(spec, scen, args, out_dir, post=None):
         else:
             detail = r["crash"] if "crash" in r else "no result after %d s (wall clock)" % r["timeout"]
             a = {"measures": {}, "health": [{"name": "run", "ok": False, "detail": detail}], "info": {}, "events": []}
-        results[s["id"]] = post(s, a) if post else a
-    return lib, results
+        return post(s, a) if post else a
+    return lib, dict(zip([s["id"] for s in scen], share.on_all_processors(analysed, scen, args.jobs)))
 
 
 def reference_of(results, verdicts=None, failed=False):
