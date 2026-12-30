@@ -1,15 +1,37 @@
 // Targeted test of the PWM sensors measured by a timer of an STM32 (suite/targeted.py, docs/targeted.md): STM32PWMInput and
 // STM32MagneticSensorPWM of the drivers library, on the simulated registers of sim/stm32/board.
-//   use: 0 signal of 1 kHz, 1 signal of 200 Hz, 2 a pulse a little shorter than the one of the angle 0
+//   use: 0 signal of 1 kHz, 1 signal of 200 Hz, 2 a pulse a little shorter than the one of the angle 0,
+//        3 STM32SpeedDirInput, signal of 200 Hz
 // Every check runs:  CHECK <ok|FAIL> <name> [<board>] | <detail>
 #include <SimpleFOC.h>
 #include "encoders/stm32pwmsensor/STM32MagneticSensorPWM.h"
+#include "comms/stm32speeddir/STM32SpeedDirInput.h"
 #include "../targeted_stm32_sensors/signals.h"
 
 void setup() {
   SimpleFOCDebug::enable(&Serial);
   sim_on_error = onError;
   const int use = (int)sim_cfg("use", 0);
+  if (use == 3) {
+    // a global object: its memory is 0 before the constructor. A frequency read too early is then 0, and the processor of a board
+    // gives 0 for a division by 0. A PC stops there: another value, with the same result (no prescaler), takes its place
+    struct Open : STM32SpeedDirInput { using STM32SpeedDirInput::STM32SpeedDirInput; using STM32PWMInput::_pwm_freq; };
+    alignas(Open) static unsigned char room[sizeof(Open)];
+    const uint32_t early = 1000000;
+    memcpy(room + ((char*)&((Open*)room)->_pwm_freq - (char*)room), &early, sizeof early);
+    simPin(digitalPinToPinName(A), false);
+    simPin(digitalPinToPinName(B), true);
+    Open& in = *new (room) Open(A, B, 200);
+    const int code = in.init();
+    pulses(0.1, 200, 0.5);  // 50 %: half of the range, 50 rad/s
+    waitUntil(g_end - 0.9 / 200);
+    const float v = in.getTargetVelocity();
+    // when the counter overflows, the result can still be right by chance
+    const double longest = 65536 * (TIM3->PSC + 1.0) / simTimerClock(TIM3);
+    check(code == 0 && fabs(v - 50) < 0.5 && longest > 1 / 200.0, "speed and direction",
+          "STM32SpeedDirInput: init() %d, %.2f rad/s for 50 rad/s; the timer can measure %.2f ms, the period is 5 ms", code, v, longest * 1e3);
+    return;
+  }
   // the pulses last from 2 % (angle 0) to 100 % of the period
   const double hz = use == 1 ? 200 : 1000, lo = 0.02;
   simPin(digitalPinToPinName(A), false);

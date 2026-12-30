@@ -118,6 +118,7 @@ columns:
     duty cycle: ["duty cycle*", "period*"]
     position: ["position [[]*"]
     short pulse: ["short pulse*"]
+    speed and direction: ["speed and direction*"]
   stm32_break:
     start: ["starts*"]
     stop: ["stop*"]
@@ -544,7 +545,7 @@ families:
     motors: [gimbal]
     axes:
       mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
-      mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000]
+      mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
   stm32_pwm_input:
     title: PWM sensors measured by a timer of an STM32
     columns: stm32_pwm_input
@@ -552,11 +553,11 @@ families:
     about: >-
       the length of the pulses of a PWM sensor measured by a timer (STM32PWMInput and STM32MagneticSensorPWM of the drivers library)
     sketch: targeted_stm32_pwm_input
-    drivers: [encoders/stm32pwmsensor, utilities/stm32pwm]
+    drivers: [encoders/stm32pwmsensor, utilities/stm32pwm, comms/stm32speeddir]
     motors: [gimbal]
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
-      pwm_signal: [1_kHz, 200_Hz, short_pulse]
+      pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
   stm32_break:
     title: Emergency stop input of an STM32 timer
     columns: stm32_break
@@ -953,6 +954,21 @@ known_bugs:
       one: an angle of hundreds of thousands of radians
     cases: [stm32_pwm_input/*_short_pulse]
     check: "short pulse*"
+  - about: >-
+      STM32SpeedDirInput (Arduino-FOC-drivers): the constructor passes on its own member _pwm_freq, not set yet, in place of the frequency
+      given (0 for a global object). The timer overflows when the signal is slow
+    cases: [stm32_pwm_input/*_speed_and_direction]
+    check: "speed and direction*"
+  - about: >-
+      STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) leaves the angle of the last speed as it was: the next getVelocity() takes the
+      change for a movement, thousands of rad/s for a motor that stands still
+    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    check: "speed after setCurrentAngle*"
+  - about: >-
+      STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) with a tiny negative angle: the angle rounds to a whole turn, and the count written
+      is one more than the timer can hold
+    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    check: "monitor mcu_unsupported*"
   - about: >-
       STM32H7: STM32PWMInput of Arduino-FOC-drivers does not compile, the register field RCC_CFGR_PPRE1 does not exist there
     cases: [stm32_pwm_input/h723_*]
