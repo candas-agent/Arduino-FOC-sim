@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="bugs">
 <h1>Known bugs of simplefoc/Arduino-FOC</h1>
-<p>78 bugs of the <code>dev</code> version, the most serious first: <strong>47 not reported</strong>, 4 reported without a fix, 27 with a fix proposed in a pull request.</p>
+<p>77 bugs of the <code>dev</code> version, the most serious first: <strong>49 not reported</strong>, 4 reported without a fix, 24 with a fix proposed in a pull request.</p>
 <p>Found by the simulator, by tests on real boards, or by reading the code. Wrong settings and missing protections are not here. The list and the severity are written by an AI (Claude). <em>Not reported</em> means that no issue or pull request was found on 2026-12-24.</p>
 <p><a href="../">All the open pull requests</a></p>
 <h2>🔴 Severe (19)</h2>
@@ -22,359 +22,352 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <p>With <code>estimated_current</code> and no phase resistance, or a current mode without current sensing, <code>loopFOC()</code> stops before it sets the voltage. The last one stays on, whatever the target: 25 A in the hub motor until it is disabled.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/edge_hub_hall.md">edge_hub_hall</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/full_control_encoder.md">full_control_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/edge_hub_hall.md">edge_hub_hall</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/full_control_encoder.md">full_control_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3><code>dc_current</code>: the measured current jumps from plus to minus, the motor can run away</h3>
 <p>The measured value is the size of the whole current with the sign of its useful part. When this part crosses zero and the rest is not small, the value jumps and the current loop jolts: peaks of 27 A in the hub motor, a stepper that runs away.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/step_torque.md">step_torque</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/step_velocity.md">step_velocity</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/step_torque.md">step_torque</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/step_velocity.md">step_velocity</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Commander: a negative limit is accepted</h3>
 <p><code>MLC-0.3</code> (current) or <code>MLU-0.5</code> (voltage) turns the limits upside down: the target is ignored. On a board, the motor speeded up alone with a target of 0. Disabling it works, enabling it again brings the problem back. <code>nan</code> removes the limit.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; on a real board (STM32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; on a real board (STM32F103)</li>
 </ul>
 <h3>STM32, 6PWM: the three low side transistors are on after <code>init()</code></h3>
 <p>From <code>init()</code> to the first <code>enable()</code> or <code>disable()</code>, the three low sides are fully on, although nothing was asked. A motor that turns is braked; with a damaged high side transistor, it is a short circuit.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_six_pwm.md">targeted_stm32_six_pwm</a>; on a real board (GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_six_pwm.md">targeted_stm32_six_pwm</a>; on a real board (GD32F103)</li>
 </ul>
 <h3>STM32, software 6PWM: a phase switched off keeps its low side on</h3>
 <p>A phase that should float is connected to ground. If only its high side is asked for, both transistors are on at the same time (the library itself never asks for that).</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_six_pwm.md">targeted_stm32_six_pwm</a>; on a real board (GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_six_pwm.md">targeted_stm32_six_pwm</a>; on a real board (GD32F103)</li>
 </ul>
 <h3>Current sensors A and B swapped, phase A is then inverted by mistake</h3>
 <p>The alignment finds that the two sensors are swapped, but then judges the direction of phase A on the reading of the other phase. The current control can run away.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/573">pull request #573</a>, <a href="../reports/573/">what it changes on the simulator</a></li>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/556">issue #556</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_current_sense_3.md">targeted_current_sense_3</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/edge_hub_hall.md">edge_hub_hall</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_current_sense_3.md">targeted_current_sense_3</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/edge_hub_hall.md">edge_hub_hall</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Stepper: current sensors swapped, the direction of coil A is judged on noise</h3>
 <p>The same mistake as above in the alignment of a stepper motor. The current of coil A can run away.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/574">pull request #574</a>, <a href="../reports/574/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_current_sense_stepper.md">targeted_current_sense_stepper</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/stepper_current_encoder.md">stepper_current_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_current_sense_stepper.md">targeted_current_sense_stepper</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/stepper_current_encoder.md">stepper_current_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Hybrid stepper: a wrong current sensor order is accepted</h3>
 <p>Two comparisons of the alignment are wrong. Sensors that are swapped are not put right, or right ones are swapped, and the library reports a success.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/575">pull request #575</a>, <a href="../reports/575/">what it changes on the simulator</a></li>
 <li>But: the alignment then stops with an error, it does not put the sensors right</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_current_sense_hybrid_3.md">targeted_current_sense_hybrid_3</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_current_sense_hybrid_3.md">targeted_current_sense_hybrid_3</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Stepper with low side current sensing: the sign of the current is lost</h3>
 <p>One shunt in each bridge only gives the size of the current. It is used as a signed value and the current runs away (8.6 A).</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/472">pull request #472</a>, <a href="../reports/472/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/stepper_current_encoder.md">stepper_current_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/stepper_current_encoder.md">stepper_current_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3><code>tuneCurrentController()</code> with only the q inductance: absurd d gain</h3>
 <p>The gain of the d axis is calculated from an inductance that is not set, and becomes minus several millions.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/606">pull request #606</a>, <a href="../reports/606/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a>; on a real board (STM32G431)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a>; on a real board (STM32G431)</li>
 </ul>
 <h3>STM32F1: the measured currents freeze after the first reading</h3>
 <p>When the current is read with the ADC interrupt, this interrupt is switched off after each conversion: the control goes on with an old value.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/594">pull request #594</a>, <a href="../reports/594/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a>; on real boards (STM32F103, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a>; on real boards (STM32F103, GD32F103)</li>
 </ul>
 <h3>STM32, motor on a timer such as TIM2, TIM3 or TIM4: the measured currents drop to 0 from time to time</h3>
 <p>Such a timer (without repetition counter) starts the measurement twice per PWM period, and the library keeps one out of two. When the duty cycles are written at the wrong moment, one start is lost: from then on the library keeps the measurements made while no current flows in the sensors, until the next loss. In the test, a third of the readings are wrong.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a>; on a real board (STM32G431)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a>; on a real board (STM32G431)</li>
 </ul>
 <h3>STM32, <code>SIMPLEFOC_STM32_ADC_INTERRUPT</code> with a timer such as TIM2, TIM3 or TIM4: every second current is 0</h3>
 <p>With this build option the library does not sort the two measurements of each PWM period: one out of two is made while no current flows in the sensors.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a>; on a real board (STM32G431)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a>; on a real board (STM32G431)</li>
 </ul>
 <h3>STM32L4: no current is measured with two sensors when one is on phase C</h3>
 <p>The library announces three conversions and gives two, so the ADC never starts. Every current is 0, and <code>current_sense.init()</code> reports a success.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a></li>
 </ul>
 <h3>STM32H7: the current sensors of a second motor on ADC2 always read 0</h3>
 <p>When the results come by interrupt, the library switches on the interrupt of ADC3 instead of that of ADC1 and ADC2.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a></li>
 </ul>
 <h3>STM32, low-side current sense with an analog magnetic sensor or an in-line current sense: wrong currents</h3>
 <p>These two read their pins with <code>analogRead()</code>, which sets the converter up again for itself. When the low-side sensors are on the same converter, their currents are wrong from then on, without a message. The documentation gives this warning for the <code>analogRead()</code> of a program, not for those of the library.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_analog_read.md">targeted_stm32_analog_read</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_analog_read.md">targeted_stm32_analog_read</a></li>
 </ul>
 <h3>STM32, in-line current sense: currents 4 times too large after <code>analogReadResolution(12)</code></h3>
 <p>The library counts on 10 bits and does not set them. A program that asks for 12 bits, for its battery voltage for example, multiplies the measured currents by 4. <code>GenericVoltageSense::init(12)</code> of the drivers library does the same.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_analog_read.md">targeted_stm32_analog_read</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_analog_read.md">targeted_stm32_analog_read</a></li>
 </ul>
 <h3>STM32, <code>STM32MagneticSensorPWM</code> (drivers library): the angle jumps by hundreds of thousands of radians</h3>
 <p>When a pulse is shorter than <code>min_ticks</code>, by one tick is enough, a negative number becomes a very large one. This happens near the angle 0.</p>
 <ul>
-<li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC-drivers/pull/110">Arduino-FOC-drivers pull request #110</a>, <a href="../drivers/reports/110/">what it changes on the simulator</a></li>
-<li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC-drivers/issues/89">Arduino-FOC-drivers issue #89</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_pwm_input.md">targeted_stm32_pwm_input</a></li>
+<li><strong>Not reported</strong>, no fix proposed</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_pwm_input.md">targeted_stm32_pwm_input</a></li>
 </ul>
 <h3><code>Commander::run()</code> can keep the program for as long as commands come in</h3>
 <p>It reads as long as there is something to read. When the answers take longer to send than the commands to receive, new ones arrive meanwhile, and the motor is not controlled any more. Measured on a GD32F103 at 115200 bauds: 1.5 s, until the commands stop. Safe: <code>VerboseMode::nothing</code>, or pauses between commands.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_serial.md">targeted_stm32_serial</a>; on a real board (GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_serial.md">targeted_stm32_serial</a>; on a real board (GD32F103)</li>
 </ul>
-<h2>🟠 Medium (39)</h2>
+<h2>🟠 Medium (38)</h2>
 <p>The motor or a sensor does something wrong in a normal use.</p>
 <h3>STM32F1, F4, F7: the program stops for ever with a current sensor on pin PA0</h3>
 <p>PA0 is channel 0 of the ADC. The library takes this 0 for "no such channel", and <code>current_sense.init()</code> never returns, without a message.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>; on a real board (GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>; on a real board (GD32F103)</li>
 </ul>
 <h3>STM32F1 and F4: no low-side current sensing for a motor on TIM8</h3>
 <p><code>current_sense.init()</code> fails, so that a second motor on this timer cannot be controlled in current. The library only knows one of the two ways a timer can start the measurement, and TIM8 does not have that one on these processors. TIM3 is refused too (also on the STM32F7). The other motor is not disturbed.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a></li>
 </ul>
 <h3>STM32, PWM on PC6, PC7 and PC8: TIM3 is taken instead of TIM8</h3>
 <p>Both timers are possible and the library keeps the first one. With low-side current sensing TIM8 is the better one: TIM3 is refused on an STM32F7, and on an STM32L4 or H7 the currents then drop to 0 from time to time. <code>stm32_reserveTimer(TIM3)</code> before <code>driver.init()</code> gives TIM8.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">targeted_stm32_two_motors</a></li>
 </ul>
 <h3>STM32, in-line current sense: <code>_readRegularADCVoltage()</code> returns -1 V</h3>
 <p>This function of the library, made to read another pin next to the currents, works once. The <code>analogRead()</code> of the in-line sense then switches the converter off, and the function does not set it up again.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_analog_read.md">targeted_stm32_analog_read</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_analog_read.md">targeted_stm32_analog_read</a></li>
 </ul>
-<h3>STM32, <code>STM32MagneticSensorPWM</code> and <code>STM32SpeedDirInput</code> (drivers library): wrong result when the signal is slower than 1 kHz</h3>
-<p>The frequency given to the constructor is not used. The timer is set for 1 kHz, and overflows during a slower pulse. <code>STM32SpeedDirInput</code> reads it before it is set: with a global object it is 0, and the timer overflows too.</p>
+<h3>STM32, <code>STM32MagneticSensorPWM</code> (drivers library): wrong angle when the signal is slower than 1 kHz</h3>
+<p>The frequency given to the constructor is not used. The timer is set for 1 kHz, and overflows during a slower pulse.</p>
 <ul>
-<li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC-drivers/pull/111">Arduino-FOC-drivers pull request #111</a>, <a href="../drivers/reports/111/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_pwm_input.md">targeted_stm32_pwm_input</a></li>
+<li><strong>Not reported</strong>, no fix proposed</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_pwm_input.md">targeted_stm32_pwm_input</a></li>
 </ul>
 <h3>STM32, <code>STM32HWEncoder</code> (drivers library): wrong position with more than 65536 counts per turn</h3>
 <p>Most timers count up to 65535 only. <code>init()</code> accepts such an encoder all the same, and the count goes back to 0 before the end of the turn.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_sensors.md">targeted_stm32_sensors</a></li>
-</ul>
-<h3>STM32, <code>STM32HWEncoder</code> (drivers library): a wrong speed for a moment after <code>setCurrentAngle()</code></h3>
-<p>The angle changes at once, and the next speed takes this change for a movement: up to 23000 rad/s for a motor that stands still.</p>
-<ul>
-<li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC-drivers/pull/112">Arduino-FOC-drivers pull request #112</a>, <a href="../drivers/reports/112/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_sensors.md">targeted_stm32_sensors</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_sensors.md">targeted_stm32_sensors</a></li>
 </ul>
 <h3>STM32H7: <code>STM32PWMInput</code> (drivers library) does not compile</h3>
 <p>It uses a register field that these processors do not have (<code>RCC_CFGR_PPRE1</code>).</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_pwm_input.md">targeted_stm32_pwm_input</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_pwm_input.md">targeted_stm32_pwm_input</a></li>
 </ul>
 <h3>STM32, I2C sensor: <code>Wire.setClock(400000)</code> before <code>sensor.init()</code> has no effect</h3>
 <p><code>init()</code> starts the I2C again, and the Arduino core goes back to 100 kHz. A reading of the angle takes 0.5 ms instead of 0.15 ms. The library's own example for these sensors does it in this order.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_bus.md">targeted_stm32_bus</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_bus.md">targeted_stm32_bus</a></li>
 </ul>
 <h3>STM32H743 and most other STM32H7: the library does not compile</h3>
 <p>The current sense code uses a name that only exists for the STM32H72x and H73x (<code>ADC3_SAMPLETIME_2CYCLES_5</code>).</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense_h743.md">targeted_stm32_current_sense_h743</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense_h743.md">targeted_stm32_current_sense_h743</a></li>
 </ul>
 <h3>STM32L4: <code>current_sense.init()</code> fails after another analog pin was read</h3>
 <p>After one reading with <code>_readRegularADCVoltage()</code> (battery, temperature) on the same ADC, the library answers "ADC already in use". The other STM32 families accept it.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a></li>
 </ul>
 <h3>STM32F7 and H7: the ADC runs faster than its datasheet allows</h3>
 <p>At the full speed of the processor, 54 MHz instead of 36 on an STM32F746 and 68 MHz instead of 50 on an STM32H723. The accuracy is then not guaranteed.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a></li>
 </ul>
 <h3>STM32H7, motor on a timer such as TIM2, TIM3 or TIM4: currents that may be 0</h3>
 <p>The interrupt comes after the first of the three conversions. If it ends before the last one, a second one follows and the library keeps the measurements made while no current flows. Whether it happens depends on the speed of the code.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>; on the simulator only; the time taken by the code of an STM32H7 was not measured</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>; on the simulator only; the time taken by the code of an STM32H7 was not measured</li>
 </ul>
 <h3>A current peak when a motor is enabled again after a short stop</h3>
 <p>Enabling the motor resets its controllers, but not the time of their last call. The first step then counts the whole time the motor was off, up to half a second: 13.6 A for a limit of 2 A in the hub motor, off for 0.4 s, 1.9 A with the time reset.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_math.md">targeted_math</a>; the current peak, on a simulated motor outside these suites</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">targeted_math</a>; the current peak, on a simulated motor outside these suites</li>
 </ul>
 <h3><code>feed_forward_current</code> is added again and again</h3>
 <p>When <code>loopFOC()</code> runs several times for one <code>move()</code> (with <code>motion_downsample</code>, for example), the extra current is added each time: 1 A asked with 0.2 A of feed-forward becomes 3 A after ten calls, up to the current limit plus the feed-forward.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_torque_loop.md">targeted_torque_loop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_torque_loop.md">targeted_torque_loop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3><code>monitor()</code> changes the voltage of the motor</h3>
 <p>With <code>estimated_current</code> or <code>dc_current</code>, showing the currents passes them through the filters the control uses. In the test, 2 V become 1.56 V as soon as the motor is watched.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Commander: a modulation that does not exist is accepted</h3>
 <p>After <code>MWT9</code>, no voltage is calculated any more and the motor keeps the last one. Wrong motion and torque modes are refused.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; on a real board (STM32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; on a real board (STM32F103)</li>
 </ul>
 <h3>A phase that reads exactly 0 A is taken for a phase without a sensor</h3>
 <p>The current calculated from this reading is wrong, with two sensors in some positions. Rare with the noise of a real board, permanent on a phase that stays at 0.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_math.md">targeted_math</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_current_sense_hybrid_3.md">targeted_current_sense_hybrid_3</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">targeted_math</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_current_sense_hybrid_3.md">targeted_current_sense_hybrid_3</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>PWM magnetic sensor without interrupt: a missing pulse can lose a turn</h3>
 <p>The missing pulse is taken for the angle 0. Around 0.8 turn, the turn counter is then wrong for good.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_pwm_faults.md">targeted_read_pwm_faults</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_pwm_faults.md">targeted_read_pwm_faults</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>PWM magnetic sensor without interrupt: a speed peak at each turn</h3>
 <p>The time of the angle is taken when the reading starts, not when the pulse does. Once per turn, the speed is 2 times (sensor at 920 Hz) to 15 times (115 Hz) too high.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_pwm.md">targeted_read_pwm</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_pwm.md">targeted_read_pwm</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>Hall sensors: after a missed interrupt, the motor can stay blocked</h3>
 <p>Each interrupt reads its own pin only. If one is missed, the library keeps an old state until this pin changes again: at low speed, the motor stops at its current limit. Rare on an STM32.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_sensors.md">targeted_sensors</a>; the motor that stays blocked, on a simulated motor outside these suites</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_sensors.md">targeted_sensors</a>; the motor that stays blocked, on a simulated motor outside these suites</li>
 </ul>
 <h3>Hall sensors: an impossible state (000 or 111) counts as a movement</h3>
 <p>A pulse of noise makes the angle jump. If it lasts until the next position, the angle stays wrong by one electrical turn.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_sensors.md">targeted_sensors</a>; on a real board (STM32F103), the jump only</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_sensors.md">targeted_sensors</a>; on a real board (STM32F103), the jump only</li>
 </ul>
 <h3>From trapezoidal to sine modulation, a phase stays off</h3>
 <p><code>SinePWM</code> and <code>SpaceVectorPWM</code> never switch on again the phase that the trapezoidal modulation had switched off. The motor turns badly or not at all until it is disabled and enabled again.</p>
 <ul>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/572">issue #572</a>. No fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_six_pwm_driver.md">targeted_six_pwm_driver</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_six_pwm_driver.md">targeted_six_pwm_driver</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3><code>characteriseMotor()</code> measures a wrong resistance and inductance</h3>
 <p>On a perfect simulated motor, the resistance reads about a third too high and the inductance about a fifth too low.</p>
 <ul>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/572">issue #572</a>. No fix proposed</li>
 <li>But: the issue is about the inductance, not the resistance</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/characterise_hub.md">characterise_hub</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/characterise_hub.md">characterise_hub</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Open loop with <code>estimated_current</code>: the motor does not follow in reverse</h3>
 <p>The voltage due to the speed is subtracted instead of added. The motor gets less voltage as it turns faster, and stalls.</p>
 <ul>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/219">issue #219</a>. No fix proposed</li>
 <li>But: reported and closed, but it is in dev again</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/sensor_openloop.md">sensor_openloop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_openloop.md">sensor_openloop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>The sine of a negative angle is 0 on an STM32</h3>
 <p><code>_sin()</code> and <code>_cos()</code> convert the angle to an unsigned number. In open loop, a motor asked to go to a negative angle gets no voltage and does not move. A PC gives the right value.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/524">pull request #524</a>, <a href="../reports/524/">what it changes on the simulator</a></li>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/505">issue #505</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/angle_openloop.md">angle_openloop</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_extremes.md">targeted_extremes</a>; on a real board (STM32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/angle_openloop.md">angle_openloop</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_extremes.md">targeted_extremes</a>; on a real board (STM32F103)</li>
 </ul>
 <h3><code>_atan2(0, 0)</code> is not a number</h3>
 <p>With a perfect current measurement, the MXLEMMING observer then never gives an angle and the motor never starts.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/583">pull request #583</a>, <a href="../reports/583/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_extremes.md">targeted_extremes</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_extremes.md">targeted_extremes</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>MXLEMMING observer: no angle when KV is set after the constructor</h3>
 <p>The flux is calculated once, in the constructor. If KV is given later, it stays at 0.</p>
 <ul>
-<li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC-drivers/pull/109">Arduino-FOC-drivers pull request #109</a>, <a href="../drivers/reports/109/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_observer.md">targeted_observer</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC-drivers/pull/109">Arduino-FOC-drivers pull request #109</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_observer.md">targeted_observer</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>MXLEMMING observer: the angle drifts slowly when the motor always turns the same way</h3>
 <p>A rounding error is added at each turn and never corrected. With 7 pole pairs, the angle is 13 degrees off after 20 minutes at 7000 rpm, and it goes on growing. No drift with 1, 2, 4 or 8 pole pairs.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_observer_motion.md">targeted_observer_motion</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_observer_motion.md">targeted_observer_motion</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Two SPI sensors with different resolutions</h3>
 <p>The bit mask of the first sensor is used for all of them. After a 12-bit sensor, a 14-bit one gives a wrong angle.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/578">pull request #578</a>, <a href="../reports/578/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_spi.md">targeted_read_spi</a>; on real boards (STM32G431, GD32F103), with given SPI answers</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_spi.md">targeted_read_spi</a>; on real boards (STM32G431, GD32F103), with given SPI answers</li>
 </ul>
 <h3>I2C sensor: a reading without an answer is taken for the largest angle</h3>
 <p>The angle jumps for one reading. Around 0.2 turn, the turn counter is then wrong for good.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/591">pull request #591</a>, <a href="../reports/591/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_i2c_faults.md">targeted_read_i2c_faults</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_bus.md">targeted_stm32_bus</a>; on real boards (STM32G431, GD32F103), no sensor on the bus</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_i2c_faults.md">targeted_read_i2c_faults</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_bus.md">targeted_stm32_bus</a>; on real boards (STM32G431, GD32F103), no sensor on the bus</li>
 </ul>
 <h3>I2C sensor given by its own values: two bits are lost</h3>
 <p>With the constructor made for sensors such as the MT6701, the low bits are read at the wrong place. The ready-made <code>MT6701_I2C</code> is right.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/579">pull request #579</a>, <a href="../reports/579/">what it changes on the simulator</a></li>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/402">issue #402</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_i2c.md">targeted_read_i2c</a>; on real boards (STM32G431, GD32F103), with given I2C answers</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_i2c.md">targeted_read_i2c</a>; on real boards (STM32G431, GD32F103), with given I2C answers</li>
 </ul>
 <h3>PWM magnetic sensor without interrupt: the wait is too short</h3>
 <p>With the constructor that takes the frequency, the library waits 1.2 ms at most. At 115 Hz nearly no reading succeeds.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/582">pull request #582</a>, <a href="../reports/582/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_pwm.md">targeted_read_pwm</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_pwm.md">targeted_read_pwm</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>A refused current tuning blocks the motor</h3>
 <p>After <code>tuneCurrentController()</code> refuses a bandwidth, the library still thinks it is calibrating and no longer follows any target.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/606">pull request #606</a>, <a href="../reports/606/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a>; on a real board (STM32G431)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a>; on a real board (STM32G431)</li>
 </ul>
 <h3><code>Trapezoid_150</code>: the angle found by the alignment is about 30 degrees off</h3>
 <p>These are electrical degrees. The motor turns, with more current than needed.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/609">pull request #609</a>, <a href="../reports/609/">what it changes on the simulator</a></li>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/413">issue #413</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_trapezoidal_alignment.md">targeted_trapezoidal_alignment</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/trapezoid_150.md">trapezoid_150</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_trapezoidal_alignment.md">targeted_trapezoidal_alignment</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/trapezoid_150.md">trapezoid_150</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Trapezoidal modulation, not centred: nothing in reverse</h3>
 <p>With <code>modulation_centered = 0</code> and a negative voltage, the three phases get 0 V.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/580">pull request #580</a>, <a href="../reports/580/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_math.md">targeted_math</a>; in the calculations of a real board (STM32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">targeted_math</a>; in the calculations of a real board (STM32F103)</li>
 </ul>
 <h3>From the open loop to the position control, the motor leaves its place</h3>
 <p>The command <code>MC2</code> after <code>velocity_openloop</code> should hold the motor where it is. The target is the angle of the open loop, always within one turn, not the one of the sensor. After five turns backward, the motor makes these five turns again.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_leave_open_loop.md">targeted_leave_open_loop</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_leave_open_loop.md">targeted_leave_open_loop</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Steps and direction with a software interrupt: each step counts twice</h3>
 <p>The software interrupt of an Arduino Uno calls the sketch when the signal rises and when it falls. <code>StepDirListener</code> counts both. The example <code>step_dir_listener_software_interrupt</code> turns twice too far.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_user_functions.md">targeted_user_functions</a>; on real boards (STM32G431, GD32F103), with an interrupt at both edges as on an Arduino Uno</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_user_functions.md">targeted_user_functions</a>; on real boards (STM32G431, GD32F103), with an interrupt at both edges as on an Arduino Uno</li>
 </ul>
 <h3>Commander: <code>MST</code> can stop the program when the motor has no sensor</h3>
 <p>This command reads or sets the shortest time of the speed calculation, which is in the sensor. In open loop without a sensor, the program uses an address that does not exist. On two boards (STM32G431, GD32F103) it does not stop: the answer is 0 and the value is lost.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a></li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a></li>
 </ul>
 <h2>🟡 Minor (20)</h2>
 <p>Small effect, or rare.</p>
@@ -382,68 +375,68 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <p><code>MFR</code> calibrates the motor again and sets the target to 0, but the speed controller keeps its integral of before. The motor jolts, up to the speed it had, for a twentieth of a turn. Nothing after <code>ME0</code> then <code>ME1</code>.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_calibrate_again.md">targeted_calibrate_again</a>; on real boards (STM32G431, GD32F103), the integral that stays; the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_calibrate_again.md">targeted_calibrate_again</a>; on real boards (STM32G431, GD32F103), the integral that stays; the motor is simulated</li>
 </ul>
 <h3>Commander: a calibration that fails answers <code>done</code></h3>
 <p>After <code>MFR</code>, the motor is switched off because the calibration failed, and the answer is the one of a success.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>Commander: a 21st command breaks the first ones</h3>
 <p>There is room for 20, and nothing checks it. The next one is written over the names of the others.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/576">pull request #576</a>, <a href="../reports/576/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>A reading that fails at power-up is kept</h3>
 <p>A negative angle means that the reading failed, and it is ignored later on. At power-up it is not: the position can stay one turn too low, and the first speed is thousands of rad/s.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_user_functions.md">targeted_user_functions</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_user_functions.md">targeted_user_functions</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3><code>dc_current</code>: the sign is lost at an angle of exactly 0</h3>
 <p>The angle 0 is taken for "no angle given", so the current of this reading is always positive.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_math.md">targeted_math</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">targeted_math</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Trapezoidal modulation reads outside its table</h3>
 <p>For a few negative angles, just below a multiple of the turn less 30 degrees, or for an angle that is not a number.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_extremes.md">targeted_extremes</a>; in the calculations of a real board (STM32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_extremes.md">targeted_extremes</a>; in the calculations of a real board (STM32F103)</li>
 </ul>
 <h3>One bad value stays in the PID or in the low-pass filter</h3>
 <p>After one input that is not a number, the output never is again until <code>reset()</code>, and the filter has no <code>reset()</code>. An infinite value stays in the filter too.</p>
 <ul>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/446">issue #446</a>. No fix proposed</li>
 <li>But: the issue is about a filter that makes the bad value itself, when its time constant and the time step are both 0</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_extremes.md">targeted_extremes</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_extremes.md">targeted_extremes</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>PWM magnetic sensor: a small speed offset at the exact frequency</h3>
 <p>When the chip is within 0.1 % of the frequency given, a pulse is at times left out. The speed is 0.1 rad/s off at rest. Rare.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_read_pwm.md">targeted_read_pwm</a>; on real boards (STM32G431, GD32F103). With a signal made by the timer of the same chip, the error is larger, up to 10 rad/s at rest</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_read_pwm.md">targeted_read_pwm</a>; on real boards (STM32G431, GD32F103). With a signal made by the timer of the same chip, the error is larger, up to 10 rad/s at rest</li>
 </ul>
 <h3>Commander: reading the number of decimals sets it to 0</h3>
 <p><code>MM#</code> without a value should only read it.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>Commander: a stepper motor is measured with the factor of a BLDC motor</h3>
 <p>The command that measures resistance and inductance always uses the factor 1.5. The function of the stepper motor uses 1. The resistance is a third too low.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_serial.md">targeted_serial</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">targeted_serial</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3><code>dc_current</code>: up to 3.4 % of error on the current</h3>
 <p>It comes from the approximate square root. 0.512 A was measured for 0.5 A.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_extremes.md">targeted_extremes</a>; in the calculations of a real board (STM32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_extremes.md">targeted_extremes</a>; in the calculations of a real board (STM32F103)</li>
 </ul>
 <h3>Current offsets: rounding of the sum</h3>
 <p>The calibration adds up to 2000 readings in a <code>float</code>. The offset is up to about 1 mA wrong when the readings have no noise.</p>
@@ -455,51 +448,51 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <p>With low side sensing, the calibration reads the ADC before the first conversion. The offsets are off by about one step of the ADC (30 mA on one board).</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/604">pull request #604</a>, <a href="../reports/604/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_stm32_current_sense_esc1.md">targeted_stm32_current_sense_esc1</a>; on real boards (STM32F103, STM32G431)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">targeted_stm32_current_sense</a>, <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense_esc1.md">targeted_stm32_current_sense_esc1</a>; on real boards (STM32F103, STM32G431)</li>
 </ul>
 <h3>Hybrid stepper: the voltage limit is above what the driver can give</h3>
 <p>Near the top speed the voltages are cut and the current ripples.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/536">pull request #536</a>, <a href="../reports/536/">what it changes on the simulator</a></li>
 <li>But: right for <code>SpaceVectorPWM</code>, still too high for <code>SinePWM</code></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/hybrid_openloop.md">hybrid_openloop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/hybrid_openloop.md">hybrid_openloop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>MXLEMMING observer: wrong speed when the loop is slow for the speed of the motor</h3>
 <p>Beyond 72 electrical degrees between two calls, the movement is taken for one in the other direction: the speed is wrong, with the wrong sign. The angle stays right. Up to 180 degrees the speed could be known. With 7 pole pairs: above 5200 rpm if the loop takes 330 us, above 17 000 rpm if it takes 100 us. Current control on such a slow loop fails before that in our motor model.</p>
 <ul>
 <li><strong>Not reported</strong>, no fix proposed</li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_observer_motion.md">targeted_observer_motion</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_observer_motion.md">targeted_observer_motion</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>Hall sensors: an old speed comes back after 35 minutes at rest</h3>
 <p>The time since the last pulse overflows, and the speed of the last movement is given again for 35 minutes.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/469">pull request #469</a>, <a href="../reports/469/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_sensors.md">targeted_sensors</a>; on real boards (STM32G431, GD32F103), after 36 minutes of real time</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_sensors.md">targeted_sensors</a>; on real boards (STM32G431, GD32F103), after 36 minutes of real time</li>
 </ul>
 <h3>Hall sensors: the angle can start one electrical turn off</h3>
 <p>For 2 of the 6 positions of the rotor at power-up, a turn is counted that was not made.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/577">pull request #577</a>, <a href="../reports/577/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_sensors.md">targeted_sensors</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_sensors.md">targeted_sensors</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3><code>angle_openloop</code>: positive speed when the motor turns backward</h3>
 <p><code>shaft_velocity</code> is always positive while the motor moves.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/581">pull request #581</a>, <a href="../reports/581/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_torque_loop.md">targeted_torque_loop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_torque_loop.md">targeted_torque_loop</a>; in the calculations of real boards (STM32G431, GD32F103), the motor is simulated</li>
 </ul>
 <h3>A new low-pass filter starts from 0</h3>
 <p>It should start from its first input. Hidden in most motors, visible with a fixed sampling time.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/608">pull request #608</a>, <a href="../reports/608/">what it changes on the simulator</a></li>
 <li>Reported: <a href="https://github.com/simplefoc/Arduino-FOC/issues/433">issue #433</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/targeted_math.md">targeted_math</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">targeted_math</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <h3>Example <code>open_loop_position</code>: the command <code>V</code> sets the wrong limit</h3>
 <p>It should set the speed of the movement, it sets the voltage limit.</p>
 <ul>
 <li>Fix proposed: <a href="https://github.com/simplefoc/Arduino-FOC/pull/605">pull request #605</a>, <a href="../reports/605/">what it changes on the simulator</a></li>
-<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c82ecc9501fed555d6601ad25170b407ece277d2/docs/tests/angle_openloop.md">angle_openloop</a>; on real boards (STM32G431, GD32F103)</li>
+<li>Seen in the tests <a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/angle_openloop.md">angle_openloop</a>; on real boards (STM32G431, GD32F103)</li>
 </ul>
 <p><a href="../">All the open pull requests</a></p>
 </body>

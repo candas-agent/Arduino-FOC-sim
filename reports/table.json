@@ -3,20 +3,27 @@
  "repo": "simplefoc/Arduino-FOC",
  "rows": [
   {
-   "author": "KY-google",
-   "breaks": "1 low-side",
+   "author": "AdoHaha",
+   "breaks": "1 example<br>105 end-to-end<br>103 low-side",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
    "differs": "",
-   "draft": false,
+   "draft": true,
    "errors": [],
    "files": [
-    "src/common/base_classes/FOCMotor.cpp"
+    "src/BLDCMotor.cpp",
+    "src/BLDCMotor.h",
+    "src/HybridStepperMotor.cpp",
+    "src/HybridStepperMotor.h",
+    "src/StepperMotor.cpp",
+    "src/StepperMotor.h",
+    "src/common/base_classes/FOCMotor.cpp",
+    "src/common/base_classes/FOCMotor.h"
    ],
-   "fixes": "1 end-to-end",
-   "head": "95a6a6103cc03d29d145abaf4086de22b35e1183",
-   "key": "f0dce8f60ba7b6beffeba5b4ac5ec8e254170390",
+   "fixes": "20 end-to-end<br>11 low-side",
+   "head": "1e767f800a9a00df38d650f0b152ae5728cc648d",
+   "key": "b605335d0b57675cabf6bfe894b69bd3ba894ccd",
    "merge": "clean",
    "played": [
     "examples",
@@ -24,16 +31,46 @@
     "phased",
     "low_side"
    ],
-   "pr": 613,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832410",
+   "pr": 617,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663776",
    "test_only": false,
-   "title": "Add SIMPLEFOC_DISABLE_MONITOR to compile out monitor()",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/613",
+   "title": "Enforce FOCMotorStatus safety gates, PWM neutralization on denied transitions, and state resets",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/617",
+   "verdict": "breaks"
+  },
+  {
+   "author": "AdoHaha",
+   "breaks": "1 example<br>4 targeted<br>2 end-to-end",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/lowpass_filter.cpp",
+    "src/common/pid.cpp"
+   ],
+   "fixes": "1 targeted<br>13 end-to-end<br>1 low-side",
+   "head": "aa46d4e2fb8a770785e54464de8192b46136bf9b",
+   "key": "fd3d5868a41e93dfd485576cbc5c92d7e842aac9",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 616,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663929",
+   "test_only": false,
+   "title": "Guard LowPassFilter/PID against zero/neg dt NaN, re-clamp after ramp, and keep timestamps synced",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/616",
    "verdict": "breaks"
   },
   {
    "author": "KY-google",
-   "breaks": "1 example<br>49 end-to-end<br>2 low-side",
+   "breaks": "1 example<br>49 end-to-end<br>1 low-side",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -43,9 +80,9 @@
    "files": [
     "src/common/base_classes/FOCMotor.cpp"
    ],
-   "fixes": "10 end-to-end",
+   "fixes": "9 end-to-end",
    "head": "3320b43cd855a869a21f9683b5a8a839ddb3065c",
-   "key": "1329630d996f376f639b845f8be110f80365af8a",
+   "key": "9b1864a14a95b388c25868edc4febf6843b36a54",
    "merge": "clean",
    "played": [
     "examples",
@@ -54,7 +91,7 @@
     "low_side"
    ],
    "pr": 611,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832706",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663852",
    "test_only": false,
    "title": "Limit combined d/q voltage vector magnitude in loopFOC",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/611",
@@ -62,7 +99,7 @@
   },
   {
    "author": "eps82-pitt",
-   "breaks": "1 example<br>1 low-side",
+   "breaks": "1 example",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -72,9 +109,9 @@
    "files": [
     "src/BLDCMotor.cpp"
    ],
-   "fixes": "2 examples<br>1 targeted<br>1 end-to-end",
+   "fixes": "2 examples<br>1 targeted",
    "head": "84502170b7496a56809b52a74c9674b6eab3788b",
-   "key": "0f68d634cb18e151b9756fb42cb9f4538b235e9d",
+   "key": "396e21400fcc25f614896290faa951640ce9e6b0",
    "merge": "clean",
    "played": [
     "examples",
@@ -83,74 +120,15 @@
     "low_side"
    ],
    "pr": 609,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832079",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663774",
    "test_only": false,
    "title": "Align Trapezoid_150 with the other modulation modes",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/609",
    "verdict": "breaks"
   },
   {
-   "author": "eps82-pitt",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/lowpass_filter.cpp",
-    "src/common/lowpass_filter.h"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "6d3342ae4f6d88f2fe5a8043f1e48c3ea2f3d848",
-   "key": "d56814d77437207fbe4152194255014b12429d6f",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 608,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832104",
-   "test_only": false,
-   "title": "Start LowPassFilter from the first sample instead of from zero",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/608",
-   "verdict": "breaks"
-  },
-  {
-   "author": "candas-agent",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/base_classes/FOCMotor.cpp"
-   ],
-   "fixes": "2 examples<br>1 end-to-end",
-   "head": "abe480d92c9e1be80486ca094d3a3f53e4d7cb0d",
-   "key": "7581e7c36df43fcac327be7105f3a36cdf9d5501",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 606,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832195",
-   "test_only": false,
-   "title": "tuneCurrentController(): restore motor status on refused bandwidth, Lq for the d gain",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/606",
-   "verdict": "breaks"
-  },
-  {
    "author": "Candas1",
-   "breaks": "1 low-side",
+   "breaks": "5 targeted",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
    "conflicts": [],
    "date": "2026-12-30",
@@ -160,9 +138,9 @@
    "files": [
     "src/current_sense/LowsideCurrentSense.cpp"
    ],
-   "fixes": "67 targeted<br>1 end-to-end",
+   "fixes": "157 targeted",
    "head": "ddd124ac1c860a7ed7875e25ed1bf2e044f98c26",
-   "key": "173552af3e45d37f1eba01290b7da05f1befe79d",
+   "key": "156b463b7f37e61d43407d9e2d2bcaf0ec220503",
    "merge": "clean",
    "played": [
     "examples",
@@ -171,7 +149,7 @@
     "low_side"
    ],
    "pr": 604,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832121",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663930",
    "test_only": false,
    "title": "LowsideCurrentSense: wait for the first ADC conversion before calibrating the offsets",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/604",
@@ -191,13 +169,13 @@
    ],
    "fixes": "",
    "head": "d1258c6121746b41c672ebdbc6e8df3cb8a84721",
-   "key": "b354c09eff8cdd3325aa2bc04442a941f6e31013",
+   "key": "fb36bbd17f095b691afb3ca4888911ff3964fd99",
    "merge": "clean",
    "played": [
     "targeted"
    ],
    "pr": 602,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832152",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663964",
    "test_only": false,
    "title": "stm32 findtimer: allow inverted channel usage",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/602",
@@ -205,7 +183,7 @@
   },
   {
    "author": "Moddingear",
-   "breaks": "70 targeted",
+   "breaks": "190 targeted",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
    "conflicts": [],
    "date": "2026-12-30",
@@ -229,46 +207,16 @@
    ],
    "fixes": "",
    "head": "34484b7234d087687e1f3b4a6c36f77911525fd2",
-   "key": "0dbd165b6551511367af96f27fa08a95d3ab1698",
+   "key": "eea9834ed2d9d400e2ba2d34814e8882c7b19de9",
    "merge": "clean",
    "played": [
     "targeted"
    ],
    "pr": 601,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832276",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663934",
    "test_only": false,
    "title": "Preliminary port to HALv2",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/601",
-   "verdict": "breaks"
-  },
-  {
-   "author": "Barre-Beavogui",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/base_classes/FOCMotor.cpp",
-    "src/common/base_classes/FOCMotor.h"
-   ],
-   "fixes": "1 end-to-end",
-   "head": "f79d68594196991e92bea90605e78bbc17a65a9a",
-   "key": "39b5615b817040c681546d873d21c99e6a61b8f0",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 599,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832406",
-   "test_only": false,
-   "title": "Add optional dq voltage vector limiter (limit_voltage_vector)",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/599",
    "verdict": "breaks"
   },
   {
@@ -285,9 +233,9 @@
     "src/communication/Commander.h",
     "src/communication/commands.h"
    ],
-   "fixes": "1 targeted<br>1 end-to-end",
+   "fixes": "1 targeted",
    "head": "a8ec842d4d04cfd3877bbe4909d85d639df38f8a",
-   "key": "cc5c08679b77beb3bc534abf5eb672fc2700a3d0",
+   "key": "f407b388ab86507e6345ab59d2c59826782cc081",
    "merge": "clean",
    "played": [
     "examples",
@@ -295,7 +243,7 @@
     "phased"
    ],
    "pr": 598,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832305",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663808",
    "test_only": false,
    "title": "Commander: parse once, improve parsing",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/598",
@@ -303,7 +251,7 @@
   },
   {
    "author": "Moddingear",
-   "breaks": "107 examples<br>78 targeted<br>462 end-to-end<br>172 low-side",
+   "breaks": "107 examples<br>82 targeted<br>462 end-to-end<br>171 low-side",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
    "conflicts": [],
    "date": "2026-12-30",
@@ -318,9 +266,9 @@
     "src/common/pid.cpp",
     "src/common/pid.h"
    ],
-   "fixes": "1 example<br>10 end-to-end<br>6 low-side",
+   "fixes": "1 example<br>4 targeted<br>10 end-to-end<br>6 low-side",
    "head": "188fe0ab7a79be59ba17875e7208c54a54feda16",
-   "key": "28fab4c8bc52d356d719ad880d983bf544a6ea5d",
+   "key": "91716ed0e1e01afedd34cd75c88aa636f5cb977d",
    "merge": "clean",
    "played": [
     "examples",
@@ -329,7 +277,7 @@
     "low_side"
    ],
    "pr": 597,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832311",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663894",
    "test_only": false,
    "title": "Share timestep value for all of move() and loopFOC()",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/597",
@@ -337,7 +285,7 @@
   },
   {
    "author": "Candas1",
-   "breaks": "1 low-side",
+   "breaks": "1 targeted",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
    "conflicts": [],
    "date": "2026-12-30",
@@ -345,57 +293,25 @@
    "draft": false,
    "errors": [],
    "files": [
-    "src/common/foc_utils.h"
+    "src/current_sense/hardware_specific/stm32/stm32f1/stm32f1_mcu.cpp"
    ],
-   "fixes": "1 end-to-end",
-   "head": "6352dbfc56b7d59baccb2e5cb97389479f6d3d7e",
-   "key": "3a5d5773c96acf34e0e0221f048aa1686f62d776",
+   "fixes": "17 targeted",
+   "head": "3fe8bfef418bbb38f81a68eef70024997a4b8e79",
+   "key": "9676a7a49a1d9ee10f06233f0ebcaaccade92ffc",
    "merge": "clean",
    "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
+    "targeted"
    ],
-   "pr": 595,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832237",
+   "pr": 594,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663963",
    "test_only": false,
-   "title": "_isset: compare integers as integers (overloads)",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/595",
+   "title": "STM32F1: re-enable the injected ADC interrupt after each conversion",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/594",
    "verdict": "breaks"
   },
   {
    "author": "stijncarelsbergh",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/foc_utils.cpp"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "f43a780db18399ced705dca3235b99ab3653bbef",
-   "key": "3a8ac87d61f0bb068dd18bd117a55433666bc0e0",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 583,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832219",
-   "test_only": false,
-   "title": "fix(foc utils): restore the FLT_MIN guard in _atan2()",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/583",
-   "verdict": "breaks"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "6 end-to-end<br>5 low-side",
+   "breaks": "6 end-to-end<br>4 low-side",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -405,9 +321,9 @@
    "files": [
     "src/common/base_classes/FOCMotor.cpp"
    ],
-   "fixes": "1 targeted<br>1 end-to-end",
+   "fixes": "1 targeted",
    "head": "482ba92920c4ec3e4be704a6fec98c41ef0edb4d",
-   "key": "2e504dd410cf9143c47471fd26c2058b01f08469",
+   "key": "c322b15167aa9307b1c046cbb46db651c8b11298",
    "merge": "clean",
    "played": [
     "examples",
@@ -416,39 +332,10 @@
     "low_side"
    ],
    "pr": 581,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832224",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664125",
    "test_only": false,
    "title": "fix(open loop): store the signed shaft velocity in angleOpenloop()",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/581",
-   "verdict": "breaks"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/BLDCMotor.cpp"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "2f9e96708795b22fa8e47cc2cc5b3a85bdbae093",
-   "key": "e44701c64bb798caaea7d1931298adda3e714991",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 580,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832306",
-   "test_only": false,
-   "title": "fix(trapezoid commutation): non-centred modulation produced no output for Uq < 0",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/580",
    "verdict": "breaks"
   },
   {
@@ -463,9 +350,9 @@
    "files": [
     "src/sensors/HallSensor.cpp"
    ],
-   "fixes": "1 targeted<br>6 end-to-end",
+   "fixes": "1 targeted<br>5 end-to-end",
    "head": "e2990da04611b63593dbca82382d5057d291554d",
-   "key": "e65bbf97685b5e7eb6eabe2ff059947f5d59c8ae",
+   "key": "fddaafa4ed6876a64e45975bc2f9ea44c1804ad6",
    "merge": "clean",
    "played": [
     "examples",
@@ -473,7 +360,7 @@
     "phased"
    ],
    "pr": 577,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832287",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664327",
    "test_only": false,
    "title": "fix(hall sensor): initialise the state and don't fake a rotation at start-up",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/577",
@@ -481,7 +368,7 @@
   },
   {
    "author": "stijncarelsbergh",
-   "breaks": "2 end-to-end<br>1 low-side",
+   "breaks": "2 end-to-end",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -491,9 +378,9 @@
    "files": [
     "src/common/base_classes/CurrentSense.cpp"
    ],
-   "fixes": "1 end-to-end",
+   "fixes": "",
    "head": "1fbe78879f3fe3526714e56b5fe794e83e20a9dc",
-   "key": "a533cfbefa041636e44b26378397c1e922d5a1ac",
+   "key": "4059a7e55f7845b7e5ed62eab341f089a33555b5",
    "merge": "clean",
    "played": [
     "examples",
@@ -502,15 +389,578 @@
     "low_side"
    ],
    "pr": 575,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832358",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664385",
    "test_only": false,
    "title": "fix(current sense): compare current magnitudes, not signed values",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/575",
    "verdict": "breaks"
   },
   {
+   "author": "Moddingear",
+   "breaks": "190 targeted",
+   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/current_sense/hardware_specific/stm32/stm32_adc_utils.cpp",
+    "src/current_sense/hardware_specific/stm32/stm32_adc_utils.h"
+   ],
+   "fixes": "",
+   "head": "9676c80f12aff0ac448b998c95d48511b4bb0935",
+   "key": "4f7c706674fc3e159cc2513a9664f211f4797399",
+   "merge": "clean",
+   "played": [
+    "targeted"
+   ],
+   "pr": 554,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664366",
+   "test_only": false,
+   "title": "stm32_adc_utils: make constexpr some functions, add _OPAMP_internal_channel_to_ADC",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/554",
+   "verdict": "breaks"
+  },
+  {
+   "author": "schnili",
+   "breaks": "1 example",
+   "checks": "pass",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/BLDCMotor.h",
+    "src/HybridStepperMotor.cpp",
+    "src/HybridStepperMotor.h",
+    "src/StepperMotor.h",
+    "src/common/base_classes/FOCDriver.h"
+   ],
+   "fixes": "1 example",
+   "head": "406dc48b1ca87eff9deddbdc946b9e7a6439ae08",
+   "key": "954761d44d9898c232a701e82b00c980947fffb7",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 536,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664324",
+   "test_only": false,
+   "title": "fix: HybridStepper: center around supply voltage",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/536",
+   "verdict": "breaks"
+  },
+  {
+   "author": "jaguilar",
+   "breaks": "159 examples<br>137 targeted<br>774 end-to-end<br>230 low-side",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "40 targeted<br>2 end-to-end",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/foc_utils.h"
+   ],
+   "fixes": "1 targeted",
+   "head": "309c2940a66d005ed47c6a7acdf528a224771ce3",
+   "key": "fcf33682984ddb017c9007204cee73f255bf633c",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 529,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664394",
+   "test_only": false,
+   "title": "Avoid reevaluating arguments in _round, _constrain, _sign.",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/529",
+   "verdict": "breaks"
+  },
+  {
+   "author": "rengels",
+   "breaks": "1 targeted",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/Sensor.cpp",
+    "src/common/base_classes/Sensor.h"
+   ],
+   "fixes": "1 targeted",
+   "head": "3a4728f0e75b13c34bc455c0d40775d0216f3e6a",
+   "key": "3f3977440f7c6cbb2a3f7e5c043838b60f2524e6",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 488,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664339",
+   "test_only": false,
+   "title": "Fix issue with angle wrap-around",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/488",
+   "verdict": "breaks"
+  },
+  {
+   "author": "mcells",
+   "breaks": "252 examples<br>570 targeted<br>1402 end-to-end",
+   "checks": "none",
+   "conflicts": [
+    "src/current_sense/hardware_specific/esp32/esp32_mcu.cpp"
+   ],
+   "date": "2026-12-30",
+   "differs": "148 targeted<br>2 end-to-end",
+   "draft": false,
+   "errors": [
+    "link error: undefined reference to _startADC3PinConversionInline()"
+   ],
+   "files": [
+    "src/current_sense/InlineCurrentSense.cpp",
+    "src/current_sense/hardware_api.h",
+    "src/current_sense/hardware_specific/esp32/esp32_i2s_driver.cpp",
+    "src/current_sense/hardware_specific/esp32/esp32_i2s_driver.h",
+    "src/current_sense/hardware_specific/esp32/esp32_mcu.cpp"
+   ],
+   "fixes": "",
+   "head": "ffcd9670d6e4663da654a4d10359a90a41b72e5c",
+   "key": "4163a41be7be9efb0636b7a278a3848293be9074",
+   "merge": "partial",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 400,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664611",
+   "test_only": false,
+   "title": "[WIP] Esp32 I2S-based current sense (adc) driver",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/400",
+   "verdict": "breaks"
+  },
+  {
+   "author": "AdoHaha",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/BLDCMotor.cpp",
+    "src/common/foc_utils.cpp",
+    "src/communication/Commander.cpp",
+    "src/communication/Commander.h"
+   ],
+   "fixes": "2 targeted",
+   "head": "d7650968526ac9722361e701c0f6c865d35c86cd",
+   "key": "61d79486d4b68ef4f4b09eb75aa9d8b3537ff080",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 621,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663694",
+   "test_only": false,
+   "title": "Guard trapezoidal sector bounds/nonfinite angles and fix Commander M# GET, target parsing, and framing",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/621",
+   "verdict": "fixes"
+  },
+  {
+   "author": "AdoHaha",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/MagneticSensorSPI.cpp",
+    "src/sensors/MagneticSensorSPI.h",
+    "src/sensors/MagneticSensorSPIResponse.h"
+   ],
+   "fixes": "1 targeted",
+   "head": "17730f2ea912a653bb7ddd16d1a193ec7dd425d2",
+   "key": "0103250344288dc21c18af3a499db28170e5ee13",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 619,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663825",
+   "test_only": false,
+   "title": "Validate AMS SPI responses (even parity, EF precedence), recover ERRFL, and guard startup/drop velocity",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/619",
+   "verdict": "fixes"
+  },
+  {
+   "author": "AdoHaha",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/BLDCMotor.h",
+    "src/HybridStepperMotor.h",
+    "src/StepperMotor.h",
+    "src/common/base_classes/FOCMotor.cpp",
+    "src/common/base_classes/FOCMotor.h",
+    "src/communication/Commander.cpp"
+   ],
+   "fixes": "2 examples",
+   "head": "d0a23413877c748406403838eb831ad4abfd9e55",
+   "key": "719decaaf5520fdd82d4d4903d4dd94a7012a3db",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 618,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663805",
+   "test_only": false,
+   "title": "Make characteriseMotor(voltage) virtual and guard tuneCurrentController/inductance cycles against NaN and uninit",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/618",
+   "verdict": "fixes"
+  },
+  {
+   "author": "AdoHaha",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/FOCMotor.cpp"
+   ],
+   "fixes": "2 targeted",
+   "head": "aa6e732f0ac6e80c636502ee2a8415c74179927a",
+   "key": "4ddfc04f47084fad1da9f7710a20ad9f1fed82b6",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 615,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663755",
+   "test_only": false,
+   "title": "Fix feed-forward current accumulation, single-eval DC PID clamping, and limit safety in loopFOC()",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/615",
+   "verdict": "fixes"
+  },
+  {
+   "author": "eps82-pitt",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/lowpass_filter.cpp",
+    "src/common/lowpass_filter.h"
+   ],
+   "fixes": "1 targeted",
+   "head": "6d3342ae4f6d88f2fe5a8043f1e48c3ea2f3d848",
+   "key": "1e18613cf51de6a933f398229a858d04e141580a",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 608,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663958",
+   "test_only": false,
+   "title": "Start LowPassFilter from the first sample instead of from zero",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/608",
+   "verdict": "fixes"
+  },
+  {
+   "author": "candas-agent",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/FOCMotor.cpp"
+   ],
+   "fixes": "2 examples",
+   "head": "abe480d92c9e1be80486ca094d3a3f53e4d7cb0d",
+   "key": "d82cbccca90fda9c9ff113db2a182624a8fc827f",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 606,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664058",
+   "test_only": false,
+   "title": "tuneCurrentController(): restore motor status on refused bandwidth, Lq for the d gain",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/606",
+   "verdict": "fixes"
+  },
+  {
+   "author": "candas-agent",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "examples/motion_control/open_loop_motor_control/open_loop_position_example/open_loop_position_example.ino"
+   ],
+   "fixes": "1 example",
+   "head": "8a56a97928da54bcd2aa9169584468bced81fb4e",
+   "key": "db29fb580e547dc369d9e4872669cd92ecbc4c55",
+   "merge": "clean",
+   "played": [
+    "examples"
+   ],
+   "pr": 605,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663905",
+   "test_only": false,
+   "title": "open_loop_position example: V command sets the velocity limit",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/605",
+   "verdict": "fixes"
+  },
+  {
+   "author": "tschundler",
+   "breaks": "",
+   "checks": "pass",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/MagneticSensorI2C.cpp"
+   ],
+   "fixes": "13 targeted",
+   "head": "63de6fb39ce822fce2507aeed454d3cd5f656be3",
+   "key": "76e98e2d8e9297df0e3c6cea9e048c5d99cda1d9",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 591,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663778",
+   "test_only": false,
+   "title": "Return failure value on i2c read errors",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/591",
+   "verdict": "fixes"
+  },
+  {
    "author": "stijncarelsbergh",
-   "breaks": "1 low-side",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/foc_utils.cpp"
+   ],
+   "fixes": "1 targeted",
+   "head": "f43a780db18399ced705dca3235b99ab3653bbef",
+   "key": "33e551d4cd79fad449f4b34b63281759c0979bad",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 583,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664273",
+   "test_only": false,
+   "title": "fix(foc utils): restore the FLT_MIN guard in _atan2()",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/583",
+   "verdict": "fixes"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/MagneticSensorPWM.cpp"
+   ],
+   "fixes": "2 targeted",
+   "head": "80836f85321ffd0c54a0d2899fc56fba9c5923e1",
+   "key": "65c95d71daf8483cd722ef690efe8102e80440e8",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 582,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664079",
+   "test_only": false,
+   "title": "fix(magnetic sensor pwm): scale the pulseIn() timeout with the PWM frequency",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/582",
+   "verdict": "fixes"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/BLDCMotor.cpp"
+   ],
+   "fixes": "1 targeted",
+   "head": "2f9e96708795b22fa8e47cc2cc5b3a85bdbae093",
+   "key": "5481a1d1aab1ce4b94eb22de9af42c8306b1bffd",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 580,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664171",
+   "test_only": false,
+   "title": "fix(trapezoid commutation): non-centred modulation produced no output for Uq < 0",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/580",
+   "verdict": "fixes"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/MagneticSensorI2C.cpp"
+   ],
+   "fixes": "1 targeted",
+   "head": "69f2ce645d3906fad365247cc89c04379ae9d099",
+   "key": "91d5b69ff6649a8023cf0669ae623f5e76a4e05e",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 579,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664314",
+   "test_only": false,
+   "title": "fix(magnetic sensor i2c): mask and shift the left-aligned LSB bits correctly",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/579",
+   "verdict": "fixes"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/MagneticSensorSPI.cpp"
+   ],
+   "fixes": "1 targeted",
+   "head": "cd6535c27f55ba359450b6a5720801b38df0539d",
+   "key": "dce12262f80ebacb6b70c8bcd8ef9fedcd96fa46",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 578,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664282",
+   "test_only": false,
+   "title": "fix(magnetic sensor spi): the data mask must not be a static local",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/578",
+   "verdict": "fixes"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/communication/Commander.cpp"
+   ],
+   "fixes": "1 targeted",
+   "head": "79047e83f2945513e1a7cca39be4b9bf016b3f81",
+   "key": "b7775a828a86c37a6b359a0cdcbe5d56f13e3873",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 576,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664370",
+   "test_only": false,
+   "title": "fix(commander): guard the fixed-size callback arrays in add()",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/576",
+   "verdict": "fixes"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -520,9 +970,9 @@
    "files": [
     "src/common/base_classes/CurrentSense.cpp"
    ],
-   "fixes": "1 example<br>2 targeted<br>1 end-to-end",
+   "fixes": "1 example<br>2 targeted",
    "head": "6ad99f156b500549d2d05b584946ba09ed649ddc",
-   "key": "b342a5d0041e77858ebee655e8775d262d85de24",
+   "key": "b6d489e2ab92672b28270b15a902e050aa69ec9b",
    "merge": "clean",
    "played": [
     "examples",
@@ -531,15 +981,15 @@
     "low_side"
    ],
    "pr": 574,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832464",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664321",
    "test_only": false,
    "title": "fix(current sense): check the polarity of the channel that was just relabelled",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/574",
-   "verdict": "breaks"
+   "verdict": "fixes"
   },
   {
    "author": "stijncarelsbergh",
-   "breaks": "1 low-side",
+   "breaks": "",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -549,9 +999,9 @@
    "files": [
     "src/common/base_classes/CurrentSense.cpp"
    ],
-   "fixes": "1 example<br>32 targeted<br>1 end-to-end",
+   "fixes": "1 example<br>32 targeted",
    "head": "4707f2b454bd50509c70b02126a37a47f3b863a5",
-   "key": "915f893e79b5a17c3b099f7664885d4edea94581",
+   "key": "b4a2ebe87e6215b77ab267da3f552a81c562d71f",
    "merge": "clean",
    "played": [
     "examples",
@@ -560,15 +1010,248 @@
     "low_side"
    ],
    "pr": 573,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832509",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664364",
    "test_only": false,
    "title": "fix(current sense): swap the measured currents, not a variable with itself",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/573",
-   "verdict": "breaks"
+   "verdict": "fixes"
+  },
+  {
+   "author": "dekutree64",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/foc_utils.cpp"
+   ],
+   "fixes": "30 examples<br>4 targeted<br>229 end-to-end<br>73 low-side",
+   "head": "fd34b4a5f4dfc9675e8e80562eb3c8e8220c1d40",
+   "key": "557723af848bdca83a297be3a6bf3c48842943a2",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 524,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664391",
+   "test_only": false,
+   "title": "Fix potential undefined behavior in sin/cos",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/524",
+   "verdict": "fixes"
+  },
+  {
+   "author": "AntonEvmenenko",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": true,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/StepperDriver.h",
+    "src/current_sense/LowsideCurrentSense.cpp",
+    "src/drivers/StepperDriver2PWM.cpp",
+    "src/drivers/StepperDriver4PWM.cpp"
+   ],
+   "fixes": "1 example",
+   "head": "850637fd8807d39a656dc70138728627a8af075a",
+   "key": "21b070215a178dde6d11a915c1fe30c29f64f4e7",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 472,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664311",
+   "test_only": false,
+   "title": "Fix stepper motor low side current sensing",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/472",
+   "verdict": "fixes"
+  },
+  {
+   "author": "ahughesattomra",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/HallSensor.cpp",
+    "src/sensors/HallSensor.h"
+   ],
+   "fixes": "1 targeted<br>5 end-to-end",
+   "head": "248f9fea2c2d7a3ce80a09538712a89b94615dbc",
+   "key": "47c2bef6347301413a7278468890463b7bb88992",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 469,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664408",
+   "test_only": false,
+   "title": "Fix hall sensor velocity estimation",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/469",
+   "verdict": "fixes"
+  },
+  {
+   "author": "KY-google",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/FOCMotor.cpp"
+   ],
+   "fixes": "",
+   "head": "95a6a6103cc03d29d145abaf4086de22b35e1183",
+   "key": "414864c330fd33308f62eb34189e955228d99c3a",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 613,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663858",
+   "test_only": false,
+   "title": "Add SIMPLEFOC_DISABLE_MONITOR to compile out monitor()",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/613",
+   "verdict": "same"
+  },
+  {
+   "author": "Barre-Beavogui",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/base_classes/FOCMotor.cpp",
+    "src/common/base_classes/FOCMotor.h"
+   ],
+   "fixes": "",
+   "head": "f79d68594196991e92bea90605e78bbc17a65a9a",
+   "key": "9c830dd1e58667985c8119f0b4ea6ffd4128ed61",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 599,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663938",
+   "test_only": false,
+   "title": "Add optional dq voltage vector limiter (limit_voltage_vector)",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/599",
+   "verdict": "same"
+  },
+  {
+   "author": "Candas1",
+   "breaks": "",
+   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/common/foc_utils.h"
+   ],
+   "fixes": "",
+   "head": "6352dbfc56b7d59baccb2e5cb97389479f6d3d7e",
+   "key": "4271b29635a22090bbdd737d6c109d2f0130db7f",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased",
+    "low_side"
+   ],
+   "pr": 595,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663911",
+   "test_only": false,
+   "title": "_isset: compare integers as integers (overloads)",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/595",
+   "verdict": "same"
+  },
+  {
+   "author": "wentx333",
+   "breaks": "",
+   "checks": "pass",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    ".github/workflows/stm32.yml",
+    "src/current_sense/hardware_specific/stm32/stm32_adc_utils.cpp"
+   ],
+   "fixes": "",
+   "head": "6108f509dd96449786e206267a8959dd621b3910",
+   "key": "1ef225f0fce0d515fbedb0c7e23bf1473b209fa8",
+   "merge": "clean",
+   "played": [
+    "targeted"
+   ],
+   "pr": 585,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664218",
+   "test_only": false,
+   "title": "stm32: fix ADC build for STM32G0",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/585",
+   "verdict": "same"
   },
   {
    "author": "stijncarelsbergh",
-   "breaks": "1 low-side",
+   "breaks": "",
+   "checks": "pass",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/sensors/HallSensor.cpp"
+   ],
+   "fixes": "",
+   "head": "5ddbb09f1e51f43d3a3dae61a891d2e52fc6b611",
+   "key": "5ba1fb1ceef8ea07d17ed8d9155c10a627ab4675",
+   "merge": "clean",
+   "played": [
+    "examples",
+    "targeted",
+    "phased"
+   ],
+   "pr": 584,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664646",
+   "test_only": false,
+   "title": "fix(hall sensor): read direction inside the critical section in getVelocity()",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/584",
+   "verdict": "same"
+  },
+  {
+   "author": "stijncarelsbergh",
+   "breaks": "",
    "checks": "none",
    "conflicts": [],
    "date": "2026-12-30",
@@ -671,9 +1354,9 @@
     "src/sensors/MagneticSensorPWM.cpp",
     "src/sensors/MagneticSensorSPI.cpp"
    ],
-   "fixes": "1 end-to-end",
+   "fixes": "",
    "head": "e0b1b41d3bc5bb97abcb6d4cd51a7724c2f6ef50",
-   "key": "17c27460bf35d477464430249858c62425a22a5a",
+   "key": "e3c1545aa36fa19b358032cb6dfde459b5f60b02",
    "merge": "clean",
    "played": [
     "examples",
@@ -682,502 +1365,10 @@
     "low_side"
    ],
    "pr": 570,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832405",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664225",
    "test_only": false,
    "title": "Fix typos and stale documentation comments (comments/docs only)",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/570",
-   "verdict": "breaks"
-  },
-  {
-   "author": "Moddingear",
-   "breaks": "70 targeted",
-   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/current_sense/hardware_specific/stm32/stm32_adc_utils.cpp",
-    "src/current_sense/hardware_specific/stm32/stm32_adc_utils.h"
-   ],
-   "fixes": "",
-   "head": "9676c80f12aff0ac448b998c95d48511b4bb0935",
-   "key": "74cbecc147530df28743367a57a55fc633c9cab5",
-   "merge": "clean",
-   "played": [
-    "targeted"
-   ],
-   "pr": 554,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832159",
-   "test_only": false,
-   "title": "stm32_adc_utils: make constexpr some functions, add _OPAMP_internal_channel_to_ADC",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/554",
-   "verdict": "breaks"
-  },
-  {
-   "author": "schnili",
-   "breaks": "1 example<br>1 low-side",
-   "checks": "pass",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/BLDCMotor.h",
-    "src/HybridStepperMotor.cpp",
-    "src/HybridStepperMotor.h",
-    "src/StepperMotor.h",
-    "src/common/base_classes/FOCDriver.h"
-   ],
-   "fixes": "1 example<br>1 end-to-end",
-   "head": "406dc48b1ca87eff9deddbdc946b9e7a6439ae08",
-   "key": "f21fbe1fe9bff40a2947356b7b88dc7646a021c5",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 536,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832374",
-   "test_only": false,
-   "title": "fix: HybridStepper: center around supply voltage",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/536",
-   "verdict": "breaks"
-  },
-  {
-   "author": "jaguilar",
-   "breaks": "159 examples<br>137 targeted<br>774 end-to-end<br>230 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "40 targeted<br>2 end-to-end",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/foc_utils.h"
-   ],
-   "fixes": "1 targeted",
-   "head": "309c2940a66d005ed47c6a7acdf528a224771ce3",
-   "key": "f45d2257c84a0a3b5e1b9df4ebef5da71a90d473",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 529,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832501",
-   "test_only": false,
-   "title": "Avoid reevaluating arguments in _round, _constrain, _sign.",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/529",
-   "verdict": "breaks"
-  },
-  {
-   "author": "dekutree64",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/foc_utils.cpp"
-   ],
-   "fixes": "30 examples<br>4 targeted<br>230 end-to-end<br>73 low-side",
-   "head": "fd34b4a5f4dfc9675e8e80562eb3c8e8220c1d40",
-   "key": "f038d084a15bff8e688b4c115ee618a053d61479",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 524,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832404",
-   "test_only": false,
-   "title": "Fix potential undefined behavior in sin/cos",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/524",
-   "verdict": "breaks"
-  },
-  {
-   "author": "rengels",
-   "breaks": "1 targeted",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/common/base_classes/Sensor.cpp",
-    "src/common/base_classes/Sensor.h"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "3a4728f0e75b13c34bc455c0d40775d0216f3e6a",
-   "key": "9a4b8951a166eb53bae9fa06764ad0fdbdf79c09",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 488,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832288",
-   "test_only": false,
-   "title": "Fix issue with angle wrap-around",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/488",
-   "verdict": "breaks"
-  },
-  {
-   "author": "AntonEvmenenko",
-   "breaks": "1 low-side",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": true,
-   "errors": [],
-   "files": [
-    "src/common/base_classes/StepperDriver.h",
-    "src/current_sense/LowsideCurrentSense.cpp",
-    "src/drivers/StepperDriver2PWM.cpp",
-    "src/drivers/StepperDriver4PWM.cpp"
-   ],
-   "fixes": "1 example<br>1 end-to-end",
-   "head": "850637fd8807d39a656dc70138728627a8af075a",
-   "key": "62458b744cddfaf9b436eed50cf69a53a957971c",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 472,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832525",
-   "test_only": false,
-   "title": "Fix stepper motor low side current sensing",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/472",
-   "verdict": "breaks"
-  },
-  {
-   "author": "mcells",
-   "breaks": "252 examples<br>563 targeted<br>1402 end-to-end<br>1 low-side",
-   "checks": "none",
-   "conflicts": [
-    "src/current_sense/hardware_specific/esp32/esp32_mcu.cpp"
-   ],
-   "date": "2026-12-30",
-   "differs": "119 targeted<br>2 end-to-end",
-   "draft": false,
-   "errors": [
-    "link error: undefined reference to _startADC3PinConversionInline()"
-   ],
-   "files": [
-    "src/current_sense/InlineCurrentSense.cpp",
-    "src/current_sense/hardware_api.h",
-    "src/current_sense/hardware_specific/esp32/esp32_i2s_driver.cpp",
-    "src/current_sense/hardware_specific/esp32/esp32_i2s_driver.h",
-    "src/current_sense/hardware_specific/esp32/esp32_mcu.cpp"
-   ],
-   "fixes": "1 end-to-end",
-   "head": "ffcd9670d6e4663da654a4d10359a90a41b72e5c",
-   "key": "308f65c7cf80d9337f3cff2310ebfd60afb6522e",
-   "merge": "partial",
-   "played": [
-    "examples",
-    "targeted",
-    "phased",
-    "low_side"
-   ],
-   "pr": 400,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832354",
-   "test_only": false,
-   "title": "[WIP] Esp32 I2S-based current sense (adc) driver",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/400",
-   "verdict": "breaks"
-  },
-  {
-   "author": "candas-agent",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "examples/motion_control/open_loop_motor_control/open_loop_position_example/open_loop_position_example.ino"
-   ],
-   "fixes": "1 example",
-   "head": "8a56a97928da54bcd2aa9169584468bced81fb4e",
-   "key": "54830a8b58613436ccb4f1a471cbd34fa974028a",
-   "merge": "clean",
-   "played": [
-    "examples"
-   ],
-   "pr": 605,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832409",
-   "test_only": false,
-   "title": "open_loop_position example: V command sets the velocity limit",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/605",
-   "verdict": "fixes"
-  },
-  {
-   "author": "Candas1",
-   "breaks": "",
-   "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/current_sense/hardware_specific/stm32/stm32f1/stm32f1_mcu.cpp"
-   ],
-   "fixes": "6 targeted",
-   "head": "3fe8bfef418bbb38f81a68eef70024997a4b8e79",
-   "key": "56fb56160af806fa692f9fa2d6581820a2946b84",
-   "merge": "clean",
-   "played": [
-    "targeted"
-   ],
-   "pr": 594,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832541",
-   "test_only": false,
-   "title": "STM32F1: re-enable the injected ADC interrupt after each conversion",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/594",
-   "verdict": "fixes"
-  },
-  {
-   "author": "tschundler",
-   "breaks": "",
-   "checks": "pass",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/sensors/MagneticSensorI2C.cpp"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "63de6fb39ce822fce2507aeed454d3cd5f656be3",
-   "key": "7236e4c1bd8c5acd9dc093233364b29a8d1cce86",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 591,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832408",
-   "test_only": false,
-   "title": "Return failure value on i2c read errors",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/591",
-   "verdict": "fixes"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "",
-   "checks": "pass",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/sensors/HallSensor.cpp"
-   ],
-   "fixes": "1 end-to-end",
-   "head": "5ddbb09f1e51f43d3a3dae61a891d2e52fc6b611",
-   "key": "b7e60f5a3e84e40c32660b37d6ed291bc19f748a",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 584,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832387",
-   "test_only": false,
-   "title": "fix(hall sensor): read direction inside the critical section in getVelocity()",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/584",
-   "verdict": "fixes"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/sensors/MagneticSensorPWM.cpp"
-   ],
-   "fixes": "2 targeted<br>1 end-to-end",
-   "head": "80836f85321ffd0c54a0d2899fc56fba9c5923e1",
-   "key": "a0b21f1df980e51e67a3747e89b3d4e3bc50861c",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 582,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832400",
-   "test_only": false,
-   "title": "fix(magnetic sensor pwm): scale the pulseIn() timeout with the PWM frequency",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/582",
-   "verdict": "fixes"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/sensors/MagneticSensorI2C.cpp"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "69f2ce645d3906fad365247cc89c04379ae9d099",
-   "key": "3f72cb9548e25c8c147ac7682d19741e6879988c",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 579,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832171",
-   "test_only": false,
-   "title": "fix(magnetic sensor i2c): mask and shift the left-aligned LSB bits correctly",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/579",
-   "verdict": "fixes"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/sensors/MagneticSensorSPI.cpp"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "cd6535c27f55ba359450b6a5720801b38df0539d",
-   "key": "dd3a3898e8ce6445552dd3282bb517519cf401d9",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 578,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832122",
-   "test_only": false,
-   "title": "fix(magnetic sensor spi): the data mask must not be a static local",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/578",
-   "verdict": "fixes"
-  },
-  {
-   "author": "stijncarelsbergh",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/communication/Commander.cpp"
-   ],
-   "fixes": "1 targeted<br>1 end-to-end",
-   "head": "79047e83f2945513e1a7cca39be4b9bf016b3f81",
-   "key": "a793c63593a3374c0eff8a2007edfdb47a62db99",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 576,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832380",
-   "test_only": false,
-   "title": "fix(commander): guard the fixed-size callback arrays in add()",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/576",
-   "verdict": "fixes"
-  },
-  {
-   "author": "ahughesattomra",
-   "breaks": "",
-   "checks": "none",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    "src/sensors/HallSensor.cpp",
-    "src/sensors/HallSensor.h"
-   ],
-   "fixes": "1 targeted<br>6 end-to-end",
-   "head": "248f9fea2c2d7a3ce80a09538712a89b94615dbc",
-   "key": "1ff10ddf77fde37d838a996541e894414632d5d1",
-   "merge": "clean",
-   "played": [
-    "examples",
-    "targeted",
-    "phased"
-   ],
-   "pr": 469,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832337",
-   "test_only": false,
-   "title": "Fix hall sensor velocity estimation",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/469",
-   "verdict": "fixes"
-  },
-  {
-   "author": "wentx333",
-   "breaks": "",
-   "checks": "pass",
-   "conflicts": [],
-   "date": "2026-12-30",
-   "differs": "",
-   "draft": false,
-   "errors": [],
-   "files": [
-    ".github/workflows/stm32.yml",
-    "src/current_sense/hardware_specific/stm32/stm32_adc_utils.cpp"
-   ],
-   "fixes": "",
-   "head": "6108f509dd96449786e206267a8959dd621b3910",
-   "key": "f8a8e46b41df21e513f5553a92264c699d327291",
-   "merge": "clean",
-   "played": [
-    "targeted"
-   ],
-   "pr": 585,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832294",
-   "test_only": false,
-   "title": "stm32: fix ADC build for STM32G0",
-   "url": "https://github.com/simplefoc/Arduino-FOC/pull/585",
    "verdict": "same"
   },
   {
@@ -1203,17 +1394,43 @@
    ],
    "fixes": "",
    "head": "cb1f4fb4ded7b3a21ca14826a4d30e5d9331835d",
-   "key": "0f38f3be82fc68dd02719c76f7f30e0c2909706b",
+   "key": "506a75331d2fad376d0c576f85ab5d457cc53657",
    "merge": "clean",
    "played": [
     "targeted"
    ],
    "pr": 546,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832402",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664295",
    "test_only": false,
    "title": "stm32: do not declare ADC interrupts unless using SIMPLEFOC_STM32_ADC_INTERRUPT",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/546",
    "verdict": "same"
+  },
+  {
+   "author": "AdoHaha",
+   "breaks": "",
+   "checks": "none",
+   "conflicts": [],
+   "date": "2026-12-30",
+   "differs": "",
+   "draft": false,
+   "errors": [],
+   "files": [
+    "src/current_sense/hardware_specific/esp32/esp32_adc_driver.cpp",
+    "src/current_sense/hardware_specific/esp32/esp32_mcpwm_mcu.cpp",
+    "src/current_sense/hardware_specific/esp32/esp32_mcu.cpp"
+   ],
+   "fixes": "",
+   "head": "a308ded63fb98c27b29ae7d5b70583ddf89230e0",
+   "key": "4d10f0346452689f8fa727ecd43592fe2aec30aa",
+   "merge": "clean",
+   "played": [],
+   "pr": 620,
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663722",
+   "test_only": false,
+   "title": "Fix ESP32 inline ADC on Arduino-ESP32 3.x, reject unsafe ISR low-side path, and fix params leak",
+   "url": "https://github.com/simplefoc/Arduino-FOC/pull/620",
+   "verdict": "not testable"
   },
   {
    "author": "KY-google",
@@ -1229,11 +1446,11 @@
    ],
    "fixes": "",
    "head": "9567d7268dfedd44dc4eb62cc1cccb5e59526a02",
-   "key": "48fe4efb9dc7ec4080f770b82ca5e8469e4d266d",
+   "key": "42a44ed35e657e7fe456ddc8c3a2f7d0ef100288",
    "merge": "clean",
    "played": [],
    "pr": 614,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832115",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663965",
    "test_only": false,
    "title": "Return false from ESP32 MCPWM current-sense ISR callbacks",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/614",
@@ -1253,11 +1470,11 @@
    ],
    "fixes": "",
    "head": "fcf563206803acff47a28ddecc4e8873e8821fc8",
-   "key": "7770b0a1f5168d0a72ca25d564034f0c6b0af632",
+   "key": "11682f22e527f00ebe3f4094db07d0ab20ae4f48",
    "merge": "clean",
    "played": [],
    "pr": 612,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832246",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663920",
    "test_only": false,
    "title": "Reject RP2040 PWM pins that share a slice/channel",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/612",
@@ -1277,11 +1494,11 @@
    ],
    "fixes": "",
    "head": "5dd0483100a4cec7d773f544a22b25e3e738b00b",
-   "key": "fc488a54de0019a76918be0ecde76c8e21e39c70",
+   "key": "efe9d391fd4702277b554c0ff25b461eae62d594",
    "merge": "clean",
    "played": [],
    "pr": 607,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832161",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663873",
    "test_only": false,
    "title": "ESP32: don't request a context switch from the MCPWM current sense callbacks",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/607",
@@ -1305,11 +1522,11 @@
    ],
    "fixes": "",
    "head": "7c38398d40730ca433d54c94c3f15b03e0f5bbea",
-   "key": "6163451f3eaba75f52e1e63af743583cc4b75fcf",
+   "key": "051b7919468b4414d8bd9a93381442a0e81df34b",
    "merge": "clean",
    "played": [],
    "pr": 603,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832140",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663914",
    "test_only": false,
    "title": "ESP32: support ESP-IDF 6 (arduino-esp32 4.x) in the MCPWM and LEDC drivers",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/603",
@@ -1329,11 +1546,11 @@
    ],
    "fixes": "",
    "head": "e805c91051c43698165355c37f552205502e4ec3",
-   "key": "e15ae19bbe9794a9f4a2c6ed11fed23374e1b977",
+   "key": "ac878a4dbc18cba7e37533faf1095a15f6e25e57",
    "merge": "clean",
    "played": [],
    "pr": 593,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832296",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284663898",
    "test_only": false,
    "title": "library.json: complete manifest, so that it can be published to the PlatformIO registry",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/593",
@@ -1353,11 +1570,11 @@
    ],
    "fixes": "",
    "head": "c720e10ca7fc5df06c8e6df0800c8df505fe0532",
-   "key": "6b894bfdd5f781c606f92936517382282903487c",
+   "key": "c40398c680e874d96d7591a7cf50d22b8520f35f",
    "merge": "clean",
    "played": [],
    "pr": 590,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832220",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664049",
    "test_only": false,
    "title": "Reject RP2040 3-PWM pins sharing a compare channel",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/590",
@@ -1378,11 +1595,11 @@
    ],
    "fixes": "",
    "head": "7b436bd136101f5a9f707376d6363cde49f06a73",
-   "key": "9395a9723b134c3227ca914d301f8e11115f6275",
+   "key": "27b2e70c87ca8958d09c73b5e1bddad5f5052829",
    "merge": "clean",
    "played": [],
    "pr": 586,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832199",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664280",
    "test_only": false,
    "title": "Add Phoque-series example setup",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/586",
@@ -1403,11 +1620,11 @@
    ],
    "fixes": "",
    "head": "c148385ca29f631bdb17022e6188ec9d5de027b7",
-   "key": "f0d42b044a6735672f72e193ef35c8094db2c86e",
+   "key": "981d0f271ff2da3570cef12848a3f98ae015a764",
    "merge": "clean",
    "played": [],
    "pr": 538,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52555508367#summary-162914832303",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/52662275625#summary-163284664373",
    "test_only": false,
    "title": "docs: add Chinese README translation (README_CN.md)",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/538",

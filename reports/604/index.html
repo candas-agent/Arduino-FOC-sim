@@ -29,33 +29,32 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
-<td>862</td>
-<td>0</td>
-<td>67</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
+<td>1177</td>
+<td>5</td>
+<td>157</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
-<td>1</td>
+<td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
-<td>1</td>
+<td>0</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>789 of the 847 simulations of the examples compared give the same numbers as dev.</p>
-<p>1 of the 1 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
+<p>842 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>
@@ -69,11 +68,18 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_sensor.md">start-up, zero (encoder)</a></td>
-<td>1</td>
-<td><code>phased/gimbal_load-encoder-3pwm_cs-voltage-nocascade-sine-cogging-none</code></td>
-<td>align setup zero zero_error 0.05892 (dev 0.005774)</td>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td>3</td>
+<td><code>stm32_two_motors/f446_TIM1_TIM4</code></td>
+<td>TIM1 and TIM4: closed loop, motor 2 [F446]: true current at most 2.124 A away from its target (-3 A)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td>2</td>
+<td><code>stm32_current_sense/g431_TIM2</code></td>
+<td>TIM2: currents [G431]: largest error 1241.2 steps of the ADC: phase B, 0.00 A read for -20.00 A</td>
 </tr>
 </tbody>
 </table></div>
@@ -91,24 +97,24 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
-<td>65</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td>92</td>
+<td><code>stm32_two_motors/f103_TIM1_TIM8</code></td>
+<td>a part of it: TIM1 and TIM8: zero, motor 1 [F103]</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td>63</td>
 <td><code>stm32_current_sense/f103_TIM1</code></td>
 <td>low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is 0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_stm32_current_sense_esc1.md">Low-side current sense on the B-G431B-ESC1</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense_esc1.md">Low-side current sense on the B-G431B-ESC1</a></td>
 <td>2</td>
 <td><code>stm32_current_sense_esc1/esc1_TIM1</code></td>
 <td>low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is 0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)</td>
-</tr>
-<tr>
-<td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
-<td>1</td>
-<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
-<td>failed on dev</td>
 </tr>
 </tbody>
 </table></div>

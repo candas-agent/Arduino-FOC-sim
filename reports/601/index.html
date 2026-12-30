@@ -29,9 +29,9 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
-<td>89</td>
-<td>70</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
+<td>404</td>
+<td>190</td>
 <td>0</td>
 </tr>
 </tbody>
@@ -54,10 +54,31 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td>96</td>
+<td><code>stm32_two_motors/f103_TIM1_TIM8</code></td>
+<td>TIM1 and TIM8: starts, motor 1 [F103]: current_sense.init() failed</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
 <td>70</td>
 <td><code>stm32_current_sense/f103_TIM1</code></td>
 <td>TIM1: starts [F103]: current_sense.init() failed</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_analog_read.md">In-line current sense and analogRead() on STM32</a></td>
+<td>18</td>
+<td><code>stm32_analog_read/f103_low_side_and_pin</code></td>
+<td>starts [F103]: low-side current sense of motor 1: driver.init() right, current_sense.init() failed</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_sensors.md">Position sensors with interrupts on STM32</a></td>
+<td>6</td>
+<td><code>stm32_sensors/f103_irq_encoder_and_low_side</code></td>
+<td>starts [F103]: driver.init() right, current_sense.init() failed</td>
 </tr>
 </tbody>
 </table></div>

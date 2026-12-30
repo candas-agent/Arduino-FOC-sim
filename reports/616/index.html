@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#616 Guard LowPassFilter/PID against zero/neg dt NaN, re-clamp after ramp, and keep timestamps synced</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}h3{font-size:17px;line-height:1.3;margin:24px 0 4px}h3~p{margin:4px 0}h3~ul{margin:4px 0;padding-left:20px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/616">#616</a> Guard LowPassFilter/PID against zero/neg dt NaN, re-clamp after ramp, and keep timestamps synced</h1>
+<p>By AdoHaha. Commit <code>aa46d4e2fb</code>, tested on 2026-12-30.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
+<td>878</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
+<td>1177</td>
+<td>4</td>
+<td>1</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
+<td>2</td>
+<td>13</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/low_side.md">low-side</a></td>
+<td>773</td>
+<td>0</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p>221 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>The filters and the PID controllers now read the clock also with a fixed sampling time (<code>Ts</code>), and <code>PIDController::reset()</code> reads it too. Here each reading takes 1 us, as an estimate of the real cost, so the loop is a little longer.</p>
+<p><code>drivers_top_speed/drone_observer_top_speed</code>: at 1000 rad/s the angle of the observer is 11.1 degrees late for 3.9 on dev (limit 10). This is the price of the longer loop, only visible at very high speed.</p>
+<p><code>stm32_two_motors</code> with TIM2 and TIM4: the readings of the two motors disturb each other on dev too (known bug). Which readings are wrong depends on the instants.</p>
+<p><code>fuzz/edge_hub_hall/36</code>: a script of random commands, with a hub motor and Hall sensors, whose current runs away or not depending on the exact start. It is a matter of chance: played 20 times with slightly different starts, dev fails 2 times and this version 1 time.</p>
+<p>Checked: dev with only the same clock readings added, their values not used, gives the same numbers in the four tests. Without the readings, the observer tests pass.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/fuzz.md">fuzz</a></td>
+<td>1</td>
+<td><code>fuzz/edge_hub_hall/36</code></td>
+<td>overcurrent (peak 8.42485)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_drivers_top_speed.md">SmoothingSensor and observer, top speed</a></td>
+<td>2</td>
+<td><code>drivers_top_speed/drone_observer_top_speed_way1</code></td>
+<td>MXLEMMING observer, speed control, 70 % of the top speed: electrical angle [usual]: mean error 11.1 deg (limit 10), largest 12.2 deg at 1007 rad/s (limit 30)</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td>2</td>
+<td><code>stm32_two_motors/g431_TIM2_TIM4</code></td>
+<td>TIM2 and TIM4: closed loop, motor 2 [G431]: true current at most 2.979 A away from its target (1 A)</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td>2</td>
+<td><code>phased/drone-hall_smooth-3pwm_cs-foc_current-cascade-svpwm-perfect-none</code></td>
+<td>p9 P4 hold angle ripple_pp 0.467 (dev 0.2493)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">Calculations</a></td>
+<td>1</td>
+<td><code>math/pid</code></td>
+<td>PIDController::reset() does not reset the time of the last call: when the sampling time is measured, the first step after it integrates over the whole pause (up to 0.5 s). enable() resets the controllers: a motor disabled for 0.4 s starts with a peak of current far above its limit</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_encoder.md">encoder</a></td>
+<td>8</td>
+<td><code>phased/nema17-encoder-hybrid-estimated_current-cascade_ff-sine-perfect-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>3</td>
+<td><code>phased/gimbal_light-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_hall.md">hall</a></td>
+<td>1</td>
+<td><code>phased/drone-hall-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none</code></td>
+<td>a part of it: limits</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_magnetic.md">magnetic</a></td>
+<td>1</td>
+<td><code>phased/drone-magnetic-3pwm_cs-dc_current-cascade_ff-sine-slow_mcu-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>1</td>
+<td><code>phased/gimbal_light-hall_smooth-3pwm_cs_ac-dc_current-cascade_ff-sine-perfect-none</code></td>
+<td>failed on dev</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/common/lowpass_filter.cpp</code></li>
+<li><code>src/common/pid.cpp</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 616 --phased</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

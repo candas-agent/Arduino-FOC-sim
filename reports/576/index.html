@@ -29,26 +29,26 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
-<td>862</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
+<td>1177</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
-<td>1</td>
+<td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>789 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>842 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
 <p>Nothing.</p>
 <h2>What fails on dev and passes with this change</h2>
@@ -65,17 +65,10 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_serial.md">Monitoring and commands</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_serial.md">Monitoring and commands</a></td>
 <td>1</td>
 <td><code>serial/command_list</code></td>
 <td>Commander::add() does not count the room left: the 21st command is written over the names of the first ones, which do not answer any more, and over the number of commands (fixed by simplefoc/Arduino-FOC PR 576)</td>
-</tr>
-<tr>
-<td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
-<td>1</td>
-<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
-<td>failed on dev</td>
 </tr>
 </tbody>
 </table></div>

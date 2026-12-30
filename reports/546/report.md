@@ -7,7 +7,7 @@ By Moddingear. Commit `cb1f4fb4de`, tested on 2026-12-30.
 
 | Suite | Played | Breaks | Fixes |
 |---|---|---|---|
-| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md) | 89 | 0 | 0 |
+| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md) | 404 | 0 | 0 |
 
 ## What passes on dev and fails with this change
 

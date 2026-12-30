@@ -29,54 +29,34 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>30</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
-<td>862</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
+<td>1177</td>
 <td>0</td>
 <td>4</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
-<td>230</td>
+<td>229</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
-<td>1</td>
+<td>0</td>
 <td>73</td>
 </tr>
 </tbody>
 </table></div>
-<p>794 of the 847 simulations of the examples compared give the same numbers as dev.</p>
-<p>1 of the 1 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
+<p>847 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
-<div class="t"><table>
-<thead>
-<tr>
-<th>Suite</th>
-<th>Tests</th>
-<th>Failed tests</th>
-<th>Failing test</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_sensor.md">start-up, zero (encoder)</a></td>
-<td>1</td>
-<td><code>phased/gimbal_load-encoder-3pwm_cs-voltage-nocascade-sine-cogging-none</code></td>
-<td>align setup zero zero_error 0.05892 (dev 0.005774)</td>
-</tr>
-</tbody>
-</table></div>
+<p>Nothing.</p>
 <h2>What fails on dev and passes with this change</h2>
 <div class="t"><table>
 <thead>
@@ -91,49 +71,42 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/stepper_openloop.md">stepper_openloop_position</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/stepper_openloop.md">stepper_openloop_position</a></td>
 <td>16</td>
 <td><code>stepper_openloop_position/nema17/small</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/angle_openloop.md">angle_openloop</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/angle_openloop.md">angle_openloop</a></td>
 <td>14</td>
 <td><code>angle_openloop/gimbal/half</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_math.md">Calculations</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_math.md">Calculations</a></td>
 <td>2</td>
 <td><code>math/park</code></td>
 <td>a part of it: Park (getFOCCurrents) [negative angle], getDCCurrent: sign of iq [negative angle]</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_extremes.md">Extreme values and accuracy</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_extremes.md">Extreme values and accuracy</a></td>
 <td>2</td>
 <td><code>extremes/angles</code></td>
 <td>a part of it: _sin [negative], _cos [negative], _sincos, sine [negative], _sincos, cosine [negative]</td>
 </tr>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_openloop.md">openloop</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_openloop.md">openloop</a></td>
 <td>229</td>
 <td><code>phased/drone-openloop-3pwm-estimated_current-cascade-sine-perfect-none</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
-<td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
-<td>1</td>
-<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
-<td>failed on dev</td>
-</tr>
-<tr>
 <td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_openloop.md">openloop</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/sensor_openloop.md">openloop</a></td>
 <td>73</td>
 <td><code>phased/drone-openloop-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
 <td>failed on dev</td>

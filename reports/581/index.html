@@ -29,33 +29,33 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/targeted.md">targeted</a></td>
-<td>862</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
+<td>1177</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>6</td>
-<td>1</td>
+<td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
-<td>5</td>
+<td>4</td>
 <td>0</td>
 </tr>
 </tbody>
 </table></div>
-<p>789 of the 847 simulations of the examples compared give the same numbers as dev.</p>
-<p>1 of the 5 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
+<p>842 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>0 of the 4 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
 <h2>Likely cause</h2>
 <p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
 <p>In open-loop position the speed is now negative in reverse, as it should be, but the current setpoint stays positive (<code>current_limit</code>). With estimated current, the voltage is <code>current * R + back-EMF</code>: in reverse the back-EMF is now subtracted instead of added. The motor gets less voltage as it turns faster, and stalls.</p>
@@ -75,24 +75,17 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_angle.md">angle (openloop)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/step_angle.md">angle (openloop)</a></td>
 <td>6</td>
 <td><code>phased/hub-openloop-3pwm-estimated_current-cascade-sine-perfect-none</code></td>
 <td>p5 P4 move -1.8 angle delta_error 1.763 (limit 0.25) +3 more</td>
 </tr>
 <tr>
 <td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_angle.md">angle (openloop)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/step_angle.md">angle (openloop)</a></td>
 <td>4</td>
 <td><code>phased/hub-openloop-3pwm_cs-estimated_current-cascade-sine-perfect-none</code></td>
 <td>p5 P4 move -1.8 angle delta_error 1.763 (limit 0.25) +3 more</td>
-</tr>
-<tr>
-<td>low-side</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/step_sensor.md">start-up, zero (encoder)</a></td>
-<td>1</td>
-<td><code>phased/gimbal_load-encoder-3pwm_cs-voltage-nocascade-sine-cogging-none</code></td>
-<td>align setup zero zero_error 0.05892 (dev 0.005774)</td>
 </tr>
 </tbody>
 </table></div>
@@ -110,17 +103,10 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/targeted_torque_loop.md">Feed-forward, open loop, stop and limits</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_torque_loop.md">Feed-forward, open loop, stop and limits</a></td>
 <td>1</td>
 <td><code>torque_loop/open_loop</code></td>
 <td>angleOpenloop() gives shaft_velocity the value of velocity_limit, also when the motor turns backward</td>
-</tr>
-<tr>
-<td>end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/4a1307d308da7b73fb2887d63b1bea22260ad035/docs/tests/sensor_encoder.md">encoder</a></td>
-<td>1</td>
-<td><code>phased/drone-encoder-3pwm-estimated_current-nocascade-svpwm-cogging-none</code></td>
-<td>failed on dev</td>
 </tr>
 </tbody>
 </table></div>
