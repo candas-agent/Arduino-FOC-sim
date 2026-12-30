@@ -39,8 +39,9 @@ def main():
     check(up.suites_for(["src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], False) == ["targeted", "stm32"], "STM32 driver: targeted, and end-to-end on simulated STM32")
     cs = "src/current_sense/hardware_specific/stm32/"
     check([up.boards_for(x) for x in ([cs + "stm32g4/stm32g4_hal.cpp"], [cs + "stm32f1/a.cpp", cs + "stm32f4/a.h"], [cs + "stm32_mcu.cpp"],
-                                      [cs + "stm32_mcu.cpp", cs + "stm32h7/a.cpp"], [cs + "b_g431/a.cpp"], ["src/BLDCMotor.cpp"])]
-          == ["g431", "f103,f446", "shared", "shared,h723", "", ""], "STM32 end-to-end: on the families that change, a few on each for what they share")
+                                      [cs + "stm32_mcu.cpp", cs + "stm32h7/a.cpp"], [cs + "b_g431/a.cpp"], ["src/BLDCMotor.cpp"],
+                                      ["src/current_sense/LowsideCurrentSense.cpp"])]
+          == ["g431", "f103,f446", "shared", "shared,h723", "", "", "shared"], "STM32 end-to-end: on the families that change, a few on each for what they share")
     check(up.long_options({"boards": "g431"}, "stm32") == ["--stm32", "g431"] and up.long_options({}, "low_side") == ["--low-side"], "options of each long suite")
     check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
 

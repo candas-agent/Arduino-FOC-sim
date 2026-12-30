@@ -8,6 +8,6 @@ current, its interrupts read the sensor.
 voltage and the current move by small steps.
 
 These tests are played only for the changes of the STM32 code. A change for one family is played on a processor of this family. A change of the code
-that all the families share is played on the six processors, 8 or 9 combinations on each.
+that all the families share, or of the current sense that uses it, is played on the six processors, 8 or 9 combinations on each.
 
 [All the tests](README.md)

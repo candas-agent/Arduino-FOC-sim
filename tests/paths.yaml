@@ -33,6 +33,12 @@ stm32:
   - "src/current_sense/hardware_specific/stm32/stm32h7/**"
   - "src/current_sense/hardware_specific/stm32/stm32l4/**"
   - "src/current_sense/hardware_specific/stm32/b_g431/**"
+stm32_shared:  # library code that uses that of the processor at once: some of its defects show on a processor only (zero of the current)
+  - "src/current_sense/LowsideCurrentSense.*"
+  - "src/current_sense/InlineCurrentSense.*"
+  - "src/current_sense/hardware_api.h"
+  - "src/drivers/BLDCDriver3PWM.*"
+  - "src/drivers/hardware_api.h"
 stm32_boards:  # the simulated STM32 that plays the end-to-end runs of a family (phased.py --stm32); any other file of `stm32`: a few on each
   f103: "src/current_sense/hardware_specific/stm32/stm32f1/**"
   f446: "src/current_sense/hardware_specific/stm32/stm32f4/**"
