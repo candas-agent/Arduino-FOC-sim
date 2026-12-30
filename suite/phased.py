@@ -1398,8 +1398,8 @@ def main():
                     for sid, (a, v) in res.items()}
         # the same runs a little varied: what this version covers by itself
         refd = spread.add_spread(stored(results), [
-            stored(play([spread.varied(s, c) for s in allscen], "varied%d" % k)[1])
-            for k, c in enumerate(spread.REFERENCE)])
+            stored(play([spread.reference(s, k) for s in allscen], "varied%d" % k)[1])
+            for k in range(len(spread.REFERENCE))])
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": build.compiler_version(),
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "scenarios": refd})

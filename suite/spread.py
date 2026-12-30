@@ -19,6 +19,9 @@ import re
 
 # (factor on the inertia, later start [us]: all within one PWM period)
 REFERENCE = ((0.997, 4), (0.9985, 9), (0.999, 15), (1.001, 22), (1.002, 28), (1.003, 35))
+# --stm32: also a zero of the current read one step of the ADC (12 bits of 3.3 V) lower or higher, in turn. dev is one step
+# off itself, and a change that corrects it must not look like a regression: the targeted tests stm32_* check the zero
+BOARD_SHIFT = 3.3 / 4096
 CONFIRM = ((1.0005, 2), (0.9995, 12), (1.0015, 25))  # not those of the reference
 CONFIRM_CALC = (1.5, -2, 3)  # [us] and longer or shorter calculations (calc_us): a call of micros() more or less in each loop
 CONFIRM_PULSE = (150, 480, 800)  # [us] later start with a PWM sensor: the loop waits for its pulses, one every 1.09 ms
@@ -35,6 +38,14 @@ def varied(s, change):
     factor, start = change
     more = dict({"J": s["cfg"]["J"] * factor} if factor != 1 else {}, **({"start_us": start} if start else {}))
     return dict(s, cfg=dict(s["cfg"], **more)) if more else s
+
+
+def reference(s, k):
+    """The scenario for the run number k of REFERENCE."""
+    v = varied(s, REFERENCE[k])
+    if "board" in s.get("combo", {}):
+        v = dict(v, cfg=dict(v["cfg"], cs_shift=round(BOARD_SHIFT * (1 if k % 2 else -1), 9)))
+    return v
 
 
 def confirming(s, k):

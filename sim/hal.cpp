@@ -349,7 +349,9 @@ static double senseVolts(int pin, double i) {
   if (C("cs_noise", 0) > 0) i += C("cs_noise", 0) * gauss();
   return C("cs_mid", 2.5) + i * C("cs_gain", 0.5) +
       // cs_zero_a / cs_zero_b / cs_zero_c: zero of that amplifier away from cs_mid [V], from power-up
-      (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
+      (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0))
+      // cs_shift: the zero of every amplifier moves by so much [V] after the start-up calibration
+      + (g_t_setup >= 0 ? C("cs_shift", 0) : 0);
 }
 #ifndef SIM_MCU
 int analogRead(int pin) {
