@@ -2,7 +2,9 @@
 (everything measured) and one plot per scenario (true speed / angle / current of the model, setpoints, settled
 windows, monitor events)."""
 import functools
+import importlib.util
 import json
+import multiprocessing
 import os
 import re
 import subprocess
@@ -305,9 +307,22 @@ def write_short(out, meta, scen, results, verdicts, variants_order):
         fh.write(txt + "\nMeasures and plots: details.md in the artifact of this run.\n")
 
 
+def _draw(k):
+    plot(*_pictures[k])
+
+
+def draw(pictures):
+    """plot(*x) for each x, on all the processors: the copies of this process already have the traces."""
+    global _pictures
+    _pictures = pictures
+    if pictures:
+        with multiprocessing.get_context("fork").Pool() as pool:
+            pool.map(_draw, range(len(pictures)), chunksize=4)
+
+
 def write(out, meta, scen, results, verdicts, plots, motors_order=()):
     os.makedirs(os.path.join(out, "plots"), exist_ok=True)
-    lines = []
+    lines, pictures = [], []
     lib = meta["library"]
     nfail = sum(v["status"] == "fail" for v in verdicts.values())
     nknown = sum(v["status"] == "known bug" for v in verdicts.values())
@@ -373,12 +388,10 @@ def write(out, meta, scen, results, verdicts, plots, motors_order=()):
         lines.append("")
         if "trace" in a and plots != "none" and (plots == "all" or v["status"] != "pass"):
             name = s["id"].replace("/", "__") + ".png"
-            try:
-                plot(os.path.join(out, "plots", name), s, a)
+            if importlib.util.find_spec("matplotlib"):
+                pictures.append((os.path.join(out, "plots", name), s, a))
                 lines.append("![%s](plots/%s)" % (s["id"], name))
                 lines.append("")
-            except ImportError:
-                pass
         if a["measures"]:
             lines.append("| Phase | Measure | Value |")
             lines.append("|---|---|---|")
@@ -390,6 +403,7 @@ def write(out, meta, scen, results, verdicts, plots, motors_order=()):
             if c.get("warn") or ("value" not in c and not c["ok"]):
                 lines.append("- %s %s: %s" % ("warning" if c.get("warn") else "FAIL", c["name"], describe(c)))
         lines.append("")
+    draw(pictures)
     with open(os.path.join(out, "details.md"), "w") as f:
         f.write("\n".join(lines) + "\n")
     write_short(out, meta, scen, results, verdicts, list(motors_order))

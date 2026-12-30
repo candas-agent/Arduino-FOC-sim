@@ -575,10 +575,10 @@ def failures(batches, names):
 def count_often(scen, names, play):
     """{scenario: {check: runs that fail it, out of spread.MANY}} for the checks `names` ({scenario: checks})."""
     todo, seen = [s for s in scen if names.get(s["id"])], {}
-    for k, change in enumerate(spread.MANY if todo else ()):
-        for sid, a in play([spread.varied(s, change) for s in todo], "often%d" % k).items():
-            s = next(x for x in todo if x["id"] == sid)
-            seen.setdefault(sid, []).append(judge(s, a, None)["checks"])
+    runs = [(s, dict(spread.varied(s, change), id="%s~%d" % (s["id"], k))) for k, change in enumerate(spread.MANY) for s in todo]
+    results = play([v for _, v in runs], "often") if runs else {}
+    for s, v in runs:
+        seen.setdefault(s["id"], []).append(judge(s, results[v["id"]], None)["checks"])
     return {sid: failures(x, names[sid]) for sid, x in seen.items()}
 
 

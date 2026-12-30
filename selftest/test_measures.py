@@ -549,7 +549,7 @@ class Spread(unittest.TestCase):
             runs = iter([True] * bad + [False] * (n - bad))
 
             def play(batch, sub):
-                return {"a": {"health": [{"name": name, "ok": not next(runs)}], "measures": {}}}
+                return {x["id"]: {"health": [{"name": name, "ok": not next(runs)}], "measures": {}} for x in batch}
             v = {"a": {"status": "pass", "checks": []}}
             rs.judge_often([s], ref, v, play)
             self.assertEqual((v["a"]["status"], v["a"]["better"]), (status, better))
