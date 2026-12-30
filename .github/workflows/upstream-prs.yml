@@ -11,7 +11,7 @@ on:
         description: "open (all the open ones), or numbers: 123,456"
         default: open
       end_to_end:
-        description: "Also the end-to-end suite (about 110 minutes of machine time for each)"
+        description: "Also the end-to-end suite (about 110 minutes of machine time for each, 160 if it is about the current)"
         type: boolean
         default: true
       again:
@@ -33,6 +33,7 @@ jobs:
       tests: ${{ steps.plan.outputs.tests }}
       targeted: ${{ steps.plan.outputs.targeted }}
       phased: ${{ steps.plan.outputs.phased }}
+      low_side: ${{ steps.plan.outputs.low_side }}
       reports: ${{ steps.plan.outputs.reports }}
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +56,7 @@ jobs:
           AGAIN: ${{ inputs.again && '--again' || '' }}
         run: |
           python3 suite/upstream_prs.py --plan --prs "$PRS" $PHASED $AGAIN
-          for k in tests targeted phased reports; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
+          for k in tests targeted phased low_side reports; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
       - uses: actions/upload-artifact@v4
         with:
           name: plan
@@ -93,9 +94,20 @@ jobs:
       shares: ${{ needs.plan.outputs.phased }}
       parallel: 13
 
+  # the end-to-end runs that measure the current, with a low-side sense: pull requests about the current. After the others:
+  # the same machines
+  low_side:
+    name: Low-side
+    needs: [plan, phased]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.low_side != '[]' }}
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.low_side }}
+      parallel: 13
+
   # the report of each pull request, on the page of the run
   reports:
-    needs: [plan, tests, targeted, phased]
+    needs: [plan, tests, targeted, phased, low_side]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.reports != '[]' }}
     name: "Report #${{ matrix.pr }}"
     runs-on: ubuntu-24.04
@@ -127,7 +139,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           pattern: phased-${{ matrix.pr }}-*
-          path: out/prs/pr-${{ matrix.pr }}/parts
+          path: out/prs/pr-${{ matrix.pr }}/parts/phased
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: low_side-${{ matrix.pr }}-*
+          path: out/prs/pr-${{ matrix.pr }}/parts/low_side
       # dev itself, when it is newer than the stored reference (no such artifact otherwise)
       - uses: actions/download-artifact@v4
         if: matrix.pr != 0
@@ -139,7 +155,12 @@ jobs:
         if: matrix.pr != 0
         with:
           pattern: phased-0-*
-          path: out/prs/pr-0/parts
+          path: out/prs/pr-0/parts/phased
+      - uses: actions/download-artifact@v4
+        if: matrix.pr != 0
+        with:
+          pattern: low_side-0-*
+          path: out/prs/pr-0/parts/low_side
       - run: python3 suite/upstream_prs.py --report ${{ matrix.pr }}
       # one step per page: GitHub limits the size of the summary of a step
       - name: What it breaks and fixes
@@ -150,6 +171,8 @@ jobs:
         run: cat out/prs/pr-${{ matrix.pr }}/pages/examples.md >> "$GITHUB_STEP_SUMMARY" || true
       - name: End-to-end suite
         run: cat out/prs/pr-${{ matrix.pr }}/pages/phased.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: End-to-end runs with a low-side current sense
+        run: cat out/prs/pr-${{ matrix.pr }}/pages/low_side.md >> "$GITHUB_STEP_SUMMARY" || true
       - uses: actions/upload-artifact@v4
         with:
           name: report-${{ matrix.pr }}

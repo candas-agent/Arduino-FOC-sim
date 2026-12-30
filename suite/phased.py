@@ -34,13 +34,16 @@ import spread  # noqa: E402
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
 DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
+LOW_SIDE_REFERENCE = os.path.join(TESTS, "reference", "low_side.json")  # the same with --low-side margin
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
           "8 endurance"]
 ARCH = "64"  # --build: "stm32" compiles the library as for a board (suite/build.py)
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
+LOW_SIDE = None  # --low-side: "margin" or "no-margin"
 MODULATION = {"sine": 0, "svpwm": 1, "trap120": 2, "trap150": 3}  # FOCModulationType
 TORQUE = {"voltage": 0, "dc_current": 1, "foc_current": 2, "estimated_current": 3}
+ADC_RANGE = 5.0  # [V] of the simulated ADC (cs_vref of sim/hal.cpp), whatever its number of bits
 FREE_PHASES = ("P6 limited step", "P6 move end", "open loop", "(mean)", "P5 ff ramp speed")
 CTRL = {"torque": 0, "velocity": 1, "angle": 2, "velocity_openloop": 3, "angle_openloop": 4, "angle_nocascade": 5}
 HALLS = ("hall", "hall_smooth")  # hall_smooth: the same hall sensor behind the SmoothingSensor (Arduino-FOC-drivers)
@@ -235,8 +238,26 @@ def num(x):
 
 
 # ------------------------------------------------------------------------------------------------ scenario
+def low_side_limit(c, spec, pwm):
+    """Highest duty cycle that leaves the low side on until the last conversion (docs/faults.md#low-side), 1 % in hand."""
+    m = spec["low_side"]
+    return 1 - 2 * pwm * ((len(cs_phases(c)) - 1) * m["ls_tconv"] + m["ls_tsamp"]) - 0.01
+
+
+def low_side(c):
+    """--low-side: the run has a low-side current sense (three phase motor with a current sense)."""
+    return bool(LOW_SIDE) and c["driver"].startswith("3pwm") and has_cs(c)
+
+
+def dead_time_loss(m, vbus, pwm):
+    """Voltage [V] that the dead time of a board (model keys m) takes from phase A driven against B and C (current sense
+    alignment): each leg loses dead time x PWM frequency x bus, with the sign of its current, so twice in the path."""
+    return 2 * (m.get("td", 0) + m.get("tsw", 0)) * pwm * vbus
+
+
 def build_key(c):
-    return "phased_%s_%s_%s" % (c["motor"], c["sensor"], c["driver"])
+    # the dead time variant has its own alignment voltage (make)
+    return "phased_%s_%s_%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "")
 
 
 def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=False):
@@ -247,6 +268,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     # current loop bandwidth at most a tenth of the loop rate (slow MCU variant: 2.5 kHz loop -> 250 Hz)
     var = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
     loop_us = var.get("settings", {}).get("loop_us", defaults()["loop_us"])
+    if c["variant"] == "dead_time":  # a motor can have its own dead time (tests/phased.yaml)
+        var = dict(var, model=dict(var["model"], **mp.get("dead_time", {})))
+    lost = dead_time_loss(var.get("model", {}), model["vbus"], mp.get("pwm", defaults()["pwm"]))
+    if lost and not model.get("stepper"):  # as a user would: raised until the alignments get a current
+        mp["align_v"] = float(num(mp["align_v"] + lost))
     mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
     if c["sensor"] == "hall":
         # the no-cascade PD stiffness is set by the friction error allowed: a hall sensor cannot resolve better
@@ -274,6 +300,10 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         defines["CS_MV_PER_A"] = mp["cs_mv_per_a"]
         if cs_phases(c) != "ab":
             defines["CS_PHASES_" + cs_phases(c).upper()] = 1
+        if low_side(c):
+            defines["CS_LOW_SIDE"] = 1
+            if LOW_SIDE == "margin":
+                defines["DRIVER_LIMIT"] = num(model["vbus"] * low_side_limit(c, spec, mp.get("pwm", defaults()["pwm"])))
     wiring = {"pin_en_a": 8, "pin_en_b": 7, "pin_en_c": 12}  # one enable per phase (Trapezoid_120 floats one)
     if c["driver"] == "2pwm":
         wiring = {"pin_en": 17, "pin_en2": 18, "pin_dir_a": 4, "pin_dir_b": 12}
@@ -632,11 +662,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["limits"] = dict(s["limits"], delta_error=tol)
     s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], angle=max(s["settle"]["band_abs"]["angle"], tol))
     # current sense errors (offset drift, gain, coarse ADC): the true current is off by up to ~30 mA
-    # (10-bit ADC: at least one step, 64 mA on the drone's 50 mV/A sense: the current loop holds a 58 mA offset at 0)
+    # (10-bit ADC: at least one step, 98 mA on the drone's 50 mV/A sense: the current loop holds an offset of that size at 0)
     if c["variant"] in ("sense_errors", "adc_10bit"):
         extra_i = 0.03
         if c["variant"] == "adc_10bit":
-            extra_i = max(extra_i, 3.3 / 1024 / (mp["cs_mv_per_a"] / 1000.0))
+            extra_i = max(extra_i, ADC_RANGE / 1024 / (mp["cs_mv_per_a"] / 1000.0))
         s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + extra_i)
     tag = "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"],
                     c["fault"]])
@@ -649,20 +679,21 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     if stepper:
         cfg.setdefault("th0", 0)  # the stepper model's own default (the sensor truth defaults to 20 deg otherwise)
     cfg.update(wiring)
-    cfg.update({"loop_us": s["loop_us"], "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
+    cfg.update({"loop_us": s["loop_us"], "calc_us": round(s["loop_us"] * s["calc_part"], 1), "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
                 "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                 "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
+    if low_side(c):  # without margin the readings are wrong at the highest duty cycles: not an error by itself
+        cfg.update(spec["low_side"], **({} if LOW_SIDE == "margin" else {"mon_ls_err": 0}))
     if sensor == "observer" and spec.get("observer_cs_noise_lsb"):
-        # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits, 3.3 V) so that the observer's
+        # a real current sense is never exactly 0 at rest: one LSB of noise (12 bits) so that the observer's
         # flux does not stay at exactly (0, 0), where _atan2(0, 0) is NaN (#583: kept in the main suite's
         # perfect-sense scenarios); the variants below may set their own noise
-        cfg["cs_noise"] = spec["observer_cs_noise_lsb"] * 3.3 / 4096 / (mp["cs_mv_per_a"] / 1000.0)
-    v = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
-    cfg.update(v.get("model", {}))
-    for k, f in v.get("scale", {}).items():
+        cfg["cs_noise"] = spec["observer_cs_noise_lsb"] * ADC_RANGE / 4096 / (mp["cs_mv_per_a"] / 1000.0)
+    cfg.update(var.get("model", {}))
+    for k, f in var.get("scale", {}).items():
         if k in cfg or k == "L":
             cfg[k] = cfg.get(k, 2e-3) * f
-    for k, val in v.get("settings", {}).items():
+    for k, val in var.get("settings", {}).items():
         s[k] = val
         cfg[k] = val
     if start_phase > 0 and sensor in ALIGNED:
@@ -1094,6 +1125,11 @@ def main():
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
                     help="also the trapezoid modulations Trapezoid_120 / _150 (optional, off by default)")
+    ap.add_argument("--low-side", nargs="?", const="margin", choices=["margin", "no-margin"],
+                    help="only the runs of a three phase motor with a current sense, read by a low-side sense with the "
+                         "conversion times of an STM32F103 (phased.yaml). margin (default): driver.voltage_limit leaves "
+                         "it enough time, compared with tests/reference/low_side.json; no-margin: it does not, "
+                         "judged on the fixed limits only unless --reference names a reference")
     ap.add_argument("--strength", type=int,
                     help="covering strength: 2 = all pairs of values, 3 = all triples (default: phased.yaml)")
     ap.add_argument("--no-continue", action="store_true", help="do not play failed runs again from the next phase")
@@ -1112,6 +1148,12 @@ def main():
     args = ap.parse_args()
     if args.save_reference and (args.part or args.merge):
         ap.error("--save-reference needs the whole suite on one machine")
+    if args.low_side:
+        if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
+            ap.error("--low-side: the stored reference is the one of the inline sense, save another file")
+        if args.reference == DEFAULT_REFERENCE:
+            args.no_reference |= args.low_side != "margin"
+            args.reference = LOW_SIDE_REFERENCE
     args.plots = "none"
 
     spec = load("phased.yaml")
@@ -1119,7 +1161,8 @@ def main():
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
     cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
-    global ENDURANCE, ARCH
+    global ENDURANCE, ARCH, LOW_SIDE
+    LOW_SIDE = args.low_side
     ENDURANCE = args.endurance
     ARCH = {"computer": "64", "stm32": "stm32"}[args.build]
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
@@ -1129,6 +1172,8 @@ def main():
         if c["sensor"] not in seen:
             seen.add(c["sensor"])
             scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
+    if args.low_side:
+        scen = [s for s in scen if low_side(s["combo"])]
     scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     if args.only:
         scen = [s for s in scen if split.unit(s) in args.only.split(",")]
@@ -1189,8 +1234,8 @@ def main():
             todo = spread.to_confirm(v, was, blocking(s))
             if todo:
                 left[s["id"]], passed[s["id"]] = (s, todo), dict.fromkeys(todo, 0)
-        for k, change in enumerate(spread.CONFIRM):
-            again = [spread.varied(s, change) for i, (s, need) in left.items() if spread.undecided(need, passed[i], k)]
+        for k in range(len(spread.CONFIRM)):
+            again = [spread.confirming(s, k) for i, (s, need) in left.items() if spread.undecided(need, passed[i], k)]
             if not again:
                 break
             _, more = play(again, "%s-varied%d" % (sub, k), keep_going=True)
@@ -1385,9 +1430,7 @@ def table(columns, rows):
     [([first cells], [(symbol, {step: symbol}) or None if not part of the run, one per column])]. A column shows the
     steps that were played in these rows; a run without steps there (skipped, ...) has one symbol across. End tags that
     HTML makes optional are left out: GitHub limits the size of a report."""
-    url = "%s/%s/blob/%s/docs/phased.md" % tuple(os.environ.get(k) or d for k, d in (
-        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev")))
+    url = report.sources() + "docs/phased.md"
     top, sub, steps = "", "", []
     for k, column in enumerate(columns):
         text, help_ = COLUMN_HELP[column]
@@ -1505,7 +1548,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
     if unsure:
         lines += ["## Different from dev, but not every time", "",
                   "Not counted as failures: these runs depend on details (the phase passes when the run is played again with the inertia "
-                  "changed by 0.05 to 0.15 % and a start 2 to 25 us later).", ""]
+                  "changed by 0.05 to 0.15 % and a start 2 to 25 us later, 150 to 800 with a PWM sensor, and calculations 2 us shorter to 3 us longer).", ""]
         lines += ["- %s [%s] %s: %s" % (i, c.get("step") or c["phase"], c["name"], rs_describe(c)) for i, c in unsure] + [""]
     # the phases keep their full names ("prologue", "3 velocity") in the code, the reference and summary.json
     text = "\n".join(top + [shown(x) for x in lines]) + "\n"

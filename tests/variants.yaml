@@ -43,6 +43,10 @@ variants:
     models: [three_phase]
     kind: board
     about: 1 us dead time + 0.2 us switching delay at 25 kHz (the 3PWM driver chip inserts it)
+    # each leg loses 3 % of the bus voltage (0.36 V on 12 V), with the sign of its current. Limits of the examples at this
+    # loss, not library bugs (dev fails them too): velocity_openloop loses the step to 5 rad/s (its 3 V limit leaves too
+    # little current), velocity_magnetic on the light rotor has a speed ripple at 6 times the electrical frequency at
+    # 2 rad/s, angle_hall is late by one hall step. With the lost voltage given back, the first and the last pass.
     model: {td: 1.0e-6, tsw: 0.2e-6}
   slow_mcu:
     kind: board

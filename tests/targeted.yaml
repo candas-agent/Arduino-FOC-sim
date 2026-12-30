@@ -12,10 +12,13 @@
 #   wires      motor phase connected to each leg of the driver ("ACB": legs B and C swapped)
 #   halls      hall sensor connected to each of the pins given to HallSensor
 #   reversed   sensor mounted the other way round
+#   mcu, mcu_wiring  the STM32 simulated with its own code, and the pins given to the library on it
+#   mcu_motors      two motors on it: the timer of each
 #   any other name: a simulator value (th0 start angle [electrical deg], enc_index [turn], mag_offset [turn]...)
 # columns: the report has one row per case and one column per step; each step holds the checks whose names match its
 #   patterns, in the order they are made. The math cases have one row per function and one column per kind of value
 #   instead, both taken from the names of the checks. title: short name in the report
+#   no_motor: the currents are given, and every check is made even after a wrong one
 # known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
 #   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
 #   failed check in the same case is a failure. processor: arm: only where the program runs as ARM code. Patterns as in the shell.
@@ -52,6 +55,19 @@ labels:   # names of the axes in the report
   cs_noise: noise [A]
   enc_index: index at [turn]
   th0: rotor at [deg]
+  magnet: magnet
+  lin_deg: sensors apart [deg]
+  way: way
+  mcu: processor
+  mcu_wiring: pins and timer
+  analog_use: what is read
+  mcu_sensor: sensor
+  pwm_signal: signal
+  bus_sensor: sensor
+  serial_use: what the port does
+  protection: what stops the outputs
+  watchdog_use: what the program does
+  mcu_motors: timers of the two motors
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -66,6 +82,78 @@ columns:
     angle at rest: [electrical angle at rest]
     angle turning: [electrical angle turning *]
     speed: [speed *]
+  linear_hall_motor:
+    centres: [centres]
+    size of the waves: [ratio of the two waves]
+    start-up: [initFOC]
+    direction: [sensor direction]
+    angle at rest: [electrical angle at rest]
+    angle turning: [electrical angle turning *]
+    speed: [speed *]
+  calibrate_again:
+    first calibration: [initFOC, sensor direction, electrical angle at rest, electrical angle turning forward,
+                        electrical angle turning backward, speed forward, speed backward]
+    second calibration: ["initFOC, second"]
+    stands still: ["stands still, second"]
+    direction: ["sensor direction, second"]
+    angle at rest: ["electrical angle at rest, second"]
+    angle turning: ["electrical angle turning *, second"]
+    speed: ["speed *, second"]
+  leave_open_loop:
+    calibration: [initFOC, sensor direction, electrical angle *, speed *]
+    stays in place: [stays in place after the open loop]
+  stm32_analog:
+    start: ["starts*"]
+    zero: ["zero*"]
+    currents: ["currents \\[*", "currents, low-side alone*"]
+    currents with analogRead: ["currents after analogRead()*", "currents with MagneticSensorAnalog*", "currents, low-side and in-line*", "currents, other pin*"]
+    12 bits: ["currents after analogReadResolution*"]
+    other pin: ["other pin*", "angle*"]
+  stm32_sensors:
+    start: ["starts*"]
+    speed: ["speed*"]
+    position: ["position [[]*"]
+    index: ["index*", "position after the index*"]
+  stm32_pwm_input:
+    duty cycle: ["duty cycle*", "period*"]
+    position: ["position [[]*"]
+    short pulse: ["short pulse*"]
+    speed and direction: ["speed and direction*"]
+  stm32_break:
+    start: ["starts*"]
+    stop: ["stop*"]
+    stays off: ["stays off*"]
+    again: ["again*"]
+  stm32_watchdog:
+    reset: ["reset*"]
+    start-up: ["initFOC*"]
+  stm32_serial:
+    bytes: ["bytes*"]
+    time: ["time to write*", "speed*"]
+    loop: ["longest loop*"]
+    commands: ["commands*"]
+  stm32_bus:
+    position: ["position [[]*"]
+    signals: ["signals*", "encoder*"]
+    clock: ["clock*", "duration*"]
+    sensor silent: ["sensor silent*", "sensor back*"]
+  stm32_adc:
+    start: ["*: starts [[]*"]
+    clock: ["*: ADC clock [[]*"]
+    zero: ["*: zero [[]*"]
+    currents: ["*: currents [[]*"]
+    duty changes: ["*: currents, duty changes [[]*"]
+    instant: ["*: instant [[]*"]
+    age: ["*: age [[]*"]
+    other pins: ["*: other pin [[]*", "*: two other pins [[]*", "*: read first [[]*", "*: currents, other pins read [[]*"]
+  stm32_two_motors:
+    start: ["*: starts, *"]
+    zero: ["*: zero, *"]
+    currents: ["*: currents, *"]
+    instant: ["*: instant, *"]
+    age: ["*: age, *"]
+    closed loop: ["*: initFOC, *", "*: closed loop, *", "*: other motor off and on, *"]
+    duty changes: ["*: duty changes, *", "*: instant after them, *"]
 
 families:
   current_sense_3:
@@ -143,8 +231,68 @@ families:
     set: {speed: 4}
     motors: [gimbal]
     axes:
-      sensor: [I2C_AS5600, I2C_AS5048B, analog, PWM, PWM_pulseIn]
+      sensor: [I2C_AS5600, I2C_AS5048B, analog, PWM, PWM_pulseIn, generic]
       reversed: [0, 1]
+  linear_hall_motor:
+    title: Linear halls, sensor alignment
+    columns: linear_hall_motor
+    about: >-
+      LinearHall of Arduino-FOC-drivers, two linear hall sensors 60, 90 or 120 degrees apart: centres found by turning the motor, then
+      sensor alignment, motor wires straight or two of them swapped, rotor anywhere at power-up
+    sketch: targeted_linear_hall
+    drivers: [encoders/linearhall]
+    set: {<<: &linear_hall {pin_lin_a: 17, pin_lin_b: 18, lin_mid_a: 530, lin_mid_b: 495, lin_amp_a: 180, lin_amp_b: 220, an_noise: 1}, sensor: linear_hall, setup_max: 40}
+    motors: [gimbal, hub]
+    axes:
+      magnet: [rotor, shaft]
+      lin_deg: [60, 90, 120]
+      wires: [ABC, BAC]
+      th0: [0, 200]
+  linear_hall:
+    title: Linear halls, position and speed
+    about: angle, position and speed of LinearHall from a magnet turned by the test, one pole pair or a whole ring
+    sketch: targeted_linear_hall
+    drivers: [encoders/linearhall]
+    motors: [gimbal]
+    set: {<<: *linear_hall, setup_max: 200, group: linear_hall, rec_dt: 1}
+    axes:
+      lin_deg: [60, 90, 120]
+      lin_pp: [1, 7, 15]
+  calibrate_again:
+    title: Calibration again (MFR)
+    columns: calibrate_again
+    about: the command MFR while the motor turns, every step of the sensor alignment checked before and after it
+    set: {reinit: 1, setup_max: 40}
+    motors: [gimbal, hub]
+    axes:
+      sensor: [magnetic, encoder, encoder_index, hall]
+      wires: [ABC, BAC]
+  leave_open_loop:
+    title: From the open loop to the position control
+    columns: leave_open_loop
+    about: the motor turns in velocity_openloop, then the command MC2 (angle) must hold it where it is
+    set: {leave_open: 1, setup_max: 40}
+    motors: [gimbal, hub]
+    axes:
+      sensor: [magnetic, encoder, hall]
+      way: [1, -1]
+  generic_current_sense_motor:
+    title: Current sense, functions of the user
+    columns: current
+    about: GenericCurrentSense, the user reads the currents, two or three sensors
+    set: {cs: 1, generic_cs: 1}
+    motors: [gimbal, hub, hybrid]
+    axes:
+      cs_order: [ABC, AB]
+      cs_sign: ["+++"]
+  user_functions:
+    title: Steps and direction, functions of the user
+    about: StepDirListener, GenericSensor and GenericCurrentSense without a motor
+    sketch: targeted_inputs
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 100}
+    axes:
+      group: [step_dir, generic_sensor, generic_current_sense]
   motor_wires_hall:
     title: Hall and motor wires
     columns: position
@@ -182,19 +330,20 @@ families:
     title: Monitoring and commands
     about: >-
       lines of monitor(), its effect on the control, Commander targets with limits, special lines, limits that make no sense,
-      measurement of the resistance
+      measurement of the resistance, every other command of the motor, the longest list of commands, a motor without a sensor
     sketch: targeted_control
     motors: [gimbal]
     set: {setup_max: 120}   # measure: long pauses
     axes:
-      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure]
+      group: [monitor, monitor_effect, target_limits, command_lines, motor_commands, bad_limits, measure, other_commands, command_list, no_sensor, no_sensor_time]
   torque_loop:
-    title: Feed-forward and open loop
-    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop
+    title: Feed-forward, open loop, stop and limits
+    about: voltage calculated from given readings with a feed-forward, one or several loopFOC() for each move(); angle and speed of the open loop; disable()
+      cuts the driver, enable() resets the controllers; torque target above its limit
     sketch: targeted_control
     motors: [gimbal]
     axes:
-      group: [feed_forward, open_loop]
+      group: [feed_forward, open_loop, stop_restart, torque_limit]
   observer:
     title: Sensorless observer
     about: >-
@@ -206,6 +355,42 @@ families:
     set: {setup_max: 60}
     axes:
       group: [mxlemming]
+  observer_motion:
+    title: Sensorless observer, position and speed
+    about: >-
+      angle, position and speed of the MXLEMMING observer over a whole movement: slow, back and forth, up to 24 000 rpm, fast
+      and slow loop, overflow of the clock, 20 minutes without a stop
+    sketch: targeted_observer
+    drivers: [encoders/MXLEMMING_observer]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 10000, rec_dt: 1}
+    axes:
+      group: [mxlemming_motion]
+  smoothing:
+    title: SmoothingSensor
+    about: >-
+      angle of the SmoothingSensor of Arduino-FOC-drivers from known movements, behind hall sensors and behind a sensor read
+      once in 10 calls
+    sketch: targeted_smoothing
+    drivers: [encoders/smoothing]
+    arch: "32"
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      group: [smoothing_halls, smoothing_slow_sensor]
+  drivers_top_speed:
+    title: SmoothingSensor and observer, top speed
+    about: >-
+      a motor driven up to its top speed, then speed control, on the angle of the SmoothingSensor (halls) or of the MXLEMMING
+      observer, both ways. The start is made with a magnetic sensor
+    sketch: targeted_top_speed
+    drivers: [encoders/smoothing, encoders/MXLEMMING_observer]
+    motors: [hub]
+    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    axes:
+      top_speed_of: [wheel, outrunner, drone]
+      group: [smoothing_top_speed, observer_top_speed]
+      way: [1, -1]
   extremes:
     title: Extreme values and accuracy
     about: >-
@@ -258,6 +443,49 @@ families:
     motors: [gimbal, hub]
     axes:
       dead_time: [hardware, software]
+  current_sense_low_side:
+    title: Current sense, low side
+    columns: current
+    about: >-
+      low-side current sense read by the ADC when the low sides are on (times of an STM32F103), alignment then torque
+      control, three sensors, orders and signs of the amplifiers
+    set: &low_side {cs: 1, low_side: 1, pwm: 20000, ls_tsamp: 0.14e-6, ls_tconv: 1.31e-6, ls_settle: 0.3e-6}
+    motors: [gimbal, hub]
+    axes:
+      cs_order: [ABC, BCA, CBA]
+      cs_sign: ["+++", "-+-", "---"]
+  low_side_window:
+    title: Low-side current sense, time to measure
+    about: >-
+      low-side current sense at the highest voltages, rotor held: what the library reads when the settings leave the low
+      sides on long enough, and when they do not
+    sketch: targeted_low_side
+    motors: [gimbal]
+    # mon_ls_err 0: two groups go without enough time on purpose, the sketch judges
+    set: {<<: *low_side, cs_order: ABC, cs_sign: "+++", dead_time: hardware, mon_ls_err: 0}
+    axes:
+      group: [limit, pulled_to_0, no_margin]
+  low_side_enable:
+    title: Low-side current sense, enable
+    about: >-
+      6PWM driver enabled again, 2 low-side sensors: the last reading was made with the low sides off, 0 A with shunts, a
+      wrong value (here -2 A) on a board that measures the voltage of the MOSFETs
+    sketch: targeted_low_side
+    motors: [gimbal]
+    set: {<<: *low_side, cs_order: AB, cs_sign: "++", dead_time: hardware, mon_ls_err: 0, group: enable}
+    axes:
+      ls_off: [0, -2]
+  low_side_top_speed:
+    title: Low-side current sense, top speed
+    about: >-
+      current control with a low-side current sense on motors of low resistance, from standstill to the top speed and back
+      the other way: the true current must stay at the target when the voltage runs out
+    sketch: targeted_low_side
+    motors: [hub]
+    set: {<<: *low_side, cs_order: ABC, cs_sign: "+++", dead_time: hardware, mon_ls_err: 0, sim_h: 0.00001, model_div: 24}
+    axes:
+      load: [wheel, outrunner]
+      group: [top_speed, top_speed_no_margin]
   stm32_six_pwm:
     title: 6PWM on STM32 timers
     about: >-
@@ -267,6 +495,137 @@ families:
     motors: [gimbal]
     axes:
       group: [timer_choice, timer_outputs]
+  # mcu: the simulated processor, "_irq" with the build flag SIMPLEFOC_STM32_ADC_INTERRUPT (suite/build.py, docs/stm32.md)
+  stm32_current_sense: &stm32_adc
+    title: Low-side current sense on STM32
+    columns: stm32_adc
+    no_motor: true
+    about: >-
+      the library's own STM32 code for the current sense, on a simulated processor (timers, ADC, DMA, interrupts): start,
+      zero, currents read, instant and age of the reading, other pins read in between
+    sketch: targeted_stm32_adc
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f103_irq, f446, f446_irq, f746, f746_irq, g431, g431_irq, h723, h723_irq, l476, l476_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors, read_first]
+  stm32_current_sense_h743:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32H743
+    about: the same on an STM32H743 (the other STM32H7 has another ADC3)
+    axes:
+      mcu: [h743]
+      mcu_wiring: [TIM1]
+  stm32_current_sense_esc1:
+    <<: *stm32_adc
+    title: Low-side current sense on the B-G431B-ESC1
+    about: the same on the B-G431B-ESC1, which has its own code in the library (op-amps of the processor, DMA)
+    axes:
+      mcu: [esc1, esc1_irq]
+      mcu_wiring: [TIM1]
+  stm32_analog_read:
+    title: In-line current sense and analogRead() on STM32
+    columns: stm32_analog
+    no_motor: true
+    about: >-
+      the in-line current sense, which reads its pins with the analogRead() of the STM32 Arduino core, and what analogRead() does to a
+      low-side current sense on the same processor
+    sketch: targeted_stm32_inline
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
+  stm32_sensors:
+    title: Position sensors with interrupts on STM32
+    columns: stm32_sensors
+    no_motor: true
+    about: >-
+      encoder, hall and PWM sensors read with the interrupts of the pins and pulseIn() of an STM32, and the encoder counted by a timer
+    sketch: targeted_stm32_sensors
+    drivers: [encoders/stm32hwencoder]
+    motors: [gimbal]
+    axes:
+      mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
+      mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
+  stm32_pwm_input:
+    title: PWM sensors measured by a timer of an STM32
+    columns: stm32_pwm_input
+    no_motor: true
+    about: >-
+      the length of the pulses of a PWM sensor measured by a timer (STM32PWMInput and STM32MagneticSensorPWM of the drivers library)
+    sketch: targeted_stm32_pwm_input
+    drivers: [encoders/stm32pwmsensor, utilities/stm32pwm, comms/stm32speeddir]
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
+  stm32_break:
+    title: Emergency stop input of an STM32 timer
+    columns: stm32_break
+    no_motor: true
+    about: >-
+      an input of the timer (BKIN) switches the outputs of BLDCDriver6PWM off without the program
+    sketch: targeted_stm32_protect
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      protection: [pin, pin_before_init]
+  stm32_comparator:
+    title: Emergency stop by the comparators of an STM32G4
+    columns: stm32_break
+    no_motor: true
+    about: >-
+      a comparator of the processor compares the voltage of a shunt with a limit and switches the outputs of BLDCDriver6PWM off without the program
+    sketch: targeted_stm32_protect
+    motors: [gimbal]
+    axes:
+      mcu: [g431]
+      protection: [comparator_A, comparator_B, comparator_C]
+  stm32_watchdog:
+    title: Watchdog of an STM32
+    columns: stm32_watchdog
+    no_motor: true
+    about: >-
+      the watchdog of the processor (IWatchdog library) with the loop of a motor, and the time that initFOC() keeps the program
+    sketch: targeted_stm32_protect
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      watchdog_use: [loop, loop_stops]
+  stm32_serial:
+    title: Serial port of an STM32
+    columns: stm32_serial
+    no_motor: true
+    about: >-
+      Commander and monitor() with the serial port of the STM32 Arduino core, each byte taking its time on the wire
+    sketch: targeted_stm32_serial
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      serial_use: [sending, receiving, 100_commands_per_s, no_pause_no_answer, no_pause, no_pause_LF, monitor]
+  stm32_bus:
+    title: Magnetic sensors on the SPI and I2C of an STM32
+    columns: stm32_bus
+    no_motor: true
+    about: >-
+      magnetic sensors read with the SPI and Wire libraries of the STM32 Arduino core
+    sketch: targeted_stm32_bus
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f446, f746, g431, h723, l476]
+      bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600, AS5600_400_kHz_before_init, AS5600_400_kHz, AS5600_unplugged, AS5600_bus_stuck]
+  stm32_two_motors:
+    title: Two motors on one STM32
+    columns: stm32_two_motors
+    no_motor: true
+    about: >-
+      two drivers and two low-side current senses on one simulated processor, with the library's own STM32 code: start, zero, currents,
+      instant and age of the readings of each motor, then both motors in closed loop
+    sketch: targeted_stm32_two_motors
+    set: {setup_max: 60}
+    motors: [gimbal]
+    axes:
+      mcu: [f103, f103_irq, f446, f446_irq, f746, f746_irq, g431, g431_irq, h723, h723_irq, l476, l476_irq]
+      mcu_motors: [TIM1_TIM8, TIM8_TIM1, TIM1_TIM8_6PWM, TIM1_PC6, TIM1_TIM4, TIM4_TIM1, TIM2_TIM4, TIM1_TIM3+4]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -450,6 +809,17 @@ known_bugs:
       update() does nothing, the angle never moves (Arduino-FOC-drivers PR 109)
     cases: [observer/mxlemming]
     check: "MXLEMMING observer, motor values given after its constructor: *"
+  - about: >-
+      MXLEMMINGObserverSensor: more than 72 electrical degrees between two calls is taken for a turn backward (the limit is 0.8
+      turn where half a turn would do): the electrical angle is right, but a turn is lost and the speed is wrong, with the wrong sign
+    cases: [observer_motion/*]
+    check: "MXLEMMING observer: * [[]large steps]"
+  - about: >-
+      MXLEMMINGObserverSensor adds up the changes of its angle and never puts the sum back on the angle it calculates: a rounding
+      error of each mechanical turn stays. The angle given to the control moves away, 13 degrees after 140 000 turns one way
+      (7 pole pairs, 20 minutes at 7000 rpm). None with 1, 2, 4 or 8 pole pairs
+    cases: [observer_motion/*]
+    check: "MXLEMMING observer: electrical angle [[]many turns]"
   - about: getDCCurrent takes an electrical angle of exactly 0 for "no angle given", the current is then always positive
     cases: [math/park]
     check: "getDCCurrent: sign of iq [[]0]"
@@ -517,6 +887,227 @@ known_bugs:
     cases: [stm32_six_pwm/timer_outputs]
     check: "software, *: high side only"
   - about: >-
+      STM32F7 and H7: the library sets the clock of the ADC to half the bus clock (ADC_CLOCK_SYNC_PCLK_DIV2), above the limit
+      of the datasheet at the full speed of the processor. A quarter, as on the other families, is right
+    cases: ["stm32_current_sense/f746*_TIM[12]", stm32_current_sense/f746*_two_*, stm32_current_sense/f746*_read_first,
+            "stm32_current_sense/h723*_TIM?", stm32_current_sense/h723*_two_*, stm32_current_sense/h723*_read_first]
+    check: "*: ADC clock [[]*"
+  - about: >-
+      STM32, low-side current sense and an analogRead() on the same ADC: analogRead() of the STM32 core sets the ADC up again for itself (F1, F4,
+      F7: reset, clock off; G4, H7, L4: 10 bits), and the currents are wrong until the next init(). The documentation warns about it
+      (docs.simplefoc.com/regular_adc_read) and gives _readRegularADCVoltage() instead
+    cases: [stm32_analog_read/*_low_side_and_pin]
+    check: "currents after analogRead()*"
+  - about: >-
+      STM32, low-side current sense and an analogRead() on the same ADC: analogRead() of the STM32 core sets the ADC up again for itself (F1, F4,
+      F7: reset, clock off; G4, H7, L4: 10 bits), and the currents are wrong until the next init(). The documentation warns about it
+      (docs.simplefoc.com/regular_adc_read) and gives _readRegularADCVoltage() instead
+    cases: [stm32_analog_read/*_low_side_and_pin]
+    check: "other pin [[]*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: [stm32_analog_read/*_low_side_and_sensor]
+    check: "currents with MagneticSensorAnalog*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: [stm32_analog_read/*_low_side_and_sensor]
+    check: "angle*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: ["stm32_analog_read/[fhl]*_low_side_and_inline"]
+    check: "currents, low-side and in-line*"
+  - about: >-
+      STM32, low-side current sense and a sensor read by the library itself with analogRead() on the same ADC (MagneticSensorAnalog, or the
+      in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
+    cases: ["stm32_analog_read/[hl]*_low_side_and_inline"]
+    check: "zero*"
+  - about: >-
+      STM32, in-line current sense: the library counts 1024 steps for 3.3 V but never sets the resolution. After analogReadResolution(12) in the
+      program (GenericVoltageSense::init(12) of Arduino-FOC-drivers does it), the currents are read 4 times too large
+    cases: ["stm32_analog_read/*[0-9]_inline"]
+    check: "currents after analogReadResolution*"
+  - about: >-
+      STM32, in-line current sense and _readRegularADCVoltage(): analogRead() has switched off or reset the ADC, which the library takes for still
+      set up. From the second reading on, it returns -1 V
+    cases: [stm32_analog_read/*_inline_and_regular]
+    check: "other pin, read again*"
+  - about: >-
+      STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
+      to 0 too early, position and speed are wrong
+    cases: [stm32_sensors/*_hw_encoder_80000]
+    check: "speed*"
+  - about: >-
+      STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
+      to 0 too early, position and speed are wrong
+    cases: [stm32_sensors/*_hw_encoder_80000]
+    check: "position*"
+  - about: >-
+      STM32MagneticSensorPWM (Arduino-FOC-drivers): the frequency given to the constructor is not passed on to STM32PWMInput, which
+      always takes 1 kHz. A slower signal overflows a 16-bit timer, the angle is wrong
+    cases: [stm32_pwm_input/*_200_Hz]
+    check: "position*"
+  - about: >-
+      STM32MagneticSensorPWM (Arduino-FOC-drivers): a pulse shorter than min_ticks, by one tick is enough, gives a negative number in an unsigned
+      one: an angle of hundreds of thousands of radians
+    cases: [stm32_pwm_input/*_short_pulse]
+    check: "short pulse*"
+  - about: >-
+      STM32SpeedDirInput (Arduino-FOC-drivers): the constructor passes on its own member _pwm_freq, not set yet, in place of the frequency
+      given (0 for a global object). The timer overflows when the signal is slow
+    cases: [stm32_pwm_input/*_speed_and_direction]
+    check: "speed and direction*"
+  - about: >-
+      STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) leaves the angle of the last speed as it was: the next getVelocity() takes the
+      change for a movement, thousands of rad/s for a motor that stands still
+    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    check: "speed after setCurrentAngle*"
+  - about: >-
+      STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) with a tiny negative angle: the angle rounds to a whole turn, and the count written
+      is one more than the timer can hold
+    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    check: "monitor mcu_unsupported*"
+  - about: >-
+      STM32H7: STM32PWMInput of Arduino-FOC-drivers does not compile, the register field RCC_CFGR_PPRE1 does not exist there
+    cases: [stm32_pwm_input/h723_*]
+    check: "compiles"
+  - about: >-
+      STM32L4, two sensors of which one on phase C: three conversions are announced to the driver of ST and only two are
+      given, so it never writes the sequence of the ADC. No conversion is made, every current is 0, init() reports no error
+    cases: [stm32_current_sense/l476*_two_sensors]
+  - about: >-
+      STM32L4: current_sense.init() fails when another pin of the same ADC was read before with _readRegularADCVoltage() ("ADC already
+      in use"). The other families accept it
+    cases: [stm32_current_sense/l476*_read_first]
+    check: "*: starts [[]*"
+  - about: >-
+      STM32H7, current sensors on ADC2 (the second motor, for example) and results read by the interrupt of the ADC: the library
+      switches on the interrupt of ADC3 instead of that of ADC1 and ADC2. The currents of this motor stay at 0, unless the first motor
+      has switched on the right interrupt
+    cases: [stm32_current_sense/h723_two_motors]
+  - about: >-
+      STM32H7 (the G4 and L4 are near it), motor on a timer without repetition counter: the interrupt of the ADC comes at the
+      first of the three conversions (ADC_EOC_SINGLE_CONV). Where it ends before the last one, a second interrupt follows, and the
+      sorting of the results (one group out of two) keeps the wrong half. Depends on the speed of the code: in the simulator
+      below 18 cycles for each access to a register on H7, 13 on G4 and L4 (17 are counted). None with ADC_EOC_SEQ_CONV
+    cases: ["stm32_current_sense/h723_TIM[23]"]
+    check: "*: currents*"
+  - about: >-
+      the library does not compile for the STM32H743 and the others of its kind (H742, H745, H747, H750, H753, H7A3...):
+      ADC3_SAMPLETIME_2CYCLES_5 only exists for the STM32H72x and H73x
+    cases: [stm32_current_sense_h743/*]
+    check: "compiles"
+  - about: >-
+      low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
+      0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
+    cases: ["stm32_current_sense/f*_TIM[12]", stm32_current_sense/f*_two_*, stm32_current_sense/f*_read_first, "stm32_current_sense/[gh]*",
+            "stm32_current_sense/l476*_TIM?", stm32_current_sense/l476*_channel_0, stm32_current_sense/l476*_two_motors, stm32_current_sense_esc1/*]
+    check: "*: zero [[]*"
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
+            stm32_current_sense/f103_irq_two_*, stm32_current_sense/f103_irq_read_first]
+    check: "*: currents*"
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
+            stm32_current_sense/f103_irq_two_*, stm32_current_sense/f103_irq_read_first]
+    check: "*: age [[]*"
+  - about: >-
+      STM32, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): such a timer starts the ADC twice per PWM period,
+      and the library keeps one result out of two. Writing the duty cycles holds back the update of the timer (UDIS): when it falls in
+      that moment, one start is lost, and the library then keeps the other half, read while the low sides are off, until the next loss
+    cases: ["stm32_current_sense/f[47]46_TIM2", "stm32_current_sense/f[47]46_two_motors", "stm32_current_sense/[gl]4*[16]_TIM[23]",
+            "stm32_current_sense/[gl]4*[16]_two_motors"]
+    check: "*: currents, duty changes [[]*"
+  - about: >-
+      STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: ["stm32_current_sense/f[47]46_irq_TIM2", "stm32_current_sense/f[47]46_irq_two_motors", "stm32_current_sense/[ghl]*_irq_TIM[23]",
+                        "stm32_current_sense/[ghl]*_irq_two_motors"]
+    check: "*: currents*"
+  - about: >-
+      STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: [stm32_current_sense/l476_irq_two_motors, stm32_current_sense/g431_irq_two_motors]
+    check: "*: age [[]*"
+  - about: >-
+      STM32F1, F4 and F7, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library
+      takes for "not found" (_getADCChannelFromPinMap). init() never returns
+    cases: [stm32_current_sense/f*_channel_0]
+    check: "*: starts [[]*"
+  # two motors on one STM32: first the two defects that only show there, then those above, which reach one motor or the other
+  - about: >-
+      STM32F1 and F4, low-side current sense of a motor on TIM8 (or TIM3): init() fails, the library has no start of the ADC for this
+      timer. The processor has one, by the channel 4 of the timer
+    cases: ["stm32_two_motors/f103*_TIM1_TIM8*", "stm32_two_motors/f103*_TIM1_PC6", "stm32_two_motors/f446*_TIM1_TIM8*", "stm32_two_motors/f446*_TIM1_PC6"]
+    check: "*: starts, motor 2 [[]*"
+  - about: >-
+      STM32F1 and F4, low-side current sense of a motor on TIM8 (or TIM3): init() fails, the library has no start of the ADC for this
+      timer. The processor has one, by the channel 4 of the timer
+    cases: ["stm32_two_motors/f103*_TIM8_TIM1", "stm32_two_motors/f446*_TIM8_TIM1"]
+    check: "*: starts, motor 1 [[]*"
+  - about: >-
+      STM32F7, PWM on PC6, PC7 and PC8: the library takes TIM3 and not TIM8, the first of two equal choices. TIM3 cannot start the ADC as the
+      library asks: current_sense.init() fails. It works with TIM8, after stm32_reserveTimer(TIM3)
+    cases: ["stm32_two_motors/f746*_TIM1_PC6"]
+    check: "*: starts, motor 2 [[]*"
+  - about: >-
+      low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
+      0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
+    cases: [stm32_two_motors/*]
+    check: "*: zero, *"
+    passing: some
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: ["stm32_two_motors/f103_TIM4_TIM1", "stm32_two_motors/f103_TIM2_TIM4", "stm32_two_motors/f103_irq_TIM[1248]*"]
+    check: "*, motor 1 [[]*"
+    passing: some
+  - about: >-
+      STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
+      TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
+    cases: ["stm32_two_motors/f103_TIM1_TIM[34]*", "stm32_two_motors/f103_TIM2_TIM4", "stm32_two_motors/f103_irq_TIM[1248]_TIM*"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
+      STM32H7, current sensors on ADC2 (the second motor, for example) and results read by the interrupt of the ADC: the library
+      switches on the interrupt of ADC3 instead of that of ADC1 and ADC2. The currents of this motor stay at 0, unless the first motor
+      has switched on the right interrupt
+    cases: ["stm32_two_motors/h723_TIM1_PC6", "stm32_two_motors/h723_TIM1_TIM[34]*"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
+      motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): a start of the ADC is lost when the duty cycles are
+      written at the wrong moment (UDIS), and the library then keeps the readings made while the low sides are off, until the next loss.
+      On an STM32H7, the interrupt that comes after the first of the three conversions does the same
+    cases: ["stm32_two_motors/[fghl][47]*[136]_TIM[24]_*"]
+    check: "*, motor 1 [[]*"
+    passing: some
+  - about: >-
+      motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): a start of the ADC is lost when the duty cycles are
+      written at the wrong moment (UDIS), and the library then keeps the readings made while the low sides are off, until the next loss.
+      On an STM32H7, the interrupt that comes after the first of the three conversions does the same
+    cases: ["stm32_two_motors/[fghl][47]*[136]_TIM[12]_TIM[34]*", "stm32_two_motors/[ghl][47]*[136]_TIM1_PC6"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
+      build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: ["stm32_two_motors/[fghl][47]*_irq_TIM[24]_*"]
+    check: "*, motor 1 [[]*"
+    passing: some
+  - about: >-
+      build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
+      results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
+    cases: ["stm32_two_motors/[fghl][47]*_irq_TIM[12]_TIM[34]*", "stm32_two_motors/[ghl][47]*_irq_TIM1_PC6"]
+    check: "*, motor 2 [[]*"
+    passing: some
+  - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min
     cases: [sensors/hall]
@@ -551,6 +1142,20 @@ known_bugs:
     cases: [read_i2c_faults/*]
     check: "I2C: angle* [[]one reading not answered]"
   - about: >-
+      Commander::run() reads as long as bytes are available. When the answers are longer than the commands, the serial port waits for room in
+      its buffer, new bytes arrive meanwhile, and run() never returns while they come
+    cases: [stm32_serial/*_no_pause, stm32_serial/*_no_pause_LF]
+    check: "longest loop*"
+  - about: >-
+      MagneticSensorI2C: a reading that the chip does not answer is taken for the largest angle (see read_i2c_faults)
+    cases: [stm32_bus/*_unplugged, stm32_bus/*_bus_stuck]
+    check: "sensor silent, angle*"
+  - about: >-
+      MagneticSensorI2C::init() calls wire->begin(), and the STM32 Arduino core then sets the I2C to 100 kHz: a Wire.setClock() made before
+      init() is lost (as in the library's example magnetic_sensor_i2c_example)
+    cases: [stm32_bus/*_400_kHz_before_init]
+    check: "clock*"
+  - about: >-
       MagneticSensorPWM without interrupt, constructor with the frequency: the timeout of pulseIn() stays at 1200 us
       (simplefoc/Arduino-FOC#582 changes it). It covers the end of a pulse already there, the wait and the next pulse, so
       up to two periods: at 115 Hz nearly no reading succeeds, at 920 Hz a reading that starts during a long pulse fails,
@@ -575,3 +1180,48 @@ known_bugs:
       still turns slowly. Most chips are further from their nominal frequency
     cases: [read_pwm/interrupts1_mp_freq920]
     check: "PWM, constructor with the frequency: mean speed at rest *"
+  - about: >-
+      updateMotionControlType() (Commander `MC2`, `MC5`) takes shaft_angle for the new target: after velocity_openloop this is the
+      angle that the open loop gives itself, within one turn, not the one of the sensor. The motor leaves its place, several turns
+      if it had made several
+    cases: [serial/other_commands]
+    check: "Commander, open loop then *: the motor stays where it is [[]usual]"
+  - about: >-
+      updateMotionControlType() (Commander `MC2`, `MC5`) takes shaft_angle for the new target: after velocity_openloop this is the
+      angle that the open loop gives itself, within one turn, not the one of the sensor. The motor leaves its place, several turns
+      if it had made several
+    cases: [leave_open_loop/*]
+    check: stays in place after the open loop
+  - about: >-
+      Commander, `MFR` (calibration again): initFOC() does not reset the controllers, the integral of the speed controller from before
+      gives a jolt at the end of the calibration, target 0. None after `ME0` and `ME1`, which reset them
+    cases: [calibrate_again/*]
+    check: "stands still, second"
+  - about: Commander, `MFR` answers "done" when the calibration has failed and the motor is switched off
+    cases: [serial/other_commands]
+    check: "Commander, calibration again: a failure is said [[]usual]"
+  - about: >-
+      Commander::add() does not count the room left: the 21st command is written over the names of the first ones, which do not answer any
+      more, and over the number of commands (fixed by simplefoc/Arduino-FOC PR 576)
+    cases: [serial/command_list]
+    check: "Commander, one command too many [[]large]"
+  - about: >-
+      Commander::add() does not count the room left: the 21st command is written over the names of the first ones, which do not answer any
+      more, and over the number of commands (fixed by simplefoc/Arduino-FOC PR 576)
+    cases: [serial/command_list]   # where the memory is laid out otherwise, the program stops
+    check: run
+  - about: >-
+      Commander, `MST` (shortest time of the speed calculation) uses the sensor without looking whether there is one: the program
+      stops when the motor has none (open loop)
+    cases: [serial/no_sensor_time]
+    check: run
+  - about: >-
+      StepDirListener::handle() does not look at the level of the step pin: with a software interrupt, called at both edges, each step
+      counts twice (example step_dir_listener_software_interrupt)
+    cases: [user_functions/step_dir]
+    check: "StepDirListener: software interrupt [[]usual]"
+  - about: >-
+      Sensor::init() keeps a reading that failed (a negative angle), which update() ignores: the position can stay one turn too low, and
+      the first speed is far too high
+    cases: [user_functions/generic_sensor]
+    check: "GenericSensor: * [[]reading failed at power-up]"

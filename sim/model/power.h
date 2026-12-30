@@ -8,13 +8,13 @@
 #include <cmath>
 
 struct BmsParams {
-  // each protection: limit (0: none) and time it must last [s]. Currents at the battery, + = discharge
+  // each protection: limit (0: none) and time it must last without a break [s]; no other filter, so close to a limit the PWM
+  // ripple left by the bus capacitor counts. Currents at the battery, + = discharge
   double idis = 0, tdis = 0.1;     // discharge over-current
   double idis2 = 0, tdis2 = 0.01;  // second level, higher and faster
   double ichg = 0, tchg = 0.5;     // charge over-current (braking energy)
   double vmax = 0, tvmax = 1;      // voltage of the pack too high
   double vmin = 0, tvmin = 1;      // ... too low
-  double tau = 1e-3;               // the current is measured through this filter: the PWM ripple does not count
 };
 
 class Bms {
@@ -22,13 +22,11 @@ class Bms {
   enum { DIS = 1, DIS2 = 2, CHG = 4, VMAX = 8, VMIN = 16 };
   int trip = 0;       // protections that tripped, for the rest of the run
   double t_trip = 0;  // first one [s]
-  double i = 0;       // filtered current
   // the two MOSFETs of the protection board are back to back: a discharge fault still lets the current in through the
   // body diode of the open one, a charge fault still lets it out (diode drop not modelled)
   bool canDischarge() const { return !(trip & (DIS | DIS2 | VMIN)); }
   bool canCharge() const { return !(trip & (CHG | VMAX)); }
-  void step(double h, double t, double ibat, double v, const BmsParams& p) {
-    i += (ibat - i) * std::min(1.0, h / std::max(p.tau, h));
+  void step(double h, double t, double i, double v, const BmsParams& p) {
     test(0, DIS, p.idis > 0 && i > p.idis, p.tdis, h, t);
     test(1, DIS2, p.idis2 > 0 && i > p.idis2, p.tdis2, h, t);
     test(2, CHG, p.ichg > 0 && -i > p.ichg, p.tchg, h, t);
@@ -46,11 +44,25 @@ class Bms {
   }
 };
 
+// Energy account of a model, from the states at the start and end of each step only, apart from its equations: what comes
+// from the supply is lost, used by the shaft or stored. Checked at the end of every run (sim/hal.cpp).
+struct Energy {
+  double in = 0, out = 0;       // from the supply; lost in the windings, transistors, diodes, friction and load [J]
+  double first = 0, most = 0;   // stored at the start; the most ever stored [J]
+  bool begun = false;
+  void store(double e) { if (!begun) { first = e; begun = true; } most = std::max(most, e); now = e; }
+  double missing() const { return in - out - (now - first); }
+  double size() const { return std::fabs(in) + std::fabs(out) + most; }
+
+ private:
+  double now = 0;
+};
+
 struct HeatParams {
   bool on = false;
   // losses: conduction rds (plant) x (1 + rds_tc (Tj - 25)), body diode vf (plant), switching V i t / 2 at each edge
   double rds_tc = 0.006;            // rise of the on resistance [1/K]
-  double ton = 400e-9, toff = 150e-9;  // voltage and current overlap at turn-on and turn-off [s]
+  double ton = 320e-9, toff = 100e-9;  // voltage and current overlap at turn-on and turn-off [s]
   double qrr = 34e-9;               // reverse recovery charge of the body diode [C]
   // heat path of each MOSFET: junction - case (tab) - heatsink shared by the six - air
   double rjc = 0.75, cj = 0.015;    // junction to case [K/W], die [J/K]

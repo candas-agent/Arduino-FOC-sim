@@ -22,6 +22,7 @@
 // call lasted more than loop_max simulated seconds, 6 stopped by the test runner (SIGTERM, wall-clock limit). The
 // files are written in every case but 2.
 #include <Arduino.h>
+#include <unistd.h>
 #include <SPI.h>
 #include <Wire.h>
 #include <PciManager.h>
@@ -42,8 +43,10 @@
 #include <chrono>
 
 HardwareSerial Serial;
+#ifndef SIM_MCU  // a simulated STM32 has those of its core
 SPIClass SPI;
 TwoWire Wire;
+#endif
 PciManagerClass PciManager;
 
 void setup();  // the sketch
@@ -124,9 +127,20 @@ static Model* g_m = nullptr;
 static BldcModel* g_bldc = nullptr;         // three phase motor and its wires (nullptr for a stepper)
 static Plant* g_plant = nullptr;            // three phase motor (nullptr for a stepper)
 static StepperPlant* g_stepper = nullptr;   // stepper motor (nullptr for a three phase motor)
-static std::map<std::string, double> cfg;
-static double C(const char* k, double d) { auto it = cfg.find(k); return it == cfg.end() ? d : it->second; }
+struct Setting { double value = 0; bool read = false; };  // read: the simulator asked for it at least once
+static std::map<std::string, Setting> cfg;
+static double C(const char* k, double d) {
+  auto it = cfg.find(k);
+  if (it == cfg.end()) return d;
+  it->second.read = true;
+  return it->second.value;
+}
 static int P(const char* k) { return (int)C(k, -1000); }  // pin number, -1000: not wired
+#ifdef SIM_MCU  // the library runs its own STM32 code on simulated registers (stm32/board/mcu.cpp, docs/stm32.md)
+double simMcuNext();
+void simMcuRun();
+void simMcuStart();
+#endif
 static std::string g_out_dir;
 static FILE* g_serial = nullptr;
 static FILE* g_timed = nullptr; // what the sketch prints, each line with its simulated time (SIM_TIMED_SERIAL=1)
@@ -157,6 +171,10 @@ static void event(const std::string& kind, double value, const std::string& deta
   if (std::fabs(value) > std::fabs(e.peak) || std::isnan(value)) e.peak = value;
 }
 static double g_oc_since = -1;  // over-current start time (-1: below the limit)
+#ifdef SIM_MCU
+double simTime() { return g_m ? g_m->time() : 0; }
+void simEvent(const char* kind, double value, const char* detail) { event(kind, value, detail); }
+#endif
 static void monitor() {
   double a, b, c;
   g_m->currents(a, b, c);
@@ -174,6 +192,8 @@ static void monitor() {
   if (wlim > 0 && std::fabs(g_m->speed()) > wlim) event("overspeed", g_m->speed(), "mechanical speed above mon_w_max");
   if (!g_plant) return;
   // power stage (docs/power.md): only with a bus capacitor or the MOSFET temperatures switched on
+  const double vlim = C("mon_vbus_max", 0);
+  if (vlim > 0 && g_plant->vb > vlim) event("bus_voltage_high", g_plant->vb, "bus voltage above mon_vbus_max [V]");
   if (g_plant->bms.trip) event("battery_cut", g_plant->bms.trip, "the protection board opened the battery");
   if (g_plant->P.vbr > 0 && g_plant->e_av > 0) event("bus_overvoltage", g_plant->e_av, "the bus reached the breakdown voltage of the MOSFETs (peak: energy they took [J])");
   if (g_plant->P.heat.on && g_plant->heat.hottest() > C("mon_tj_max", 175)) event("mosfet_hot", g_plant->heat.hottest(), "junction temperature above mon_tj_max");
@@ -185,8 +205,13 @@ static void monitor() {
 // step itself read the clock for free. loop() is padded to loop_us in total (main()).
 static void advance(double s);
 static bool g_in_advance = false;
+#ifdef SIM_MCU
+void simAdvance(double s) { advance(s); }
+bool simInAdvance() { return g_in_advance; }
+#endif
 static double g_clock_skip = 0;  // [us] sim_clock_skip()
 void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
+#ifndef SIM_MCU  // a simulated STM32 has its own (sim/stm32/board/io.h)
 unsigned long micros() {
   if (!g_m) return 0;
   if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
@@ -197,12 +222,14 @@ unsigned long millis() {
   micros();
   return (unsigned long)(uint64_t)((g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip) / 1000);
 }
+#endif
 void delay(unsigned long ms) { advance(ms * 1e-3); }
 void delayMicroseconds(unsigned int us) { advance(us * 1e-6); }
 void yield() {}
 
 // ---------------------------------------------------------------- pins
-static std::map<int, void (*)()> g_isr;
+struct Isr { void (*call)(); int mode; };  // mode: CHANGE, RISING or FALLING
+static std::map<int, Isr> g_isr;
 static std::map<int, int> g_out;
 static int g_index = 0;  // encoder index level
 #include "magnetic.h"  // the magnetic angle sensors: SPI, I2C, analog, PWM
@@ -257,21 +284,27 @@ int digitalRead(int pin) {
 static bool g_hybrid = false;  // stepper motor on a 3PWM driver (HybridStepperMotor): coils between legs A-C, B-C
 // lowside: read by the low-side current sense. On the H-bridge of a stepper coil the shunt is in the common low-side
 // return of the bridge: it carries the coil current whichever way it flows, so it reads its magnitude (sampled while
-// the bridge drives the coil). On a three phase inverter (and the hybrid wiring) it reads the phase current, as the
-// inline sense (perfect sampling in the middle of the low-side window).
-static int adcCounts(int pin, bool lowside) {
+// the bridge drives the coil). Hybrid wiring: the phase current, as the inline sense. On a three phase motor: lowSideRead().
+static bool g_lowside = false;  // three phase motor with a low-side current sense
+// Low-side sense of leg x: what the ADC sampled in the middle of the period (all low sides on), held until the next
+// conversions, whenever the library reads it. Too little time with the low side on: the reading is wrong, and the event
+// lowside_window says so when it is wrong by more than mon_ls_err [A] (default: 5 % of the full scale; 0: no event).
+static double lowSideRead(int x) {
+  const int m = g_bldc->wire[x];
+  const double err = g_plant->adc_last[m] - g_plant->adc_true[m];
+  const double lim = C("mon_ls_err", 0.05 * C("cs_vref", 5) / 2 / C("cs_gain", 0.5));
+  if (lim > 0 && std::fabs(err) > lim)
+    event("lowside_window", err, "low side on for too short a time for the current reading: error [A] above mon_ls_err");
+  return g_plant->adc_last[m];
+}
+[[maybe_unused]] static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
   g_m->currents(a, b, c);
   double i;
-  if (pin == P("pin_cs_a")) i = a;
-  else if (pin == P("pin_cs_b")) i = b;
-  else if (pin == P("pin_cs_c")) i = c;
-  else return 0;
-  // cs_latch: the low-side reading is the one the ADC took at the start of the PWM period, as on a board, not the
-  // current at this instant (needs adc3 for phase C)
-  if (lowside && g_plant && C("cs_latch", 0) != 0)
-    i = pin == P("pin_cs_a") ? g_plant->adc_a : pin == P("pin_cs_b") ? g_plant->adc_b : g_plant->adc_c;
+  const int leg = pin == P("pin_cs_a") ? 0 : pin == P("pin_cs_b") ? 1 : pin == P("pin_cs_c") ? 2 : -1;
+  if (leg < 0) return 0;
+  i = lowside && g_lowside ? lowSideRead(leg) : leg == 0 ? a : leg == 1 ? b : c;
   if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
   // sense errors (variants): noise sd cs_noise [A] (fixed seed); gain error cs_gain_err and offset drift cs_off [A]
   // of phase A (an offset after the start-up calibration)
@@ -291,7 +324,12 @@ static int adcCounts(int pin, bool lowside) {
       (pin == P("pin_cs_a") ? C("cs_zero_a", 0) : pin == P("pin_cs_b") ? C("cs_zero_b", 0) : C("cs_zero_c", 0));
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
 }
-int analogRead(int pin) { return g_m && pin == P("pin_mag_analog") ? magAnalog() : adcCounts(pin, false); }
+#ifndef SIM_MCU
+int analogRead(int pin) {
+  if (g_m && pin == P("pin_mag_analog")) return magAnalog();
+  if (g_m && (pin == P("pin_lin_a") || pin == P("pin_lin_b"))) return magLinearHall(pin == P("pin_lin_b"));
+  return adcCounts(pin, false);
+}
 // ADC counts to volts for the inline current sense, at the simulated ADC's resolution: the library's generic version
 // assumes a 10-bit 5 V ADC; an MCU port provides its own, as the simulated board does here
 #ifdef SIM_HWAPI_V22
@@ -301,19 +339,33 @@ float _readADCVoltageInline(const int pinA, const void*) {
 #endif
   return analogRead(pinA) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
-#ifndef SIM_HWAPI_V22
-// low-side current sense: same ADC; the simulated board needs no PWM / ADC synchronisation
+#endif
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
+// low-side current sense: same ADC, started by the PWM timer when the three low sides are on. Three phase motor: one
+// conversion after the other from the middle of the period, ls_tsamp [s] of sampling each, one every ls_tconv [s] (0: all
+// at once), amplifier with the time constant ls_settle [s], ls_off [A] read
+// while the low side is off (docs/faults.md)
 static int g_lowside_params = 0;
-void* _configureADCLowSide(const void*, const int, const int, const int) { return &g_lowside_params; }
+void* _configureADCLowSide(const void*, const int, const int, const int) {
+  if (g_plant) {
+    PlantParams& p = g_plant->P;
+    p.adc_shunt = p.adc3 = g_lowside = true;
+    p.adc_tsamp = C("ls_tsamp", 0); p.adc_tconv = C("ls_tconv", 0); p.tset = C("ls_settle", 0);
+    p.adc_off = C("ls_off", 0);
+  }
+  return &g_lowside_params;
+}
 void* _driverSyncLowSide(void*, void* cs_params) { return cs_params; }
 float _readADCVoltageLowSide(const int pinA, const void*) {
   return adcCounts(pinA, true) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
 #endif
 void analogWrite(int, int) {}
+#ifndef SIM_MCU
 void analogReadResolution(int) {}
 void analogWriteResolution(int) {}
-void attachInterrupt(int irq, void (*isr)(), int) { g_isr[irq] = isr; }
+#endif
+void attachInterrupt(int irq, void (*isr)(), int mode) { g_isr[irq] = {isr, mode}; }
 void detachInterrupt(int irq) { g_isr.erase(irq); }
 unsigned long pulseIn(int pin, int state, unsigned long timeout) {
   return g_m && pin == P("pin_mag_pwm") ? magPulseIn(state, timeout) : 0;
@@ -326,15 +378,18 @@ void PciManagerClass::registerListener(PciListener* l) { g_pci.push_back(l); }
 
 static void pinEdge(int pin) {
   auto it = g_isr.find(pin);
-  if (it != g_isr.end() && it->second) it->second();
+  if (it != g_isr.end() && it->second.call) {
+    const Isr isr = it->second;
+    if (isr.mode == CHANGE || (isr.mode == RISING) == (digitalRead(pin) == HIGH)) isr.call();
+  }
   for (auto* l : g_pci) if (l->pciPin == pin) l->pciHandleChange(digitalRead(pin));
 }
-// hall_defer: the hall interrupts wait for the end of the running loop() (control loop in an interrupt that the hall ones
-// cannot interrupt); isr_div below
-static bool g_in_foc = false;
-static int g_hall_late = 0;
+void sim_pin(int pin, int level) {
+  const int before = digitalRead(pin);
+  g_out[pin] = level;
+  if (digitalRead(pin) != before) pinEdge(pin);
+}
 static void hallEdge(int k) {
-  if (g_in_foc && C("hall_defer", 0) != 0) { g_hall_late |= 1 << k; return; }
   for (int j = 0; j < 3; j++) {
     if (g_hall_map[j] != k || (g_hall_open >> j & 1)) continue;
     if (g_hall_drop > 0) { g_hall_drop--; continue; }
@@ -398,17 +453,18 @@ static void encEdge(int k) {
 // ---------------------------------------------------------------- SimpleFOC hardware_api (overrides the weak generic ones)
 struct SimPwm { long freq; };
 static SimPwm g_pwm;
+// Time that the board needs between the reading of the sensors and the new duty cycles (calc_us), in loop() only: the
+// motor turns and its current changes meanwhile. The PWM timer then takes the duty cycles at its next update.
+static void calculate() { if (g_t_loop >= 0 && C("calc_us", 0) > 0) advance(C("calc_us", 0) * 1e-6); }
 static void configureStepper(long f);
 static void writeCoils(float ua, float ub);
-static void configure3(long f) {
-  if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = true; configureStepper(f); return; }
+[[maybe_unused]] static void configure3(long f) {
+  if (g_stepper) { g_hybrid = true; static_cast<StepperModel*>(g_m)->hybrid = g_stepper->P.hybrid = true; configureStepper(f); return; }
   if (!f || f == NOT_SET) f = (long)C("pwm", 25000);
   g_pwm = {f};
-  g_plant->configure((double)f, 0);  // perfect board: no dead time (3PWM: the driver chip makes it)
+  g_plant->configure((double)f, C("td", 0));  // 3PWM: the driver chip makes the dead time (perfect board: none)
 }
 static void writeDuty3(float a, float b, float c) {
-  // calc_us: time the control loop computes between its readings and the new duty cycles
-  if (g_t_loop >= 0 && C("calc_us", 0) > 0) advance(C("calc_us", 0) * 1e-6);
   if (g_stepper) {  // hybrid wiring: coil A between legs A and C, coil B between legs B and C
     if (!std::isfinite(c)) { event("nan_duty", NAN, "the library wrote a duty cycle that is not finite"); c = 0; }
     writeCoils(a - c, b - c);
@@ -452,19 +508,19 @@ static void writeCoils(float ua, float ub) {
 }
 static double dirSign(const char* pin) { return P(pin) < -999 || digitalRead(P(pin)) == 0 ? 1 : -1; }
 
-#ifndef SIM_HWAPI_V22
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 void* _configure2PWM(long f, const int, const int) { configureStepper(f); return &g_pwm; }
-void _writeDutyCycle2PWM(float a, float b, void*) { writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
+void _writeDutyCycle2PWM(float a, float b, void*) { calculate(); writeCoils(dirSign("pin_dir_a") * a, dirSign("pin_dir_b") * b); }
 void* _configure4PWM(long f, const int, const int, const int, const int) { configureStepper(f); return &g_pwm; }
-void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { writeCoils(b1 - a1, b2 - a2); }
+void _writeDutyCycle4PWM(float a1, float b1, float a2, float b2, void*) { calculate(); writeCoils(b1 - a1, b2 - a2); }
 #endif
 
-#ifndef SIM_HWAPI_V22
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 void* _configure3PWM(long f, const int, const int, const int) { configure3(f); return &g_pwm; }
-void _writeDutyCycle3PWM(float a, float b, float c, void*) { writeDuty3(a, b, c); }
-#else  // library versions before v2.3.0: no driver parameter structure
+void _writeDutyCycle3PWM(float a, float b, float c, void*) { calculate(); writeDuty3(a, b, c); }
+#elif !defined(SIM_MCU)  // library versions before v2.3.0: no driver parameter structure
 void _configure3PWM(long f, const int, const int, const int) { configure3(f); }
-void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(a, b, c); }
+void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { calculate(); writeDuty3(a, b, c); }
 #endif
 
 // ---------------------------------------------------------------- 6PWM driver: the six MOSFETs commanded one by one
@@ -474,7 +530,7 @@ void _writeDutyCycle3PWM(float a, float b, float c, int, int, int) { writeDuty3(
 //   1: six independent outputs, the code subtracts dead_zone / 2 from the high side duty and adds it to the low side
 //      one: half of that time with a centre-aligned timer, and no full conduction of the low side at duty 0
 // This is a perfect low level: the code of the MCU ports is not run here (sketches/targeted_stm32 does, for STM32).
-#ifndef SIM_HWAPI_V22
+#if !defined(SIM_HWAPI_V22) && !defined(SIM_MCU)
 static int g_six_leg[3] = {0, 1, 2};  // leg of the inverter on the pins given as phase A, B, C
 static int g_six_hi = 0, g_six_lo = 0;  // bit k: high / low side of leg k switches
 static void sixGates() {
@@ -509,6 +565,7 @@ void* _configure6PWM(long f, float dead_zone, const int ah, const int al, const 
   return &g_pwm;
 }
 void _writeDutyCycle6PWM(float a, float b, float c, PhaseState* ps, void*) {
+  calculate();
   const float in[3] = {a, b, c};
   float d[3];
   g_six_hi = g_six_lo = 0;
@@ -552,6 +609,7 @@ SimLeg sim_leg(int k) {
   if (g_bldc) g_plant->gates(g_bldc->wire[k], x.high, x.low, x.dead);
   return x;
 }
+double sim_low_side_current(int k) { return g_bldc ? g_plant->adc_true[g_bldc->wire[k]] : 0; }
 static void finish(int code);
 void sim_end() { finish(0); }
 void sim_load(double nm) { g_m->setLoad(nm); }
@@ -595,27 +653,6 @@ static void record() {
           p.heat.tj[0], p.heat.tj[1], p.heat.tj[2], p.heat.tj[3], p.heat.tj[4], p.heat.tj[5], p.heat.ts, p.e_brake);
 }
 static void finish(int code);
-static double g_spin_w = 0, g_spin_a = 0, g_spin_now = 0, g_spin_t = 0;
-void sim_spin(double w, double accel) {
-  if (!g_plant) return;
-  if (g_spin_a <= 0) { g_spin_now = g_plant->w; g_spin_t = g_m->time(); }
-  g_spin_w = w; g_spin_a = accel;
-}
-// acc.csv (acc_dt): means over each interval of acc_dt seconds: speed, id, iq, square of the current vector, largest phase current
-static FILE* g_acc = nullptr;
-static void accumulate() {
-  static double t0 = 0, d0 = 0, q0 = 0, s0 = 0, pk = 0;
-  const Plant& p = *g_plant;
-  double a, b, c;
-  g_m->currents(a, b, c);
-  pk = std::max({pk, std::fabs(a), std::fabs(b), std::fabs(c)});
-  const double dt = p.time() - t0;
-  if (dt < C("acc_dt", 0.01)) return;
-  if (g_t_setup >= 0)
-    fprintf(g_acc, "%.5f,%.6g,%.6g,%.6g,%.6g,%.6g\n", p.time() - g_t_setup, p.w, (p.id_acc - d0) / dt, (p.iq_acc - q0) / dt,
-            (p.i2_acc - s0) / dt, pk);
-  t0 = p.time(); d0 = p.id_acc; q0 = p.iq_acc; s0 = p.i2_acc; pk = 0;
-}
 static void advance(double s) {
   if (!g_m) return;
   // sim_h: physics step (investigation: event timing resolution); default 10 us
@@ -623,15 +660,15 @@ static void advance(double s) {
   const double end = g_m->time() + s;
   g_in_advance = true;
   while (g_m->time() < end - 1e-12) {
-    g_m->advance(std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time())));
+    double dt = std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time()));
+#ifdef SIM_MCU
+    dt = std::min(dt, std::max(1e-12, simMcuNext() - g_m->time()));
+#endif
+    g_m->advance(dt);
+#ifdef SIM_MCU
+    if (simMcuNext() <= g_m->time() + 1e-12) simMcuRun();
+#endif
     while (g_m->time() >= magNext() - 1e-12) magEvent();
-    if (g_spin_a > 0) {
-      const double dw = g_spin_a * (g_m->time() - g_spin_t);
-      g_spin_t = g_m->time();
-      g_spin_now = g_spin_now < g_spin_w ? std::min(g_spin_w, g_spin_now + dw) : std::max(g_spin_w, g_spin_now - dw);
-      g_plant->w = g_spin_now;
-    }
-    if (g_acc) accumulate();
     monitor();
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
     if (g_m->time() < g_fine_end && g_m->time() >= g_fine_next - 1e-12) {
@@ -650,7 +687,12 @@ static void advance(double s) {
 
 static std::chrono::steady_clock::time_point g_wall0;
 static double g_t_last_loop = -1;
+// energy that the model made or lost (0 in a right model), and the size of all the energy that went through it [J]
+static double energyMissing() { return g_stepper ? g_stepper->energy.missing() : g_plant->energyMissing(); }
+static double energySize() { return g_stepper ? g_stepper->energy.size() : g_plant->energy.size(); }
 static void finish(int code) {
+  if (std::fabs(energyMissing()) > 0.005 * energySize() + 1e-3)
+    event("energy_balance", energyMissing(), "fault of the simulator: energy made or lost by the motor model [J]");
   const itimerval off = {};
   setitimer(ITIMER_PROF, &off, nullptr);
   FILE* f = fopen((g_out_dir + "/events.csv").c_str(), "w");
@@ -663,13 +705,20 @@ static void finish(int code) {
   const double wall = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_wall0).count();
   fprintf(f, "t_setup=%.6f\nt_loop=%.6f\nt_end=%.6f\nwall_s=%.3f\nexit=%d\n", g_t_setup, g_t_last_loop, g_m->time(),
           wall, code);
+  fprintf(f, "energy_missing=%.6g\nenergy_size=%.6g\n", energyMissing(), energySize());
+  fclose(f);
+  f = fopen((g_out_dir + "/unread.txt").c_str(), "w");  // settings of the scenario that nothing asked for (suite/idle.py)
+  for (auto& kv : cfg) if (!kv.second.read) fprintf(f, "%s\n", kv.first.c_str());
   fclose(f);
   fclose(g_trace);
   if (g_fine) fclose(g_fine);
-  if (g_acc) fclose(g_acc);
   if (g_power) fclose(g_power);
   fclose(g_serial);
   if (g_timed) fclose(g_timed);
+#ifdef SIM_MCU
+  fflush(nullptr);
+  _exit(code);  // a board never ends: no destructor of the program runs
+#endif
   exit(code);
 }
 
@@ -713,7 +762,7 @@ int main(int argc, char** argv) {
       continue;
     }
     const size_t eq = ln.find('=');
-    if (eq != std::string::npos) cfg[ln.substr(0, eq)] = atof(ln.c_str() + eq + 1);
+    if (eq != std::string::npos) cfg[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
   }
   g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
   g_serial = fopen((g_out_dir + "/serial.log").c_str(), "w");
@@ -726,31 +775,26 @@ int main(int argc, char** argv) {
     fprintf(g_fine, "t,iq\n");
   }
 
-  if (C("acc_dt", 0) > 0) {
-    g_acc = fopen((g_out_dir + "/acc.csv").c_str(), "w");
-    if (!g_acc) { fprintf(stderr, "cannot write in %s\n", argv[2]); return 2; }
-    fprintf(g_acc, "t,w,id,iq,i2,ipk\n");
-  }
-
   // perfect board: ideal bus, no dead time, no switching delay, no current sense error or noise
   PlantParams pp;
   // perfect board by default; the variants of tests/variants.yaml set the imperfections
-  pp.vbus = C("vbus", 12); pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = 0; pp.noise = 0;
+  pp.vbus = C("vbus", 12); pp.td = C("td", 0); pp.tsw = C("tsw", 0); pp.coss = C("coss", 0); pp.tasym = C("tasym", 0); pp.qboot = C("qboot", 0); pp.noise = 0;
   pp.vf = C("vf", 0.8); pp.rds = C("rds", 0.005);
   pp.dta = C("dta", 0); pp.dtb = C("dtb", 0); pp.dtc = C("dtc", 0);  // per leg dead time and edge shift [s]
   pp.dsa = C("dsa", 0); pp.dsb = C("dsb", 0); pp.dsc = C("dsc", 0);
   pp.cog = C("cog", 0); pp.ncog = C("ncog", 132); pp.h5 = C("h5", 0); pp.h7 = C("h7", 0);
   pp.hea = C("hea", 0); pp.heb = C("heb", 0); pp.hec = C("hec", 0); pp.hjit = C("hjit", 0);
   pp.R = C("R", 5); pp.Ld = C("Ld", C("L", 2e-3)); pp.Lq = C("Lq", C("L", 2e-3)); pp.kv = C("kv", 100);
+  pp.lsat = C("lsat", 0); pp.isat = C("isat", 10);  // magnetic saturation, eddy currents (sim/model/plant.h)
+  pp.ed = C("ed", 0); pp.eq = C("eq", 0); pp.fe = C("fe", 3000); pp.feq = C("feq", 0);
   pp.pp = (int)C("pp", 11);
   pp.J = C("J", 1e-4); pp.tc = C("tc", 0.002); pp.B = C("B", 1e-5); pp.ts = C("ts", 0); pp.vs = C("vs", 0.05);
   pp.tl = C("tl", 0); pp.tload = C("tload", 0); pp.brake = C("brake", 1) != 0;
   pp.th0 = C("th0", 20) * M_PI / 180; pp.ppr = C("ppr", 0); pp.fpwm = C("pwm", 25000);
   pp.seed = (uint32_t)C("seed", 12345);
-  pp.adc3 = C("cs_latch", 0) != 0;
   pp.hdiv = C("model_div", 48);  // long scenarios: coarser model steps (faster)
   // power stage: bus capacitor and battery, MOSFET losses (docs/power.md)
-  pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
+  pp.cbus = C("cbus", 0); pp.rsup = C("rsup", 0.1); pp.esr = C("esr", 0); pp.isink = C("isink", 0); pp.isrc = C("isrc", 0); pp.vbr = C("vbr", 0);
   pp.rbrake = C("rbrake", 0); pp.vbrake = C("vbrake", 0); pp.vbrake_hyst = C("vbrake_hyst", pp.vbrake_hyst);
   BmsParams& bp = pp.bms;
   bp.idis = C("bms_idis", bp.idis); bp.tdis = C("bms_tdis", bp.tdis); bp.idis2 = C("bms_idis2", bp.idis2);
@@ -796,6 +840,9 @@ int main(int argc, char** argv) {
   // back in step with it, whatever the time it started
   const double start_s = C("start_us", 0) * 1e-6;
   if (start_s > 0) advance(start_s);
+#ifdef SIM_MCU
+  simMcuStart();
+#endif
   setup();
   if (start_s > 0) advance(start_s);
   g_t_setup = g_m->time();
@@ -822,27 +869,11 @@ int main(int argc, char** argv) {
       ci++;
     }
     if (g_loop_pause > 0) { const double d = g_loop_pause; g_loop_pause = 0; advance(d); }
-    // isr_div = N: loop() is an interrupt of the PWM timer, every N periods, isr_lat_us after the start of the period
-    // (time of the current conversion); it must end before the next one. 0: loop() runs freely, every loop_us
-    const int isr_div = g_plant ? (int)C("isr_div", 0) : 0;
-    if (isr_div > 0) {
-      static double isr_t = -1;  // period of the last interrupt; one that lasted too long: the next ones are lost
-      isr_t = isr_t < 0 ? g_plant->nextPeriod() : isr_t + isr_div / (double)g_plant->P.fpwm;
-      const double late = g_plant->nextPeriod() - isr_t;
-      if (late > 1e-9) isr_t += isr_div / (double)g_plant->P.fpwm * std::ceil(late * g_plant->P.fpwm / isr_div - 1e-6);
-      advance(isr_t + C("isr_lat_us", 2) * 1e-6 - g_m->time());
-    }
     const double t_loop = g_m->time();
     g_t_loop = g_t_last_loop = t_loop;
-    g_in_foc = isr_div > 0;
     loop();
-    g_in_foc = false;
-    for (int k = 0; k < 3; k++) if (g_hall_late >> k & 1) { g_hall_late &= ~(1 << k); hallEdge(k); }
     g_t_loop = -1;
-    // loop_jit: the free loop lasts loop_us x (1 + u), u uniform in +-loop_jit
-    double k = 1;
-    if (C("loop_jit", 0) > 0) k += C("loop_jit", 0) * (2.0 * (rand() / (RAND_MAX + 1.0)) - 1);
-    if (isr_div <= 0) advance(std::max(0.0, loop_s * k - (g_m->time() - t_loop)));
+    advance(std::max(0.0, loop_s - (g_m->time() - t_loop)));
   }
   finish(0);
 }

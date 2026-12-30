@@ -5,6 +5,10 @@
 // M<target>) and the simulator injects the faults (lost hall interrupts, swapped or unplugged wires, blocking loops).
 #include <SimpleFOC.h>
 
+#ifndef ALIGN_V
+#define ALIGN_V 0.8f
+#endif
+
 BLDCMotor motor = BLDCMotor(15);
 BLDCDriver3PWM driver = BLDCDriver3PWM(9, 5, 6, 8);
 HallSensor sensor = HallSensor(2, 3, 4, 15);
@@ -28,7 +32,7 @@ void setup() {
   current_sense.linkDriver(&driver);
   current_sense.init();
   motor.linkCurrentSense(&current_sense);
-  motor.voltage_sensor_align = 0.8f;  // ~5 A in the 0.155 Ohm phases (bench value; friction needs it)
+  motor.voltage_sensor_align = ALIGN_V;  // 0.8 V: ~5 A in the 0.155 Ohm phases (bench value; friction needs it)
   motor.torque_controller = TorqueControlType::foc_current;
   motor.controller = MotionControlType::velocity;
   motor.PID_velocity.P = 0.4f;

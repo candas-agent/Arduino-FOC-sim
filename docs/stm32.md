@@ -1,0 +1,104 @@
+# The simulated STM32
+
+For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), `stm32_analog_read` ([docs/targeted.md](targeted.md#stm32_analog)), `stm32_sensors`,
+`stm32_pwm_input` ([docs/targeted.md](targeted.md#stm32_sensors)), `stm32_bus` ([docs/targeted.md](targeted.md#stm32_bus)), `stm32_serial` ([docs/targeted.md](targeted.md#stm32_serial)), `stm32_break`, `stm32_comparator` ([docs/targeted.md](targeted.md#stm32_break)) `stm32_watchdog` ([docs/targeted.md](targeted.md#stm32_watchdog)) and `stm32_two_motors` ([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
+and sensors: it is an STM32, at the level of its registers. What runs on it is what runs on a real board, unchanged:
+
+- a sketch: driver, `LowsideCurrentSense`, `InlineCurrentSense`, `getPhaseCurrents()`;
+- the library, with its files of `hardware_specific/stm32`;
+- the drivers of ST (HAL and LL), the pin tables, the timers and the `analogRead()`, `digitalRead()`, `attachInterrupt()`, `pulseIn()`, `SPI`, `Wire` and `HardwareSerial` of the STM32 Arduino core, version 2.7.1, downloaded the first time
+  into `.cache/` ([suite/stm32core.py](../suite/stm32core.py), about 200 MB). In this copy each register becomes an object that tells the
+  simulator when it is read or written; nothing else changes, except `Wire.setClock()` (below), the waiting loops of the serial port, and its name (`CoreSerial`, for `Serial` is the output of the tests).
+
+One processor of each family for which the library has its own code: STM32F103RE, F446RE, F746ZG, G431CB, H723ZG, H743ZI and L476RG, and the
+B-G431B-ESC1. Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743).
+The programs are 32-bit ones, for the addresses of the peripherals. With `--build stm32` they need a real ARM machine: `qemu-user` puts
+the stack of the program at these addresses, and the test then says that they are not free. The other suites do not use any of this.
+
+## What is simulated
+
+[sim/stm32/board/mcu.cpp](../sim/stm32/board/mcu.cpp), written from the reference manuals of ST (RM0008 for the STM32F103, RM0390 F446,
+RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from the library:
+
+- **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
+  gated slave, PWM outputs with their dead time, channel 4 as a start of the ADC (not used by the library, see below);
+- **ADC**: regular and injected sequences, sampling and conversion times, start by a timer, an injected sequence that interrupts a
+  regular one, flags, calibration, 6 to 12 bits (8 to 16 on the H7), reset and clock by the RCC;
+- **op-amps** of the STM32G431 (OPAMP1 to 3): input pins, gain, follower, bias on the - input, output inside to the ADC or on a pin,
+  clock, limits of 0 and 3.3 V. On the B-G431B-ESC1 the test gives the voltages of the shunts, behind the resistors of the board, and the
+  registers written by the library do the rest: a wrong gain, input or output gives a wrong current;
+- **DMA** of the ADC results on the STM32G4, and **interrupts** of the ADC and of the DMA;
+- **pins** ([io.h](../sim/stm32/board/io.h)): levels given by the test at exact instants, interrupts of the pins (a second edge before the first is
+  served is lost), inputs of the timers: capture, counter reset by an input, encoder mode;
+- **SPI1 and I2C1/I2C2** as master ([bus.h](../sim/stm32/board/bus.h)): each byte takes its time on the bus, the test answers as the sensor. The I2C has its two
+  kinds, F1/F4 and the later one, with its interrupts, a chip that does not answer, and a line held low;
+- **USART2** ([serial_port.h](../sim/stm32/board/serial_port.h)): each byte takes its time in both directions, with the interrupts and the byte lost when the one before has not
+  been read. The loops of the core that wait for room in its buffer take the time of a waiting loop;
+- **emergency stop** ([protect.h](../sim/stm32/board/protect.h)): the break input of TIM1 (pin BKIN) and, on the STM32G4, its comparators against the DAC3 or the internal
+  reference, which switch the outputs off without the program;
+- **watchdog** (IWDG): the run ends when it resets the processor;
+- **priorities of the interrupts**: one of higher priority interrupts another;
+- **the clock of the program**: `micros()` depends on an interrupt every millisecond, and goes back by 1 ms when it is held up, as on a board;
+- **time taken by the program**: 17 cycles for each access to a register and 24 for the entry in an interrupt. With these, the first
+  result is read about 1 us after the start of the interrupt on an STM32G431 at 170 MHz, as counted on the instructions of the compiled code.
+  The waiting loops of ST count 11 cycles per turn, an estimate from their instructions.
+
+A register or a function that the code uses and that is not simulated is a failed check (`mcu_unsupported`), never a silent pass.
+
+## Two motors, and the start of the ADC by channel 4
+
+Several timers run at the same time, each starting its own ADC. On the STM32F1 and F4 the trigger output of TIM8 cannot start an injected
+sequence, nor can that of TIM3 (F7: TIM3 only): the library, which only uses this output, refuses the motor. The channel 4 of these timers can
+(`JEXTSEL`; on the STM32F103 with ADC1 or ADC2, TIM8 also needs the bit `ADCx_ETRGINJ_REMAP` of `AFIO_MAPR`). The simulator has this way
+too: the ADC starts on the rising edge of the channel 4, enabled by `CC4E`. A trial of the library with it, on the STM32F103 and F446, passes all the
+cases of `stm32_two_motors`. No real chip was measured for the channel 4.
+
+## What is not
+
+- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor (the currents are given), the noise and the accuracy of the ADC, the offset,
+  the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
+- The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:
+  0.06 ms for one on a GD32F103.
+- The second break input, its filters and its interrupt; the blanking and the delay of the comparators (tens of ns); the window watchdog; the error of the clock of the
+  watchdog, up to 50 % on an STM32F1.
+- SPI with other than 8 bits, as a slave or by DMA; I2C as a slave, clock stretching by the sensor. The rise time of the I2C lines, which
+  depends on the pull-up resistors, slows a real bus a little more.
+- In the downloaded copy, `Wire.setClock()` before `Wire.begin()` returns at once instead of dividing by 0. On the processors simulated here the division gives 0; on a PC it stops the program.
+- The filters of the timer inputs, and the few clock cycles that an edge takes to get through.
+- The code between two accesses to a register is free. The interrupts of the pins are shorter than on a board (function calls, search of the
+  pin): the highest speed of an encoder cannot be read from these tests.
+- The exact time of each instruction: a defect that needs two events within a few cycles can be missed.
+- The time counted is that of a Cortex-M4 (G4). The F7 and H7 (Cortex-M7) may be faster or slower: on them, a defect that depends on the
+  length of an interrupt is only a warning.
+- On the STM32H72x and H73x, ADC3 is taken to have the same divider by 2 of its clock as ADC1 and ADC2; no document read says it.
+
+## Checked on real chips
+
+A program without SimpleFOC, which only uses the registers, measured the timer and the ADC on an STM32G431 (B-G431B-ESC1) and on a
+GD32F103 (a copy of the STM32F103), then ran unchanged on the simulator. No STM32F103 made by ST was measured, and no
+STM32F4, F7, H7 or L4: what the tests say of these four families was seen on the simulator only.
+
+| What | Simulator against the chips |
+| --- | --- |
+| Which end of the count starts the ADC, repetition counter 0 to 3 | the same |
+| Repetition counter while `UDIS` holds the updates back during 0 to 5 ends of the count (the manuals do not say it) | the same, 18 cases |
+| A new repetition counter is used from the next update; `UG` sets the count to 0 and starts the ADC | the same |
+| A start of the ADC during a sequence is lost | the same |
+| An injected sequence stops a regular conversion, which starts again from its beginning; flags after it | the same |
+| Time of each conversion, 3 sampling times | the same within about 10 cycles of the processor |
+| Instant when the input is read (STM32G431 only) | end of the sampling time, within about 15 cycles |
+| Start of the interrupt after a conversion | within about 45 cycles |
+| A stopped centre-aligned timer: the count can be written, its direction cannot | the simulator was wrong for the direction, corrected |
+| Count written at its top (or at 0 after counting down), then started | GD32F103: this end of the count comes at once, not one slope later. Not simulated; same starts of the ADC with the library |
+
+The op-amps were not measured in that program. Measured before on a B-G431B-ESC1: 2.04 V without current (2.06 V on the simulator, with
+the values of the resistors), a gain of 16.02 for 16 programmed (OPAMP1, driven by the DAC), and a zero found by the library off by -1.1 to
+-1.3 steps of the ADC (-1.25 on the simulator).
+
+Three duty cycles written by the library hold the updates back during 95 to 245 cycles on the STM32G431, depending on what is in
+the cache of its flash memory; the simulator always takes 85. A defect of this kind is then up to 3 times more frequent on a board.
+
+## Adding a board
+
+An entry in `BOARDS` of `suite/stm32core.py` (family, variant folder, defines, files of the HAL). Another family also needs its
+ADC in `mcu.cpp`: registers, trigger numbers, channels.

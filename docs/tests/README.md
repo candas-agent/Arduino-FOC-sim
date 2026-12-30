@@ -45,7 +45,7 @@ Each test starts a sketch, sends it targets on the serial port, and measures wha
 
 ### Hub motor and faults
 
-- [edge_hub_hall](edge_hub_hall.md)
+- [edge_hub_hall](edge_hub_hall.md), [edge_hub_hall_dead_time](edge_hub_hall.md)
 - [characterise_hub](characterise_hub.md)
 - [skip_align_hub](skip_align_hub.md)
 - [skip_align_hub_wrong_zero](skip_align_hub_wrong_zero.md), [skip_align_hub_wrong_dir](skip_align_hub_wrong_zero.md)
@@ -78,12 +78,16 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Current sense, stepper](targeted_current_sense_stepper.md)
 - [Current sense, hybrid stepper, 3 sensors](targeted_current_sense_hybrid_3.md), [Current sense, hybrid stepper, 2 sensors](targeted_current_sense_hybrid_3.md)
 - [Current sense, noisy readings](targeted_current_sense_noise.md)
+- [Current sense, functions of the user](targeted_generic_current_sense_motor.md)
 
 ### Start-up calibration
 
 - [Motor wires, magnetic sensor](targeted_motor_wires_magnetic.md)
 - [Hall and motor wires](targeted_motor_wires_hall.md)
 - [Sensor alignment, I2C, analog and PWM](targeted_sensor_reversed.md)
+- [Linear halls, sensor alignment](targeted_linear_hall_motor.md)
+- [Calibration again (MFR)](targeted_calibrate_again.md)
+- [From the open loop to the position control](targeted_leave_open_loop.md)
 - [Encoder index search](targeted_encoder_index.md)
 - [Rotor angle at power-up](targeted_start_angle.md)
 - [Sensor alignment, trapezoidal modulation](targeted_trapezoidal_alignment.md)
@@ -94,6 +98,19 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [6PWM driver, motor running](targeted_six_pwm_motor.md)
 - [6PWM driver, current sense](targeted_six_pwm_current.md)
 - [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
+- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md)
+- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md)
+- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
+- [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
+- [Serial port of an STM32](targeted_stm32_serial.md)
+- [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md)
+- [Two motors on one STM32](targeted_stm32_two_motors.md)
+- [Current sense, low side](targeted_current_sense_low_side.md)
+- [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
+
+### Sensors of the drivers library, motor at high speed
+
+- [SmoothingSensor and observer, top speed](targeted_drivers_top_speed.md)
 
 ### Calculations, without a motor
 
@@ -101,12 +118,15 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Extreme values and accuracy](targeted_extremes.md)
 - [Macros with integers](targeted_integer_macros.md)
 - [Monitoring and commands](targeted_serial.md)
-- [Feed-forward and open loop](targeted_torque_loop.md)
-- [Sensorless observer](targeted_observer.md)
+- [Feed-forward, open loop, stop and limits](targeted_torque_loop.md)
+- [Sensorless observer](targeted_observer.md), [Sensorless observer, position and speed](targeted_observer_motion.md)
+- [SmoothingSensor](targeted_smoothing.md)
 
 ### Position sensors, without a motor
 
 - [Position and speed of the sensors](targeted_sensors.md)
+- [Linear halls, position and speed](targeted_linear_hall.md)
+- [Steps and direction, functions of the user](targeted_user_functions.md)
 - [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)
@@ -120,7 +140,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 
 One sketch plays the whole life of a motor, step by step, on about 1800 combinations of motor, sensor, driver and
 settings. When a step fails, the next ones are not judged, because they would mostly show the consequences. The exact
-combinations and limits are in [phased.md](../phased.md).
+combinations and limits are in [phased.md](../phased.md). About 770 of them can be played again [with a low-side current sense](low_side.md).
 
 ### The steps
 

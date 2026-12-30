@@ -9,7 +9,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 - `sim/`: simulated hardware (`hal.cpp`: strong versions of the library's weak hardware functions, faults, monitors),
   Arduino API for the PC (`arduino/`), motor and inverter model (`model/`; battery and MOSFET temperatures:
   [docs/power.md](docs/power.md)), STM32 timer registers (`stm32/`, only for
-  `sketches/targeted_stm32`)
+  `sketches/targeted_stm32`), STM32 processor with its timers, ADC, DMA and interrupts (`stm32/board/`, only for
+  `sketches/targeted_stm32_adc`, `_inline`, `_sensors`, `_pwm_input`, `_bus`, `_serial`, `_protect` and `_two_motors`, with the code of ST that `suite/stm32core.py` downloads: [docs/stm32.md](docs/stm32.md))
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
   `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:
@@ -17,6 +18,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 - `suite/targeted.py`, `tests/targeted.yaml`, `sketches/targeted*`: short cases on one calibration or calculation each,
   judged against the true state of the model, no stored reference ([docs/targeted.md](docs/targeted.md))
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
+- `.github/workflows/library-pr.yml`, `library-pr-comment.yml`, `suite/pr_result.py`: called by the repository of the library for each of
+  its pull requests ([docs/check-each-pr.md](docs/check-each-pr.md)); `github.*` is then the repository of the library, not this one
 
 ## Rules
 

@@ -15,6 +15,13 @@
 //   9. protection board: opens after its delay, the bus empties; a charge fault leaves the discharge possible
 //  10. braking with a battery that takes no current: the energy of the rotor goes into the capacitor
 //  11. MOSFET losses and steady temperatures against the data sheet formulas
+// and of the low-side current sense, locked rotor, DC vector on phase A:
+//  12. reading of a shunt whose low side is on long enough, not settled, off too early, and in the dead time
+// and of the driver off at high speed (the back-EMF is higher than the bus voltage: the body diodes rectify it):
+//  13. speed and largest current against the same circuit in ngspice; bus capacitor charged by it; stepper coils
+//  14. energy of the bus while the motor is driven: copper losses + mechanical work, nothing else
+// and of the edges of a leg, locked rotor, mean voltage of the node:
+//  15. unequal dead times (tasym): each current sign loses its own dead time; charge of the bootstrap diode (qboot)
 // Exit code 0 when every check is within its tolerance.
 #include "plant.h"
 #include "stepper.h"
@@ -33,6 +40,16 @@ static PlantParams perfect() {
   p.vbus = 12; p.cbus = 0; p.td = 0; p.tsw = 0; p.coss = 0; p.noise = 0;
   p.R = 5; p.Ld = p.Lq = 2e-3; p.kv = 100; p.pp = 11; p.J = 1e-4; p.tc = 0.002; p.B = 1e-5; p.fpwm = 25000;
   return p;
+}
+
+// mean node voltage of phase A in steady state, current of phase A about amps (sign included)
+static double nodeA(const PlantParams& p, double amps, double duty) {
+  Plant m(p);
+  const double d = amps * p.R / p.vbus;
+  m.setDuty(duty, duty - 1.5 * d, duty - 1.5 * d);
+  m.setEnabled(true);
+  m.advance(0.05);
+  return m.vper[0];
 }
 
 int main() {
@@ -162,13 +179,27 @@ int main() {
     }
     p.bms.idis = 0.8 * ib; p.bms.tdis = 0.02;
     {
-      Plant m(p);
+      PlantParams q = p;
+      q.fpwm = 100000;  // little PWM ripple: at 16 kHz it goes back under the limit at each period and delays the cut
+      Plant m(q);
       start(m);
       m.advance(0.2);
       check("protection board: discharge fault", m.bms.trip, Bms::DIS, 1e-9);
-      // the current, 1 - exp(-t R / L), passes 0.8 of its end value at ln(5) L / R, the filter of the board comes on top
-      check("protection board: time of the cut", m.bms.t_trip, p.bms.tdis + std::log(5.0) * p.Ld / p.R + p.bms.tau, 0.03);
+      // the current, 1 - exp(-t R / L), passes 0.8 of its end value at ln(5) L / R, then the delay runs
+      check("protection board: time of the cut", m.bms.t_trip, p.bms.tdis + std::log(5.0) * p.Ld / p.R, 0.03);
       check("protection board: the bus is empty (+ 1 V)", m.vb + 1, 1, 0.05);
+    }
+    {  // the class alone, 200 A pulses against 120 A during 0.3 ms: same decisions as an ngspice circuit of such a board
+      BmsParams b;
+      b.idis2 = 120; b.tdis2 = 0.3e-3;
+      auto cut = [&](double on, double off) {  // time of the cut [s], 0: none, for pulses of `on` s, `off` s apart
+        Bms board;
+        for (int k = 0; k < 5000; k++) board.step(1e-6, (k + 1) * 1e-6, std::fmod(k * 1e-6, on + off) < on ? 200 : 0, 36, b);
+        return board.t_trip;
+      };
+      check("protection board: short circuit cut after its delay", cut(1, 0), b.tdis2, 0.01);
+      check("protection board: a peak shorter than the delay does not cut", cut(0.2e-3, 1) + 1, 1, 1e-9);
+      check("protection board: a break starts the delay again", cut(0.2e-3, 0.1e-3) + 1, 1, 1e-9);
     }
     p.bms.idis = 0; p.bms.vmax = 30; p.bms.tvmax = 0.02;  // a charge fault: the load goes on
     {
@@ -203,7 +234,7 @@ int main() {
     Plant c(p);
     c.w = 40;
     c.setEnabled(true);
-    c.vb = 45;  // above the breakdown voltage: clamped, the energy above goes into the MOSFETs
+    c.vb = c.vc = 45;  // above the breakdown voltage: clamped, the energy above goes into the MOSFETs
     c.advance(10e-6);
     check("breakdown: the bus is clamped", c.vb, 40, 0.001);
     check("breakdown: energy", c.e_av, 0.5 * p.cbus * (45 * 45 - 40 * 40), 0.01);
@@ -213,7 +244,7 @@ int main() {
     p.vbus = 36; p.cbus = 1e-3; p.rsup = 0.15; p.isink = 0; p.rbrake = 2; p.vbrake = 40; p.vbrake_hyst = 1;
     p.supply_open = true; p.fpwm = 100000;
     Plant m(p);
-    m.vb = 50;
+    m.vb = m.vc = 50;
     m.advance(0.2e-3);
     check("brake resistor: discharge of the capacitor", m.vb, 50 * std::exp(-0.2e-3 / (p.rbrake * p.cbus)), 0.002);
     m.advance(5e-3);
@@ -245,6 +276,133 @@ int main() {
     const double sink = q.tamb + (sum - s0) / 0.1 * q.rsa;
     check("MOSFET: heatsink temperature", m.heat.ts, sink, 0.01);
     check("MOSFET: junction temperature of the hottest", m.heat.hottest(), sink + hi * (q.rjc + q.rcs), 0.01);
+  }
+  {  // 12. leg A at duty D: its low side is on for (1 - D) Ts / 2 before and after the middle of the period
+    PlantParams p = perfect();
+    p.locked = true; p.adc_shunt = p.adc3 = true; p.fpwm = 20000; p.adc_tconv = 1e-6; p.tset = 0.5e-6; p.adc_off = -2;
+    auto reading = [&](double D, int k, double td = 0) {  // conversion k on leg A: legs given in another order
+      PlantParams q = p;
+      q.td = td;
+      q.adc_tsamp = k * 1e-6; q.adc_tconv = 0;  // the sample ends k us after the middle
+      Plant m(q);
+      m.setDuty(D, D - 0.1, D - 0.1);
+      m.setEnabled(true);
+      m.advance(20e-3 + 40e-6);
+      return std::vector<double>{m.adc_last[0], m.adc_true[0]};
+    };
+    auto r = reading(0.6, 2);
+    check("low-side sense: long time, reads the true current", r[0], r[1], 0.001);
+    r = reading(0.96, 0);  // low side on for 1 us before the sample: two time constants, from -2 A
+    check("low-side sense: not settled", r[0], -2 + (r[1] + 2) * (1 - std::exp(-2)), 0.001);
+    r = reading(0.96, 2);  // off 1 us after the middle, sample at 2 us
+    check("low-side sense: low side off before the sample", r[0], -2 + (r[1] + 2) * (1 - std::exp(-4)) * std::exp(-2), 0.001);
+    p.tset = 0;
+    r = reading(0.93, 2, 0.5e-6);  // off at 1.75 us, high side on at 2.25 us: the body diode still carries the current
+    check("low-side sense: dead time, current out of the leg", r[0], r[1], 0.001);
+    r = reading(1.0, 0);
+    check("low-side sense: duty cycle 1", r[0], -2, 0.001);
+  }
+  {  // 13. wheel hub turned at 80 rad/s, driver off: line-to-line back-EMF peak 44 V on a 26 V bus
+    PlantParams p = perfect();
+    p.vbus = 26; p.R = 0.155; p.Ld = p.Lq = 0.4e-3; p.kv = 17.17; p.pp = 15; p.J = 5.8e-3; p.tc = 0.17; p.B = 3e-3;
+    auto coast = [&](Plant& m) {
+      double most = 0;
+      m.w = 80;
+      for (int k = 0; k < 10000; k++) {
+        double i[3];
+        m.advance(1e-5);
+        m.phaseCurrents(i[0], i[1], i[2]);
+        for (double x : i) most = std::max(most, std::fabs(x));
+      }
+      return most;
+    };
+    {
+      Plant m(p);
+      const double most = coast(m);
+      check("driver off at 80 rad/s: speed after 0.1 s (ngspice)", m.w, 48.62, 0.01);
+      check("driver off at 80 rad/s: largest phase current (ngspice)", most, 21.8, 0.02);
+    }
+    p.cbus = 1e-3; p.isink = 0; p.rsup = 0.15;  // a supply that takes nothing back
+    {
+      Plant m(p);
+      coast(m);
+      // no current any more: the capacitor is at the largest line-to-line back-EMF there was with it, less two diodes
+      const double emf = m.w / (p.kv * 0.104719755);
+      check("driver off: the capacitor is above the back-EMF, less two diodes", m.vb > emf - 2 * p.vf, 1, 1e-9);
+      check("driver off: bus voltage", m.vb, 43.4, 0.01);
+      check("driver off: the supply took nothing (+ 1 As)", m.isup_acc + 1, 1, 0.001);
+    }
+    StepperParams s;
+    s.R = 1.5; s.L = 2.8e-3; s.kt = 0.17; s.det = 0; s.pp = 50; s.J = 1; s.B = 0; s.tc = 0; s.vbus = 12;
+    for (double emf : {13.0, 40.0}) {  // speed held by the inertia: below, then above 12 V + 2 diodes
+      StepperPlant m(s);
+      m.w = emf / s.kt;
+      double most = 0;
+      for (int k = 0; k < 2000; k++) {
+        double a, b;
+        m.advance(1e-5);
+        m.coilCurrents(a, b);
+        most = std::max(most, std::max(std::fabs(a), std::fabs(b)));
+      }
+      check(emf < 13.6 ? "stepper: bridges off below the bus voltage: no current" : "stepper: bridges off above the bus voltage: current",
+            most > 0, emf > 13.6, 1e-9);
+    }
+  }
+  {  // 14. drone motor at high speed, ideal FOC: energy taken from the bus over 0.5 s
+    PlantParams p = perfect();
+    p.vbus = 16; p.R = 0.06; p.Ld = p.Lq = 15e-6; p.kv = 1700; p.pp = 7; p.J = 1e-5; p.tc = 2e-4; p.B = 1e-7; p.fpwm = 50000;
+    p.th0 = 0.35;
+    Plant m(p);
+    m.setEnabled(true);
+    double in = 0, copper = 0, work = 0;
+    for (int k = 0; k < 50000; k++) {
+      const double th = m.th + m.w * p.pp * 20e-6, al = -std::sin(th) * 1.5, be = std::cos(th) * 1.5;
+      m.setDuty(0.5 + al / p.vbus, 0.5 + (-0.5 * al + std::sqrt(3) / 2 * be) / p.vbus, 0.5 + (-0.5 * al - std::sqrt(3) / 2 * be) / p.vbus);
+      const double q = m.isup_acc, i2 = m.i2_acc, w = m.w;
+      m.advance(20e-6);
+      if (k < 25000) continue;
+      in += (m.isup_acc - q) * p.vbus;
+      copper += 1.5 * (p.R + p.rds) * (m.i2_acc - i2);
+      work += (p.tc + p.B * w) * w * 20e-6 + p.J / 2 * (m.w * m.w - w * w);  // friction and speed
+    }
+    check("energy from the bus = copper losses + mechanical work", in, copper + work, 0.005);
+  }
+  {  // 15. locked rotor, 3 A in or out of leg A, no drop in the MOSFETs and diodes
+    PlantParams p = perfect();
+    p.locked = true; p.vf = 0; p.rds = 0; p.R = 1; p.td = 1e-6; p.tasym = 0.3e-6;
+    const double k = p.vbus * p.fpwm;
+    check("unequal dead times, current out of the leg: 0.7 us lost", 6 - nodeA(p, 3, 0.5), 0.7e-6 * k, 0.01);
+    check("unequal dead times, current into the leg: 1.3 us gained", nodeA(p, -3, 0.5) - 6, 1.3e-6 * k, 0.01);
+    p.tasym = 0; p.qboot = 0.3e-6;  // charge gone in 0.3 uC / |i| (i: read in the model), within the dead time of 1 us
+    Plant m(p);
+    m.setDuty(0.5, 0.95, 0.95); m.setEnabled(true); m.advance(0.05);
+    double a, b, c;
+    m.phaseCurrents(a, b, c);
+    check("bootstrap diode charge: rising edge later by q / i", (6 + 1e-6 * k - m.vper[0]) / k, 0.3e-6 / -a, 0.05);
+  }
+  {  // 16. start angle with cogging: the friction holds the rotor where it is, a stronger cogging pulls it into a detent
+    PlantParams p = perfect();
+    p.locked = false; p.pp = 15; p.cog = 0.004; p.ncog = 1; p.tc = 0.177; p.th0 = 1;
+    check("start angle kept: cogging below the friction", Plant(p).th, 1, 1e-9);
+    p.tc = 0;
+    check("no friction: nearest detent, half a turn away", Plant(p).th, M_PI * p.pp, 1e-9);
+  }
+  for (bool asym : {false, true}) {  // 17. node capacitance: its energy goes to the motor, back to the bus or into the MOSFETs, wheel turning then driven
+    PlantParams p = perfect();
+    p.locked = false; p.vbus = 26; p.fpwm = 16000; p.td = 0.625e-6; p.tsw = 0.2e-6; p.coss = 10e-9; p.vf = 0.8; p.rds = 0.008;
+    p.R = 0.19; p.Ld = 0.36e-3; p.Lq = 0.43e-3; p.kv = 17; p.pp = 15; p.J = 5.7e-3; p.tc = 0.18; p.B = 3e-3;
+    if (asym) { p.tasym = 0.3e-6; p.qboot = 0.09e-6; }
+    Plant m(p);
+    double w_off = 0;
+    m.w = 10; m.setEnabled(true);
+    for (int k = 0; k < 4400; k++) {
+      if (k == 4000) { m.setEnabled(false); w_off = m.w; m.w = 60; }  // driver off, back-EMF above the bus: the diodes rectify
+      const double u = k < 1000 ? 0 : 1.5, al = -u * std::sin(m.th), be = u * std::cos(m.th);
+      m.setDuty(0.5 + al / p.vbus, 0.5 + (-0.5 * al + std::sqrt(3) / 2 * be) / p.vbus, 0.5 + (-0.5 * al - std::sqrt(3) / 2 * be) / p.vbus);
+      m.advance(62.5e-6);
+    }
+    m.energy.in += p.J * (60 * 60 - w_off * w_off) / 2;  // speed given by hand
+    check(asym ? "node capacitance, unequal dead times: energy balance" : "node capacitance: energy balance", 1 + m.energyMissing() / m.energy.size(), 1, 0.001);
   }
   printf("%s\n", fails ? "model check FAILED" : "model check passed");
   return fails ? 1 : 0;

@@ -8,7 +8,7 @@ simulated driver, current sense, sensors and motor. Every scenario sends serial 
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
 whether a branch, a commit or a pull request still behaves like `dev`: about 880 scenarios in about 13 minutes on 4 cores.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
-test timing or performance, real drivers or, with one exception, MCU-specific code: a pass here is not a proof that a
+test timing or performance, real drivers or, with two exceptions for the STM32, MCU-specific code: a pass here is not a proof that a
 version works on a board.
 
 Three suites, each run on its own:
@@ -17,7 +17,7 @@ Three suites, each run on its own:
 |---|---|---|---|
 | examples | do the library examples still behave like `dev`? | about 880 scenarios (quick series: about 1 min) | `./run_tests.sh` |
 | [phased](docs/phased.md) (end to end) | does every combination of motor, sensor, driver and mode work, from start-up to the limits? | about 1840 runs | `python3 suite/phased.py` |
-| [targeted](docs/targeted.md) | which calibration or calculation is wrong? | more than 600 short cases, about 1 min | `python3 suite/targeted.py` |
+| [targeted](docs/targeted.md) | which calibration or calculation is wrong? | about 860 short cases, a few minutes | `python3 suite/targeted.py` |
 
 Its goal is to find **bugs of the library**: not usage mistakes, not the physical limits of a motor or a sensor
 (e.g. a hall sensor gives no angle between its edges), and not poor tuning. Checks are relaxed only where such a
@@ -51,14 +51,17 @@ sense (open PR [#583](https://github.com/simplefoc/Arduino-FOC/pull/583)). In th
 current loop auto-tuning bandwidth leaves the motor stuck in "calibrating" (it no longer moves), the auto-tuning
 doubles the current I gain when it measures the motor itself, and a torque mode that cannot run (`estimated_current`
 without the phase resistance, current modes without a current sense) freezes the last PWM duty cycles instead of
-stopping (25 A held in the hub motor).
+stopping (25 A held in the hub motor). In Arduino-FOC-drivers: the angle of the MXLEMMING observer drifts slowly when the motor always
+turns the same way (13 degrees after 20 minutes at 7000 rpm with 7 pole pairs). On an STM32 with the motor on TIM2, TIM3 or TIM4, the
+measured currents drop to 0 from time to time (seen on a real board too). The whole list, by severity:
+[known bugs](https://candas-agent.github.io/Arduino-FOC-sim/bugs/).
 
 It is **not** made for:
 
-- performance and timing (loop time, CPU load): the simulated MCU is infinitely fast, time is simulated;
+- performance and timing (loop time, CPU load): the time taken by `loop()` is a setting of the simulator, not measured;
 - MCU-specific code: `hardware_specific/` (timers, PWM and ADC registers, injected ADC, DMA, interrupt priorities and
-  latency) is not compiled, the simulated board replaces it; one exception, the STM32 timer code of a 6PWM driver, on
-  simulated registers (targeted tests `stm32_*`);
+  latency) is not compiled, the simulated board replaces it; two exceptions, on simulated registers (targeted tests `stm32_*`): the STM32
+  timer code of a 6PWM driver, and the current sense of the STM32 ([docs/stm32.md](docs/stm32.md));
 - real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
   quality on a bus, noise of a real encoder);
 - compiling for each board and architecture: the workflows of the main library already build its examples for
@@ -94,12 +97,28 @@ It is **not** made for:
   (current loop tuning, torque, velocity, angle, feed-forward, limits; optional characterisation and fault injection)
   on generated combinations of motor, sensor, driver (three-phase, stepper, hybrid stepper), torque mode, angle mode, modulation and variant (full product
   of the code paths, plus all triples with the variants), with gains computed from the motor values: [docs/phased.md](docs/phased.md)
-- **Targeted tests** (`python3 suite/targeted.py`, about 1 min): more than 600 short independent cases, one calibration or
+- **Targeted tests** (`python3 suite/targeted.py`, a few minutes): about 860 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
   every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
   computed by the sensors, `monitor()` and the Commander's lines, feed-forward; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
+- **Low-side current sense** on three phase motors (`LowsideCurrentSense`): the simulated ADC samples in the middle of the PWM
+  period and needs the low side to be on long enough; targeted tests of the alignment, of a measuring window that is too short, of the
+  first reading after `enable()` and of the top speed, and the end-to-end runs that measure the current played again with it
+  (`python3 suite/phased.py --low-side`): [docs/faults.md](docs/faults.md#low-side), [docs/targeted.md](docs/targeted.md)
+- **Sensors of Arduino-FOC-drivers at speed**, targeted tests: the sensorless MXLEMMING observer and the `SmoothingSensor` on hall
+  sensors, from the start to the top speed of a wheel, an outrunner and a drone motor, both ways, and 20 minutes of turning:
+  [docs/targeted.md](docs/targeted.md)
+- **Battery, brake resistor and MOSFET temperatures**, an optional part of the model, off by default: a bus capacitor, a battery with
+  its protection board, a brake resistor, the losses and the temperature of each MOSFET, for a scenario of your own:
+  [docs/power.md](docs/power.md)
 - **6PWM drivers** (`BLDCDriver6PWM`), targeted tests: six simulated transistors, dead time made by the timer or by the
   code, phases switched off; and the library's own STM32 timer code on simulated registers: [docs/targeted.md](docs/targeted.md)
+- **Low-side current sense of the STM32**, targeted tests: the library's own files, the drivers of ST and the STM32 Arduino core run on
+  simulated timers, ADC, DMA and interrupts, for the F1, F4, F7, G4, H7 and L4 families, with one motor and with two: [docs/stm32.md](docs/stm32.md)
+- **Linear halls, steps and direction, functions of the user** (`LinearHall`, `StepDirListener`, `GenericSensor`, `GenericCurrentSense`),
+  a second calibration by command and leaving the open loop, targeted tests: [docs/targeted.md](docs/targeted.md)
+- **Braking that raises the bus voltage**: the same wheel on a lab supply, a battery and a brake resistor:
+  [tests/edge_cases.yaml](tests/edge_cases.yaml)
 - **Commander round-trip**: every motor parameter read, set and read back:
   [commander_params](tests/scenarios.yaml)
 - **Random campaign**: seeded scripts of random commands and simulator events: [tests/fuzz.yaml](tests/fuzz.yaml)
@@ -127,6 +146,7 @@ machines, about 15 min) are run by hand from time to time and before a release. 
 library compiled [as for an STM32](docs/phased.md#compiled-as-for-a-board). The
 *Upstream pull requests* workflow makes one table of all the open pull requests of simplefoc/Arduino-FOC: what each one
 breaks and fixes compared with `dev`, with a report per pull request: [docs/pull-requests.md](docs/pull-requests.md).
+The library, or a fork, can also call the simulator for each of its own pull requests: [docs/check-each-pr.md](docs/check-each-pr.md).
 *Replay a pull request* makes a web page of what one of them changes, dev beside the change: [docs/replays.md](docs/replays.md).
 
 ## Documentation
@@ -134,11 +154,12 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 - [What each test does](docs/tests/README.md): every test in simple words
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
-- [Battery and MOSFET temperatures](docs/power.md): optional model of the battery, its protection board and the heating of the MOSFETs, off by default
+- [Battery, brake resistor and MOSFET temperatures](docs/power.md): optional model of the battery, its protection board, a brake resistor and the heating of the MOSFETs, off by default
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
 - [All the open pull requests](docs/pull-requests.md): one table of what they break and fix, on GitHub or on a computer
+- [Test each pull request of the library](docs/check-each-pr.md): one small file in its repository, a check and a summary in every pull request
 - [Known bugs of the library](https://candas-agent.github.io/Arduino-FOC-sim/bugs/), by severity: reported or not, fixed or not ([docs/known-bugs.yaml](docs/known-bugs.yaml))
 - [Replay of a pull request](docs/replays.md): a web page that shows the tests it changes, dev beside the change
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
@@ -149,16 +170,27 @@ breaks and fixes compared with `dev`, with a report per pull request: [docs/pull
 `python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
 hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
-`python3 selftest/test_targeted.py` does the same for the targeted tests; `test_upstream_prs.py` and `test_replays.py` check the
+The same workflow compares the motor model with other models (`python3 selftest/independent/check.py`, needs ngspice, numpy
+and scipy): an ngspice circuit with six switches, their diodes, the motor, the bus capacitor, a brake resistor, the low-side
+shunts and the heat path of the MOSFETs gets the same duty cycles, and must give the same currents, speed, bus voltage,
+current readings, losses, temperatures and hall edges; cogging, friction, inductances that depend on the angle, magnetic
+saturation, eddy currents, the protection board of a battery and stepper motors too. For the switching losses it checks which
+MOSFET heats and the order of magnitude ([docs/power.md](docs/power.md)). `pins.py` in the same folder reads the encoder,
+hall and magnetic sensors and the current amplifiers from their pins, without the library, and compares them with the
+formulas of the data sheets. Every run of the suites also checks that the model neither makes nor loses energy (event
+`energy_balance`).
+`python3 suite/idle.py <output directory>` finds the tests that test nothing: a motor that never turns, two scenarios with exactly
+the same run, a setting that the simulator never reads (accepted ones, with the reason: [tests/idle.yaml](tests/idle.yaml)).
+`python3 selftest/test_targeted.py` breaks the library on purpose too, for the targeted tests; `test_upstream_prs.py` and `test_replays.py` check the
 table of the pull requests and the replays on made-up results, `test_docs.py` the links of the documentation.
 
 ## Layout
 
 ```
 run_tests.sh      one command: build, run, report
-suite/            the three suites (run_suite.py, phased.py, targeted.py), measures, report, build, library fetch, PR workflow
+suite/            the three suites (run_suite.py, phased.py, targeted.py), tests that test nothing (idle.py), measures, report, build, library fetch, PR workflow
 sim/              simulated hardware (hal.cpp), Arduino API for the PC (arduino/), motor and board model (model/),
-                  STM32 timer registers (stm32/)
+                  STM32 timer registers (stm32/), STM32 processor for the current sense (stm32/board/)
 tests/            examples, motors, variants, scenarios, edge cases, random campaign, reference
 sketches/         feature, edge-case, phased, targeted and Arduino-FOC-drivers sketches of this repository
 replay/           the web page of a replay
@@ -168,7 +200,7 @@ docs/             documentation
 
 ## Possible next steps
 
-Sensorless edge cases, runs of hours. Contributions welcome: an issue or a
+LinearHall and StepDir, the timer event that starts the ADC of a low-side sense on each MCU, runs of hours. Contributions welcome: an issue or a
 pull request with a scenario.
 
 ## License

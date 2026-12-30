@@ -2,6 +2,7 @@
 // 2026-11-18 (docs/test-log.md); other boards set their own values (benchfw: board profiles). Units: SI.
 #pragma once
 #include <vector>
+#include <cmath>
 #include <cstdint>
 #include "power.h"
 
@@ -10,6 +11,7 @@ struct PlantParams {
   // bus: capacitor cbus fed by the supply through rsup; the supply sources up to isrc (0: no limit) and absorbs at
   // most isink (a lab supply absorbs ~nothing: braking energy charges the capacitor). cbus = 0: ideal bus at vbus
   double cbus = 0, rsup = 0.1, isink = 0, isrc = 0;
+  double esr = 0;            // series resistance of that capacitor [Ohm] (electrolytic: tens of mOhm): most of the PWM ripple of the bus
   bool supply_open = false;  // battery unplugged (needs cbus > 0)
   double vbr = 0;            // breakdown voltage of the MOSFETs: they clamp the bus there (0: never), energy in e_av
   // brake resistor across the bus (needs cbus > 0): its switch closes above vbrake and opens vbrake_hyst below
@@ -29,11 +31,22 @@ struct PlantParams {
   // 0: all legs alike. A leg whose dead time becomes negative conducts through both MOSFETs: not modelled, keep
   // td + tsw + dtx >= 0.
   double dta = 0, dtb = 0, dtc = 0, dsa = 0, dsb = 0, dsc = 0;
+  // gate drives slower to turn one side on than the other (all legs, seen in the circuit simulation of the Gen 1
+  // hoverboard board): the high side turns on tasym earlier and the low side tasym later, so the dead time is
+  // td + tsw - tasym at the rising edge of the node and td + tsw + tasym at the falling one [s]. Keep td + tsw >= tasym.
+  // The loss then has a part that does not follow the current sign (3rd harmonic of the current while turning).
+  double tasym = 0;
+  // bootstrap diode of the high side supply, slow to recover: a current that enters the leg first removes the charge
+  // qboot D / (1 - D) [C] (D: duty) before the node can rise, during the dead time of the rising edge
+  double qboot = 0;
   double R = 0.48;           // real phase resistance incl. wiring (fitted, calibration gives ~0.50)
   double Ld = 0.36858e-3, Lq = 0.36858e-3;
-  // magnetic saturation: both inductances drop by the fraction lsat at the current isat [A] (L / (1 + x lsat /
-  // (1 - lsat)), x = (|i| / isat)^2: smooth, keeps falling above isat), lsat = 0: linear
-  double lsat = 0, isat = 10;
+  // magnetic saturation: at the current isat [A] the flux of the windings (inductance x current) is lower by the fraction
+  // lsat; it keeps growing above, slower and slower. The slope of the flux, which sets how fast the current changes, falls
+  // more: about (1 - lsat)^3 at isat on the axis that has the current. lsat = 0: linear; below 1. With eddy currents, only the
+  // part of the inductance without them saturates. Fully saturated iron still leaves the inductance of the air: far above
+  // isat the slope falls to the fraction lair of the inductance, not to zero (assumed value; less when lsat is above 0.8).
+  double lsat = 0, isat = 10, lair = 0.1;
   // eddy currents (laminations, magnets): the fraction ed (d axis) / eq (q axis) of the inductance sits in parallel
   // with a resistance R_e = 2 pi fe x that part, so the apparent inductance falls from Ld (low frequency, as an LCR
   // meter at 100 Hz) to (1 - ed) Ld well above fe [Hz], and the apparent resistance rises:
@@ -50,6 +63,10 @@ struct PlantParams {
   // cogging: torque cog * sin(ncog * mechanical angle + cogph) [Nm], zero mean, holds the rotor at rest up to its
   // amplitude (on top of the dry friction). ncog = LCM(slots, poles) per turn: 270 for 27 slots / 30 poles
   double cog = 0, ncog = 270, cogph = 0;
+  // two more cogging lines, same form (cog2 * sin(ncog2 * mech + cogph2)...), 0 = none: a measured profile has several
+  // (Phoque2 5065 motor: 14, 28 and 12 per turn). At the start the rotor is at th0 if the friction holds it there, else in the
+  // nearest detent of the first line
+  double cog2 = 0, ncog2 = 0, cogph2 = 0, cog3 = 0, ncog3 = 0, cogph3 = 0;
   double tl = 0, tload = 0;  // load torque [Nm] from time tload [s]
   bool brake = true;         // load opposes the motion (true) or constant torque (false)
   bool locked = false;       // rotor held (calibration, static vector)
@@ -74,6 +91,12 @@ struct PlantParams {
   // [s]: additive error after the low side turn-on decaying exp(-t / ring_t) (switching transient, recovery of the
   // amplifier from its rail): an offset that depends on the duty, not seen by a calibration at 50 %.
   double adc_sp = 1, adc_tsamp = 0, adc_tconv = 0, adc_tau = 0, adc_rail = 80, adc_ring = 0, adc_ring_t = 1e-6;
+  // adc_shunt: one shunt under each low side MOSFET (B-G431B-ESC1, most low-side boards), instead of the voltage of the
+  // MOSFET itself (above). No current goes through it once the low side is off (nor its body diode, which takes the
+  // current that flows out of the leg during the dead time): the amplifier goes back to adc_off [A] with the time constant
+  // tset (0; another value for a board that measures on the MOSFET itself, whose node leaves 0 V); adc_tau and adc_ring are not used. Also samples at the top of the carrier with adc_tsamp = 0.
+  bool adc_shunt = false;
+  double adc_off = 0;
   bool adc3 = false;         // 3rd phase current measured too (adc_c)
   uint32_t seed = 12345;
   // hall sensors (GD32 bench alignment: zero_electric_angle 2.09, CCW, sequence 2-6-4-5-1-3 forward)
@@ -114,17 +137,22 @@ class Plant {
   double time() const { return t; }
   // current sense: phase currents sampled at the start of the period (low sides on) + noise
   double adc_a = 0, adc_b = 0, adc_c = 0;
+  // last complete set of conversions, as the end of conversion interrupt copies it (adc window or adc_shunt only):
+  // reading, and true current of the phase at the instant of its sample
+  double adc_last[3] = {0, 0, 0}, adc_true[3] = {0, 0, 0};
   long nconv = 0;  // ADC conversions made so far (one per period, or one per adc window event)
   // true state
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
-  double nextPeriod() const { return per_end; }  // start of the next PWM period [s]
-  double id_acc = 0;  // integral of id
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
+  double vper[3] = {0, 0, 0};  // node voltages averaged over the last PWM period (a filtered phase divider reads this)
+  double vc = 0;  // voltage of the bus capacitor behind its series resistance
   double vb = 0, isup = 0, isup_acc = 0;  // bus voltage, supply current (+: from the supply) and its integral
   double e_av = 0;  // energy the MOSFETs took by clamping the bus at vbr [J]
   bool braking = false;  // the brake resistor conducts
   double e_brake = 0;    // energy it turned into heat [J]
+  Energy energy;
+  double energyMissing() const { return energy.missing() - e_brake - e_av; }  // 0 in a right model
   Bms bms;
   Heat heat;
   void phaseCurrents(double& a, double& b, double& c) const;
@@ -151,15 +179,35 @@ class Plant {
  private:
   void newPeriod();
   void scopePush(const double* ii, const int* st);
-  bool adcWindow() const { return P.adc_sp < 1 || P.adc_tsamp > 0 || P.adc_tconv > 0 || P.adc_tau > 0 || P.adc_ring != 0; }
+  bool adcWindow() const { return P.adc_shunt || P.adc_sp < 1 || P.adc_tsamp > 0 || P.adc_tconv > 0 || P.adc_tau > 0 || P.adc_ring != 0; }
   void adcSample(int k);
+  double shuntReading(int k, double i) const;
+  double adc_i[3] = {0, 0, 0};
   double ev_t[3] = {0, 0, 0}, d_prev[3] = {.5, .5, .5}, adc_hold = 0;
   int ev_n = 0, ev_i = 0;
   void sub(double h, const int* st);
+  double busNode(double h, double ibus);
   void busStep(double h, double ibus);
-  void blockOff(const double* old, const int* st);
+  double stored() const;
+  void account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr);
+  // state equations without the terminal voltages (d/dt of the currents), back-EMF, rotation of the axes, torque
+  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te, gdd = 0, gdq = 0, gqq = 0; };
+  Elec elec(double id, double iq, double idl, double iql, double th, double we) const;
+  double saturate(Elec& e, double id_, double iq_) const;
+  double satAir() const { return std::min(P.lair, (1 - std::min(P.lsat, 0.99)) / 2); }
+  double satK(double Ld, double Lq) const {
+    const double a = satAir();
+    return (1 / square((1 - std::min(P.lsat, 0.99) - a) / (1 - a)) - 1) * 2 / ((Ld + Lq) * P.isat * P.isat);
+  }
+  static double square(double x) { return x * x; }
+  void freeNodes(const Elec& e, double* v, bool* nofl, bool clamp) const;
+  void zeroCurrents(const bool* z);
+  void trig() const;
+  double cogging(double x) const;
+  double t_diode[3] = {0, 0, 0}, e_coss = 0;  // last step: share with a body diode conducting; energy lost by charging the nodes hard [J]
+  mutable double th_trig = NAN, cs_th = 1, sn_th = 0;
   double t = 0, Ts, tdf, per_end = 0, rec_next = 0;
-  double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0};
+  double D[3] = {.5, .5, .5}, Dp[3] = {.5, .5, .5}, vn[3] = {0, 0, 0}, vsum[3] = {0, 0, 0}, vsum_t = 0;
   int en = 0, pend_en = 0;
   int en_hi = 0, en_lo = 0, pend_hi = 0, pend_lo = 0;
   bool split_compare = false;
@@ -167,6 +215,7 @@ class Plant {
   struct Seg { double a, b; int st[3]; };
   std::vector<Seg> segs;
   size_t si = 0;
+  double low_ok[3] = {0, 0, 0}, qres[3] = {0, 0, 0};  // tasym: end of a dead time that runs into the next period; qboot: charge left
   uint32_t seed;
   double gauss();
   int hall = -1;

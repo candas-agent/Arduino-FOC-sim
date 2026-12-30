@@ -39,7 +39,13 @@ the voltage lost in the dead time is worth amps), and a hall sensor with the no-
 with the velocity, which a hall sensor gives late, held or zero between edges: the angle hunts by about 1 rad). `--trapezoid` and `--faults` add
 their own covering sets to the default one, which stays the same.
 
-One build per motor, sensor and driver: the rest (variant, modulation, start phase) is set at run time.
+One build per motor, sensor and driver, and one more for the dead time variant, whose alignment voltage is raised by what the dead
+time takes (`dead_time_loss()`), as its user would do (the drone has a shorter dead time, see `dead_time` in
+[tests/phased.yaml](../tests/phased.yaml)): the rest (variant, modulation, start phase) is set at run time.
+
+With the dead time variant, the sensorless runs of the gimbals and of the hub do not hold their low speeds, on `dev` too:
+the observer works with the voltage that was asked, and the dead time takes a part of it that is comparable to the
+back-emf there. The reference holds these failures.
 
 ## Phases
 
@@ -93,7 +99,7 @@ and the coil inductance eats it).
 
 **Observer runs** get one ADC LSB of current sense noise (`observer_cs_noise_lsb`): a real current sense is never
 exactly 0 at rest, and with an exact 0 the observer flux stays at (0, 0), where `_atan2(0, 0)` is NaN on dev
-(simplefoc/Arduino-FOC#583; the main suite keeps a perfect-sense scenario for it).
+(simplefoc/Arduino-FOC#583; kept in the targeted test extremes/angles).
 
 **Hall sensors** (no angle interpolation in `HallSensor`; `hall_smooth` interpolates and keeps the strict current checks): the field turns by 60 electrical degrees at each edge. At
 speed the back-emf then drives phase current spikes of about 2.5 x the current limit through the inductance before the
@@ -178,6 +184,13 @@ ARM compilers cannot be installed together.
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 
 Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
-`--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
+`--low-side` (below), `--build stm32`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes), `--inertia <factor>` and `--start-us <us>` (e.g. 1.0007 and 7: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
+
+`--low-side`: only the runs of a three phase motor with a current sense (773), read by a low-side sense in place of the
+inline one, with the [conversion times of an STM32F103](faults.md#low-side) (`low_side` in `tests/phased.yaml`).
+`driver.voltage_limit` leaves enough time to measure, and a wrong reading fails the run; `--low-side no-margin` keeps the whole
+supply. Off by default; played for the pull requests about the current ([pull-requests.md](pull-requests.md)). These runs have their own reference,
+`tests/reference/low_side.json`, to be made again whenever `phased.json` is: `--low-side --no-reference --save-reference
+tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits only, unless `--reference` names one.

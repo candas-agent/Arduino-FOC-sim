@@ -77,12 +77,53 @@ scenarios:
       - {t: 0.5, send: M5, quantity: speed, target: 5}
       - {t: 3.0, sim: hall_open=c, quantity: speed, target: 5}
 
+  # Braking sends the energy of the wheel back to the supply (H6, model: docs/power.md). The wheel stops from 30 rad/s,
+  # below the top speed at the 13 V limit (36 rad/s): 2.6 J, enough to bring 1000 uF from 26 to 77 V; friction and copper
+  # take a part. Then it starts again, on the bus as the braking left it. 60 V: below the 63 V of the usual bus
+  # capacitors of a 36 V board. The three scenarios differ only by what takes the energy.
+  edge_hub_hall/braking_lab_supply:
+    summary: "Speed 30, 0, then 10 rad/s, 1000 uF on the bus, supply that takes nothing back: bus voltage"
+    example: edge_hub_hall
+    motor: hub
+    about: >-
+      The wheel brakes from 30 to 0 rad/s on a lab supply, which takes no current back: the energy stays in the bus
+      capacitor. The bus must stay below 60 V, the current within its limit, and the wheel must start again.
+    override: &braking
+      monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0, vbus_max: 60}
+      model: {cbus: 1.0e-3, esr: 0.04, rsup: 0.1, isink: 0}
+    steps: &braking_steps
+      - {t: 0.0, send: MLU13}
+      - {t: 0.5, send: M30, quantity: speed, target: 30}
+      - {t: 3.5, send: M0, quantity: speed, target: 0}
+      - {t: 5.5, send: M10, quantity: speed, target: 10}
+
+  edge_hub_hall/braking_battery:
+    summary: "Speed 30, 0, then 10 rad/s, 1000 uF on the bus, battery that takes the energy back: bus voltage"
+    example: edge_hub_hall
+    motor: hub
+    about: Same braking on a battery, which takes the energy back. The bus must stay close to 26 V.
+    override:
+      <<: *braking
+      model: {cbus: 1.0e-3, esr: 0.04, rsup: 0.1, isink: 1000}
+    steps: *braking_steps
+
+  edge_hub_hall/braking_resistor:
+    summary: "Speed 30, 0, then 10 rad/s, 1000 uF on the bus, lab supply and a 4 Ohm brake resistor above 30 V: bus voltage"
+    example: edge_hub_hall
+    motor: hub
+    about: >-
+      Same braking on a lab supply with a brake resistor across the bus, switched on by its own circuit above 30 V. The
+      bus must stay close to 30 V.
+    override:
+      <<: *braking
+      model: {cbus: 1.0e-3, esr: 0.04, rsup: 0.1, isink: 0, rbrake: 4, vbrake: 30}
+    steps: *braking_steps
+
 # Not in the suite: edge cases this sketch does not show clearly. One lost hall interrupt (C2: the motor recovers
 # within one electrical turn at 2 and 10 rad/s here), enable() while turning (H1) and a 10 -> -10 rad/s reversal (M5):
 # phase current peaks of 4.0-4.3 A, against 3.3 A for a normal speed step with the same sketch. Sensorless (C1) needs
-# the Arduino-FOC-drivers library (MXLEMMING observer); wrong pole pairs with an encoder (H3), regenerative bus
-# overvoltage (H6, needs a bus capacitor model), gimbal with halls in current mode (H7), windup (M1) and bus sag (M2):
-# to add.
+# the Arduino-FOC-drivers library (MXLEMMING observer); wrong pole pairs with an encoder (H3), gimbal with halls in
+# current mode (H7), windup (M1) and bus sag (M2): to add.
 
   angle_magnetic/start_near_full_turn:
     summary: "Angle example (SPI magnetic), sensor at 0.9 turn at power-up: absolute angle targets 0, then 2 rad"
@@ -106,11 +147,29 @@ scenarios:
     motor: hub
     series: full
     variants: all
+    without: [dead_time, hall_errors]   # the rotor stays still: the same run without the hall errors
     about: >-
       Torque mode (MC0) at 0 A: after the start-up offset calibration the true current must stay at 0 (an offset
       error flows as a real current); then 0.3 A, below the breakaway torque (the rotor stays still). Run on every board variant, among them the 10-bit and 16-bit current
       sense ADCs (12 bits by default).
-    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}}
+    # overshoot: the fast current gains of the sketch and the calculation time of the board give 145 to 165 % on this small step
+    override: {monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}, limits: {overshoot_pct: 200}}
+    steps:
+      - {t: 0.0, send: MC0}
+      - {t: 0.0, send: M0, quantity: iq, target: 0}
+      - {t: 1.0, send: M0.3, quantity: iq, target: 0.3}
+
+  # The dead time variant of the test above cannot start: the alignment voltage of the sketch (0.8 V) is below the voltage
+  # lost in the dead time (1.04 V). Same test with the alignment voltage that such a board needs.
+  edge_hub_hall_dead_time/offsets_zero_current:
+    summary: "Current sense offsets, board with 1 us of dead time: torque mode at 0 A, then 0.3 A (below breakaway)"
+    example: edge_hub_hall_dead_time
+    motor: hub
+    series: full
+    about: Same as edge_hub_hall/offsets_zero_current, on a board with dead time and an alignment voltage raised by what it loses.
+    override:
+      monitors: {i_max: 4.5, i_t: 0.002, i_max_setup: 6.0}
+      model: {td: 1.0e-6, tsw: 0.2e-6}
     steps:
       - {t: 0.0, send: MC0}
       - {t: 0.0, send: M0, quantity: iq, target: 0}

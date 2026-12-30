@@ -1,5 +1,6 @@
 """Unit tests of suite/measures.py on signals whose answer is known, of the stop rule of suite/phased.py and of
 suite/split.py."""
+import math
 import json
 import math
 import os
@@ -8,6 +9,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "suite"))
+import idle  # noqa: E402
 import measures  # noqa: E402
 import phased  # noqa: E402
 import run_suite as rs  # noqa: E402
@@ -59,6 +61,13 @@ class Measures(unittest.TestCase):
         self.assertAlmostEqual(m["ripple_pp"], 0.4, delta=0.005)
         self.assertAlmostEqual(m["ripple_rms"], 0.2 / math.sqrt(2), delta=0.002)
         self.assertLess(abs(m["mean_error"]), 0.002)
+
+    def test_short_stop_after_settling(self):
+        """The motor stops for 0.1 s, 0.6 s after it settled, 1 % too fast before: ripple, not a longer rise."""
+        t = [k * 0.001 for k in range(3000)]
+        x = [0.0 if ti < 1 else 0.0 if 1.6 <= ti < 1.7 else 5.05 if ti < 1.7 else 5.0 for ti in t]
+        m = measures.phase_measures(t, x, 1.0, 3.0, 5.0, 0.0, 0.05, 0.3, 0.3)
+        self.assertAlmostEqual(m["ripple_pp"], 5.05)
 
     def test_never_settles(self):
         """An oscillation wider than the band never settles."""
@@ -267,8 +276,79 @@ class FailedReference(unittest.TestCase):
     def test_still_there(self):
         self.assertEqual(self.judge("known bug", "exit")["status"], "known bug")
 
+    def test_another_failure_is_not_the_known_bug(self):
+        def verdict(was, *bad, **more):
+            a = {"health": [{"name": n, "ok": False} for n in bad], "measures": {}}
+            return rs.judge(dict({"limits": {}, "reference": {"rel": 0.1, "abs": {}}}, **more), a,
+                            {"_status": "fail", "_failed": was})
+        self.assertEqual(verdict(["p1"], "p1")["status"], "dev fails too")
+        self.assertEqual(verdict(["p1"], "p1", known_bug="x")["status"], "known bug")
+        for more in ({}, {"known_bug": "x"}):
+            got = verdict(["p1"], "p1", "p2", **more)
+            self.assertEqual((got["status"], [c["name"] for c in got["checks"] if c.get("new")]), ("fail", ["p2"]))
+            self.assertEqual(rs.to_confirm(got["checks"], {}), {})
+        self.assertEqual(verdict(["run"], "p2")["status"], "dev fails too")  # dev stopped before: nothing is known
+
+    def test_crash_is_not_the_known_bug(self):
+        self.assertEqual(self.judge("known bug", "run")["status"], "fail")
+
     def test_good_reference_counts(self):
         self.assertEqual(self.judge("pass")["status"], "known bug")
+
+
+class Idle(unittest.TestCase):
+    """Tests that test nothing (suite/idle.py): each kind is found, and what tests/idle.yaml allows is not reported."""
+
+    def found(self, **runs):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, (speeds, commands, unread) in runs.items():
+                os.mkdir(os.path.join(tmp, name))
+                for file, text in (("trace.csv", "t,w\n" + "".join("%d,%g\n" % x for x in enumerate(speeds))),
+                                   ("scenario.cfg", "mon_i_t=1\n" + commands), ("unread.txt", unread)):
+                    with open(os.path.join(tmp, name, file), "w") as f:
+                        f.write(text)
+            os.mkdir(os.path.join(tmp, "crashed"))
+            return idle.find({name: os.path.join(tmp, name) for name in list(runs) + ["crashed"]})
+
+    def test_never_turns(self):
+        self.assertEqual(self.found(a=([0, 0.01], "@1.0 M5\n", "")), [("never turns", "a", "")])
+        self.assertEqual(self.found(a=([0, 0.01], "@1.0 M0\n@2.0 MC1\n", "")), [])  # nothing is asked for
+        self.assertEqual(self.found(a=([0, 3], "@1.0 M5\n", "")), [])
+
+    def test_same_run(self):
+        self.assertEqual(self.found(a=([0, 3], "", ""), b=([0, 3], "", ""), c=([0, 4], "", "")), [("same as", "b", "a")])
+
+    def test_setting_never_read(self):
+        self.assertEqual(self.found(a=([0, 3], "", "cs_nois\nmon_i_t\n")), [("never read", "a", "cs_nois")])
+
+    def test_meant(self):
+        allowed = [{"kind": "same as", "match": "b*", "detail": "a"}, {"kind": "never turns", "match": "z"}]
+        new, unused = idle.judge([("same as", "b1", "a"), ("same as", "b1", "c")], allowed)
+        self.assertEqual((new, unused), ([("same as", "b1", "c")], allowed[1:]))
+
+
+class BusVoltage(unittest.TestCase):
+    """Braking on a supply that takes nothing back: the voltage limit is a known bug of dev, a higher peak is a failure."""
+
+    @staticmethod
+    def judge(bus_max, *failed):
+        s = {"limits": {"settling_time": 1.5}, "reference": {"rel": 0.1, "abs": {}},
+             "known_checks": [{"check": "monitor bus_voltage_high", "about": "x"}]}
+        ph = {"quantity": "speed", "values": {"bus_max": bus_max}}
+        return rs.judge(s, {"health": [{"name": n, "ok": False} for n in failed], "measures": {"p2 M0 speed": ph}},
+                        {"_status": "known bug", "p2 M0 speed": {"bus_max": 67.4}})["status"]
+
+    def test_as_dev(self):
+        self.assertEqual(self.judge(67.4, "monitor bus_voltage_high"), "known bug")
+
+    def test_higher(self):
+        self.assertEqual(self.judge(80.0, "monitor bus_voltage_high"), "fail")
+
+    def test_other_failure(self):
+        self.assertEqual(self.judge(67.4, "monitor bus_voltage_high", "monitor overcurrent"), "fail")
+
+    def test_fixed(self):
+        self.assertEqual(self.judge(50.0), "pass")
 
 
 class SmallMove(unittest.TestCase):
@@ -438,7 +518,8 @@ class Spread(unittest.TestCase):
             return {"a": {"p1 T5 speed": {"ripple_pp": 1.0}, "_status": "pass", "_failed": list(failed)}}
         got = spread.add_spread(ref(), [ref("p2 T0 speed"), ref()])["a"]
         self.assertEqual(got["_unstable"], {"p2 T0 speed": 1})
-        self.assertNotIn("_failed", got)
+        self.assertEqual(got["_failed"], ["p2 T0 speed"])
+        self.assertNotIn("_failed", spread.add_spread(ref(), [ref()])["a"])
         self.assertNotIn("_unstable", spread.add_spread(ref("x"), [ref("x")])["a"])
 
     def confirmed(self, replays, first=None, unstable=None):
@@ -454,6 +535,30 @@ class Spread(unittest.TestCase):
         todo = iter(replays)
         rs.confirm([s], ref, results, verdicts, lambda batch, sub: {"a": run_(next(todo))})
         return verdicts["a"]["status"], len(list(todo))
+
+    def test_how_often(self):
+        n = len(spread.MANY)
+        self.assertFalse(set(spread.MANY) & set(spread.REFERENCE + spread.CONFIRM))
+        self.assertAlmostEqual(spread.rarer(0, n, n) * math.comb(2 * n, n), 1)
+        self.assertEqual([spread.compare_often({"c": 10}, {"c": m}) for m in (0, 10, 15, n)],
+                         [{"c": "better"}, {}, {}, {"c": "worse"}])
+        name = "p2 T0 speed"
+        s, ref = dict(self.S, id="a", cfg={"J": 1.0}), {"a": {"_status": "pass", "_often": {name: 10}}}
+        for bad, status, better in ((0, "pass", [name]), (10, "pass", []), (n, "fail", [])):
+            runs = iter([True] * bad + [False] * (n - bad))
+
+            def play(batch, sub):
+                return {"a": {"health": [{"name": name, "ok": not next(runs)}], "measures": {}}}
+            v = {"a": {"status": "pass", "checks": []}}
+            rs.judge_often([s], ref, v, play)
+            self.assertEqual((v["a"]["status"], v["a"]["better"]), (status, better))
+
+    def test_later_start_with_a_pwm_sensor(self):
+        for k in range(len(spread.CONFIRM)):
+            self.assertEqual(spread.confirming({"cfg": {"J": 1.0}}, k)["cfg"]["start_us"], spread.CONFIRM[k][1])
+            self.assertEqual(spread.confirming({"cfg": {"J": 1.0, "pin_mag_pwm": 2}}, k)["cfg"]["start_us"], spread.CONFIRM_PULSE[k])
+            self.assertEqual(spread.confirming({"cfg": {"J": 1.0, "calc_us": 60}}, k)["cfg"]["calc_us"], 60 + spread.CONFIRM_CALC[k])
+            self.assertNotIn("calc_us", spread.confirming({"cfg": {"J": 1.0}}, k)["cfg"])
 
     def test_played_again(self):
         self.assertEqual(self.confirmed([2.0, 1.0, 2.0], first=2.0), ("pass", 1))  # passes once: no third replay

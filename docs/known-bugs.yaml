@@ -15,12 +15,14 @@ bugs:
       With `estimated_current` and no phase resistance, or a current mode without current sensing, `loopFOC()` stops before it sets the
       voltage. The last one stays on, whatever the target: 25 A in the hub motor until it is disabled.
     tests: [edge_hub_hall, full_control_encoder]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: severe
     title: "`dc_current`: the measured current jumps from plus to minus, the motor can run away"
     what: >-
       The measured value is the size of the whole current with the sign of its useful part. When this part crosses zero and the
       rest is not small, the value jumps and the current loop jolts: peaks of 27 A in the hub motor, a stepper that runs away.
     tests: [step_torque, step_velocity]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: severe
     title: "Commander: a negative limit is accepted"
     what: >-
@@ -34,24 +36,28 @@ bugs:
       From `init()` to the first `enable()` or `disable()`, the three low sides are fully on, although nothing was asked. A motor
       that turns is braked; with a damaged high side transistor, it is a short circuit.
     tests: [targeted_stm32_six_pwm]
+    seen: on a real board (GD32F103)
   - severity: severe
     title: "STM32, software 6PWM: a phase switched off keeps its low side on"
     what: >-
       A phase that should float is connected to ground. If only its high side is asked for, both transistors are on at the
       same time (the library itself never asks for that).
     tests: [targeted_stm32_six_pwm]
+    seen: on a real board (GD32F103)
   - severity: severe
     title: Current sensors A and B swapped, phase A is then inverted by mistake
     what: >-
       The alignment finds that the two sensors are swapped, but then judges the direction of phase A on the reading of the other
       phase. The current control can run away.
     tests: [targeted_current_sense_3, edge_hub_hall]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     issues: [556]
     prs: [573]
   - severity: severe
     title: "Stepper: current sensors swapped, the direction of coil A is judged on noise"
     what: The same mistake as above in the alignment of a stepper motor. The current of coil A can run away.
     tests: [targeted_current_sense_stepper, stepper_current_encoder]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     prs: [574]
   - severity: severe
     title: "Hybrid stepper: a wrong current sensor order is accepted"
@@ -59,12 +65,14 @@ bugs:
       Two comparisons of the alignment are wrong. Sensors that are swapped are not put right, or right ones are swapped, and the
       library reports a success.
     tests: [targeted_current_sense_hybrid_3]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     prs: [575]
     part: the alignment then stops with an error, it does not put the sensors right
   - severity: severe
     title: "Stepper with low side current sensing: the sign of the current is lost"
     what: One shunt in each bridge only gives the size of the current. It is used as a signed value and the current runs away (8.6 A).
     tests: [stepper_current_encoder]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     prs: [472]
   - severity: severe
     title: "`tuneCurrentController()` with only the q inductance: absurd d gain"
@@ -77,8 +85,141 @@ bugs:
     what: >-
       When the current is read with the ADC interrupt, this interrupt is switched off after each conversion: the control goes
       on with an old value.
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
     seen: on real boards (STM32F103, GD32F103)
     prs: [594]
+  - severity: severe
+    title: "STM32, motor on a timer such as TIM2, TIM3 or TIM4: the measured currents drop to 0 from time to time"
+    what: >-
+      Such a timer (without repetition counter) starts the measurement twice per PWM period, and the library keeps one out of two. When
+      the duty cycles are written at the wrong moment, one start is lost: from then on the library keeps the measurements made while no current
+      flows in the sensors, until the next loss. In the test, a third of the readings are wrong.
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
+    seen: on a real board (STM32G431)
+  - severity: severe
+    title: "STM32, `SIMPLEFOC_STM32_ADC_INTERRUPT` with a timer such as TIM2, TIM3 or TIM4: every second current is 0"
+    what: >-
+      With this build option the library does not sort the two measurements of each PWM period: one out of two is made while no current
+      flows in the sensors.
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
+    seen: on a real board (STM32G431)
+  - severity: medium
+    title: "STM32F1, F4, F7: the program stops for ever with a current sensor on pin PA0"
+    what: >-
+      PA0 is channel 0 of the ADC. The library takes this 0 for "no such channel", and `current_sense.init()` never returns, without a message.
+    tests: [targeted_stm32_current_sense]
+    seen: on a real board (GD32F103)
+  - severity: severe
+    title: "STM32L4: no current is measured with two sensors when one is on phase C"
+    what: >-
+      The library announces three conversions and gives two, so the ADC never starts. Every current is 0, and `current_sense.init()`
+      reports a success.
+    tests: [targeted_stm32_current_sense]
+  - severity: severe
+    title: "STM32H7: the current sensors of a second motor on ADC2 always read 0"
+    what: >-
+      When the results come by interrupt, the library switches on the interrupt of ADC3 instead of that of ADC1 and ADC2.
+    tests: [targeted_stm32_current_sense, targeted_stm32_two_motors]
+  - severity: medium
+    title: "STM32F1 and F4: no low-side current sensing for a motor on TIM8"
+    what: >-
+      `current_sense.init()` fails, so that a second motor on this timer cannot be controlled in current. The library only knows one of the two ways
+      a timer can start the measurement, and TIM8 does not have that one on these processors. TIM3 is refused too (also on the STM32F7). The
+      other motor is not disturbed.
+    tests: [targeted_stm32_two_motors]
+  - severity: medium
+    title: "STM32, PWM on PC6, PC7 and PC8: TIM3 is taken instead of TIM8"
+    what: >-
+      Both timers are possible and the library keeps the first one. With low-side current sensing TIM8 is the better one: TIM3 is refused on an
+      STM32F7, and on an STM32L4 or H7 the currents then drop to 0 from time to time. `stm32_reserveTimer(TIM3)` before
+      `driver.init()` gives TIM8.
+    tests: [targeted_stm32_two_motors]
+  - severity: severe
+    title: "STM32, low-side current sense with an analog magnetic sensor or an in-line current sense: wrong currents"
+    what: >-
+      These two read their pins with `analogRead()`, which sets the converter up again for itself. When the low-side sensors are on the same
+      converter, their currents are wrong from then on, without a message. The documentation gives this warning for the `analogRead()` of a program,
+      not for those of the library.
+    tests: [targeted_stm32_analog_read]
+  - severity: severe
+    title: "STM32, in-line current sense: currents 4 times too large after `analogReadResolution(12)`"
+    what: >-
+      The library counts on 10 bits and does not set them. A program that asks for 12 bits, for its battery voltage for example, multiplies the
+      measured currents by 4. `GenericVoltageSense::init(12)` of the drivers library does the same.
+    tests: [targeted_stm32_analog_read]
+  - severity: medium
+    title: "STM32, in-line current sense: `_readRegularADCVoltage()` returns -1 V"
+    what: >-
+      This function of the library, made to read another pin next to the currents, works once. The `analogRead()` of the in-line sense then switches the
+      converter off, and the function does not set it up again.
+    tests: [targeted_stm32_analog_read]
+  - severity: severe
+    title: "STM32, `STM32MagneticSensorPWM` (drivers library): the angle jumps by hundreds of thousands of radians"
+    what: >-
+      When a pulse is shorter than `min_ticks`, by one tick is enough, a negative number becomes a very large one. This happens near the angle 0.
+    tests: [targeted_stm32_pwm_input]
+    issues: ["drivers#89"]
+    prs: ["drivers#110"]
+  - severity: medium
+    title: "STM32, `STM32MagneticSensorPWM` and `STM32SpeedDirInput` (drivers library): wrong result when the signal is slower than 1 kHz"
+    what: >-
+      The frequency given to the constructor is not used. The timer is set for 1 kHz, and overflows during a slower pulse.
+      `STM32SpeedDirInput` reads it before it is set: with a global object it is 0, and the timer overflows too.
+    tests: [targeted_stm32_pwm_input]
+    prs: ["drivers#111"]
+  - severity: medium
+    title: "STM32, `STM32HWEncoder` (drivers library): wrong position with more than 65536 counts per turn"
+    what: >-
+      Most timers count up to 65535 only. `init()` accepts such an encoder all the same, and the count goes back to 0 before the end of the turn.
+    tests: [targeted_stm32_sensors]
+  - severity: medium
+    title: "STM32, `STM32HWEncoder` (drivers library): a wrong speed for a moment after `setCurrentAngle()`"
+    what: >-
+      The angle changes at once, and the next speed takes this change for a movement: up to 23000 rad/s for a motor that stands still.
+    tests: [targeted_stm32_sensors]
+    prs: ["drivers#112"]
+  - severity: medium
+    title: "STM32H7: `STM32PWMInput` (drivers library) does not compile"
+    what: >-
+      It uses a register field that these processors do not have (`RCC_CFGR_PPRE1`).
+    tests: [targeted_stm32_pwm_input]
+  - severity: severe
+    title: "`Commander::run()` can keep the program for as long as commands come in"
+    what: >-
+      It reads as long as there is something to read. When the answers take longer to send than the commands to receive, new ones arrive meanwhile, and the
+      motor is not controlled any more. Measured on a GD32F103 at 115200 bauds: 1.5 s, until the commands stop. Safe: `VerboseMode::nothing`, or pauses between commands.
+    tests: [targeted_stm32_serial]
+    seen: on a real board (GD32F103)
+  - severity: medium
+    title: "STM32, I2C sensor: `Wire.setClock(400000)` before `sensor.init()` has no effect"
+    what: >-
+      `init()` starts the I2C again, and the Arduino core goes back to 100 kHz. A reading of the angle takes 0.5 ms instead of 0.15 ms. The library's own
+      example for these sensors does it in this order.
+    tests: [targeted_stm32_bus]
+  - severity: medium
+    title: "STM32H743 and most other STM32H7: the library does not compile"
+    what: >-
+      The current sense code uses a name that only exists for the STM32H72x and H73x (`ADC3_SAMPLETIME_2CYCLES_5`).
+    tests: [targeted_stm32_current_sense_h743]
+  - severity: medium
+    title: "STM32L4: `current_sense.init()` fails after another analog pin was read"
+    what: >-
+      After one reading with `_readRegularADCVoltage()` (battery, temperature) on the same ADC, the library answers "ADC already in use". The other
+      STM32 families accept it.
+    tests: [targeted_stm32_current_sense]
+  - severity: medium
+    title: "STM32F7 and H7: the ADC runs faster than its datasheet allows"
+    what: >-
+      At the full speed of the processor, 54 MHz instead of 36 on an STM32F746 and 68 MHz instead of 50 on an STM32H723. The accuracy is then not
+      guaranteed.
+    tests: [targeted_stm32_current_sense]
+  - severity: medium
+    title: "STM32H7, motor on a timer such as TIM2, TIM3 or TIM4: currents that may be 0"
+    what: >-
+      The interrupt comes after the first of the three conversions. If it ends before the last one, a second one follows and the library keeps
+      the measurements made while no current flows. Whether it happens depends on the speed of the code.
+    tests: [targeted_stm32_current_sense]
+    seen: on the simulator only; the time taken by the code of an STM32H7 was not measured
   # ---- medium
   - severity: medium
     title: A current peak when a motor is enabled again after a short stop
@@ -93,12 +234,14 @@ bugs:
       When `loopFOC()` runs several times for one `move()` (with `motion_downsample`, for example), the extra current is added each
       time: 1 A asked with 0.2 A of feed-forward becomes 3 A after ten calls, up to the current limit plus the feed-forward.
     tests: [targeted_torque_loop]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: medium
     title: "`monitor()` changes the voltage of the motor"
     what: >-
       With `estimated_current` or `dc_current`, showing the currents passes them through the filters the control uses. In the test, 2 V
       become 1.56 V as soon as the motor is watched.
     tests: [targeted_serial]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: medium
     title: "Commander: a modulation that does not exist is accepted"
     what: After `MWT9`, no voltage is calculated any more and the motor keeps the last one. Wrong motion and torque modes are refused.
@@ -110,16 +253,19 @@ bugs:
       The current calculated from this reading is wrong, with two sensors in some positions. Rare with the noise of a real
       board, permanent on a phase that stays at 0.
     tests: [targeted_math, targeted_current_sense_hybrid_3]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: medium
     title: "PWM magnetic sensor without interrupt: a missing pulse can lose a turn"
     what: The missing pulse is taken for the angle 0. Around 0.8 turn, the turn counter is then wrong for good.
     tests: [targeted_read_pwm_faults]
+    seen: on real boards (STM32G431, GD32F103)
   - severity: medium
     title: "PWM magnetic sensor without interrupt: a speed peak at each turn"
     what: >-
       The time of the angle is taken when the reading starts, not when the pulse does. Once per turn, the speed is 2 times
       (sensor at 920 Hz) to 15 times (115 Hz) too high.
     tests: [targeted_read_pwm]
+    seen: on real boards (STM32G431, GD32F103)
   - severity: medium
     title: "Hall sensors: after a missed interrupt, the motor can stay blocked"
     what: >-
@@ -138,11 +284,13 @@ bugs:
       `SinePWM` and `SpaceVectorPWM` never switch on again the phase that the trapezoidal modulation had switched off. The motor turns badly
       or not at all until it is disabled and enabled again.
     tests: [targeted_six_pwm_driver]
+    seen: on real boards (STM32G431, GD32F103)
     issues: [572]
   - severity: medium
     title: "`characteriseMotor()` measures a wrong resistance and inductance"
     what: On a perfect simulated motor, the resistance reads about a third too high and the inductance about a fifth too low.
     tests: [characterise_hub, commander_cs_encoder]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     issues: [572]
     part: the issue is about the inductance, not the resistance
   - severity: medium
@@ -150,6 +298,7 @@ bugs:
     what: >-
       The voltage due to the speed is subtracted instead of added. The motor gets less voltage as it turns faster, and stalls.
     tests: [sensor_openloop]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     issues: [219]
     part: reported and closed, but it is in dev again
   - severity: medium
@@ -164,33 +313,46 @@ bugs:
   - severity: medium
     title: "`_atan2(0, 0)` is not a number"
     what: With a perfect current measurement, the MXLEMMING observer then never gives an angle and the motor never starts.
-    tests: [mxlemming_hub, targeted_extremes]
+    tests: [targeted_extremes]
+    seen: on real boards (STM32G431, GD32F103)
     prs: [583]
   - severity: medium
     title: "MXLEMMING observer: no angle when KV is set after the constructor"
     what: The flux is calculated once, in the constructor. If KV is given later, it stays at 0.
     tests: [targeted_observer]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     prs: ["drivers#109"]
+  - severity: medium
+    title: "MXLEMMING observer: the angle drifts slowly when the motor always turns the same way"
+    what: >-
+      A rounding error is added at each turn and never corrected. With 7 pole pairs, the angle is 13 degrees off after 20 minutes at
+      7000 rpm, and it goes on growing. No drift with 1, 2, 4 or 8 pole pairs.
+    tests: [targeted_observer_motion]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: medium
     title: Two SPI sensors with different resolutions
     what: The bit mask of the first sensor is used for all of them. After a 12-bit sensor, a 14-bit one gives a wrong angle.
     tests: [targeted_read_spi]
+    seen: on real boards (STM32G431, GD32F103), with given SPI answers
     prs: [578]
   - severity: medium
     title: "I2C sensor: a reading without an answer is taken for the largest angle"
     what: The angle jumps for one reading. Around 0.2 turn, the turn counter is then wrong for good.
-    tests: [targeted_read_i2c_faults]
+    tests: [targeted_read_i2c_faults, targeted_stm32_bus]
+    seen: on real boards (STM32G431, GD32F103), no sensor on the bus
     prs: [591]
   - severity: medium
     title: "I2C sensor given by its own values: two bits are lost"
     what: With the constructor made for sensors such as the MT6701, the low bits are read at the wrong place. The ready-made `MT6701_I2C` is right.
     tests: [targeted_read_i2c]
+    seen: on real boards (STM32G431, GD32F103), with given I2C answers
     issues: [402]
     prs: [579]
   - severity: medium
     title: "PWM magnetic sensor without interrupt: the wait is too short"
     what: With the constructor that takes the frequency, the library waits 1.2 ms at most. At 115 Hz nearly no reading succeeds.
     tests: [targeted_read_pwm]
+    seen: on real boards (STM32G431, GD32F103)
     prs: [582]
   - severity: medium
     title: A refused current tuning blocks the motor
@@ -202,6 +364,7 @@ bugs:
     title: "`Trapezoid_150`: the angle found by the alignment is about 30 degrees off"
     what: These are electrical degrees. The motor turns, with more current than needed.
     tests: [targeted_trapezoidal_alignment, trapezoid_150]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     issues: [413]
     prs: [609]
   - severity: medium
@@ -210,11 +373,57 @@ bugs:
     tests: [targeted_math]
     seen: in the calculations of a real board (STM32F103)
     prs: [580]
+  - severity: medium
+    title: "From the open loop to the position control, the motor leaves its place"
+    what: >-
+      The command `MC2` after `velocity_openloop` should hold the motor where it is. The target is the angle of the open loop, always within
+      one turn, not the one of the sensor. After five turns backward, the motor makes these five turns again.
+    tests: [targeted_leave_open_loop, targeted_serial]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
+  - severity: medium
+    title: "Steps and direction with a software interrupt: each step counts twice"
+    what: >-
+      The software interrupt of an Arduino Uno calls the sketch when the signal rises and when it falls. `StepDirListener` counts both. The
+      example `step_dir_listener_software_interrupt` turns twice too far.
+    tests: [targeted_user_functions]
+    seen: on real boards (STM32G431, GD32F103), with an interrupt at both edges as on an Arduino Uno
+  - severity: medium
+    title: "Commander: `MST` can stop the program when the motor has no sensor"
+    what: >-
+      This command reads or sets the shortest time of the speed calculation, which is in the sensor. In open loop without a sensor, the
+      program uses an address that does not exist. On two boards (STM32G431, GD32F103) it does not stop: the answer is 0 and the value is lost.
+    tests: [targeted_serial]
   # ---- minor
+  - severity: minor
+    title: "Commander: a jolt after a second calibration"
+    what: >-
+      `MFR` calibrates the motor again and sets the target to 0, but the speed controller keeps its integral of before. The motor jolts, up to
+      the speed it had, for a twentieth of a turn. Nothing after `ME0` then `ME1`.
+    tests: [targeted_calibrate_again]
+    seen: on real boards (STM32G431, GD32F103), the integral that stays; the motor is simulated
+  - severity: minor
+    title: "Commander: a calibration that fails answers `done`"
+    what: After `MFR`, the motor is switched off because the calibration failed, and the answer is the one of a success.
+    tests: [targeted_serial]
+    seen: on real boards (STM32G431, GD32F103)
+  - severity: minor
+    title: "Commander: a 21st command breaks the first ones"
+    what: There is room for 20, and nothing checks it. The next one is written over the names of the others.
+    tests: [targeted_serial]
+    seen: on real boards (STM32G431, GD32F103)
+    prs: [576]
+  - severity: minor
+    title: "A reading that fails at power-up is kept"
+    what: >-
+      A negative angle means that the reading failed, and it is ignored later on. At power-up it is not: the position can stay one turn too
+      low, and the first speed is thousands of rad/s.
+    tests: [targeted_user_functions]
+    seen: on real boards (STM32G431, GD32F103)
   - severity: minor
     title: "`dc_current`: the sign is lost at an angle of exactly 0"
     what: The angle 0 is taken for "no angle given", so the current of this reading is always positive.
     tests: [targeted_math]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: minor
     title: Trapezoidal modulation reads outside its table
     what: For a few negative angles, just below a multiple of the turn less 30 degrees, or for an angle that is not a number.
@@ -224,21 +433,25 @@ bugs:
     title: One bad value stays in the PID or in the low-pass filter
     what: After one input that is not a number, the output never is again until `reset()`, and the filter has no `reset()`. An infinite value stays in the filter too.
     tests: [targeted_extremes]
+    seen: on real boards (STM32G431, GD32F103)
     issues: [446]
     part: the issue is about a filter that makes the bad value itself, when its time constant and the time step are both 0
   - severity: minor
     title: "PWM magnetic sensor: a small speed offset at the exact frequency"
     what: When the chip is within 0.1 % of the frequency given, a pulse is at times left out. The speed is 0.1 rad/s off at rest. Rare.
     tests: [targeted_read_pwm]
+    seen: on real boards (STM32G431, GD32F103). With a signal made by the timer of the same chip, the error is larger, up to 10 rad/s at rest
   - severity: minor
     title: "Commander: reading the number of decimals sets it to 0"
     what: "`MM#` without a value should only read it."
     tests: [targeted_serial]
+    seen: on real boards (STM32G431, GD32F103)
   - severity: minor
     title: "Commander: a stepper motor is measured with the factor of a BLDC motor"
     what: The command that measures resistance and inductance always uses the factor 1.5. The function of the stepper motor uses 1.
       The resistance is a third too low.
     tests: [targeted_serial]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: minor
     title: "`dc_current`: up to 3.4 % of error on the current"
     what: It comes from the approximate square root. 0.512 A was measured for 0.5 A.
@@ -247,41 +460,56 @@ bugs:
   - severity: minor
     title: "Current offsets: rounding of the sum"
     what: The calibration adds up to 2000 readings in a `float`. The offset is up to about 1 mA wrong when the readings have no noise.
-    seen: on a simulated board, outside these suites
+    seen: on a simulated board, outside these suites, and in the calculations of real boards (STM32G431, GD32F103)
   - severity: minor
     title: "Current offsets: the first reading is 0"
     what: With low side sensing, the calibration reads the ADC before the first conversion. The offsets are off by about one step of the ADC (30 mA on one board).
+    tests: [targeted_stm32_current_sense, targeted_stm32_current_sense_esc1]
     seen: on real boards (STM32F103, STM32G431)
     prs: [604]
   - severity: minor
     title: "Hybrid stepper: the voltage limit is above what the driver can give"
     what: Near the top speed the voltages are cut and the current ripples.
     tests: [hybrid_openloop]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     prs: [536]
     part: right for `SpaceVectorPWM`, still too high for `SinePWM`
+  - severity: minor
+    title: "MXLEMMING observer: wrong speed when the loop is slow for the speed of the motor"
+    what: >-
+      Beyond 72 electrical degrees between two calls, the movement is taken for one in the other direction: the speed is wrong, with the
+      wrong sign. The angle stays right. Up to 180 degrees the speed could be known. With 7 pole pairs: above 5200 rpm if the loop takes
+      330 us, above 17 000 rpm if it takes 100 us. Current control on such a slow loop fails before that in our motor model.
+    tests: [targeted_observer_motion]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: minor
     title: "Hall sensors: an old speed comes back after 35 minutes at rest"
     what: The time since the last pulse overflows, and the speed of the last movement is given again for 35 minutes.
     tests: [targeted_sensors]
+    seen: on real boards (STM32G431, GD32F103), after 36 minutes of real time
     prs: [469]
   - severity: minor
     title: "Hall sensors: the angle can start one electrical turn off"
     what: For 2 of the 6 positions of the rotor at power-up, a turn is counted that was not made.
     tests: [targeted_sensors]
+    seen: on real boards (STM32G431, GD32F103)
     prs: [577]
   - severity: minor
     title: "`angle_openloop`: positive speed when the motor turns backward"
     what: "`shaft_velocity` is always positive while the motor moves."
     tests: [targeted_torque_loop]
+    seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     prs: [581]
   - severity: minor
     title: A new low-pass filter starts from 0
     what: It should start from its first input. Hidden in most motors, visible with a fixed sampling time.
     tests: [targeted_math]
+    seen: on real boards (STM32G431, GD32F103)
     issues: [433]
     prs: [608]
   - severity: minor
     title: "Example `open_loop_position`: the command `V` sets the wrong limit"
     what: It should set the speed of the movement, it sets the voltage limit.
     tests: [angle_openloop]
+    seen: on real boards (STM32G431, GD32F103)
     prs: [605]

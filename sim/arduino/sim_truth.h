@@ -14,11 +14,12 @@ struct SimLeg {          // what the two MOSFETs of a driver leg do in the curre
   double dead = 0;           // shortest time between one switching off and the other on [s], 0 if only one switches
 };
 SimLeg sim_leg(int leg);  // leg 0, 1, 2 = A, B, C (three phase motor only)
+double sim_low_side_current(int leg);          // true current of the leg when the ADC sampled the low-side reading held now [A]
 double sim_cfg(const char* key, double def);  // a value of the scenario file
 void sim_load(double nm);                      // braking load torque from now on [N m] (a large one holds the rotor)
-void sim_spin(double w, double accel);         // imposed speed from now on (dynamometer): goes to w [rad/s] at accel [rad/s2]
 void sim_clock_skip(double s);                 // the clock of the board (micros, millis) jumps ahead, nothing else moves
 void sim_magnet(double turns, double turns_per_s);  // the magnet of the angle sensors turns so, whatever the motor does
 double sim_magnet_turns();                     // its true angle now [turns], not wrapped
+void sim_pin(int pin, int level);                // a signal that comes from outside the board: the level of the pin, with its interrupt
 bool sim_magnetic_fault(const char* key, double v);  // a fault of sim/magnetic.h now (i2c_lost, pwm_lost...)
 void sim_end();                               // ends the run now (files written)

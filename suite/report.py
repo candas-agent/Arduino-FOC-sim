@@ -1,9 +1,11 @@
 """Report of a suite run: report.md (summary first, then the failed checks, then every scenario), results.json
 (everything measured) and one plot per scenario (true speed / angle / current of the model, setpoints, settled
 windows, monitor events)."""
+import functools
 import json
 import os
 import re
+import subprocess
 
 import library
 
@@ -48,7 +50,9 @@ def plot(path, s, a):
         if p["quantity"] not in qty:
             qty.append(p["quantity"])
     qty = qty or ["speed"]  # nothing measured (replies, random scripts): show the speed
-    fig, axes = plt.subplots(len(qty) + 1, 1, figsize=(9, 2.2 * (len(qty) + 1)), sharex=True)
+    bus = a.get("bus")
+    rows = len(qty) + (2 if bus else 1)
+    fig, axes = plt.subplots(rows, 1, figsize=(9, 2.2 * rows), sharex=True)
     col = {"speed": "w", "iq": "iq", "angle": "angle", "id": "id"}
     for ax, q in zip(axes, qty):
         ax.plot(t, tr[col[q]], lw=0.8, color="#1f5fa8", label="true %s" % q)
@@ -63,7 +67,11 @@ def plot(path, s, a):
                     ax.axvspan(ph["steady_from"], t1, color="#2e9e5b", alpha=0.08, lw=0)
         ax.set_ylabel("%s [%s]" % (q, UNITS[q]))
         ax.grid(alpha=0.3)
-    ax = axes[-1]
+    if bus:
+        axes[-1].plot(bus["t"], bus["vbus"], lw=0.8, color="#b5541c")
+        axes[-1].set_ylabel("bus [V]")
+        axes[-1].grid(alpha=0.3)
+    ax = axes[len(qty)]
     ax.plot(t, tr["iq"], lw=0.6, color="#7a3fa0", label="iq")
     ax.plot(t, tr["id"], lw=0.6, color="#999999", label="id")
     ax.set_ylabel("current [A]")
@@ -169,11 +177,23 @@ def build_section(lib, failed, total):
     return L
 
 
+@functools.lru_cache(None)
+def sources():
+    """Address of the files of this repository on GitHub, at the version of the tests that ran. The repository of a GitHub
+    run can be another one: the library calls library-pr.yml."""
+    srv = os.environ.get("GITHUB_SERVER_URL") or "https://github.com"
+    repo, sha = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_SHA")
+    if os.environ.get("GITHUB_ACTIONS"):
+        git = lambda *a: subprocess.run(["git", *a], cwd=os.path.dirname(os.path.abspath(__file__)), capture_output=True, text=True).stdout.strip()
+        repo = re.sub(r"^.*github\.com[/:]|\.git$", "", git("remote", "get-url", "origin")) or repo
+        sha = git("rev-parse", "HEAD") or sha
+    return "%s/%s/blob/%s/" % (srv, repo or "candas-agent/Arduino-FOC-sim", sha or "dev")
+
+
 def file_link(out, path, line=None):
     """Link to a file of this repository: on GitHub (Actions run) the file at the tested commit, else a relative path."""
-    srv, repo, sha = os.environ.get("GITHUB_SERVER_URL"), os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_SHA")
-    if srv and repo and sha:
-        url = "%s/%s/blob/%s/%s" % (srv, repo, sha, path)
+    if os.environ.get("GITHUB_SHA"):
+        url = sources() + path
     else:
         url = os.path.relpath(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), path), out)
     return url + ("#L%d" % line if line else "")

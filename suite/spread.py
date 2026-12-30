@@ -10,17 +10,24 @@ enough: it takes 1 us, and everything after it happens at another instant of the
   MOST of the time: dev itself fails such a limit in 1 run out of 20 here and there. A crash, a stopped run and the
   monitors (overcurrent...) are never forgiven (may_vary);
 - what dev itself fails now and then (`_unstable`) is never judged in the phased suite; in the examples suite it is
-  played again too, or not judged when dev fails it in OFTEN of its 7 runs.
+  played again too. A check that dev fails in OFTEN of its 7 runs says nothing on a single run: the scenario is then
+  played with the changes MANY, and the number of failures is compared with the one of dev (`_often`: rarer, count_often).
 """
 import json
+import math
 import re
 
 # (factor on the inertia, later start [us]: all within one PWM period)
 REFERENCE = ((0.997, 4), (0.9985, 9), (0.999, 15), (1.001, 22), (1.002, 28), (1.003, 35))
 CONFIRM = ((1.0005, 2), (0.9995, 12), (1.0015, 25))  # not those of the reference
+CONFIRM_CALC = (1.5, -2, 3)  # [us] and longer or shorter calculations (calc_us): a call of micros() more or less in each loop
+CONFIRM_PULSE = (150, 480, 800)  # [us] later start with a PWM sensor: the loop waits for its pulses, one every 1.09 ms
 MOST = 2  # runs of CONFIRM that must pass when a limit failed
 # A check that dev fails in so many of its 7 runs (REFERENCE and the normal one) cannot tell two versions apart
 OFTEN = 3
+# 20 runs for those: other starts within three PWM periods, half of them with a slightly different inertia
+MANY = tuple((1 + (k % 5 - 2) * 4e-4, 1 + 7.3 * k) for k in range(20))
+CHANCE = 0.001  # probability of such a difference between two versions that are the same: about 10 runs of 20
 
 
 def varied(s, change):
@@ -30,12 +37,21 @@ def varied(s, change):
     return dict(s, cfg=dict(s["cfg"], **more)) if more else s
 
 
+def confirming(s, k):
+    """The scenario for the run number k of CONFIRM. With a PWM sensor, what counts is the instant in its period."""
+    factor, start = CONFIRM[k]
+    s = varied(s, (factor, CONFIRM_PULSE[k] if "pin_mag_pwm" in s["cfg"] else start))
+    calc = s["cfg"].get("calc_us")
+    return dict(s, cfg=dict(s["cfg"], calc_us=calc + CONFIRM_CALC[k])) if calc else s
+
+
 def add_spread(ref, others):
     """Adds to each run of the reference what the same runs of `others` (varied) cover:
     _range: {phase key: {measure: [min, max]}}, only where it moves by more than 1 %;
     _optional: the phase keys that are not measured every time (a speed that does not always settle);
     _unstable: the phases that pass or fail depending on the variation; without phases (examples suite), the checks with
-    a limit of their own that fail in some of the runs only (_failed: those of each run). With how many runs fail."""
+    a limit of their own that fail in some of the runs only. With how many runs fail;
+    _failed: every check with a limit of its own that fails in one run or more (examples suite)."""
     for sid, r in ref.items():
         same = [o[sid] for o in others if sid in o]
         rng, optional = {}, []
@@ -55,11 +71,31 @@ def add_spread(ref, others):
         else:
             lists = [set(o.pop("_failed", ())) for o in [r] + same]
             unstable = {c: sum(c in x for x in lists) for c in sorted(set().union(*lists) - set.intersection(*lists))}
+            if set().union(*lists):
+                r["_failed"] = sorted(set().union(*lists))
         for k, x in (("_range", rng), ("_optional", sorted(optional)), ("_unstable", unstable)):
             r.pop(k, None)
             if x:
                 r[k] = x
     return ref
+
+
+def rarer(few, many, n):
+    """Probability that a version fails `few` times or less out of n, and another one that is the same `many` or more
+    (Fisher's exact test)."""
+    total = few + many
+    ways = [math.comb(n, x) * math.comb(n, total - x) for x in range(max(0, total - n), min(n, total) + 1)]
+    return sum(w for x, w in enumerate(ways, max(0, total - n)) if x <= few) / sum(ways)
+
+
+def compare_often(dev, now):
+    """{check: "worse" or "better"} from the failures of dev and of this version, each over MANY: {check: failures}."""
+    n, out = len(MANY), {}
+    for c, k in dev.items():
+        m = now.get(c, 0)
+        if m != k and rarer(min(k, m), max(k, m), n) < CHANCE:
+            out[c] = "worse" if m > k else "better"
+    return out
 
 
 def may_vary(c):

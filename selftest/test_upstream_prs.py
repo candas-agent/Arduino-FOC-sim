@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
 import phased  # noqa: E402
+import pr_result  # noqa: E402
 import pr_site  # noqa: E402
 import targeted  # noqa: E402
 import upstream_prs as up  # noqa: E402
@@ -27,11 +28,12 @@ def pr(n, files, merge="clean"):
     suites = up.suites_for(files, True)
     return {"pr": n, "title": "change | %d" % n, "author": "someone", "draft": False, "head": "b" * 40, "url": "u%d" % n,
             "merge": merge, "conflicts": files if merge == "conflict" else [], "files": files, "suites": suites,
-            "checks": "pass", "key": "k%d" % n, "lib": "x"}
+            "checks": "pass", "key": "k%d" % n, "lib": "simplefoc/Arduino-FOC@dev+x"}
 
 
 def main():
-    check(up.suites_for(["src/BLDCMotor.cpp"], True) == ["examples", "targeted", "phased"], "library code: three suites")
+    check(up.suites_for(["src/BLDCMotor.cpp"], True) == ["examples", "targeted", "phased", "low_side"], "about the current: low-side sense too")
+    check(up.suites_for(["src/sensors/HallSensor.cpp"], True) == ["examples", "targeted", "phased"], "library code: three suites")
     check(up.suites_for(["src/BLDCMotor.cpp"], False) == ["examples", "targeted"], "without the end-to-end suite")
     check(up.suites_for(["src/drivers/hardware_specific/stm32/stm32_mcu.cpp"], True) == ["targeted"], "STM32 driver: targeted")
     check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
@@ -40,7 +42,11 @@ def main():
           "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")
 
     d = tempfile.mkdtemp()
-    ref = {f: up.reference(f + ".json")["scenarios"] for f in ("dev", "phased")}
+    ref = {f: up.reference(f + ".json")["scenarios"] for f in ("dev", "phased", "low_side")}
+    inline = {i for i in ref["phased"] if "~from" not in i}
+    low = {i for i in ref["low_side"] if "~from" not in i}
+    check(low <= inline and up.reference("low_side.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
+          "low-side reference: same runs and same library as the end-to-end one (docs/phased.md, --low-side)")
     ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]
     known = next(i for i, v in ref["dev"].items() if v["_status"] == "known bug")
     same = {k: {"values": x} for k, x in ref["dev"][ok[0]].items() if not k.startswith("_")}
@@ -51,6 +57,12 @@ def main():
     r = up.result_examples(os.path.join(d, "pr-1"))
     check(list(r["breaks"]) == [ok[1]] and list(r["fixes"]) == [known], "examples: one broken, one fixed")
     check(r["changed"] == 2, "examples: the numbers equal to those of dev are recognised")
+    check(up.by_chance({"_failed": ["a"], "_unstable": {"a": 3, "b": 1}}) and not up.by_chance({"_failed": ["a", "c"], "_unstable": {"a": 3}})
+          and not up.by_chance({"_failed": ["a"]}) and not up.by_chance({}), "examples: a failure of dev that comes and goes is told apart")
+    lucky = next(i for i, v in ref["dev"].items() if v["_status"] == "fail" and up.by_chance(v))
+    up.write(os.path.join(d, "pr-8", "examples", "results.json"), {
+        "meta": {"library": {}}, "verdicts": {lucky: {"status": "pass", "checks": []}}, "results": {lucky: {"measures": {}}}})
+    check(not up.result_examples(os.path.join(d, "pr-8"))["fixes"], "examples: one that dev fails now and then is not fixed")
     arm, other = "angle_openloop/gimbal/half", "mxlemming_hub/velocity@sense_errors"  # both pass in the reference
     gone = {"status": "pass", "checks": [], "note": "known bug not reproduced: fixed?"}
     up.write(os.path.join(d, "pr-7", "examples", "results.json"), {
@@ -64,6 +76,13 @@ def main():
         runs[1]: {"status": "pass", "phases": {}}, runs[1] + "~from3": {"status": "fail", "phases": {}}})
     p = up.result_phased(os.path.join(d, "pr-1"))
     check(p["n"] == 2 and [x["group"][:15] for x in p["breaks"].values()] == ["start-up, index"], "end-to-end: named after the step that fails")
+    both = [i for i, v in ref["low_side"].items() if v["_status"] == "pass"][:2]
+    stop = {"status": "fail", "phases": {}, "stopped_by": "3 velocity", "first_fail": "3 velocity"}
+    up.write(os.path.join(d, "pr-10", "low_side", "summary.json"), {i: stop for i in both})
+    w = up.result_phased(os.path.join(d, "pr-10"), suite="low_side")
+    text = up.overview(pr(10, ["src/BLDCMotor.cpp"]), "a" * 40, {"phased": dict(w, breaks={both[0]: w["breaks"][both[0]]}), "low_side": w})
+    check(list(w["breaks"]) == both and "1 of the 2 low-side runs that break do not" in text and "docs/tests/low_side.md" in text,
+          "low-side: what only this sense shows is told apart")
     dead = next(i for i, v in ref["phased"].items() if "~from" not in i and v["_status"] == "known bug" and
                 "pass" not in [x for k, x in v["_phases"].items() if k != "prologue"])
     up.write(os.path.join(d, "pr-6", "phased", "summary.json"), {
@@ -82,7 +101,7 @@ def main():
         dict(case, id="read_i2c/MT6701", status="fail", checks=no, dev_failed=["angle"])]})
     t = up.result_targeted(os.path.join(d, "pr-6"))
     check(list(t["breaks"]) == ["read_i2c/AS5600"] and list(t["differs"]) == ["read_i2c/MT6701"], "targeted: what dev fails too is apart")
-    check(up.verdict(pr(6, ["src/BLDCMotor.cpp"]), {"targeted": dict(t, breaks={}), "examples": t, "phased": q}) == "breaks" and
+    check(up.verdict(pr(6, ["src/BLDCMotor.cpp"]), {"targeted": dict(t, breaks={}), "examples": t, "phased": q, "low_side": dict(q)}) == "breaks" and
           up.verdict(dict(pr(6, []), suites=["targeted"]), {"targeted": dict(t, breaks={})}) == "differs", "verdict: fails differently")
     names = {"targeted": {"n": 0, "breaks": {}, "fixes": {}, "errors": ["sketches/targeted_stm32/targeted_stm32.ino:83: error: x"]}}
     check(up.verdict(dict(pr(6, []), suites=["targeted"]), names) == "not testable", "a test sketch that does not compile says nothing on the change")
@@ -122,7 +141,8 @@ def main():
     prs = [pr(1, ["src/BLDCMotor.cpp"]), pr(2, ["README.md"]), pr(3, ["src/BLDCMotor.cpp"], "conflict"), pr(4, ["src/BLDCMotor.cpp"])]
     prs.append(dict(pr(5, ["src/BLDCMotor.cpp"]), kept={"key": "k5", "verdict": "same", "breaks": "", "fixes": "", "date": "2026-01-01",
                                                       "errors": [], "report": "old", "played": ["examples"], "merge": "clean"}))
-    up.write(os.path.join(d, "pr-1", "result.json"), {"examples": r, "phased": p, "targeted": {"n": 1, "breaks": {}, "fixes": {}, "errors": []}})
+    up.write(os.path.join(d, "pr-1", "result.json"), {"examples": r, "phased": p, "targeted": {"n": 1, "breaks": {}, "fixes": {}, "errors": []},
+                                                          "low_side": {"n": 1, "breaks": {}, "fixes": {}, "errors": []}})
     args = SimpleNamespace(out=d, state=os.path.join(d, "state.json"))
     up.replays = lambda: {1: "https://x/pr/1/"}
     up.notes = lambda: {"causes": {1: {"head": "b" * 10, "short": "a sign", "text": ["The sign is lost."], "checked": "yes."},
@@ -178,7 +198,7 @@ def main():
     page += up.overview(prs[0], "a" * 40, {"examples": r})
     check("| Failed tests | Failing test |" in page and "| Fixed tests | Fixed test |" in page, "a number says what it counts")
     check("| Pull request | Result | Breaks | Fixes |" in page and "docs/phased.md)" in page, "a suite links to its description")
-    groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("phased", "start-up, index (encoder)")]
+    groups = [("examples", i.split("/")[0]) for i in ref["dev"]] + [("phased", "velocity (hall)"), ("low_side", "torque (hall)"), ("phased", "start-up, index (encoder)")]
     with open(os.path.join(up.ROOT, "tests", "phased.yaml")) as f:  # what is fixed is grouped by sensor
         y = up.yaml.safe_load(f)
         groups += [("phased", k) for a in [y["axes"]] + y["added_values"] for k in a.get("sensor", [])]
@@ -189,6 +209,24 @@ def main():
     check(not lost, "every group of tests has a description: %s" % (sorted(lost) or "yes"))
     check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
     check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
+
+    # the short result, for the check and the comment of library-pr.yml
+    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")
+    f = os.path.join(d, "short.json")
+    up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q, "low_side": q}))
+    s = pr_result.load(f)
+    text = pr_result.comment(s, "https://x/run", "c" * 40)
+    check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 test that passes on dev fails") and
+          "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
+    x = {"n": 9, "breaks": {"velocity (hall)": 2}, "fixes": {}}
+    up.write(f, {"verdict": "breaks", "errors": 0, "suites": {"phased": x, "low_side": x}})
+    check(pr_result.comment(pr_result.load(f), "R", "c" * 40).count("velocity (hall)") == 1, "short result: one line for the same tests of two suites")
+    up.write(f, {"verdict": "@all", "errors": "x", "suites": {"examples": {"n": "[x](y)", "breaks": {
+        "@simplefoc": 2, "www.bad.com` <b>": 3, "x](http://bad)": 1, "a": "many"}, "fixes": ["@x"]}, "@other": {}}})
+    text = pr_result.comment(pr_result.load(f), "R", "c" * 40)
+    check(not any(x in text for x in ("@", "bad", "<b>", "http://", "many")) and "no result" in text, "short result: nothing copied from a forged file")
+    check(not up.home(p1) and up.home(dict(p1, lib="simplefoc/Arduino-FOC@dev+b")) and "--repo a/fork" in up.overview(p1, "a" * 40, {"examples": r}),
+          "a fork: neither the causes nor the replays of simplefoc/Arduino-FOC")
     print("pull request table: %s" % ("FAILED" if bad else "all passed"))
     return 1 if bad else 0
 

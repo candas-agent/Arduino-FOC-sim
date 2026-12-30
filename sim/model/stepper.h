@@ -10,9 +10,11 @@
 // Perfect board: each H-bridge applies its signed duty x bus voltage, averaged over the PWM period (no ripple, no
 // dead time; the off-time of the duty recirculates through the low sides, slow decay). A coil whose bridge is
 // disabled (both sides of both legs off) only conducts through the body diodes: its current decays to zero against
-// the bus and stays there.
+// the bus and stays there, unless the back-EMF is higher than the bus and two diodes: it then flows back to the bus.
+// With a three phase driver (hybrid) the coils share leg C: with the driver off the diodes of the three legs decide together.
 #pragma once
 #include <cstdint>
+#include "power.h"
 
 struct StepperParams {
   double vbus = 12;          // supply voltage (ideal bus)
@@ -27,6 +29,7 @@ struct StepperParams {
   double th0 = 0;            // initial electrical angle [rad] (the rotor then settles on the nearest detent)
   double ppr = 0;            // incremental encoder lines per turn (0: none)
   double hdiv = 16;          // integration steps per PWM period
+  bool hybrid = false;       // three phase driver: coil A between legs A and C, coil B between legs B and C (ua = duty A - C...)
 };
 
 class StepperPlant {
@@ -52,9 +55,12 @@ class StepperPlant {
   void (*onEnc)(int which) = nullptr;  // called at each encoder edge, which = 0 (A), 1 (B)
   double w = 0, te = 0;  // mechanical speed [rad/s], motor torque [N m]
   StepperParams P;
+  Energy energy;  // the supply is ideal: the energy of the coils, over each PWM period
 
  private:
   void step(double h);
+  void sharedLegOff(const double* e, double* v) const;
+  double stored() const;
   void updateEnc();
   double t = 0, Ts, per_end = 0;
   double th = 0, th_start = 0;

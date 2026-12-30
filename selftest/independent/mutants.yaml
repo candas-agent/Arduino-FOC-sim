@@ -1,0 +1,110 @@
+# Deliberately broken motor models (check.py --mutants): the named case must fail on each of them, otherwise the comparison
+# does not see that kind of defect. Each change replaces `old` by `new` in sim/model/; `old` must appear exactly once.
+# energy: true: the balance of the energy, checked in every run of the test suite, must see it too (only: nothing else can).
+mutants:
+  - name: dead_time_ignored
+    case: dead_time
+    file: plant.cpp
+    old: "tdf = (P.td + P.tsw) / Ts;"
+    new: "tdf = 0;"
+  - name: bus_current_of_the_step_before
+    about: bus current from the phase currents at the start of the step (the simulator had this defect)
+    case: drone
+    energy: true
+    file: plant.cpp
+    old: "ibus += on[x] * (ii[x] + nw[x]) / 2;"
+    new: "ibus += on[x] * ii[x];"
+  - name: torque_10_percent_high
+    case: starting
+    energy: true
+    file: plant.cpp
+    old: "  te = e2.te;"
+    new: "  te = 1.1 * e2.te;"
+  - name: brake_resistor_twice_as_strong
+    case: brake_resistor
+    file: plant.cpp
+    old: "gb = braking ? 1 / P.rbrake : 0;"
+    new: "gb = braking ? 2 / P.rbrake : 0;"
+  - name: diode_losses_ignored
+    about: in the heating of the MOSFETs
+    case: driver_off_fast
+    file: power.h
+    old: "q[i[x] > 0 ? lo : hi] += a * vf * h;"
+    new: ";"
+  - name: shunt_filter_ignored
+    case: low_side_shunts_short_time
+    file: plant.cpp
+    old: "P.tset > 0 ? 1 - std::exp(-dt / P.tset) : 1; };"
+    new: "1; };"
+  - name: hall_sensor_shifted_by_5_degrees
+    case: driving
+    file: plant.cpp
+    old: "{30 + P.hoff + P.hea"
+    new: "{35 + P.hoff + P.hea"
+  - name: shared_leg_of_a_stepper_forgotten
+    about: stepper motor on a three phase driver switched off, each coil on its own (the simulator had this defect)
+    case: hybrid_switched_off
+    file: stepper.cpp
+    old: "const bool shared = P.hybrid && en == 0;"
+    new: "const bool shared = false;"
+  - name: reluctance_torque_sign
+    case: salient_dead_time
+    file: plant.cpp
+    old: "(Ld - Lq) * id_ * iq_);"
+    new: "(Lq - Ld) * id_ * iq_);"
+  - name: friction_at_rest_ignored
+    case: held_by_friction
+    file: plant.cpp
+    old: "fr += (P.ts - P.tc) * std::exp(-x * x);"
+    new: ""
+  - name: battery_current_filtered
+    about: 1 ms filter in front of the timers of the protection board (the simulator had this defect)
+    case: battery_pauses
+    file: power.h
+    old: "  void step(double h, double t, double i, double v, const BmsParams& p) {"
+    new: "  double f = 0; void step(double h, double t, double i0, double v, const BmsParams& p) { f += (i0 - f) * h / 1e-3; const double i = f;"
+  - name: battery_open_both_ways
+    about: a cut in charge also stops the discharge
+    case: battery_brakes_then_drives
+    file: power.h
+    old: "return !(trip & (DIS | DIS2 | VMIN)); }"
+    new: "return !trip; }"
+  - name: saturation_without_its_slope
+    about: the change of the current from flux / current instead of the slope of the flux (the simulator had this defect)
+    case: saturated
+    energy: true
+    file: plant.cpp
+    old: "const double md = e.Ld * f - c * e.Ld * e.Ld * id_ * id_, mq = e.Lq * f - c * e.Lq * e.Lq * iq_ * iq_;"
+    new: "const double md = e.Ld * f, mq = e.Lq * f;"
+  - name: saturation_down_to_no_inductance
+    about: no inductance left far above isat (the simulator had this defect; the currents became infinite)
+    case: saturated_deep
+    file: plant.h
+    old: "lair = 0.1;"
+    new: "lair = 0;"
+  - name: eddy_currents_of_q_like_d
+    case: eddy_currents
+    file: plant.cpp
+    old: "e.diql = wq_ * (iq_ - iql_);"
+    new: "e.diql = we_ * (iq_ - iql_);"
+  - name: eddy_currents_without_heat
+    case: eddy_currents_step
+    energy: only
+    file: plant.cpp
+    old: "if (P.ed > 0 || P.eq > 0)  // heat"
+    new: "if (false)  // heat"
+  - name: switching_losses_in_the_other_mosfet
+    case: switching
+    file: power.h
+    old: "const int hard = i[x] > 0 ? hi : lo;"
+    new: "const int hard = i[x] > 0 ? lo : hi;"
+  - name: no_series_resistance_in_the_bus_capacitor
+    case: bus_ripple
+    file: plant.cpp
+    old: "k = h / P.cbus + P.esr, gb"
+    new: "k = h / P.cbus + 1e-9, gb"
+  - name: switching_losses_twice_as_high
+    case: switching
+    file: power.h
+    old: "(turn_on ? p.ton : p.toff) / 2"
+    new: "(turn_on ? p.ton : p.toff)"

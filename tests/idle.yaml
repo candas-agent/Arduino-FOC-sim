@@ -1,0 +1,19 @@
+# What suite/idle.py finds and that is meant to be so, with the reason. kind: "never turns", "same as" or "never read";
+# match: the scenario (glob); detail: the other scenario or the setting (glob, default: any).
+meant:
+  - kind: same as
+    match: "startup_*/cs_*"
+    detail: "startup_*/cs_a_inverted"
+    reason: the current sense alignment must find the wiring; when it does, the runs of the right and the wrong wiring are the same
+  - kind: same as
+    match: edge_hub_hall/cs_phase_a_inverted
+    detail: edge_hub_hall/baseline
+    reason: the current sense alignment must invert the gain; then the run is the one with the right wiring
+  - kind: same as
+    match: stepper_current_encoder/cs_pins_swapped
+    detail: stepper_current_encoder/cs_coil_a_inverted
+    reason: the current sense alignment must find both wirings; then the runs are the same
+  - kind: same as
+    match: "stepper_velocity_magnetic_2pwm/*"
+    detail: "stepper_velocity_magnetic/*"
+    reason: the 2PWM driver of the library must give the same coil voltages as its 4PWM driver

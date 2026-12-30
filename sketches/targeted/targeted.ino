@@ -7,9 +7,13 @@
 //   six_pwm: 1 = BLDCDriver6PWM instead of BLDCDriver3PWM; modulation_align, modulation: FOCModulationType
 //   during the alignment, then for the rest
 //   sensor: 0 magnetic (SPI), 1 encoder, 2 encoder with index, 3 hall, 4 magnetic I2C (i2c_chip), 5 magnetic analog,
-//           6 magnetic PWM with interrupts, 7 magnetic PWM read by pulseIn()
+//           6 magnetic PWM with interrupts, 7 magnetic PWM read by pulseIn(), 8 GenericSensor, 9 LinearHall
+//           (sketches/targeted_linear_hall)
+//   leave_open: 1 = the motor then turns in open loop, and the command MC2 must hold it where it is
+//   reinit: 1 = once the motor has turned, the command MFR calibrates again and everything is checked a second time
 //   cs: 0 = sensor alignment case, no current sense, voltage torque control;
 //       1 = current sense case: sensor alignment skipped (true values), only the current sense alignment runs
+//   low_side: 1 = LowsideCurrentSense instead of InlineCurrentSense; generic_cs: 1 = GenericCurrentSense
 // Each check prints one line, read by suite/targeted.py:
 //   CHECK <ok|FAIL> <name> | <detail>
 #include <SimpleFOC.h>
@@ -24,7 +28,7 @@ static StepperDriver4PWM* driver4 = nullptr;
 static Sensor* sensor;
 static Encoder* encoder;
 static HallSensor* hall;
-static InlineCurrentSense* cs = nullptr;
+static CurrentSense* cs = nullptr;
 static int kind, sensor_kind;
 
 static MagneticSensorPWM* pwm;
@@ -35,6 +39,18 @@ void encI() { encoder->handleIndex(); }
 void hallA() { hall->handleA(); }
 void hallB() { hall->handleB(); }
 void hallC() { hall->handleC(); }
+
+// the functions a user writes for GenericSensor (as in the example of the library) and for GenericCurrentSense [A]
+static float readAngle() { return analogRead(A1) * _2PI / 1024.0f; }
+static PhaseCurrent_s readCurrents() {
+  float x[3];
+  const char* key[3] = {"cs_pin_1", "cs_pin_2", "cs_pin_3"};
+  for (int k = 0; k < 3; k++) {
+    const int pin = (int)sim_cfg(key[k], -1);
+    x[k] = pin < 0 ? 0 : analogRead(pin) * (5.0f / 4096) / (float)sim_cfg("cs_gain", 0.5);
+  }
+  return {x[0], x[1], x[2]};
+}
 
 static bool failed = false, keep_on = false;  // keep_on: a wrong check does not stop the run yet
 static void check(bool ok, const char* name, const char* fmt, ...) {
@@ -107,6 +123,14 @@ static void build() {
     MagneticSensorAnalog* s = new MagneticSensorAnalog(A1, 14, 1020);
     s->init();
     sensor = s;
+  } else if (sensor_kind == 8) {
+    GenericSensor* s = new GenericSensor(readAngle);
+    s->init();
+    sensor = s;
+#ifdef LINEAR_HALL
+  } else if (sensor_kind == 9) {
+    sensor = linearHall();
+#endif
   } else if (sensor_kind >= 6) {
     pwm = new MagneticSensorPWM(2, 920, 4351, 128, 4223);
     pwm->init();
@@ -140,19 +164,73 @@ static void build() {
 }
 
 // ------------------------------------------------------------------------------------------ sensor alignment
+static void sensorChecks(const char* again);
+static Commander* command;
+static void onMotor(char* text) { command->motor(motor, text); }
+// MFR while the motor turns: calibrates again, then the motor must stand still (the command sets the target to 0)
+static void calibrateAgain() {
+  command = new Commander(Serial);
+  command->add('M', onMotor, "motor");
+  run(1, [&]() { motor->loopFOC(); motor->move(sim_cfg("speed", 10)); });
+  motor->foc_modulation = (FOCModulationType)(int)sim_cfg("modulation_align", 0);
+  motor->zero_electric_angle += 1;   // the sensor has moved on its shaft, say: the command must find the zero again
+  char text[] = "MFR\n", off[] = "ME0\n", on[] = "ME1\n";
+  if (sim_cfg("reinit", 0) == 2) { motor->zero_electric_angle -= 1; command->run(off); delay(2500); motor->target = 0; command->run(on); }  // to compare: off and on again
+  else command->run(text);
+  check(motor->motor_status == FOCMotorStatus::motor_ready, "initFOC, second", "motor_status %d after MFR", (int)motor->motor_status);
+  double most = 0;
+  const double from = sim_truth().angle_el;
+  run(0.5, [&]() { motor->loopFOC(); motor->move(); most = max(most, fabs(sim_truth().speed)); });
+  keep_on = true;  // the second calibration is judged all the same
+  check(most < 0.1 * sim_cfg("speed", 10), "stands still, second", "target %g after MFR: speed up to %.2f rad/s, moved %.2f turn (speed before %g rad/s)",
+        motor->target, most, (sim_truth().angle_el - from) / sim_cfg("pp", 11) / (2 * M_PI), sim_cfg("speed", 10));
+  keep_on = failed = false;
+  sensorChecks(", second");
+}
+// MC2 while the motor turns in open loop: the library takes the angle of that moment as the target, the motor stays there
+static void leaveOpenLoop() {
+  command = new Commander(Serial);
+  command->add('M', onMotor, "motor");
+  motor->velocity_limit = 2 * sim_cfg("speed", 10);
+  motor->P_angle.P = 5;
+  const double speed = sim_cfg("speed", 10) * sim_cfg("way", 1);
+  char open[] = "MC3\n", angle[] = "MC2\n";
+  motor->move(0);
+  command->run(open);
+  motor->voltage_limit = sim_cfg("align_v", 3);
+  motor->target = speed;
+  run(3, [&]() { motor->loopFOC(); motor->move(); });
+  const double from = sim_truth().angle_el, sensor_at = motor->shaftAngle();
+  command->run(angle);
+  const double target = motor->target;
+  run(2, [&]() { motor->loopFOC(); motor->move(); });
+  const double moved = (sim_truth().angle_el - from) / sim_cfg("pp", 11);
+  check(fabs(moved) < 0.5, "stays in place after the open loop", "target %.2f rad, sensor at %.2f rad: the motor turned %.2f rad in 2 s", target, sensor_at, moved);
+}
 static void sensorCase() {
   motor->controller = MotionControlType::velocity;
   motor->torque_controller = TorqueControlType::voltage;
   motor->init();
+#ifdef LINEAR_HALL
+  linearHallCentres(motor);
+#endif
   const int ok = motor->initFOC();
   check(ok, "initFOC", "returned %d", ok);
+  sensorChecks("");
+  if (sim_cfg("reinit", 0) != 0) calibrateAgain();
+  if (sim_cfg("leave_open", 0) != 0) leaveOpenLoop();
+}
+// again: added to the names of the checks after a second calibration
+static void sensorChecks(const char* again) {
+  char name[80];
+  auto named = [&](const char* what) { snprintf(name, sizeof name, "%s%s", what, again); return name; };
   const int dir = (int)motor->sensor_direction, want = (int)sim_cfg("true_dir", 1);
-  check(dir == want, "sensor direction", "found %s, true %s", dir == Direction::CW ? "CW" : dir == Direction::CCW ? "CCW" : "unknown",
+  check(dir == want, named("sensor direction"), "found %s, true %s", dir == Direction::CW ? "CW" : dir == Direction::CCW ? "CCW" : "unknown",
         want == Direction::CW ? "CW" : "CCW");
   // the zero angle, judged on the electrical angle the library computes with it, the rotor at rest
   sensor->update();
   const double tol = sim_cfg("angle_tol", 0.15), e0 = angleError();
-  check(within(e0, 0, tol), "electrical angle at rest", "error %.3f rad (tolerance %.3f)", e0, tol);
+  check(within(e0, 0, tol), named("electrical angle at rest"), "error %.3f rad (tolerance %.3f)", e0, tol);
   motor->foc_modulation = (FOCModulationType)(int)sim_cfg("modulation", 0);
   const double speed = sim_cfg("speed", 10);
   for (int k = 0; k < 2; k++) {
@@ -165,10 +243,9 @@ static void sensorCase() {
     const SimTruth b = sim_truth();
     const double mean = (b.angle_el - a.angle_el) / (b.t - a.t) / sim_cfg("pp", 11);
     const char* sgn = k ? "backward" : "forward";
-    char name[60];
-    snprintf(name, sizeof name, "electrical angle turning %s", sgn);
+    snprintf(name, sizeof name, "electrical angle turning %s%s", sgn, again);
     check(within(e / n, 0, tol), name, "mean error %.3f rad (tolerance %.3f)", e / n, tol);
-    snprintf(name, sizeof name, "speed %s", sgn);
+    snprintf(name, sizeof name, "speed %s%s", sgn, again);
     check(within(mean, target, 0.1 * speed), name, "true mean %.2f rad/s, target %.2f", mean, target);
   }
 }
@@ -184,7 +261,10 @@ static CsError csError(int n) {
   CsError e;
   for (int i = 0; i < n; i++) {
     const PhaseCurrent_s m = cs->getPhaseCurrents();
-    const SimTruth x = sim_truth();
+    SimTruth x = sim_truth();
+    if (sim_cfg("low_side", 0) != 0) {  // the ADC sampled earlier, at another point of the ripple of the PWM
+      x.ia = sim_low_side_current(0); x.ib = sim_low_side_current(1); x.ic = sim_low_side_current(2);
+    }
     // a phase that is not measured reads exactly 0 (its pin is _NC): not compared
     e.a += (cs->pinA == _NC ? 0 : m.a - x.ia) / n; e.ta += x.ia / n;
     e.b += (cs->pinB == _NC ? 0 : m.b - x.ib) / n; e.tb += x.ib / n;
@@ -220,7 +300,11 @@ static void currentCase() {
   int pin[3];
   const char* key[3] = {"cs_pin_1", "cs_pin_2", "cs_pin_3"};
   for (int k = 0; k < 3; k++) { pin[k] = (int)sim_cfg(key[k], -1); if (pin[k] < 0) pin[k] = _NC; }
-  cs = new InlineCurrentSense((float)(sim_cfg("cs_gain", 0.5) * 1000), pin[0], pin[1], pin[2]);
+  const float mv_per_a = sim_cfg("cs_gain", 0.5) * 1000;
+  if (sim_cfg("low_side", 0) != 0) cs = new LowsideCurrentSense(mv_per_a, pin[0], pin[1], pin[2]);
+  else if (sim_cfg("generic_cs", 0) != 0) cs = new GenericCurrentSense(readCurrents);
+  else cs = new InlineCurrentSense(mv_per_a, pin[0], pin[1], pin[2]);
+  cs->pinA = pin[0]; cs->pinB = pin[1]; cs->pinC = pin[2];  // for the checks below (the generic class does not use them)
   cs->linkDriver(kind == 1 ? (FOCDriver*)driver4 : (FOCDriver*)driver3);
   const int ok_init = cs->init();
   check(ok_init, "current sense init", "returned %d", ok_init);
@@ -281,6 +365,9 @@ void setup() {
   SimpleFOCDebug::enable(&Serial);
   kind = (int)sim_cfg("kind", 0);
   sensor_kind = (int)sim_cfg("sensor", 0);
+#ifdef LINEAR_HALL
+  if (linearHallReading()) return;
+#endif
   build();
   if (sim_cfg("cs", 0) != 0) currentCase(); else sensorCase();
   Serial.println("DONE");

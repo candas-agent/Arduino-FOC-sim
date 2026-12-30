@@ -1,0 +1,55 @@
+# Writes the result of library-pr.yml in the pull request, one comment that is updated (docs/check-each-pr.md). Called by a second
+# small workflow of the library, started by workflow_run: it runs from the default branch, so it can write also when the
+# pull request comes from a fork. It never runs nor downloads the code of the pull request, and copies no text of its results
+# (suite/pr_result.py).
+name: Comment in a pull request of the library
+on:
+  workflow_call:
+    inputs:
+      run-id:
+        description: "Run of the workflow that called library-pr.yml (default: the one that just ended)"
+        type: string
+        default: ""
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  comment:
+    name: Comment
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ job.workflow_repository }}   # the simulator at the version called
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Write or update the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run-id || github.event.workflow_run.id }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "::error::no run: call it on workflow_run, or give run-id"; exit 1; }
+          api="repos/$GITHUB_REPOSITORY"
+          # which pull request: from GitHub, not from the results, that its code could have changed
+          gh api "$api/actions/runs/$RUN" > run.json
+          sha=$(jq -r .head_sha run.json)
+          pr=$(gh api -X GET "$api/pulls" -f state=open -f head="$(jq -r '.head_repository.owner.login + ":" + .head_branch' run.json)" |
+            jq -r --arg sha "$sha" '[.[] | select(.head.sha == $sha)][0].number // empty')
+          [ -n "$pr" ] || { echo "::notice::the pull request is closed or has a newer commit"; exit 0; }
+          id=$(gh api "$api/actions/runs/$RUN/artifacts?name=simulator-result" --jq '.artifacts | sort_by(.created_at) | last | .id // empty')
+          [ -n "$id" ] || { echo "::notice::this run has no result"; exit 0; }
+          gh api "$api/actions/artifacts/$id/zip" > result.zip
+          { unzip -p result.zip short.json || true; } | head -c 200000 > short.json
+          python3 suite/pr_result.py short.json --comment --run "$(jq -r .html_url run.json)" --commit "$sha" > comment.md
+          old=$(gh api "$api/issues/$pr/comments?per_page=100" --paginate --jq '.[] | select(.user.login == "github-actions[bot]")
+            | select(.body | startswith("<!-- arduino-foc-sim: result -->")) | .id' | head -n 1)
+          if [ -n "$old" ]; then gh api -X PATCH "$api/issues/comments/$old" -F body=@comment.md --jq .html_url
+          elif [ "$(jq -r .verdict short.json)" = "not testable" ]; then echo "::notice::nothing to test: no comment"
+          else gh api -X POST "$api/issues/$pr/comments" -F body=@comment.md --jq .html_url; fi

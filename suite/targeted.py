@@ -28,17 +28,21 @@ import build  # noqa: E402
 import library  # noqa: E402
 import report as rep  # noqa: E402
 import run_suite  # noqa: E402
+import stm32core  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
-           "analog": 5, "PWM": 6, "PWM_pulseIn": 7}
+           "analog": 5, "PWM": 6, "PWM_pulseIn": 7, "generic": 8, "linear_hall": 9}
 GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "angles": 10, "basic": 11, "extreme_modulation": 12, "bad_input": 13, "accuracy": 14, "integers": 20,
           "hall": 30, "encoder": 31, "encoder_index": 32, "magnetic": 33,
           "outputs": 40, "phase_states": 41, "trapezoidal": 42, "timer_choice": 50, "timer_outputs": 51,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
-          "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76,
-          "feed_forward": 80, "open_loop": 81, "mxlemming": 90}
+          "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76, "other_commands": 77, "command_list": 78, "no_sensor": 79, "no_sensor_time": 84,
+          "limit": 100, "pulled_to_0": 101, "no_margin": 102, "enable": 103, "top_speed": 104, "top_speed_no_margin": 105,
+          "feed_forward": 80, "open_loop": 81, "stop_restart": 82, "torque_limit": 83, "mxlemming": 90, "mxlemming_motion": 91, "smoothing_halls": 110, "smoothing_slow_sensor": 111,
+          "smoothing_top_speed": 120, "observer_top_speed": 121, "step_dir": 130, "generic_sensor": 131, "generic_current_sense": 132,
+          "linear_hall": 140}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}
 SIX_PWM_PINS = {"pin_ah": 5, "pin_al": 7, "pin_bh": 6, "pin_bl": 11, "pin_ch": 9, "pin_cl": 12}
 # axes whose values are names for several simulator values (sim/magnetic.h)
@@ -48,6 +52,36 @@ CHOICES = {
             "clock_held": {"i2c_scl_low": 1, "bus_result": 1}},
     "output": {"usual": {}, "part": {"an_lo": 102, "an_hi": 921}, "noise": {"an_noise": 1.5}},
 }
+# two linear halls (sim/magnetic.h): in front of the magnets of the rotor, 10 bit ADC, or of one magnet on the shaft, 12 bit ADC
+CHOICES["magnet"] = {"rotor": {"lin_pp": "pp"}, "shaft": {
+    "lin_pp": 1, "an_bits": 12, "lin_mid_a": 2120, "lin_mid_b": 1980, "lin_amp_a": 1440, "lin_amp_b": 1760, "an_noise": 2}}
+# a skateboard outrunner (5065 size, about 290 rpm/V) on 6 battery cells: very low resistance
+CHOICES["load"] = {"wheel": {"cur_p": 0.75, "cur_i": 290, "run_s": 0.8}, "outrunner": dict(
+    pp=7, R=0.030, L=14e-6, kv=294, J=2e-4, tc=0.016, B=0, vbus=25.2, cs_gain=0.02, cs_noise=0.06, cur_p=0.044, cur_i=94,
+    torque_a=20, run_s=0.4, mon_i_max=150)}
+# loop_us: time of loop(), 100 us measured on a B-G431B-ESC1 (STM32G431, 170 MHz)
+CHOICES["top_speed_of"] = {
+    "wheel": {"cur_p": 0.4, "cur_i": 155, "torque_a": 2, "loop_us": 100, "run_s": 6, "vel_p": 0.3, "vel_i": 3, "vel_tf": 0.01, "mon_i_max": 20},
+    "outrunner": dict(CHOICES["load"]["outrunner"], loop_us=100, run_s=2, vel_p=0.1, vel_i=1),
+    "drone": dict(pp=7, R=0.060, L=15e-6, kv=1700, J=1e-5, tc=2e-4, B=1e-7, vbus=8, cs_gain=0.05, cs_noise=0.024, pwm=40000,
+                  cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
+# sketches/targeted_stm32_adc: number of each wiring there
+MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first"]
+# sketches/targeted_stm32_inline: number of each use of analogRead() there
+ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
+# sketches/targeted_stm32_sensors: number of each sensor there
+MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000",
+               "hw_encoder_set_angle"]
+# sketches/targeted_stm32_bus: number of each chip and situation there
+BUS_SENSORS = ["AS5047", "MA730", "AS5047_and_encoder", "AS5600", "AS5600_400_kHz_before_init", "AS5600_400_kHz", "AS5600_unplugged", "AS5600_bus_stuck"]
+# sketches/targeted_stm32_serial: number of each use there
+SERIAL_USES = ["sending", "receiving", "100_commands_per_s", "no_pause_no_answer", "no_pause", "no_pause_LF", "monitor"]
+# sketches/targeted_stm32_protect: number of each use there
+PROTECTIONS = ["pin", "pin_before_init", "comparator_A", "comparator_B", "comparator_C", "loop", "loop_stops"]
+# sketches/targeted_stm32_pwm_input: number of each signal there
+PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse", "speed_and_direction"]
+# sketches/targeted_stm32_two_motors: the timers of its two motors
+MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4", "TIM4_TIM1", "TIM2_TIM4", "TIM1_TIM3+4"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -75,7 +109,7 @@ def wiring(v):
         cfg["wire_" + leg] = "ABC".index(phase)
     cfg.update(sensor=sensor, sensor_rev=rev)
     # the direction a correct alignment finds (1 CW, -1 CCW) for the simulator's sensors, motor wired straight
-    direction = 1 if sensor == 0 or sensor >= 4 else -1
+    direction = 1 if sensor == 0 or 4 <= sensor <= 8 else -1
     if not even(wires):
         direction = -direction
     if sensor == 3:
@@ -93,7 +127,9 @@ def wiring(v):
             cfg["pin_enc_i"] = 15
     if sensor == 5:
         cfg["pin_mag_analog"] = 15
-    if sensor >= 6:
+    if sensor == 8:  # the whole range of the ADC for one turn
+        cfg.update(pin_mag_analog=15, an_lo=0, an_hi=1024)
+    if sensor in (6, 7):
         cfg.update(pin_mag_pwm=2, mp_freq=919.5)  # not exactly the 920 Hz of the sketch, see known_bugs
     cfg["true_dir"] = direction
     order, signs = v.pop("cs_order", None), v.pop("cs_sign", None)
@@ -107,11 +143,30 @@ def wiring(v):
     for axis, choices in CHOICES.items():
         if axis in v:
             v.update(choices[v.pop(axis)])
+    if v.get("lin_pp") == "pp":
+        v["lin_pp"] = v["pp"]
     if "dead_time" in v:  # 6PWM driver: dead time made by the timer (hardware) or by the code (software)
         cfg.update(SIX_PWM_PINS, six_pwm=1, six_pwm_software=int(v.pop("dead_time") == "software"))
     for k in ("modulation", "modulation_align"):
         if k in v:
             v[k] = MODULATIONS[v[k]]
+    if "mcu_wiring" in v:  # current sense on an STM32: pins and timer, sketches/targeted_stm32_adc
+        v["wiring"] = MCU_WIRINGS.index(v.pop("mcu_wiring"))
+    if "analog_use" in v:  # sketches/targeted_stm32_inline
+        v["use"] = ANALOG_USES.index(v.pop("analog_use"))
+    if "mcu_sensor" in v:  # sketches/targeted_stm32_sensors
+        v["use"] = MCU_SENSORS.index(v.pop("mcu_sensor"))
+    if "bus_sensor" in v:  # sketches/targeted_stm32_bus
+        v["use"] = BUS_SENSORS.index(v.pop("bus_sensor"))
+    if "serial_use" in v:  # sketches/targeted_stm32_serial
+        v["use"] = SERIAL_USES.index(v.pop("serial_use"))
+    for k in ("protection", "watchdog_use"):  # sketches/targeted_stm32_protect
+        if k in v:
+            v["use"] = PROTECTIONS.index(v.pop(k))
+    if "pwm_signal" in v:  # sketches/targeted_stm32_pwm_input
+        v["use"] = PWM_SIGNALS.index(v.pop("pwm_signal"))
+    if "mcu_motors" in v:  # two motors on one STM32, sketches/targeted_stm32_two_motors
+        v["wiring"] = MCU_MOTORS.index(v.pop("mcu_motors"))
     if "group" in v:
         v["group"] = GROUPS[v["group"]]
     cfg.update(v)
@@ -128,14 +183,15 @@ def expand(spec):
             m = spec["motors"][motor]
             for values in itertools.product(*f["axes"].values()):
                 axes = dict(zip(f["axes"], values))
+                board = axes.get("mcu")  # an STM32 with its own code (suite/build.py, BOARD_ARCH)
                 settings = dict(motors[m["model"]]["model"], **spec["settings"]["model"])
                 settings.update(m["set"])
                 settings.update(f.get("set") or {})
-                settings.update(axes)
+                settings.update((k, x) for k, x in axes.items() if k != "mcu")
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted"), "arch": f.get("arch", "64"), "drivers": f.get("drivers", [])})
+                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": f.get("drivers", [])})
     return cases
 
 
@@ -217,7 +273,7 @@ def changed_checks(c, family):
     and still be better or worse. Not `broken` when the checks are steps that stop at the first wrong one: an error
     reported sooner is not a new one."""
     dev, now = ({n: all(ok for ok, m, _ in x if m == n) for _, n, _ in x} for x in (c.get("dev") or [], c["checks"]))
-    return {"broken": [] if family.get("columns") else [n for n, ok in now.items() if not ok and dev.get(n)],
+    return {"broken": [] if family.get("columns") and not family.get("no_motor") else [n for n, ok in now.items() if not ok and dev.get(n)],
             "repaired": [n for n, ok in now.items() if ok and dev.get(n) is False]}
 
 
@@ -259,9 +315,7 @@ def doc_link(target, name, helps, page="targeted.md"):
     """A title of the report: a link to its explanation, which starts under the mouse. Without one: the name alone."""
     if target not in helps:
         return name
-    url = "%s/%s/blob/%s/docs/%s" % (*(os.environ.get(k) or d for k, d in (
-        ("GITHUB_SERVER_URL", "https://github.com"), ("GITHUB_REPOSITORY", "candas-agent/Arduino-FOC-sim"),
-        ("GITHUB_SHA", "dev"))), page)
+    url = rep.sources() + "docs/" + page
     tip = ' title="%s"' % html.escape(helps[target]).replace("|", "&#124;") if helps[target] else ""
     return '<a href="%s#%s"%s>%s</a>' % (url, target, tip, name)
 
@@ -281,7 +335,7 @@ def step_rows(cases, columns):
 
 KINDS = ["usual", "0", "one 0", "negative", "negative angle", "small", "large", "very large", "sector limit", "several turns", "infinite",
          "NaN", "after NaN", "accuracy",
-         "slow", "standstill", "long standstill", "reversal", "vibration", "high speed", "zero crossing", "many turns",
+         "slow", "standstill", "long standstill", "reversal", "vibration", "sensor reversed", "high speed", "large steps", "zero crossing", "many turns",
          "negative turns", "clock overflow", "fast loop", "slow loop"]  # order of the columns
 
 
@@ -353,15 +407,16 @@ def block(fam, f, cases, spec):
         rows = step_rows(cases, columns)
         same = [r for r in rows if all(x in ("✅", "") for x in r[2])]
         axes = [spec["labels"].get(x, x) for x in f["axes"]]
-        table = ["| " + " | ".join(titles(axes + ["motor"], "case") + titles(columns)) + " |",
-                 "|---|" + "---|" * (len(axes) + len(columns))]
+        motor = [] if f.get("no_motor") else ["motor"]
+        table = ["| " + " | ".join(titles(axes + motor, "case") + titles(columns)) + " |",
+                 "|" + "---|" * (len(axes) + len(motor) + len(columns))]
         if len(same) < len(rows):   # the cases without any failure: one row
             rows = [r for r in rows if r not in same]
         else:
             same = []
-        table += ["| %s | %s | %s |" % (name, ", ".join(motors), " | ".join(cells)) for name, motors, cells in rows]
+        table += ["| %s |" % " | ".join([name] + [", ".join(motors)][:len(motor)] + list(cells)) for name, motors, cells in rows]
         if same:
-            table.append("| **%d others** |%s %s |" % (sum(len(r[1]) for r in same), " |" * len(axes), " | ".join(same[0][2])))
+            table.append("| **%d others** |%s %s |" % (sum(len(r[1]) for r in same), " |" * (len(axes) + len(motor) - 1), " | ".join(same[0][2])))
     else:
         kinds, rows = math_rows(cases)
         what = "%d functions" % len(rows)
@@ -426,24 +481,31 @@ def play(cases, lib, out, a):
     folders = {c["sketch"]: c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
     drivers = library.resolve(a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
-        if arch not in objs:
-            objs[arch] = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
-                                             reuse=lib["repo"] != "local", arch=arch)
-        exes[sk] = os.path.join(out, "bin", sk)
-        if os.path.exists(exes[sk]):
-            os.remove(exes[sk])
-        err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[sk], arch,
-                                  drivers if folders[sk] else None, folders[sk])
+        key = sk, arch
+        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.BOARD_ARCH else ""))
+        for f in (exes[key], exes[key] + ".error"):
+            if os.path.exists(f):
+                os.remove(f)
+        try:
+            if arch not in objs:
+                objs[arch] = build.build_library(lib["path"], os.path.join(ROOT, ".cache", "build-targeted"), a.jobs,
+                                                 reuse=lib["repo"] != "local", arch=arch)
+            err = build.build_example(lib["path"], os.path.join(ROOT, "sketches", sk, sk + ".ino"), objs[arch][0], exes[key], arch,
+                                      drivers if folders[sk] else None, folders[sk])
+        except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST fail
+            objs.setdefault(arch, ([], {}))
+            err = str(e)
         if err:
             # a library file that does not compile is left out: its error is the cause, the link error only follows
-            errors[sk] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
-            with open(exes[sk] + ".error", "w") as f:
-                f.write(build.build_error(errors[sk], lib["path"])["line"])
-    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32") and errors:
+            errors[key] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
+            os.makedirs(os.path.dirname(exes[key]), exist_ok=True)
+            with open(exes[key] + ".error", "w") as f:
+                f.write(build.build_error(errors[key], lib["path"])["line"])
+    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32" and arch not in build.BOARD_ARCH) and errors:
         return next(iter(errors.values()))
-    # one sketch alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
+    # one sketch or one STM32 alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     with ThreadPoolExecutor(a.jobs) as ex:
-        list(ex.map(lambda c: run_case(c, exes[c["sketch"]], out, a.timeout), cases))
+        list(ex.map(lambda c: run_case(c, exes[c["sketch"], c["arch"]], out, a.timeout), cases))
     return None
 
 
@@ -452,7 +514,7 @@ def main():
     ap.add_argument("--lib", default="dev", help="library to test (see suite/library.py): dev, pull/N, owner/repo@ref, a path")
     ap.add_argument("--against", default="dev", help="library to compare with, played in the same run; none: no comparison. "
                     "Nothing is played twice when it is the tested library")
-    ap.add_argument("--drivers", default=run_suite.DEFAULT_DRIVERS, help="Arduino-FOC-drivers version, for the observer")
+    ap.add_argument("--drivers", default=run_suite.DEFAULT_DRIVERS, help="Arduino-FOC-drivers version, for the observer and the SmoothingSensor")
     ap.add_argument("--filter", default="*", help="only the case ids matching this glob; several separated by commas")
     ap.add_argument("--list", action="store_true", help="list the cases and stop")
     ap.add_argument("--out", default=os.path.join(ROOT, "out", "targeted"))
@@ -467,7 +529,7 @@ def main():
     cases = [c for c in expand(spec) if any(fnmatch.fnmatchcase(c["id"], p) for p in pats)]
     if a.build == "stm32":  # always 32 bits
         for c in cases:
-            c["arch"] = "stm32_checked" if c["arch"] == "checked" else "stm32"
+            c["arch"] = "stm32_" + c["arch"] if c["arch"] == "checked" or c["arch"] in build.BOARD_ARCH else "stm32"
     if not cases:
         print("no case matches %r (--list shows them)" % a.filter)
         return 2

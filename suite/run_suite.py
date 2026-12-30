@@ -40,7 +40,7 @@ DEFAULT_DRIVERS = "simplefoc/Arduino-FOC-drivers@1f67e02e685118fff8442669157e21a
 
 # measures where lower is better (compared with the reference as value <= ref * (1 + rel) + abs)
 LOWER_IS_BETTER = ("abs_mean_error", "ripple_pp", "ripple_rms", "iq_rms", "overshoot_pct", "settling_time",
-                   "zero_error", "rise_time")
+                   "zero_error", "rise_time", "bus_max")
 # the current settles in a few ms: also recorded this finely [s] during this time after each command (fine.csv)
 FINE = {"fine_dt": 2e-5, "fine_t": 0.05}
 
@@ -125,10 +125,13 @@ def expand(examples, motors, spec):
         cfg.update(ex.get("model", {}))
         cfg.update(ex["wiring"])
         cfg.update({"loop_us": s["loop_us"], "pwm": s["pwm"], "tsim": s["tsim"], "rec_dt": s["rec_dt"],
+                    "calc_us": round(s["loop_us"] * s["calc_part"], 1),
                     "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                     "mon_w_max": s["monitors"]["w_max"]})
         if "i_max_setup" in s["monitors"]:
             cfg["mon_i_max_setup"] = s["monitors"]["i_max_setup"]
+        if "vbus_max" in s["monitors"]:
+            cfg["mon_vbus_max"] = s["monitors"]["vbus_max"]
         cfg.update(s.get("model", {}))
         s["cfg"] = cfg
         s["ino"] = [ex["path"]] + ex.get("old_paths", [])
@@ -210,6 +213,7 @@ def expand(examples, motors, spec):
                           else src_line(["scenarios.yaml", "edge_cases.yaml", "calibration.yaml", "features.yaml"],
                                    "  %s:" % sid))
         out[-1]["variants_all"] = sc.get("variants") == "all"
+        out[-1]["without"] = sc.get("without", [])  # variants it cannot run on
         if sc.get("measure") is False:  # replies only (expect steps): no motion phase is measured
             out[-1]["phases"] = []
     return sorted(out, key=lambda s: s["id"])
@@ -225,7 +229,7 @@ def apply_variants(scen, variants):
         if not s.get("variants_all"):
             continue
         for vname, v in variants.items():
-            if vname == "perfect" or (v.get("needs") and v["needs"] not in s["cfg"]):
+            if vname == "perfect" or vname in s.get("without", []) or (v.get("needs") and v["needs"] not in s["cfg"]):
                 continue
             # "models": the motor models the variant applies to (three_phase, stepper; default both)
             if v.get("models") and ("stepper" if s["cfg"].get("stepper") else "three_phase") not in v["models"]:
@@ -402,6 +406,8 @@ def analyse(s, run_dir):
     t = tr["t"]
     fine = os.path.join(run_dir, "fine.csv")
     fine = read_trace(fine, info["t_setup"]) if os.path.exists(fine) else None
+    # the bus voltage, when the scenario has a bus capacitor (docs/power.md); without one the supply is ideal
+    bus = read_trace(os.path.join(run_dir, "power.csv"), info["t_setup"]) if s["cfg"].get("cbus", 0) > 0 else None
     series = {"speed": tr["w"], "iq": tr["iq"], "angle": tr["angle"], "id": tr.get("id")}
     if any(p.get("frame") == "sensor" for p in s["phases"]):
         # angle in the magnetic sensor's frame = the shaft angle a correct library reports: the sensor reading at
@@ -442,6 +448,8 @@ def analyse(s, run_dir):
             res.update(current_step(m, fine, p, t1))
         if q == "speed":
             res["iq_rms"] = measures.sd(measures.window(t, tr["iq"], m["steady_from"], t1))
+        if bus:
+            res["bus_max"] = max(measures.window(bus["t"], bus["vbus"], p["t"], t1))
         if p.get("delta") is not None:
             res["delta_error"] = (m["mean"] - prev_mean - p["delta"]) if prev_mean is not None else math.nan
         prev_mean = m["mean"]
@@ -449,6 +457,8 @@ def analyse(s, run_dir):
                     "delta": p.get("delta"), "values": res}
     out.update(align_out)
     a = {"measures": out, "health": health, "info": info, "events": events, "trace": tr}
+    if bus:
+        a["bus"] = bus
     return dict(a, stopped=stop[0], not_reached=not_reached) if stop else a
 
 
@@ -532,8 +542,9 @@ def step_of(c):
 
 def to_confirm(checks, ref):
     """{step: runs of spread.CONFIRM that must pass}: the steps of a failed scenario that may depend on details
-    (suite/spread.py). None if another check fails."""
+    (suite/spread.py). None if another check fails. In a scenario that the reference fails too: only what is new."""
     may = (ref or {}).get("_unstable", ())
+    checks = [c for c in checks if c.get("new")] or checks
     bad = {}
     for c in checks:
         if not c["ok"]:
@@ -544,10 +555,58 @@ def to_confirm(checks, ref):
 
 
 def undecided(ref):
-    """The checks that dev itself fails in a good part of its varied runs (spread.OFTEN): they cannot tell two versions
-    apart, even played again (dev would fail all of them now and then). Never a crash or a monitor (overcurrent...)."""
+    """The checks that dev itself fails in a good part of its varied runs (spread.OFTEN): one run does not tell two
+    versions apart, only how often it fails (count_often). Never a crash or a monitor (overcurrent...)."""
     unstable = (ref or {}).get("_unstable") or {}
     return {step for step, n in unstable.items() if n >= spread.OFTEN and step != "run" and not step.startswith("monitor ")}
+
+
+def failures(batches, names):
+    """{check: runs of these batches of judged results that fail it}; a run that stopped before its end fails them all."""
+    out = dict.fromkeys(names, 0)
+    for checks in batches:
+        bad = {c["name"] for c in checks if not c["ok"]} | {step_of(c) for c in checks if not c["ok"]}
+        for n in names:
+            out[n] += n in bad or "run" in bad
+    return out
+
+
+def count_often(scen, names, play):
+    """{scenario: {check: runs that fail it, out of spread.MANY}} for the checks `names` ({scenario: checks})."""
+    todo, seen = [s for s in scen if names.get(s["id"])], {}
+    for k, change in enumerate(spread.MANY if todo else ()):
+        for sid, a in play([spread.varied(s, change) for s in todo], "often%d" % k).items():
+            s = next(x for x in todo if x["id"] == sid)
+            seen.setdefault(sid, []).append(judge(s, a, None)["checks"])
+    return {sid: failures(x, names[sid]) for sid, x in seen.items()}
+
+
+def judge_often(scen, ref, verdicts, play):
+    """The checks that dev fails now and then: fails when this version fails them clearly more often (spread.CHANCE)."""
+    names = {s["id"]: (ref.get(s["id"]) or {}).get("_often") for s in scen
+             if verdicts[s["id"]]["status"] in ("pass", "dev fails too") and not verdicts[s["id"]].get("no_build")}
+    for sid, now in count_often(scen, names, play).items():
+        v, dev = verdicts[sid], names[sid]
+        found = spread.compare_often(dev, now)
+        v["often"] = {c: [dev[c], now[c]] for c in sorted(dev)}
+        v["note"] = "failures in %d varied runs, dev and this version: " % len(spread.MANY) + ", ".join(
+            "%s %d / %d" % (c, *x) for c, x in v["often"].items())
+        v["better"] = sorted(c for c, x in found.items() if x == "better")
+        worse = [c for c, x in found.items() if x == "worse"]
+        if worse:
+            v["status"] = "fail"
+            v["checks"] = v["checks"] + [{"name": c, "ok": False, "kind": "often", "detail": "fails in %d of %d varied runs (dev: %d)" % (
+                now[c], len(spread.MANY), dev[c])} for c in sorted(worse)]
+
+
+def new_failures(failed, ref):
+    """In a scenario that the reference fails too (known bug or not): the failed checks with a limit of their own
+    (never settled, monitor, limit, wrong reply) that the reference passes. The measures compared with the reference say
+    nothing there. Nothing is known when the reference stopped before its end."""
+    was = (ref or {}).get("_failed")
+    if not was or "run" in was or ref.get("_status") not in FAILED_REF:
+        return []
+    return [c for c in failed if c.get("kind") != "reference" and c["name"] not in was]
 
 
 def judge(s, a, ref, by_phase=False, unsure=()):
@@ -639,7 +698,17 @@ def judge(s, a, ref, by_phase=False, unsure=()):
         for c in checks:
             not_compared(c)
     failed = [c for c in checks if not c["ok"]]
-    if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug"):
+    if any(c["name"] == "run" for c in failed):
+        # a crash or a run stopped before its end hides everything else: never excused by a known bug or by a reference
+        # that fails another check
+        return {"status": "fail", "checks": checks}
+    new = new_failures(failed, ref)
+    if new:
+        for c in new:
+            c["new"] = True
+        return {"status": "fail", "checks": checks, "note": "not failed by dev: " + ", ".join(sorted(c["name"] for c in new))}
+    known_only = s.get("known_checks") and (ref or {}).get("_status") == "known bug"  # the reference fails nothing else
+    if failed and ref is not None and ref.get("_status") in FAILED_REF and not s.get("known_bug") and not known_only:
         # the reference version fails this scenario too (e.g. a motor / board variant it cannot handle): shown, not
         # counted as a regression
         return {"status": "dev fails too", "checks": checks}
@@ -652,7 +721,7 @@ def judge(s, a, ref, by_phase=False, unsure=()):
                 "note": None if failed else "known bug not reproduced: fixed?"}
     often = sorted({c["name"] for c in checks if c.get("unsure")} if not by_phase and not unsure - undecided(ref) else ())
     return dict({"status": "fail" if failed else "pass", "checks": checks},
-                **({"note": "not judged, dev fails it as often: " + ", ".join(often)} if often and not failed else {}))
+                **({"note": "dev fails it now and then: " + ", ".join(often)} if often and not failed else {}))
 
 
 # ------------------------------------------------------------------------------------------------ running
@@ -782,7 +851,7 @@ def run_library(spec, scen, args, out_dir, post=None):
 
 def reference_of(results, verdicts=None, failed=False):
     """Measures per scenario; "_status": the verdict of the reference run itself (health and limits only); "_failed":
-    its failed checks, for spread.add_spread."""
+    its failed checks (spread.add_spread, new_failures)."""
     ref = {sid: {k: ph["values"] for k, ph in a["measures"].items()} for sid, a in results.items()}
     for sid, v in (verdicts or {}).items():
         ref[sid]["_status"] = "no build" if v.get("no_build") else v["status"]
@@ -800,8 +869,8 @@ def confirm(scen, ref, results, verdicts, play):
             todo = to_confirm(verdicts[s["id"]]["checks"], ref.get(s["id"]))
             if todo:
                 left[s["id"]] = (s, todo, dict.fromkeys(todo, 0))
-    for k, change in enumerate(spread.CONFIRM):
-        again = [spread.varied(s, change) for s, need, passed in left.values() if spread.undecided(need, passed, k)]
+    for k in range(len(spread.CONFIRM)):
+        again = [spread.confirming(s, k) for s, need, passed in left.values() if spread.undecided(need, passed, k)]
         if not again:
             break
         for sid, a in play(again, "varied%d" % k).items():
@@ -882,7 +951,7 @@ def main():
         if ref_lib.get("build_errors"):
             print("the reference %s does not compile: nothing to compare with" % args.against)
             return 2
-        ref = reference_of(ref_results, {s["id"]: judge(s, ref_results[s["id"]], None) for s in scen})
+        ref = reference_of(ref_results, {s["id"]: judge(s, ref_results[s["id"]], None) for s in scen}, failed=True)
         ref_info = {"source": "live run", "library": ref_lib}
     elif not args.no_reference and os.path.exists(args.reference):
         with open(args.reference) as f:
@@ -903,6 +972,7 @@ def main():
         return run_library(args.lib, batch, args, os.path.join(args.out, sub))[1]
     if ref is not None:
         confirm(scen, ref, results, verdicts, again)
+        judge_often(scen, ref, verdicts, again)
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
             "compiler": build.compiler_version("stm32" if args.build == "stm32" else "64"), "reference": ref_info,
@@ -917,6 +987,9 @@ def main():
         # the same runs a little varied: what this version covers by itself
         refd = spread.add_spread(stored(results), [stored(again([spread.varied(s, c) for s in scen], "varied%d" % k))
                                                    for k, c in enumerate(spread.REFERENCE)])
+        # what it fails now and then: how often
+        for sid, n in count_often(scen, {s["id"]: undecided(refd[s["id"]]) for s in scen if not s.get("known_bug")}, again).items():
+            refd[sid]["_often"] = n
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
             "scenarios": refd})
