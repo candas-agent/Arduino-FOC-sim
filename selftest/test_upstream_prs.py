@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests of the table of the pull requests (suite/upstream_prs.py) on made-up results: no network, no simulation."""
+import fnmatch
 import os
 import re
 import shutil
@@ -209,6 +210,43 @@ def main():
     check(not lost, "every group of tests has a description: %s" % (sorted(lost) or "yes"))
     check(up.narrow("a limit_voltage_vector") == "a limit_\u200bvoltage_\u200bvector", "long names can be cut on a phone")
     check("does not compile the files it changes" in up.overview(prs[1], "a" * 40, {}), "a report also without tests")
+
+    # the drivers library: its own tests, table and reports
+    f = up.driver_filters
+    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*"}, "drivers: the tests of the changed folder only")
+    check(list(f(["src/encoders/smoothing/SmoothingSensor.h"], True)) == list(up.SUITES) and
+          list(f(["src/encoders/smoothing/SmoothingSensor.h"], False)) == ["examples", "targeted"], "drivers: SmoothingSensor, the four suites")
+    check(not f(["src/encoders/tle5012b/STM32TLE5012B.cpp", "src/encoders/smoothing/README.md"], True), "drivers: no test, or documentation only")
+    used = {s: [i for i in list(ref[{"examples": "dev"}.get(s, s)]) for g in gs if fnmatch.fnmatch(i, g)] for s in ("examples", "phased", "low_side")
+            for gs in [[g for x in up.driver_tests()[s].values() for g in x]]}
+    check(all(used.values()), "drivers: the filters match runs of the references: %s" % {s: len(x) for s, x in used.items()})
+    with open(os.path.join(up.ROOT, "suite", "phased.py")) as g:
+        src = g.read()
+    check(all('["%s"] if sensor == "%s"' % (x, s) in src for s, x in up.DRIVER_SENSORS.items()), "drivers: the same sensors as in phased.py")
+    lib = "simplefoc/Arduino-FOC-drivers@" + "a" * 40
+    pd = dict(pr(1, []), url="https://github.com/simplefoc/Arduino-FOC-drivers/pull/1", lib="simplefoc/Arduino-FOC@" + "e" * 40,
+              drivers=lib + "+" + "b" * 40, suites=["targeted"], filter={"targeted": "stm32_sensors/*"})
+    check(up.with_drivers(pd) == {"drivers": pd["drivers"], "against_drivers": lib} and not up.with_drivers(prs[0]), "drivers: compared with their own dev")
+    up.notes = lambda: {"causes": {1: {"head": "b" * 10, "short": "a sign", "text": ["The sign is lost."], "checked": "yes."}}, "known_checks": {}}
+    good = {"targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}}
+    text = up.overview(pd, "a" * 40, good)
+    check(up.cause(pd) is None and "--repo simplefoc/Arduino-FOC-drivers" in text and "e" * 10 in text, "drivers: number 1 is not number 1 of the library")
+    old = os.path.join(d, "old-site")
+    shutil.copytree(site, old)
+    e = os.path.join(d, "drivers-out")
+    up.write(os.path.join(e, "pr-1", "result.json"), good)
+    up.write(os.path.join(e, "pr-1", "overview.md"), text)
+    up.write(os.path.join(e, "plan.json"), {"all": True})
+    up.make_table(SimpleNamespace(out=e, state=args.state), {"repo": "simplefoc/Arduino-FOC-drivers", "dev": "a" * 40, "prs": [pd]})
+    check({"1", "drivers#1"} <= set(up.read(args.state)), "drivers: kept results apart from those of the library")
+    pr_site.update(e, site, {1: "https://x/pr/1/"})
+    web = open(os.path.join(site, "index.html")).read()
+    own = open(os.path.join(site, "drivers", "index.html")).read()
+    check('href="drivers/"' in web and 'href="../"' in own and 'href="reports/1/"' in own and "pr/1/" not in own and "stm32hwencoder" in own,
+          "drivers: a table of its own, linked with the other one")
+    check(open(os.path.join(site, "reports", "table.json")).read() == open(os.path.join(old, "reports", "table.json")).read(), "drivers: the table of the library stays")
+    text = pr_site.bugs_text({"checked": "today", "bugs": [dict(one, title="D", prs=["drivers#1"])]}, "simplefoc/Arduino-FOC", {"drivers#1"})
+    check("](../drivers/reports/1/)" in text, "known bugs: link to the report of a pull request of the drivers library")
 
     # the short result, for the check and the comment of library-pr.yml
     p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")

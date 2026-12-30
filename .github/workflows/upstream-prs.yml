@@ -1,4 +1,4 @@
-# One table of the open pull requests of simplefoc/Arduino-FOC: what each one breaks and fixes compared with dev, and a
+# One table of the open pull requests of simplefoc/Arduino-FOC, another of simplefoc/Arduino-FOC-drivers: what each one breaks and fixes compared with dev, and a
 # report per pull request (docs/pull-requests.md). Nothing is written in the pull requests.
 #   Run workflow (Actions tab): all the open ones, or some numbers. One already tested with the same dev and the same
 #   tests keeps its result. Needs write access: anyone else can run it in their own fork, or on a computer
@@ -7,6 +7,11 @@ name: Upstream pull requests
 on:
   workflow_dispatch:
     inputs:
+      repository:
+        description: "The library"
+        type: choice
+        options: [simplefoc/Arduino-FOC, simplefoc/Arduino-FOC-drivers]
+        default: simplefoc/Arduino-FOC
       prs:
         description: "open (all the open ones), or numbers: 123,456"
         default: open
@@ -51,11 +56,12 @@ jobs:
         id: plan
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          LIBRARY: ${{ inputs.repository }}
           PRS: ${{ inputs.prs || 'open' }}
           PHASED: ${{ inputs.end_to_end && '--phased' || '' }}
           AGAIN: ${{ inputs.again && '--again' || '' }}
         run: |
-          python3 suite/upstream_prs.py --plan --prs "$PRS" $PHASED $AGAIN
+          python3 suite/upstream_prs.py --plan --repo "$LIBRARY" --prs "$PRS" $PHASED $AGAIN
           for k in tests targeted phased low_side reports; do echo "$k=$(jq -c ".$k" out/prs/plan.json)" >> "$GITHUB_OUTPUT"; done
       - uses: actions/upload-artifact@v4
         with:
@@ -261,7 +267,7 @@ jobs:
           git worktree add -B replays out/site FETCH_HEAD
           python3 suite/pr_site.py --from out/prs --site out/site
           cd out/site
-          git add index.html reports bugs
+          for d in index.html reports bugs drivers; do if [ -e "$d" ]; then git add "$d"; fi; done
           git diff --cached --quiet && exit 0
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Table of the pull requests, run $GITHUB_RUN_ID"
           git push origin HEAD:replays

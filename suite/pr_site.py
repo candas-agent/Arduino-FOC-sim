@@ -6,7 +6,7 @@
 index.html is the table, reports/<N>/index.html the report of a pull request. reports/table.json and
 reports/<N>/report.md keep the results: a run on a few pull requests changes these only, a run on all the open ones
 removes those that are closed. The likely causes (docs/pr-causes.yaml) and the links to the replays are added again
-each time: a cause written for an older commit disappears. bugs/index.html is the list of the known bugs of the library
+each time: a cause written for an older commit disappears. drivers/ holds the same table and reports for the drivers library. bugs/index.html is the list of the known bugs of the library
 (docs/known-bugs.yaml), with the state of their pull requests. pr/ (the replays) is not touched.
 """
 import argparse
@@ -33,7 +33,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 def web(text, title, kind):
     """A page from the Markdown of a report. Titles are written by anybody: only plain links are kept."""
     body = markdown.markdown(text, extensions=["tables", "sane_lists"])
-    body = re.sub(r'href="(?!https://|\.\./|reports/|bugs/)[^"]*"', 'href="#"', body)
+    body = re.sub(r'href="(?!https://|\.\./|reports/|bugs/|drivers/)[^"]*"', 'href="#"', body)
     body = re.sub(r"<img\b[^>]*>", "", body)  # no picture from another site
     body = body.replace("<table>", '<div class="t"><table>').replace("</table>", "</table></div>")
     return ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
@@ -63,10 +63,14 @@ def numbered(ref, repo):
     return repo + "-" + name if name else repo, int(n)
 
 
+def of_other(ref):
+    return "#" in str(ref)
+
+
 def state_of(ref, repo, opened):
     """open, merged or closed; None if GitHub does not answer. opened: numbers of the table, open when it was made."""
     where, n = numbered(ref, repo)
-    if where == repo and n in opened:
+    if ref in opened:
         return "open"
     try:
         p = up.api("repos/%s/pulls/%d" % (where, n))
@@ -76,7 +80,7 @@ def state_of(ref, repo, opened):
 
 
 def bugs_text(data, repo, opened):
-    """The page of the known bugs. opened: the pull requests of the table that have a report here."""
+    """The page of the known bugs. opened: the pull requests of the tables that have a report here (573, drivers#109)."""
     def link(ref, kind):
         where, n = numbered(ref, repo)
         return "[%s%s #%d](https://github.com/%s/%s/%d)" % (
@@ -93,7 +97,8 @@ def bugs_text(data, repo, opened):
             for n in prs:
                 s = states[str(n)]
                 L.append("%s%s%s" % ({"merged": "Fixed in dev by ", "closed": "Closed without being merged: "}.get(s, "Fix proposed: "), link(n, "pull"),
-                         ", [what it changes on the simulator](../reports/%d/)" % n if s == "open" and n in opened else ""))
+                         ", [what it changes on the simulator](../%sreports/%d/)" % (
+                             "drivers/" if of_other(n) else "", numbered(n, repo)[1]) if s == "open" and n in opened else ""))
         if issues:
             L.append("Reported: " + ", ".join(link(n, "issues") for n in issues) + ("" if prs else ". No fix proposed"))
         if not prs and not issues:
@@ -118,9 +123,10 @@ def bugs_text(data, repo, opened):
 
 
 def update(src, site, links):
-    """Adds the results of src (the out folder of upstream_prs.py) to the site, and writes its pages again."""
+    """Adds the results of src (the out folder of upstream_prs.py) to the site, and writes its pages again. Returns the table."""
     new, plan = up.read(os.path.join(src, "summary.json")), up.read(os.path.join(src, "plan.json"), {})
-    table = os.path.join(site, "reports", "table.json")
+    root = os.path.join(site, "drivers") if up.of_drivers(new["repo"]) else site
+    table = os.path.join(root, "reports", "table.json")
     old = up.read(table, {"rows": []})
     same = old.get("dev") == new["dev"]
     rows = {r["pr"]: r for r in old["rows"]}
@@ -129,27 +135,46 @@ def update(src, site, links):
         if r["verdict"] == "error" and r["pr"] in rows:  # a run that failed does not hide the last result
             continue
         if os.path.exists(page):
-            put(os.path.join(site, "reports", str(r["pr"]), "report.md"), open(page, encoding="utf-8").read())
+            put(os.path.join(root, "reports", str(r["pr"]), "report.md"), open(page, encoding="utf-8").read())
         rows[r["pr"]] = r
     if plan.get("all"):
         for n in set(rows) - {r["pr"] for r in new["rows"]}:
-            shutil.rmtree(os.path.join(site, "reports", str(n)), ignore_errors=True)
+            shutil.rmtree(os.path.join(root, "reports", str(n)), ignore_errors=True)
             del rows[n]
     data = {"repo": new["repo"], "dev": new["dev"] if same or plan.get("all") or not old.get("dev") else old["dev"],
             "rows": sorted(rows.values(), key=up.position)}
     up.write(table, data)
-    for r in data["rows"]:
-        page = os.path.join(site, "reports", str(r["pr"]), "report.md")
+    pages(site, links)
+    return data
+
+
+def reports(root, links):
+    """Writes the reports of a table; returns the table, with the page of each one. None: no such table."""
+    data = up.read(os.path.join(root, "reports", "table.json"))
+    for r in data["rows"] if data else []:
+        page = os.path.join(root, "reports", str(r["pr"]), "report.md")
         r["report"] = "reports/%d/" % r["pr"] if os.path.exists(page) else None
         if r["report"]:
             text = up.with_notes(open(page, encoding="utf-8").read(), r, links) + "\n\n[All the pull requests](../../)\n"
             put(os.path.join(os.path.dirname(page), "index.html"), web(text, "#%d %s" % (r["pr"], r["title"]), "report"))
-    text = up.table_text(data["repo"], data["dev"], [(r, r) for r in data["rows"]], links)
-    text = text.replace("\n", "\n\n[Known bugs of the library, the most serious first](bugs/)\n", 1)
-    put(os.path.join(site, "bugs", "index.html"), web(
-        bugs_text(bugs(), data["repo"], {r["pr"] for r in data["rows"] if r["report"]}), "Known bugs of %s" % data["repo"], "bugs"))
-    put(os.path.join(site, "index.html"), web(text, "Open pull requests of %s, simulated" % data["repo"], "table"))
     return data
+
+
+def pages(site, links):
+    """The two tables, linked to each other, and the known bugs."""
+    data, drivers = reports(site, links), reports(os.path.join(site, "drivers"), {})
+    if drivers:
+        text = up.table_text(drivers["repo"], drivers["dev"], [(r, r) for r in drivers["rows"]])
+        if data:
+            text = text.replace("\n", "\n\n[Pull requests of the main library](../) · [Known bugs](../bugs/)\n", 1)
+        put(os.path.join(site, "drivers", "index.html"), web(text, "Open pull requests of %s, simulated" % drivers["repo"], "table"))
+    if data:
+        text = up.table_text(data["repo"], data["dev"], [(r, r) for r in data["rows"]], links)
+        more = "[Pull requests of the drivers library](drivers/) (%d)\n\n" % sum(r["pr"] > 0 for r in drivers["rows"]) if drivers else ""
+        text = text.replace("\n", "\n\n%s[Known bugs of the library, the most serious first](bugs/)\n" % more, 1)
+        opened = {up.known_as(r) for d in (data, drivers) if d for r in d["rows"] if r["report"]}
+        put(os.path.join(site, "bugs", "index.html"), web(bugs_text(bugs(), data["repo"], opened), "Known bugs of %s" % data["repo"], "bugs"))
+        put(os.path.join(site, "index.html"), web(text, "Open pull requests of %s, simulated" % data["repo"], "table"))
 
 
 def main():
