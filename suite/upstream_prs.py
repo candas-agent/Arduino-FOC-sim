@@ -120,7 +120,7 @@ def of_drivers(repo):
 
 def repo_of(p):
     """The repository of a pull request."""
-    m = re.match(r"https://github\.com/([^/]+/[^/]+)/", p["url"])
+    m = re.match(r"https://github\.com/([^/]+/[^/]+)/", p.get("url", ""))
     return m.group(1) if m else library.DEFAULT_REPO
 
 
