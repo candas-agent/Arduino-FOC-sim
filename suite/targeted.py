@@ -245,6 +245,7 @@ def judge_known(c, known):
     """Known bugs (tests/targeted.yaml): every failed check must be a listed one, or the case is a failure."""
     c["known"] = None
     listed = [k for k in known if any(fnmatch.fnmatchcase(c["id"], p) for p in k["cases"])]
+    c["chance"] = {n for _, n, _ in c["checks"] for k in listed for p in k.get("chance") or [] if fnmatch.fnmatchcase(n, p)}
     if not listed:
         return
     failed = [n for ok, n, _ in c["checks"] if not ok]
@@ -260,10 +261,11 @@ def compare(c, dev):
     """Adds the result of the same case on the reference library (dev). A known bug excuses only what fails there too."""
     before = {n for ok, n, _ in dev["checks"] if not ok}
     now = {n for ok, n, _ in c["checks"] if not ok}
+    chance = c.get("chance") or set()  # passes or fails with the instant of the start, on dev too: neither broken nor repaired
     c["dev"] = dev["checks"]
-    if c["status"] == "known bug" and now - before:
+    if c["status"] == "known bug" and now - before - chance:
         c["status"] = "fail"
-    elif not now and before:
+    elif not now and before - chance:
         c["status"] = "fixed"
         c["known"] = c["known"] or "failed before: " + ", ".join(sorted(before))
 
@@ -273,8 +275,10 @@ def changed_checks(c, family):
     and still be better or worse. Not `broken` when the checks are steps that stop at the first wrong one: an error
     reported sooner is not a new one."""
     dev, now = ({n: all(ok for ok, m, _ in x if m == n) for _, n, _ in x} for x in (c.get("dev") or [], c["checks"]))
-    return {"broken": [] if family.get("columns") and not family.get("no_motor") else [n for n, ok in now.items() if not ok and dev.get(n)],
-            "repaired": [n for n, ok in now.items() if ok and dev.get(n) is False]}
+    chance = c.get("chance") or set()
+    return {"broken": [] if family.get("columns") and not family.get("no_motor") else
+            [n for n, ok in now.items() if not ok and dev.get(n) and n not in chance],
+            "repaired": [n for n, ok in now.items() if ok and dev.get(n) is False and n not in chance]}
 
 
 def first_failure(c):

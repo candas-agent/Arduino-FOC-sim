@@ -316,7 +316,8 @@ void setup() {
   follow("currents");
   instant("instant");
 
-  // a current that changes is read at the latest one PWM period later (and the time of the conversions)
+  // a current that changes is read at the latest one PWM period later (and the time of the conversions of both motors: they share
+  // the ADC, one can wait for the other)
   step = "age";
   for (int m = 0; m < 2; m++) {
     if (!good[m]) continue;
@@ -328,7 +329,7 @@ void setup() {
       while (fabs(worstLsb(m)) > 2.5 && simMcuTime() < t0 + 5 * T) waitS(1e-6);
       age = std::max(age, simMcuTime() - t0);
     }
-    check(age < T * 1.2, "age", m, "a new current is read %.0f us later at most, PWM period %.0f us", age * 1e6, T * 1e6);
+    check(age < T * 1.3, "age", m, "a new current is read %.0f us later at most, PWM period %.0f us", age * 1e6, T * 1e6);
   }
   closedLoop();
   turning = false;
