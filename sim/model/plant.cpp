@@ -100,7 +100,7 @@ void Plant::updateHall() {
 }
 
 // electrical state equations at one instant, without the voltages of the terminals: did/dt = did + vd / Ld ...
-inline Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double th_, double we) const {
+inline Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_, double idl2_, double iql2_, double th_, double we) const {
   Elec e;
   if (th_ == th) { trig(); e.cs = cs_th; e.sn = sn_th; }
   else { e.cs = std::cos(th_); e.sn = std::sin(th_); }
@@ -115,16 +115,25 @@ inline Plant::Elec Plant::elec(double id_, double iq_, double idl_, double iql_,
     gd = ga * e.cs + gb * e.sn; gq = -ga * e.sn + gb * e.cs;
   }
   e.emd = we * psi * gd; e.emq = we * psi * gq;
-  if (P.ed > 0 || P.eq > 0) {
+  if (eddy()) {
     // series: R, the direct part (1 - e) L, and the part e L in parallel with R_e = 2 pi fe e L (current idl / iql in
     // e L); flux psi_d = (1 - ed) Ld id + ed Ld idl, same on q
     const double we_ = 2 * M_PI * P.fe, wq_ = 2 * M_PI * (P.feq > 0 ? P.feq : P.fe), eLd = P.ed * Ld, eLq = P.eq * Lq;
     e.Ld = Ld - eLd; e.Lq = Lq - eLq;
+    // second part, the same with its own corner (apart, so that nothing at all changes without it)
+    const bool two = eddy2();
+    const double w2d = 2 * M_PI * P.fe2, w2q = 2 * M_PI * (P.feq2 > 0 ? P.feq2 : P.fe2), eLd2 = P.ed2 * Ld, eLq2 = P.eq2 * Lq;
+    if (two) { e.Ld -= eLd2; e.Lq -= eLq2; }
     const double f = saturate(e, id_, iq_);
-    const double fd = f * e.Ld * id_ + eLd * idl_, fq = f * e.Lq * iq_ + eLq * iql_;
+    double fd = f * e.Ld * id_ + eLd * idl_, fq = f * e.Lq * iq_ + eLq * iql_;
+    if (two) { fd += eLd2 * idl2_; fq += eLq2 * iql2_; }
     e.did = (-P.R * id_ - we_ * eLd * (id_ - idl_) + we * fq - e.emd) / e.Ld;
     e.diq = (-P.R * iq_ - wq_ * eLq * (iq_ - iql_) - we * fd - e.emq) / e.Lq;
     e.didl = we_ * (id_ - idl_); e.diql = wq_ * (iq_ - iql_);
+    if (two) {
+      e.didl2 = w2d * (id_ - idl2_); e.diql2 = w2q * (iq_ - iql2_);
+      e.did -= eLd2 * e.didl2 / e.Ld; e.diq -= eLq2 * e.diql2 / e.Lq;
+    }
     e.te = 1.5 * P.pp * (psi * (gd * id_ + gq * iq_) + fd * iq_ - fq * id_);
   } else if (P.lsat > 0) {
     e.Ld = Ld; e.Lq = Lq;
@@ -379,11 +388,11 @@ void Plant::sub(double h, const int* st) {
   };
   const bool any = diode[0] || diode[1] || diode[2];
   double did, diq;
-  const Elec e1 = elec(id, iq, idl, iql, th, we);
+  const Elec e1 = elec(id, iq, idl, iql, idl2, iql2, th, we);
   if (any) freeNodes(e1, vv, nofl, true);
   dq(e1, ii, did, diq);
   const double idm = id + did * h / 2, iqm = iq + diq * h / 2;
-  const Elec e2 = elec(idm, iqm, idl + e1.didl * h / 2, iql + e1.diql * h / 2, th + we * h / 2, we);
+  const Elec e2 = elec(idm, iqm, idl + e1.didl * h / 2, iql + e1.diql * h / 2, idl2 + e1.didl2 * h / 2, iql2 + e1.diql2 * h / 2, th + we * h / 2, we);
   if (any) freeNodes(e2, vv, nofl, false);
   const double al = idm * e2.cs - iqm * e2.sn, be = idm * e2.sn + iqm * e2.cs;
   const double im[3] = {al, -al / 2 + S3 / 2 * be, -al / 2 - S3 / 2 * be};
@@ -410,10 +419,16 @@ void Plant::sub(double h, const int* st) {
   if (P.ed > 0 || P.eq > 0)  // heat of the eddy currents
     energy.out += 1.5 * 2 * M_PI * h * (P.fe * P.ed * P.Ld * square(id - idl + (did - didl) * h / 2) +
                                         (P.feq > 0 ? P.feq : P.fe) * P.eq * P.Lq * square(iq - iql + (diq - diql) * h / 2));
+  if (eddy2()) {
+    const double didl2 = e2.didl2, diql2 = e2.diql2;
+    energy.out += 1.5 * 2 * M_PI * h * (P.fe2 * P.ed2 * P.Ld * square(id - idl2 + (did - didl2) * h / 2) +  // heat of the second part
+                                        (P.feq2 > 0 ? P.feq2 : P.fe2) * P.eq2 * P.Lq * square(iq - iql2 + (diq - diql2) * h / 2));
+    idl2 += didl2 * h; iql2 += diql2 * h;
+  }
   id += did * h; iq += diq * h; idl += didl * h; iql += diql * h;
   // currents that fade away never reach zero, and the processor computes several times slower with the numbers too small for
   // a normal double that they become: 0 below 1e-140 A (its square is still a normal double)
-  for (double* i : {&id, &iq, &idl, &iql}) if (std::fabs(*i) < 1e-140) *i = 0;
+  for (double* i : {&id, &iq, &idl, &iql, &idl2, &iql2}) if (std::fabs(*i) < 1e-140) *i = 0;
   th += (we + dw * h / 2 * P.pp) * h; w += dw * h; t += h;
   double nw[3];
   phaseCurrents_(nw[0], nw[1], nw[2]);
@@ -479,8 +494,11 @@ inline void Plant::busStep(double h, double ibus) {
 
 // kinetic, magnetic and capacitor energy; the cogging torque comes from the angle, so it is stored too
 inline double Plant::stored() const {
-  const double Ld = (1 - P.ed) * P.Ld, Lq = (1 - P.eq) * P.Lq, li2 = Ld * id * id + Lq * iq * iq;
+  double Ld = (1 - P.ed) * P.Ld, Lq = (1 - P.eq) * P.Lq;
+  if (eddy2()) { Ld -= P.ed2 * P.Ld; Lq -= P.eq2 * P.Lq; }
+  const double li2 = Ld * id * id + Lq * iq * iq;
   double e = P.J * w * w / 2 + 0.75 * (P.ed * P.Ld * idl * idl + P.eq * P.Lq * iql * iql);
+  if (eddy2()) e += 0.75 * (P.ed2 * P.Ld * idl2 * idl2 + P.eq2 * P.Lq * iql2 * iql2);
   if (P.lsat > 0) {  // flux x current less the integral of the flux over the current
     const double a = satAir(), k = satK(Ld, Lq), g = std::sqrt(1 + k * li2);
     e += 1.5 * ((1 - a) * (li2 / g - (g - 1) / k) + a * li2 / 2);

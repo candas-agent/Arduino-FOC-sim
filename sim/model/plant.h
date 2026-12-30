@@ -52,6 +52,11 @@ struct PlantParams {
   // meter at 100 Hz) to (1 - ed) Ld well above fe [Hz], and the apparent resistance rises:
   // L(f) = L (1 - ed + ed / (1 + (f / fe)^2)). ed = eq = 0: no eddy currents (constant L)
   double ed = 0, eq = 0, fe = 3000, feq = 0;  // feq: corner of the q axis [Hz] (0: = fe)
+  // second part of the same kind, in series with the first (both apart from the rest: ed + ed2 < 1, eq + eq2 < 1). One part
+  // follows the inductance up to some kHz; the fast one gives the high resistance at 10 kHz and the peak of the current
+  // after each PWM edge (falls back in some us). Hoverboard wheel, LCR meter at 0.1, 1 and 10 kHz: Ld 0.357 mH, ed 0.038 at
+  // 628 Hz, ed2 0.468 at 17.3 kHz; Lq 0.557 mH, eq 0.234 at 101 Hz, eq2 0.354 at 13.9 kHz. ed2 = eq2 = 0: none
+  double ed2 = 0, eq2 = 0, fe2 = 15000, feq2 = 0;  // feq2: corner of the q axis [Hz] (0: = fe2)
   // back-EMF harmonics 5 and 7 (fractions of the fundamental, phase back-EMF sin + h5 sin 5x + h7 sin 7x): a 6th
   // harmonic ripple of the d/q back-EMF and of the torque at constant current
   double h5 = 0, h7 = 0;
@@ -152,6 +157,7 @@ class Plant {
   // true state
   double id = 0, iq = 0, th = 0, w = 0, te = 0;
   double idl = 0, iql = 0;  // currents in the inductive part of the eddy branches (ed, eq)
+  double idl2 = 0, iql2 = 0;  // the same, second part (ed2, eq2)
   double iq_acc = 0, i2_acc = 0;  // integrals of iq and id^2 + iq^2 over time (averages over any interval)
   double vper[3] = {0, 0, 0};  // node voltages averaged over the last PWM period (a filtered phase divider reads this)
   double vc = 0;  // voltage of the bus capacitor behind its series resistance
@@ -199,8 +205,10 @@ class Plant {
   double stored() const;
   void account(double h, const double* i0, const double* i1, const int* st, double w0, double v0, double fr);
   // state equations without the terminal voltages (d/dt of the currents), back-EMF, rotation of the axes, torque
-  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, emd, emq, rd, rq, te, gdd = 0, gdq = 0, gqq = 0; };
-  Elec elec(double id, double iq, double idl, double iql, double th, double we) const;
+  struct Elec { double cs, sn, Ld, Lq, did, diq, didl = 0, diql = 0, didl2 = 0, diql2 = 0, emd, emq, rd, rq, te, gdd = 0, gdq = 0, gqq = 0; };
+  Elec elec(double id, double iq, double idl, double iql, double idl2, double iql2, double th, double we) const;
+  bool eddy2() const { return P.ed2 > 0 || P.eq2 > 0; }
+  bool eddy() const { return P.ed > 0 || P.eq > 0 || eddy2(); }
   double saturate(Elec& e, double id_, double iq_) const;
   double satAir() const { return std::min(P.lair, (1 - std::min(P.lsat, 0.99)) / 2); }
   double satK(double Ld, double Lq) const {

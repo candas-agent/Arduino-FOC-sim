@@ -32,9 +32,10 @@ T, I, W, TH, TE, VB, DUTY, EN, HALL, LOSS, TJ, TS, ADC, Q, TRIP, VLOW = 0, 1, 4,
 HUB = dict(vbus=26., cbus=0., rsup=0.1, esr=0., vbr=0., td=0., vf=0.8, rds=0.005, fpwm=16000., R=0.155, L=0.4e-3, kv=17.17, pp=15, J=1e4,
            tc=0., B=0., h5=0., h7=0., dta=0., dsb=0., uq=1., w0=0., n=200, rbrake=0., vbrake=0., vbrake_hyst=0.,
            supply_open=0, shunts=0, tsamp=0., tconv=0., settle=0.3e-6, cj=1e-3, cc=5e-3, cs=0.05, cog=0., ncog=90, ts=0., vs=0.05,
-           lsat=0., isat=1., ed=0., eq=0., fe=3000., feq=3000., idis=0., tdis=0., idis2=0., tdis2=0., ichg=0., tchg=0.)
+           lsat=0., isat=1., ed=0., eq=0., fe=3000., feq=3000., ed2=0., eq2=0., fe2=15000., feq2=15000., idis=0., tdis=0., idis2=0., tdis2=0., ichg=0., tchg=0.)
 SHUNTS = dict(HUB, w0=20, fpwm=20000., td=0.8e-6, shunts=1, tsamp=0.14e-6, tconv=1.31e-6)
 BATTERY = dict(HUB, uq=12.5, w0=10, cbus=2e-3, rsup=0.1, idis=18, tdis=0.01, idis2=35, tdis2=3e-4, ichg=3, tchg=0.01)
+WHEEL = dict(HUB, Ld=0.357e-3, Lq=0.557e-3, ed=0.038, eq=0.234, fe=628, feq=101, ed2=0.468, eq2=0.354, fe2=17330, feq2=13935)  # LCR meter
 DRONE = dict(HUB, pp=7, R=0.06, L=15e-6, kv=1700., vbus=16.)
 # largest current error allowed [% of the peak]
 CASES = {
@@ -55,6 +56,9 @@ CASES = {
     "eddy_currents": (dict(HUB, uq=12, w0=30, ed=0.3, eq=0.4, fe=3000, feq=2000), 0.5),
     "eddy_currents_step": (dict(HUB, uq=12, ed=0.3, eq=0.4, fe=3000, feq=2000, n=20), 0.5),
     "eddy_currents_dead_time": (dict(HUB, uq=9, w0=10, ed=0.3, eq=0.4, td=0.8e-6, lsat=0.2, isat=30, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
+    "eddy_currents_two_parts": (dict(WHEEL, uq=12, w0=30, feq2=3000), 0.5),  # corners far apart: a mix-up of the axes shows
+    "eddy_currents_two_parts_step": (dict(WHEEL, uq=12, n=20), 0.5),
+    "eddy_currents_two_parts_dead_time": (dict(WHEEL, uq=9, w0=10, td=0.8e-6, lsat=0.2, isat=30, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
     "cogging": (dict(HUB, uq=3, J=5.8e-3, tc=0.05, B=3e-3, cog=0.3, n=1200), 2.5),
     "held_by_friction": (dict(HUB, uq=0.13, J=5.8e-3, tc=0.1, ts=0.6, vs=0.5, B=3e-3, n=1200), 2.5),  # higher at rest
     "breakaway": (dict(HUB, uq=0.2, J=5.8e-3, tc=0.1, ts=0.6, vs=0.5, B=3e-3, n=1200), 2.5),
@@ -108,7 +112,7 @@ def gate(c, rows, x, high):
 def circuit(c, rows, path):
     """The same case in ngspice, at the times of `rows`: {name: values}."""
     psi_w = 1 / (c["kv"] * sqrt(3) * 2 * pi / 60)  # back-EMF of a phase [V s/rad]; kv: rpm per volt of the line-to-line peak
-    special = c.get("Ld", 0) != c.get("Lq", 0) or c["lsat"] or c["ed"] or c["eq"]
+    special = c.get("Ld", 0) != c.get("Lq", 0) or c["lsat"] or c["ed"] or c["eq"] or c["ed2"] or c["eq2"]
     Ld, Lq = c.get("Ld", c["L"]), c.get("Lq", c["L"])
     protected = c["idis"] or c["ichg"]
     end, edge = (len(rows) - 1) / c["fpwm"], 4e-9
@@ -173,13 +177,13 @@ def circuit(c, rows, path):
         # flux linkages in the axes of the stator (x 1e3, voltages of capacitors): their change is u - R i, the currents come
         # from them through the inductances of this angle, the torque is 3/2 pp (flux x current)
         # (the part of the flux behind the eddy currents, which turns with the rotor, apart)
-        psi, d0, q0 = psi_w / c["pp"], Ld * (1 - c["ed"]), Lq * (1 - c["eq"])
+        psi, d0, q0 = psi_w / c["pp"], Ld * (1 - c["ed"] - c["ed2"]), Lq * (1 - c["eq"] - c["eq2"])
         m, d = (1 / d0 + 1 / q0) / 2, (1 / d0 - 1 / q0) / 2
         co, si = "cos(V(th))", "sin(V(th))"
         net += ["Bfa 0 fa I=(2*V(r0)-V(r1)-V(r2))/3-%g*V(ia)" % c["R"], "Cfa fa 0 1e-3 IC=%.12g" % (1e3 * psi),
                 "Bfb 0 fb I=(V(r1)-V(r2))/%.12g-%g*V(ib)" % (sqrt(3), c["R"]), "Cfb fb 0 1e-3 IC=0",
-                "Bxa xa 0 V=V(fa)*1e-3-%.12g*%s-(V(ed)*%s-V(eq)*%s)*1e-3" % (psi, co, co, si),
-                "Bxb xb 0 V=V(fb)*1e-3-%.12g*%s-(V(ed)*%s+V(eq)*%s)*1e-3" % (psi, si, si, co),
+                "Bxa xa 0 V=V(fa)*1e-3-%.12g*%s-((V(ed)+V(ee))*%s-(V(eq)+V(eg))*%s)*1e-3" % (psi, co, co, si),
+                "Bxb xb 0 V=V(fb)*1e-3-%.12g*%s-((V(ed)+V(ee))*%s+(V(eq)+V(eg))*%s)*1e-3" % (psi, si, si, co),
                 "Bya ya 0 V=(%.12g+%.12g*cos(2*V(th)))*V(xa)+%.12g*sin(2*V(th))*V(xb)" % (m, d, d),
                 "Byb yb 0 V=(%.12g-%.12g*cos(2*V(th)))*V(xb)+%.12g*sin(2*V(th))*V(xa)" % (m, d, d),
                 # saturation: flux of 1 - lsat times inductance x current at isat; far above, only the air (10 % of the
@@ -187,7 +191,10 @@ def circuit(c, rows, path):
                 "Bg g 0 V=1/(0.1+0.9/sqrt(1+%.12g*V(g)*V(g)*(V(xa)*V(ya)+V(xb)*V(yb))))" % ((1 / ((0.9 - c["lsat"]) / 0.9) ** 2 - 1) * 2 / (d0 + q0) / c["isat"] ** 2),
                 "Bia ia 0 V=V(g)*V(ya)", "Bib ib 0 V=V(g)*V(yb)"]
         # eddy currents: a resistance across a part of the inductance, on each axis: its voltage is the change of that flux
-        for x, i, k, L, f in (("ed", "V(ia)*%s+V(ib)*%s" % (co, si), c["ed"], Ld, c["fe"]), ("eq", "V(ib)*%s-V(ia)*%s" % (co, si), c["eq"], Lq, c["feq"])):
+        # (ee, eg: the second part)
+        on_d, on_q = "V(ia)*%s+V(ib)*%s" % (co, si), "V(ib)*%s-V(ia)*%s" % (co, si)
+        for x, i, k, L, f in (("ed", on_d, c["ed"], Ld, c["fe"]), ("eq", on_q, c["eq"], Lq, c["feq"]),
+                              ("ee", on_d, c["ed2"], Ld, c["fe2"]), ("eg", on_q, c["eq2"], Lq, c["feq2"])):
             net += ["B%s 0 %s I=%.12g*(%.12g*(%s)-V(%s)*1e-3)" % (x, x, 2 * pi * f, k * L, i, x), "C%s %s 0 1e-3 IC=0" % (x, x)]
         te = "%g*1e-3*(V(fa)*V(ib)-V(fb)*V(ia))" % (1.5 * c["pp"])
     friction = "(%g+%g*exp(-(V(w)/%g)^2))" % (c["tc"], max(0, c["ts"] - c["tc"]) if c["ts"] else 0, c["vs"])

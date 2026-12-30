@@ -87,6 +87,17 @@ mutants:
     file: plant.cpp
     old: "e.diql = wq_ * (iq_ - iql_);"
     new: "e.diql = we_ * (iq_ - iql_);"
+  - name: second_eddy_currents_of_q_like_d
+    case: eddy_currents_two_parts
+    file: plant.cpp
+    old: "e.diql2 = w2q * (iq_ - iql2_);"
+    new: "e.diql2 = w2d * (iq_ - iql2_);"
+  - name: second_eddy_currents_without_heat
+    case: eddy_currents_two_parts_step
+    energy: only
+    file: plant.cpp
+    old: "energy.out += 1.5 * 2 * M_PI * h * (P.fe2"
+    new: "energy.out += 0 * h * (P.fe2"
   - name: eddy_currents_without_heat
     case: eddy_currents_step
     energy: only
