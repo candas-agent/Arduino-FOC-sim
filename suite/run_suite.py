@@ -29,6 +29,7 @@ import library  # noqa: E402
 import measures  # noqa: E402
 import fuzz  # noqa: E402
 import report  # noqa: E402
+import share  # noqa: E402
 import spread  # noqa: E402
 
 ROOT = build.ROOT
@@ -791,8 +792,15 @@ def run_library(spec, scen, args, out_dir, post=None):
             bins[ex] = exe
     print("  built in %.1f s" % (time.time() - t0), flush=True)
 
-    def one(s):
-        d = os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
+    def directory(s):
+        return os.path.join(out_dir, "runs", s["id"].replace("/", "__"))
+
+    def result(s):
+        return (s["id"], {"dir": directory(s)}) if os.path.exists(os.path.join(directory(s), "info.txt")) else None
+
+    def prepared(s):
+        """The result of a scenario that does not have to run, or None once its directory is ready."""
+        d = directory(s)
         os.makedirs(d, exist_ok=True)
         if s["example"] not in bins:
             return s["id"], {"build_error": build_err[s["example"]]}
@@ -812,7 +820,13 @@ def run_library(spec, scen, args, out_dir, post=None):
         info = os.path.join(d, "info.txt")
         if os.path.exists(info):  # of an earlier run in this directory
             os.remove(info)
-        p = subprocess.Popen([bins[s["example"]], cfg, d], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def start(group):
+        files = [f for s in group for f in (os.path.join(directory(s), "scenario.cfg"), directory(s))]
+        return subprocess.Popen([bins[group[0]["example"]]] + files, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def one(s):
+        p = start([s])
         try:
             p.wait(args.timeout)
         except subprocess.TimeoutExpired:
@@ -823,14 +837,40 @@ def run_library(spec, scen, args, out_dir, post=None):
                 p.kill()
                 p.wait()
                 return s["id"], {"timeout": args.timeout}
-        if not os.path.exists(os.path.join(d, "info.txt")):  # the simulated firmware crashed (e.g. segfault)
-            return s["id"], {"crash": "the simulator stopped without a result (exit code %d): the sketch or the "
-                                      "library crashed, see %s" % (p.returncode, d)}
-        return s["id"], {"dir": d}
+        # no file: the simulated firmware crashed (e.g. segfault)
+        return result(s) or (s["id"], {"crash": "the simulator stopped without a result (exit code %d): the sketch or the "
+                                                "library crashed, see %s" % (p.returncode, directory(s))})
+
+    def together(group):
+        """Runs that start the same way (share.py), in one process. Those without a result, or not finished, are played alone:
+        what the report says of them does not depend on the others."""
+        out = [(s, prepared(s)) for s in group]
+        done, todo = [r for _, r in out if r], [s for s, r in out if not r]
+        if len(todo) > 1:
+            p = start(todo)
+            try:
+                p.wait(args.timeout * len(todo))
+            except subprocess.TimeoutExpired:
+                p.kill()  # its copies stop with it
+                p.wait()
+            left = []
+            for s in todo:
+                r = result(s)
+                if r and "\nexit=0\n" in _read(os.path.join(directory(s), "info.txt")):
+                    done.append(r)
+                else:
+                    left.append(s)
+            todo = left
+            for s in todo:
+                if result(s):
+                    os.remove(os.path.join(directory(s), "info.txt"))
+        return done + [one(s) for s in todo]
 
     t0 = time.time()
+    batches = [[s] for s in scen] if getattr(args, "alone", False) else share.groups(scen)
+    batches.sort(key=lambda b: -share.length(b) * b[0]["cfg"].get("pwm", 25000))  # the longest first: no long run left at the end
     with ThreadPoolExecutor(args.jobs) as ex:
-        runs = dict(ex.map(one, scen))
+        runs = dict(r for rs in ex.map(together, batches) for r in rs)
     print("  ran %d scenarios in %.1f s" % (len(scen), time.time() - t0), flush=True)
     results = {}
     for s in scen:
@@ -906,6 +946,8 @@ def main():
     ap.add_argument("--timeout", type=int, default=300, help="wall-clock limit per scenario [s]")
     ap.add_argument("--build", choices=["computer", "stm32"], default="computer",
                     help="stm32: everything compiled as for a board, run by an ARM machine (docs/phased.md)")
+    ap.add_argument("--alone", action="store_true",
+                    help="play each scenario from power-up, even when others start the same way (suite/share.py)")
     ap.add_argument("--plots", default="all", choices=["all", "fail", "none"])
     ap.add_argument("--list", action="store_true", help="list the scenarios and exit")
     args = ap.parse_args()

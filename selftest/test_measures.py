@@ -13,6 +13,7 @@ import idle  # noqa: E402
 import measures  # noqa: E402
 import phased  # noqa: E402
 import run_suite as rs  # noqa: E402
+import share  # noqa: E402
 import split  # noqa: E402
 import spread  # noqa: E402
 
@@ -582,12 +583,33 @@ class Combinations(unittest.TestCase):
             self.assertEqual(phased.cs_phases({"driver": driver}), phases)
 
 
+class Share(unittest.TestCase):
+    """Runs that start the same way (suite/share.py)."""
+
+    @staticmethod
+    def run_of(tsim, commands, **cfg):
+        return {"example": "x", "tsim": tsim, "phases": [], "commands": commands, "cfg": dict({"R": 1}, tsim=tsim, **cfg)}
+
+    def test_only_the_same_program_and_settings(self):
+        a, b, c, d = self.run_of(5, []), self.run_of(9, [(1, "T1")]), self.run_of(5, [], seed=2), dict(self.run_of(5, []), example="y")
+        self.assertEqual(share.groups([a, b, c, d]), [[a, b], [c], [d]])
+
+    def test_the_common_part_counts_once(self):
+        a = self.run_of(5, [(1, "T1"), (3, "T2")])
+        b = self.run_of(6, [(1, "T1"), (3, "T3")])
+        c = self.run_of(4, [(2, "T1")])
+        self.assertEqual(share.length([a]) - share.SETUP, 5)
+        self.assertEqual(share.length([a, b]) - share.SETUP, 3 + 2 + 3)
+        self.assertEqual(share.length([a, b, c]) - share.SETUP, 1 + 3 + 2 + 2 + 3)
+        self.assertEqual(share.length([a, dict(a)]) - share.SETUP, 5)
+
+
 class Split(unittest.TestCase):
     """The phased suite on several machines (suite/split.py)."""
 
     @staticmethod
     def run_of(motor, sensor, k, pwm=25000):
-        return {"id": "phased/%s-%s-%d" % (motor, sensor, k), "tsim": 10.0,
+        return {"id": "phased/%s-%s-%d" % (motor, sensor, k), "tsim": 10.0, "example": "%s-%s" % (motor, sensor), "phases": [], "commands": [(0.1, "%%target %d" % k)],
                 "combo": {"motor": motor, "sensor": sensor, "driver": "3pwm"},
                 "cfg": {"pwm": pwm}, "phase_list": ["prologue", "3 velocity"], "start_phase": 0, "drive": "code"}
 

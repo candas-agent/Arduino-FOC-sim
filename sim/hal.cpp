@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <cmath>
 #include <chrono>
+#include <cerrno>
 
 HardwareSerial Serial;
 #ifndef SIM_MCU  // a simulated STM32 has those of its core
@@ -745,7 +746,12 @@ static void onTick(int) {
   if (g_m->time() != last) { last = g_m->time(); same = 0; return; }
   if (++same >= g_frozen_s) finish(4);
 }
-static void onTerm(int) { g_stop = 1; }
+static void startTicks() {
+  const itimerval every = {{1, 0}, {1, 0}};
+  setitimer(ITIMER_PROF, &every, nullptr);
+}
+#include "shared_start.h"
+static void onTerm(int) { g_stop = 1; if (g_child > 0) kill(g_child, SIGTERM); }
 static void watch() {
   g_frozen_s = (int)C("frozen_s", 10);
   g_loop_max = C("loop_max", 30);
@@ -755,28 +761,41 @@ static void watch() {
   sigaction(SIGPROF, &sa, nullptr);
   sa.sa_handler = onTerm;
   sigaction(SIGTERM, &sa, nullptr);
-  const itimerval every = {{1, 0}, {1, 0}};
-  setitimer(ITIMER_PROF, &every, nullptr);
+  startTicks();
 }
 
-int main(int argc, char** argv) {
-  if (argc < 3) { fprintf(stderr, "usage: %s <scenario.cfg> <output dir>\n", argv[0]); return 2; }
-  g_wall0 = std::chrono::steady_clock::now();
-  std::ifstream f(argv[1]);
-  if (!f) { fprintf(stderr, "cannot read %s\n", argv[1]); return 2; }
-  g_out_dir = argv[2];
-  struct Cmd { double t; std::string line; };
-  std::vector<Cmd> cmds;
+static bool readScenario(const char* path, const char* dir, std::map<std::string, Setting>& settings) {
+  std::ifstream f(path);
+  if (!f) { fprintf(stderr, "cannot read %s\n", path); return false; }
+  Scenario s;
+  s.dir = dir;
   std::string ln;
   while (std::getline(f, ln)) {
     if (ln.empty() || ln[0] == '#') continue;
     if (ln[0] == '@') {
       const size_t sp = ln.find(' ');
-      cmds.push_back({atof(ln.c_str() + 1), sp == std::string::npos ? "" : ln.substr(sp + 1)});
+      s.cmds.push_back({atof(ln.c_str() + 1), sp == std::string::npos ? "" : ln.substr(sp + 1)});
       continue;
     }
     const size_t eq = ln.find('=');
-    if (eq != std::string::npos) cfg[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
+    if (eq != std::string::npos) settings[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
+  }
+  s.tsim = settings.count("tsim") ? settings["tsim"].value : 5;
+  g_group.push_back(s);
+  return true;
+}
+
+int main(int argc, char** argv) {
+  if (argc < 3 || argc % 2 == 0) { fprintf(stderr, "usage: %s <scenario.cfg> <output dir> [more of them, same settings]\n", argv[0]); return 2; }
+  g_wall0 = std::chrono::steady_clock::now();
+  g_out_dir = argv[2];
+  if (!readScenario(argv[1], argv[2], cfg)) return 2;
+  for (int k = 3; k + 1 < argc; k += 2) {
+    std::map<std::string, Setting> other;
+    if (!readScenario(argv[k], argv[k + 1], other)) return 2;
+    bool same = other.size() == cfg.size();
+    for (auto& kv : cfg) same = same && other.count(kv.first) && (kv.first == "tsim" || other[kv.first].value == kv.second.value);
+    if (!same) { fprintf(stderr, "%s: not the settings of %s\n", argv[k], argv[1]); return 2; }
   }
   g_cfg_loaded = true;
   g_trace = fopen((g_out_dir + "/trace.csv").c_str(), "w");
@@ -848,7 +867,8 @@ int main(int argc, char** argv) {
   record();
   g_next_rec = C("rec_dt", 1e-3);
 
-  const double loop_s = C("loop_us", 100) * 1e-6, tsim = C("tsim", 5);
+  const double loop_s = C("loop_us", 100) * 1e-6;
+  C("tsim", 5);  // read above
   watch();
   // start_us: the board starts a little later (suite/spread.py): the program runs at other instants of the PWM period
   // and of the trace. Once more after setup(): a setup() that waits for a pulse of the sensor (MagneticSensorPWM) is
@@ -863,7 +883,10 @@ int main(int argc, char** argv) {
   g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);
   size_t ci = 0;
-  while (g_m->time() < g_t_setup + tsim) {
+  while (true) {
+    separateIfNeeded(g_m->time(), g_t_setup);
+    const std::vector<Command>& cmds = g_group[0].cmds;
+    if (!(g_m->time() < g_t_setup + g_group[0].tsim)) break;
     while (ci < cmds.size() && g_t_setup + cmds[ci].t <= g_m->time()) {
       fineFrom(g_m->time());
       if (!cmds[ci].line.empty() && cmds[ci].line[0] == '!') {
