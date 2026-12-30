@@ -56,7 +56,7 @@ CASES = {
     "eddy_currents": (dict(HUB, uq=12, w0=30, ed=0.3, eq=0.4, fe=3000, feq=2000), 0.5),
     "eddy_currents_step": (dict(HUB, uq=12, ed=0.3, eq=0.4, fe=3000, feq=2000, n=20), 0.5),
     "eddy_currents_dead_time": (dict(HUB, uq=9, w0=10, ed=0.3, eq=0.4, td=0.8e-6, lsat=0.2, isat=30, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
-    "eddy_currents_two_parts": (dict(WHEEL, uq=12, w0=30), 0.5),
+    "eddy_currents_two_parts": (dict(WHEEL, uq=12, w0=30, feq2=3000), 0.5),  # corners far apart: a mix-up of the axes shows
     "eddy_currents_two_parts_step": (dict(WHEEL, uq=12, n=20), 0.5),
     "eddy_currents_two_parts_dead_time": (dict(WHEEL, uq=9, w0=10, td=0.8e-6, lsat=0.2, isat=30, J=5.8e-3, tc=0.17, B=3e-3, n=600), 2.5),
     "cogging": (dict(HUB, uq=3, J=5.8e-3, tc=0.05, B=3e-3, cog=0.3, n=1200), 2.5),
