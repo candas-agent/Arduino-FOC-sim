@@ -386,6 +386,9 @@ void* _configureADCLowSide(const void*, const int, const int, const int) {
 }
 void* _driverSyncLowSide(void*, void* cs_params) { return cs_params; }
 float _readADCVoltageLowSide(const int pinA, const void*) {
+  // pin_vbus: the bus voltage through a divider by vbus_div, converted with the phase currents (as the B-G431B-ESC1 does)
+  if (g_plant && pinA == P("pin_vbus"))
+    return (float)(std::floor(g_plant->vb / C("vbus_div", 10) / C("cs_vref", 5) * std::pow(2.0, C("cs_bits", 12)) + .5) * C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
   return adcCounts(pinA, true) * (float)(C("cs_vref", 5) / std::pow(2.0, C("cs_bits", 12)));
 }
 #endif
