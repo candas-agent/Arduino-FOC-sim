@@ -54,6 +54,8 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `low_side_enable` | 2 | first readings after `enable()`, 6PWM driver |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`, `stm32_current_sense_six_pwm` | 89 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
+| `stm32_analog_read_m0`, `stm32_sensors_m0` | 20 cases | the current sense with `analogRead()` and the position sensors on an STM32F072 (Cortex-M0) and an STM32G071 (Cortex-M0+); the library has no low-side sense for them, and must say so |
+| `avr_numbers`, `avr_clock`, `avr_motor`, `avr_halls`, `avr_current` | 31 cases | the program of an Arduino Uno or Mega in an emulator, with the simulated motor ([docs/chips.md](chips.md)) |
 | `stm32_two_motors` | 96 cases | two drivers and two low-side current senses on one simulated STM32, then both motors in closed loop: six processors, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, eight pairs of timers |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `math_no_fpu` | 5 groups | the same, compiled for a processor without FPU ([phased.md](phased.md#compiled-as-for-a-board)); on a computer, the same as `math` |
@@ -70,7 +72,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: the ADC and PWM code of processors other than STM32.
+Not covered yet: the ADC and PWM code of processors other than STM32 and the Arduino Uno and Mega.
 
 ## How a case is judged
 
@@ -186,7 +188,7 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-reversed"></a>reversed | 1: sensor mounted the other way round, its angle decreases when the motor turns forward |
 | <a name="case-index-at-turn"></a>index at [turn] | place of the encoder index on the turn |
 | <a name="case-rotor-at-deg"></a>rotor at [deg] | electrical angle of the rotor at power-up |
-| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT` |
+| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, `f072`, `g071`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT`. `uno`, `mega`: Arduino Uno and Mega ([chips.md](chips.md)), `uno_inline` the Uno with the current sense |
 | <a name="case-magnet"></a>magnet | what the two linear hall sensors see: `rotor` the magnets of the motor (waves of 180 and 220 counts, 10 bit ADC), `shaft` one magnet on the shaft (1440 and 1760 counts, 12 bit ADC) |
 | <a name="case-sensors-apart-deg"></a>sensors apart [deg] | distance between the two linear hall sensors, in electrical degrees |
 | <a name="case-way"></a>way | 1: the motor turns forward, -1: backward |
@@ -198,6 +200,7 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-what-the-port-does"></a>what the port does | text on the serial port: `sending`, `receiving`, `100_commands_per_s`, commands without a pause (`no_pause` with the default answers and `\r\n`, `no_pause_LF` with `\n`, `no_pause_no_answer`), or `monitor` |
 | <a name="case-what-stops-the-outputs"></a>what stops the outputs | emergency stop of the timer: `pin` its input BKIN, set after `driver.init()`, `pin_before_init` set before, `comparator_A` to `comparator_C` the comparator on the shunt of that phase |
 | <a name="case-what-the-program-does"></a>what the program does | with the watchdog: `loop` the loop of a motor goes on, `loop_stops` the program stops |
+| <a name="case-what-the-program-uses"></a>what the program uses | Arduino Uno and Mega: `clock` the time only, `clock_restarts` when the 32 bits of `micros()` are full, `voltage` and `angle` with an encoder, `open_loop`, `halls`, `current` the in-line current sense; `_timer0`: PWM on the timer of `micros()` |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
 | <a name="case-modulation-align"></a>modulation_align | modulation used during the alignment |
 
@@ -332,7 +335,7 @@ B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them
 | <a name="stm32_adc-other-pins"></a>other pins | one, then two other pins (temperature, battery) read 300 times in between, at every instant of the period; then the currents again | the voltage of these pins, the currents | a reading is off by more than 3 steps, a current by more than 2.5 |
 
 <a name="stm32_analog"></a>
-### analogRead() on STM32 (`stm32_analog_read`)
+### analogRead() on STM32 (`stm32_analog_read`, `stm32_analog_read_m0`)
 
 The in-line current sense of the library reads its pins with `analogRead()`. The one of the STM32 Arduino core runs here, on the simulated ADC
 ([docs/stm32.md](stm32.md)). Same currents and amplifiers as above; one step of 10 bits is 3.2 mV. One case per processor and per use of the ADC:
@@ -352,7 +355,7 @@ The report of the in-line cases also gives the time that one reading of the thre
 follow from an estimate of the waiting loops of ST (11 cycles per turn), not from a measurement on a board.
 
 <a name="stm32_sensors"></a>
-### Position sensors with interrupts on STM32 (`stm32_sensors`)
+### Position sensors with interrupts on STM32 (`stm32_sensors`, `stm32_sensors_m0`)
 
 The sensors of the library run with the real `attachInterrupt()`, `digitalRead()`, `pulseIn()` and `micros()` of the STM32 Arduino core, and
 `STM32HWEncoder` of the drivers library with a simulated timer ([docs/stm32.md](stm32.md)). The signals change at exact instants. One case per
@@ -458,6 +461,17 @@ the compare registers of the timers.
 | <a name="stm32_two_motors-duty-changes"></a>duty changes | 1000 readings while the duty cycles of both motors are written at every instant of the PWM period, then the instant again; made last | the currents given | a reading is off by more than 2.5 steps |
 
 <a name="math"></a>
+<a name="avr"></a>
+### Arduino Uno and Mega (`avr_numbers`, `avr_clock`, `avr_motor`, `avr_halls`, `avr_current`)
+
+The program of the chip in an emulator: [chips.md](chips.md). `avr_numbers` compares what the chip calculates with the exact values, and lists every check.
+
+| column | what the test does | what must come out | fails when |
+|---|---|---|---|
+| <a name="avr_motor-clock"></a>clock | `_delay(100)`, then `_micros()` read without a pause for 50 ms | the true time of the chip; a clock that never goes back | off by more than 1 %; a reading lower than the one before |
+| <a name="avr_motor-start"></a>start | `init()` of the current sense, `initFOC()` | must work | one of them fails |
+| <a name="avr_motor-motor"></a>motor | 20 then -10 rad/s, one turn forward then two back, or 0.3 A | the true speed, angle or current of the simulated motor | off by more than 2 % (speed), 0.05 rad (angle), 10 % (current) |
+
 ### Calculations (`math`)
 
 One row per function. Each cell holds the worst result over all the values of that kind, compared with the textbook formula in

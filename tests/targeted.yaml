@@ -69,6 +69,7 @@ labels:   # names of the axes in the report
   protection: what stops the outputs
   watchdog_use: what the program does
   mcu_motors: timers of the two motors
+  chip_use: what the program uses
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -557,7 +558,7 @@ families:
       analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
   stm32_analog_read_m0:
     <<: *stm32_analog_read
-    title: In-line current sense on the STM32 with a Cortex-M0
+    title: In-line current sense on STM32F0 and G0
     about: the in-line current sense on an STM32F072 and an STM32G071, for which the library has no low-side one
     axes:
       mcu: [f072, g071]
@@ -576,7 +577,7 @@ families:
       mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
   stm32_sensors_m0:
     <<: *stm32_sensors
-    title: Position sensors with interrupts on the STM32 with a Cortex-M0
+    title: Position sensors with interrupts on STM32F0 and G0
     axes:
       mcu: [f072, g071]
       mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
@@ -1331,3 +1332,26 @@ known_bugs:
       the first speed is far too high
     cases: [user_functions/generic_sensor]
     check: "GenericSensor: * [[]reading failed at power-up]"
+  - about: >-
+      Arduino Uno and Mega: _delay() waits for `_micros() < t` without thinking of the clock that starts again from 0 (each 71 min): a pause at that
+      moment ends at once
+    cases: [avr_clock/*_clock_restarts]
+    check: "_delay*"
+  - about: >-
+      Arduino Uno and Mega, PWM on the timer of micros() (pins 5, 6 or 4, 13): the clock starts again from 0 each 134 s, at 2^27 us; a _delay() that ends after
+      that moment never ends
+    cases: [avr_clock/*_clock_restarts_timer0]
+    check: "runs to its end"
+  - about: >-
+      Arduino Uno and Mega, PWM on the timer of micros(): this timer counts up then down, so _micros() goes back by up to 32 us, about 50 times each ms. The
+      motor still follows the speed asked (avr_motor)
+    cases: [avr_clock/*_clock_timer0]
+    check: "_micros() never goes back"
+  - about: >-
+      Arduino Uno and Mega: Encoder::update() puts the counts per turn in an int, which stops at 32767: wrong angle and turns from 8192 pulses per turn
+    cases: [avr_numbers/*_encoder_8192, avr_numbers/*_encoder_10000]
+    check: "Encoder of * pulses per turn: angle *"
+  - about: >-
+      Arduino Uno and Mega: _powtwo() calculates the counts per turn of a magnetic sensor in an int: negative with 15 bits, 0 with 16
+    cases: [avr_numbers/*_magnetic_15_bits, avr_numbers/*_magnetic_16_bits]
+    check: "Magnetic sensor of *"

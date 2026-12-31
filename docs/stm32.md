@@ -11,15 +11,15 @@ and sensors: it is an STM32, at the level of its registers. What runs on it is w
   simulator when it is read or written; nothing else changes, except `Wire.setClock()` (below), the waiting loops of the serial port, and its name (`CoreSerial`, for `Serial` is the output of the tests).
 
 One processor of each family for which the library has its own code: STM32F103RE, F446RE, F746ZG, G431CB, H723ZG, H743ZI and L476RG, and the
-B-G431B-ESC1. Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743). With `--build stm32` the code of the STM32F103
-is compiled for its Cortex-M3, without FPU, and that of the others for a Cortex-M4 with FPU.
+B-G431B-ESC1. Two more for which it only has common code, no low-side current sense: STM32F072RB (Cortex-M0) and G071RB (Cortex-M0+). Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743, F072 and G071). With `--build stm32` the code of the STM32F103
+is compiled for its Cortex-M3, that of the F072 and G071 for a Cortex-M0+, all without FPU, and that of the others for a Cortex-M4 with FPU.
 The programs are 32-bit ones, for the addresses of the peripherals. With `--build stm32` they need a real ARM machine: `qemu-user` puts
 the stack of the program at these addresses, and the test then says that they are not free. The other suites do not use any of this.
 
 ## What is simulated
 
 [sim/stm32/board/mcu.cpp](../sim/stm32/board/mcu.cpp), written from the reference manuals of ST (RM0008 for the STM32F103, RM0390 F446,
-RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743) and its header files, not from the library:
+RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743, RM0091 F072, RM0444 G071) and its header files, not from the library:
 
 - **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
   gated slave, PWM outputs with their dead time, channel 4 as a start of the ADC (not used by the library, see below);
@@ -83,6 +83,9 @@ DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off
 the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
 magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
+**STM32F072 and G071** (`--board f072`, `--stm32 g071`): the same scenarios without the low-side ones, on fixed limits only: they have no reference and are not played for the
+pull requests. `analogRead()` of three currents takes 173 us on the F072 and 745 us on the G071, with the settings of the Arduino core.
+
 **Faults** (`faults_low_side`, `faults_inline`, `faults_six_pwm` and `faults_esc1` in `tests/phased.yaml`): the ones of [`--special`](phased.md#special), on the pins of
 the processor. `loop()` blocked for 20 ms: the timers keep the last duty cycles, the interrupts of the sensors go on. Load step. A hall wire broken while
 turning: the pin goes high through its pull-up, with its interrupt. The current sense of phase A wired backwards, or two hall wires swapped, from power-up.
@@ -118,7 +121,7 @@ board, plus the limits of the processor and the known defects of its code.
 - No observer scenario with 6PWM: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it, and does
   not close its speed loop even with 0.2 us (it does with 0.05 us).
 - 6PWM: the current of the body diodes through the shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
-- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in most of the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
+- The other STM32 families (the library has no low-side current sense for them), the timers 14 to 17 of the F0 and G0, the DMA other than on the STM32G4, the motor in most of the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:
   0.06 ms for one on a GD32F103.
