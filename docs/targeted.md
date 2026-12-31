@@ -468,6 +468,10 @@ The program of the chip in an emulator: [chips.md](chips.md). `avr_numbers` comp
 
 | column | what the test does | what must come out | fails when |
 |---|---|---|---|
+| <a name="avr_numbers-usual"></a>usual | the sine and cosine, the currents, the voltages or the sensor at normal values | the exact value | the difference is above the limit written in the check |
+| <a name="avr_numbers-negative"></a>negative | the same with negative values, or the shaft turning backwards | the same | the same |
+| <a name="avr_numbers-negative-angle"></a>negative angle | an electrical angle below 0 | the same | the same |
+| <a name="avr_numbers-several-turns"></a>several turns | an angle beyond one turn | the same | the same |
 | <a name="avr_motor-clock"></a>clock | `_delay(100)`, then `_micros()` read without a pause for 50 ms | the true time of the chip; a clock that never goes back | off by more than 1 %; a reading lower than the one before |
 | <a name="avr_motor-start"></a>start | `init()` of the current sense, `initFOC()` | must work | one of them fails |
 | <a name="avr_motor-motor"></a>motor | 20 then -10 rad/s, one turn forward then two back, or 0.3 A | the true speed, angle or current of the simulated motor | off by more than 2 % (speed), 0.05 rad (angle), 10 % (current) |
