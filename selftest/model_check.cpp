@@ -7,7 +7,8 @@
 //   4. without friction, the no-load speed follows kv (SimpleFOC convention)
 // and of the stepper model (sim/model/stepper.cpp):
 //   5. locked by the holding torque: coil A current settles at V / R with the time constant L / R, the rotor stays
-//      on the full step, a small load moves it by the angle where the holding torque balances it
+//      on the full step, a small load moves it by the angle where the holding torque balances it. With a dead time,
+//      each leg that switches takes td x fpwm x vbus: one for a coil on an H-bridge, two on a three phase driver
 //   6. ideal FOC on the true angle, constant q voltage: speed where back-EMF, resistance and friction balance
 //   7. coil bridges off: the current decays to zero
 // and of the battery and MOSFET temperatures (sim/model/power.h), locked rotor, DC vector on phase A:
@@ -130,6 +131,18 @@ int main() {
     double e = 0.4;
     for (int k = 0; k < 50; k++) e = 0.4 - std::asin(p.det * std::sin(4 * e) / (p.kt * V / p.R));
     check("stepper: field at 0.4 el. rad, rotor angle (holding vs detent)", m.elAngle(), e, 0.04);
+  }
+  for (int hybrid = 0; hybrid < 2; hybrid++) {  // 5b. dead time, coil A on, currents well over the ripple: each leg that switches takes td x fpwm x vbus
+    StepperParams p;                            // one leg of an H-bridge; legs A and C of a three phase driver. The current of coil B stays within the few mA of the change of side
+    p.R = 1.5; p.L = 2.8e-3; p.td = 1e-6; p.vbus = 12; p.fpwm = 25000; p.hybrid = hybrid;
+    StepperPlant m(p);
+    m.setCoils(.25, 0);
+    m.setCoilEnable(3);
+    m.advance(0.5);
+    double a, b;
+    m.coilCurrents(a, b);
+    check(hybrid ? "stepper: dead time, three phase driver, coil A: 3 V less twice 0.3 V" : "stepper: dead time, H-bridge, coil A: 3 V less 0.3 V", a, (3 - .3 * (1 + hybrid)) / p.R, 0.005);
+    check("stepper: dead time, coil B at 0 V stays under 6 mA", std::max(1., std::fabs(b) / .006), 1, 1e-9);
   }
   {  // 6. stepper, ideal FOC: Uq = R iq + kt w, kt iq = tc + B w
     StepperParams p;
