@@ -159,6 +159,9 @@ bool simMotorHigh(int k, double t);
 bool simMotorLow(int k, double t);
 bool simMotorSix();
 double simMotorDuty(int k);
+bool simMotorCoils();
+int simMotorCoil(int x, double t);
+double simMotorCoilDuty(int x);
 double simMotorEdge(double t);
 long simEdgesLost();
 static double g_loop_sum = 0;  // time taken by the calls of loop(), before the wait up to loop_us
@@ -464,6 +467,9 @@ static void applyFault(const std::string& line) {
     g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
     stepperEnable();
   }
+#ifdef SIM_MCU
+  else if (simMotorLinked() && (k == "i2c_stuck" || k == "pwm_late")) { fprintf(stderr, "%s: not on a simulated STM32\n", line.c_str()); finish(2); }
+#endif
   else if (sim_magnetic_fault(k.c_str(), atof(v.c_str()))) {}
   else { fprintf(stderr, "unknown simulator command %s\n", line.c_str()); finish(2); }
   if (k == "hall_open" || k == "hall_swap") {  // a level that changes raises an edge on the pin
@@ -479,7 +485,7 @@ static void encEdge(int k) {
   if (C("sensor_rev", 0) != 0) k = 1 - k;
   pinEdge(k == 0 ? P("pin_enc_a") : P("pin_enc_b"));
 #ifdef SIM_MCU
-  if (simMotorLinked()) { simMotorPinEdge(3 + k); g_plant->pause = true; }
+  if (simMotorLinked()) { simMotorPinEdge(3 + k); (g_plant ? g_plant->pause : g_stepper->pause) = true; }
 #endif
   const long cpr = (long)(4 * C("ppr", 0));
   if (cpr > 0 && P("pin_enc_i") > -1000) {
@@ -709,6 +715,23 @@ static double g_leg_edge[3] = {-1, -1, -1};  // last switching of the leg
 static bool g_side_on[3][2];                 // low, high side asked on by the pins
 static double g_side_off[3][2] = {{-1, -1}, {-1, -1}, {-1, -1}};  // the last time it was switched off
 static double legDead() { return C("td", 0) + C("tsw", 0); }  // made by the driver chip; 6PWM: only tsw, what a MOSFET takes more to switch on than off
+// stepper motor: two H-bridges (2PWM, 4PWM), or the three legs of a 3PWM driver (hybrid), without dead time as on the generic board
+static void linkCoils(double t) {
+  int v[2], mask = 0;
+  double duty[2];
+  if (simMotorCoils()) {
+    for (int x = 0; x < 2; x++) { v[x] = simMotorCoil(x, t); duty[x] = simMotorCoilDuty(x); mask |= simMotorLegEnabled(x) << x; }
+  } else {
+    static_cast<StepperModel*>(g_m)->hybrid = g_stepper->P.hybrid = g_hybrid = true;
+    const int c = simMotorHigh(2, t);
+    for (int x = 0; x < 2; x++) {
+      v[x] = simMotorHigh(x, t) - c;
+      duty[x] = simMotorDuty(x) - simMotorDuty(2);
+      mask |= (simMotorLegEnabled(x) && simMotorLegEnabled(2)) << x;
+    }
+  }
+  g_stepper->setBridges(v, duty, mask & ~g_coil_open);
+}
 static double linkLegs() {  // the state of the legs now; returns the instant of the next change
   const double t = g_m->time();
   static double until = -1;
@@ -717,6 +740,7 @@ static double linkLegs() {  // the state of the legs now; returns the instant of
   changes = simMotorChanges();
   int st[3], mask = 0;
   double duty[3], next = simMotorEdge(t);
+  if (g_stepper) { linkCoils(t); return until = next; }
   for (int k = 0; k < 3; k++) {
     const int m = g_bldc->wire[k];
     const bool high = simMotorHigh(k, t), low = simMotorLow(k, t);
@@ -756,7 +780,7 @@ double simSenseVolts(int k, double t) {
   return senseVolts(P(k == 0 ? "pin_cs_a" : k == 1 ? "pin_cs_b" : "pin_cs_c"), i);
 }
 bool simMotorPinLevel(int which) {
-  static const char* k[6] = {"pin_hall_a", "pin_hall_b", "pin_hall_c", "pin_enc_a", "pin_enc_b", "pin_enc_i"};
+  static const char* k[7] = {"pin_hall_a", "pin_hall_b", "pin_hall_c", "pin_enc_a", "pin_enc_b", "pin_enc_i", "pin_mag_pwm"};
   return digitalRead(P(k[which])) != 0;
 }
 void simMotorCalculate(float a, float b, float c) {

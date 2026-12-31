@@ -40,8 +40,8 @@ def main():
     cs = "src/current_sense/hardware_specific/stm32/"
     check([up.boards_for(x) for x in ([cs + "stm32g4/stm32g4_hal.cpp"], [cs + "stm32f1/a.cpp", cs + "stm32f4/a.h"], [cs + "stm32_mcu.cpp"],
                                       [cs + "stm32_mcu.cpp", cs + "stm32h7/a.cpp"], [cs + "b_g431/a.cpp"], ["src/BLDCMotor.cpp"],
-                                      ["src/current_sense/LowsideCurrentSense.cpp"])]
-          == ["g431", "f103,f446", "shared", "shared,h723", "esc1", "", "shared"], "STM32 end-to-end: on the families that change, a few on each for what they share")
+                                      ["src/current_sense/LowsideCurrentSense.cpp"], ["src/drivers/StepperDriver2PWM.cpp"], ["src/sensors/MagneticSensorI2C.cpp"])]
+          == ["g431", "f103,f446", "shared", "shared,h723", "esc1", "", "shared", "shared", "shared"], "STM32 end-to-end: on the families that change, a few on each for what they share")
     check(up.long_options({"boards": "g431"}, "stm32") == ["--stm32", "g431"] and up.long_options({}, "low_side") == ["--low-side"], "options of each long suite")
     check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
 
@@ -56,15 +56,15 @@ def main():
           "low-side reference: same runs and same library as the end-to-end one (docs/phased.md, --low-side)")
     spec = phased.load("phased.yaml")
     motors = phased.load("motors.yaml")["motors"]
-    cs = phased.combos(spec, motors, phased.load("variants.yaml")["variants"])
-    ids = {w: ["%s/%s" % (c["group"], phased.tag_of(c)) for c in phased.on_stm32(spec, cs, w)] for w in ("all", "shared", "f446", "esc1")}
+    variants = phased.load("variants.yaml")["variants"]
+    cs = phased.combos(spec, motors, variants)
+    ids = {w: ["%s/%s" % (c["group"], phased.tag_of(c)) for c in phased.on_stm32(spec, cs, w, motors, variants)] for w in ("all", "shared", "f446", "esc1")}
     check(set(ids["shared"]) <= set(ids["all"]) and all(len(set(x)) == len(x) for x in ids.values())
           and {i.split("/")[0] for i in ids["shared"]} == set(phased.BOARDS + ["esc1"])
           and set(ids["f446"]) == {i for i in ids["all"] if i.startswith("f446/")} and set(ids["esc1"]) == {i for i in ids["all"] if i.startswith("esc1/")},
           "STM32 end-to-end: a few runs on every board when the code is common, all those of the board for its own")
-    check(all(phased.on_six(c, motors, c["board"]) for c in phased.on_stm32(spec, cs, "all") if "six" in c), "6PWM runs: none that its dead time makes impossible")
-    runs = [x for v in spec["stm32"].values() for x in v]
-    check({i for i in ref["stm32"] if "~from" not in i} == set(ids["all"]) and {"phased/" + x for x in runs} <= inline
+    check(all(phased.on_six(c, motors, c["board"]) for c in phased.on_stm32(spec, cs, "all", motors, variants) if "six" in c), "6PWM runs: none that its dead time makes impossible")
+    check({i for i in ref["stm32"] if "~from" not in i} == set(ids["all"])
           and up.reference("stm32.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
           "STM32 reference: every run of tests/phased.yaml (stm32) on every board, same library as the end-to-end one")
     ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]

@@ -124,6 +124,18 @@ int sim_i2c_read() {
   g_i2c.rx.pop_front();
   return x;
 }
+#ifdef SIM_MCU
+// the same chip on the I2C of a simulated STM32 (stm32/board/motor_link.h), which gives each byte its time
+static struct { bool first = false; long angle12 = 0, angle14 = 0; } g_i2c_mcu;
+bool simMagnetAddress(uint8_t address, bool read) {
+  g_i2c_mcu = {!read, magCount(1L << 12), magCount(1L << 14)};
+  if (i2cAnswers(address)) return true;
+  if (read && g_i2c.lost > 0) g_i2c.lost--;
+  return false;
+}
+void simMagnetWrite(uint8_t x) { if (g_i2c_mcu.first) g_i2c.pointer = x; g_i2c_mcu.first = false; }
+uint8_t simMagnetRead() { return i2cRegister(g_i2c.pointer++, g_i2c_mcu.angle12, g_i2c_mcu.angle14); }
+#endif
 // the two lines as plain pins (pin_sda, pin_scl), pulled up: MagneticSensorI2C::checkBus() clocks a blocked chip free
 static bool i2cPin(int pin, int& level) {
   if (pin == P("pin_sda")) level = g_i2c.stuck || i2cSdaLow() > 0 ? 0 : 1;
@@ -155,6 +167,14 @@ static int magAnalog() {
   return magCounts(lo + (turns - std::floor(turns)) * (hi - lo) + magNoise());
 }
 
+#ifdef SIM_MCU
+// the same output on a pin of a simulated STM32, whose ADC makes the counts: part of the range of the ADC
+double simMagnetAnalog() {
+  const double turns = magTurns(), lo = C("an_lo", 14), hi = C("an_hi", 1020);
+  return (lo + (turns - std::floor(turns)) * (hi - lo) + magNoise()) / std::pow(2.0, C("an_bits", 10));
+}
+#endif
+
 // ---------------------------------------------------------------- two linear hall sensors (49E)
 // In front of a ring of lin_pp pole pairs, lin_deg electrical degrees apart (90). lin_mid_a, lin_mid_b: counts without a
 // magnet (512); lin_amp_a, lin_amp_b: size of the sine waves [counts] (200). ADC and noise as above.
@@ -176,6 +196,12 @@ static struct {
   double late = 0;                   // the next interrupt is served this much later [s]
 } g_mp;
 static void pinEdge(int pin);
+static void magPwmEdge(int pin) {
+#ifdef SIM_MCU
+  if (simMotorLinked()) { simMotorPinEdge(6); return; }
+#endif
+  pinEdge(pin);
+}
 static double magNext() {  // time of the next event of the sensor (advance() stops there)
   static const int pin = P("pin_mag_pwm");
   if (pin < -999) return 1e30;
@@ -185,7 +211,7 @@ static double magNext() {  // time of the next event of the sensor (advance() st
 static void magEvent() {
   const int pin = P("pin_mag_pwm");
   const double now = g_m->time() + 1e-12;
-  if (now >= g_mp.irq) { g_mp.irq = 1e30; pinEdge(pin); }
+  if (now >= g_mp.irq) { g_mp.irq = 1e30; magPwmEdge(pin); }
   if (now < g_mp.next) return;
   const double period = 1 / C("mp_freq", 920), clock = period / C("mp_total", 4351);
   if (!g_mp.level) {
@@ -199,7 +225,7 @@ static void magEvent() {
     g_mp.next = g_mp.rise + period;
   }
   if (g_mp.late > 0) { g_mp.irq = now + g_mp.late; g_mp.late = 0; }
-  else if (g_mp.irq > 1e29) pinEdge(pin);  // else: one interrupt is already waiting, it serves both edges
+  else if (g_mp.irq > 1e29) magPwmEdge(pin);  // else: one interrupt is already waiting, it serves both edges
 }
 // as the Arduino cores: the timeout covers the end of a pulse already there, the wait for the next one and its length
 static unsigned long magPulseIn(int state, unsigned long timeout) {
