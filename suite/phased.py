@@ -806,6 +806,9 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     if start_phase > 0 and sensor in ALIGNED:
         tr = rs.alignment_truth(cfg)
         cfg.update(start_phase=start_phase, true_dir=1 if tr["direction"] == "CW" else -1, true_zero=tr["zero"])
+    for kind, _, _, _, p in extra:
+        if kind == "charac":  # the values of this board, the variant motor_values included
+            p.update(R=cfg["R"], L=cfg.get("L", L))
     s["tsim"] = t[0] + 0.5
     cfg["tsim"] = s["tsim"]
     s["cfg"] = cfg
@@ -1106,6 +1109,23 @@ def step_at(text):
     return None
 
 
+def measured(checks):
+    """What characteriseMotor() found, stored in the reference."""
+    return {c["name"]: c["value"] for c in checks if c["phase"] == "0 charac" and " measured " in c["name"] and "value" in c}
+
+
+def worse_than_dev(checks, ref):
+    """The values of characteriseMotor() that are outside the limits and further from the true ones than on dev, by more than a tenth
+    and 5 % of the value. dev itself is outside: the result of the phase alone would hide a change that makes it worse."""
+    out = []
+    for name, dev in ((ref or {}).get("_measured") or {}).items():
+        for c in checks:
+            if c["name"] == name and not c["ok"] and abs(c["value"] - c["limit"]) > 1.1 * abs(dev - c["limit"]) + 0.05 * c["limit"]:
+                out.append({"name": name + " (dev)", "kind": "limit", "value": c["value"], "limit": dev, "ok": False, "phase": c["phase"],
+                            "detail": "%.4g, on dev %.4g, model %.4g" % (c["value"], dev, c["limit"])})
+    return out
+
+
 def init_step(c, setup, returned, steps):
     """The start-up step a failed check belongs to ("init" if unknown)."""
     name, detail = c["name"], c.get("detail", "")
@@ -1166,6 +1186,8 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
         done = dict(s, extra=[x for x in s["extra"] if (PHASES.index(x[1]) < at if x[3] is None else x[3] <= stop)])
         checks = tag_phases(s, [dict(c, phase=phase_of(s, stop)) if c["name"] == "run" else c
                                 for c in v["checks"]] + extra_checks(done, a))
+    worse = worse_than_dev(checks, ref)
+    checks += worse
     for c in checks:
         if not c["ok"] and c["phase"] in unsure and spread.may_vary(c):
             c.update(ok=True, unsure=True)
@@ -1200,6 +1222,8 @@ def verdict(s, a, ref, was=None, keep_going=False, unstable=(), unsure=()):
         status = "dev fails too"
     if status in ("known bug", "dev fails too") and not s["start_phase"] and new_failures(per, was):
         status = "fail"  # fails in a phase that dev passes: not (only) what dev already has
+    elif worse:
+        status = "fail"
     elif status == "pass" and not s["start_phase"] and "fail" in (dev or {}).values():
         status = "fixed"  # nothing fails any more
     stopped_by = None if keep_going else stopping_phase(s, per, status, was)
@@ -1477,7 +1501,7 @@ def main():
         def stored(res):
             return {sid: dict({k: ph["values"] for k, ph in a["measures"].items()},
                               _status="no build" if v.get("no_build") else v["status"],
-                              _phases=v["phases"])
+                              _phases=v["phases"], **({"_measured": measured(v["checks"])} if "0 charac" in v["phases"] else {}))
                     for sid, (a, v) in res.items()}
         # the same runs a little varied: what this version covers by itself
         refd = spread.add_spread(stored(results), [
