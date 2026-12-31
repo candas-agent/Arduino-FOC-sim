@@ -23,8 +23,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib g++-multilib && pip install -r requirements.txt
-      - env: {ARG: "${{ matrix.s.arg }}", CXX: g++-13}
+      - env: {ARG: "${{ matrix.s.arg }}", V: "${{ matrix.s.v }}", CXX: g++-13}
         run: |
-          python3 suite/phased.py --special --only "$ARG" --no-reference --save-reference r.json || true
-          test -s r.json
-          echo "BEGIN64"; xz -9e -c r.json | base64 -w 1000; echo "END64"
+          python3 suite/phased.py --special --only "$ARG" $V > log 2>&1 || true
+          tail -1 log; grep -A8 "^### .*(fail)" out/phased/report.md || true
+          python3 -c "import json;print('SHAPE', len(json.load(open('out/phased/summary.json'))))"

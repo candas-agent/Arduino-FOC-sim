@@ -1075,11 +1075,18 @@ def stopping_phase(s, per, status, was):
 def known_checks(s, failed, was, dev):
     """The known bugs with a `check:` (one phase, some checks of it) that this run meets on this processor. The reference is
     made on a PC, where they do not show: returns (bug or None, was, dev) with the phase failed in the reference too, unless
-    another check fails there."""
+    another check fails there. `not:` runs it is not about; `check:` one name or several; `sometimes:` it does not show in all of
+    these runs, so one that passes was not repaired."""
     for k in s.get("known_bugs", []):
         if "check" not in k or k["phase"] not in s["phase_list"] or not known_as(s["id"], k["match"]):
             continue
-        if any(c["phase"] == k["phase"] and not fnmatch.fnmatch(c["name"], k["check"]) for c in failed):
+        if "not" in k and known_as(s["id"], k["not"]):
+            continue
+        names = [k["check"]] if isinstance(k["check"], str) else k["check"]
+        here = [c for c in failed if c["phase"] == k["phase"]]
+        if not here and k.get("sometimes"):
+            continue
+        if not all(any(fnmatch.fnmatch(c["name"], n) for n in names) for c in here):
             return None, was, dev
         return k, was and dict(was, **{k["phase"]: "fail"}), dev and dict(dev, **{k["phase"]: "fail"})
     return None, was, dev
