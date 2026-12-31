@@ -1,7 +1,9 @@
 // The textbook result of the functions that sketches/targeted_chip_numbers calls on the chip, in double precision (docs/chips.md); part of
 // avr_runner.cpp and numbers.cpp, which define `out`.
 // One line of the sketch: # FUNCTION <name> <inputs> <results>, each a float as 8 hexadecimal digits.
+static int failed = 0;
 static void check(bool ok, const std::string& name, const char* detail) {
+  failed += !ok;
   fprintf(out, "CHECK %s %s | %s\n", ok ? "ok" : "FAIL", name.c_str(), detail);
 }
 static float real(const std::string& hex) {

@@ -85,8 +85,8 @@ magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
 **STM32F072 and G071** (`--board f072`, `--stm32 g071`): the same scenarios without the low-side ones, on fixed limits only: they have no reference and are not played for the
 pull requests. `analogRead()` of three currents takes 173 us on the F072 and 745 us on the G071, with the settings of the Arduino core.
-On `dev`, 8 of the 94 scenarios leave the limits, none for a defect of the code of these processors. The loop lasts up to 0.76 ms on the G071: too slow for the current control of the drone
-motor (an STM32F103 slowed down to the same time fails too). Two hall wires swapped, and the PWM sensor on the stepper: as on the other processors.
+On `dev`, 8 of the 94 scenarios leave the limits, none for a defect of the code of these processors. The loop lasts up to 0.76 ms on the G071: too slow for the current control of the drone motor and of an open loop stepper
+(an STM32F103 slowed down to the same time fails too). Two hall wires swapped, and the PWM sensor on the stepper: as on the other processors.
 
 **Faults** (`faults_low_side`, `faults_inline`, `faults_six_pwm` and `faults_esc1` in `tests/phased.yaml`): the ones of [`--special`](phased.md#special), on the pins of
 the processor. `loop()` blocked for 20 ms: the timers keep the last duty cycles, the interrupts of the sensors go on. Load step. A hall wire broken while

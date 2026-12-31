@@ -25,5 +25,13 @@ calculated the same way, in an emulator. The STM32 have [their own page](stm32.m
 - The sketch sends what it calculates to the computer, which has the exact values ([sim/chips/reference.h](../sim/chips/reference.h)), and asks it to
   check the true motion of the motor.
 
+The PWM on the timer of `micros()` makes the time go back by up to 32 us at each period: the motor still follows, a pause can never end ([known bugs](known-bugs.yaml)).
+
 Not simulated: the noise of the ADC, the dead time and the delays of the driver, the other timer modes and the interrupts of the compare registers,
 the 6PWM driver, the I2C sensors, other chips of the family (ATmega32U4, 168).
+
+## ESP32
+
+The calculations only (the same sketch as `avr_numbers`, without the magnetic sensors), played by hand on GitHub: **Actions**, **ESP32 calculations**, **Run workflow**. On `dev`
+they are all right (31/12/2026), negative angles included. The emulator has neither the PWM timers (MCPWM) nor the ADC as the library uses them, so no motor
+turns there and the code of `hardware_specific/esp32` is compiled but not run.

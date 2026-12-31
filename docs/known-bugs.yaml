@@ -180,7 +180,7 @@ bugs:
     tests: [targeted_stm32_sensors]
     prs: ["drivers#112"]
   - severity: medium
-    title: "STM32H7: `STM32PWMInput` (drivers library) does not compile"
+    title: "STM32H7, F0 and G0: `STM32PWMInput` (drivers library) does not compile"
     what: >-
       It uses a register field that these processors do not have (`RCC_CFGR_PPRE1`).
     tests: [targeted_stm32_pwm_input]
@@ -197,6 +197,13 @@ bugs:
       `init()` starts the I2C again, and the Arduino core goes back to 100 kHz. A reading of the angle takes 0.5 ms instead of 0.15 ms. The library's own
       example for these sensors does it in this order.
     tests: [targeted_stm32_bus]
+  - severity: medium
+    title: "STM32F0 and G0: the library does not compile"
+    what: >-
+      The current sense code uses a function that ST does not give for their ADC (`LL_ADC_INJ_IsTriggerSourceSWStart`), since version 2.4.0.
+    tests: [targeted_stm32_pwm_input]
+    issues: [539]
+    prs: [585]
   - severity: medium
     title: "STM32H743 and most other STM32H7: the library does not compile"
     what: >-
@@ -525,3 +532,23 @@ bugs:
     tests: [angle_openloop]
     seen: on real boards (STM32G431, GD32F103)
     prs: [605]
+  - severity: minor
+    title: "Arduino Uno and Mega: a pause can never end, or end at once"
+    what: >-
+      `_delay()` does not think of the clock that starts again from 0. With the motor on pins 5 or 6 of an Uno (4 or 13 of a Mega) this is each 134 s, and a pause at that
+      moment never ends. On other pins it is each 71 minutes, and the pause ends at once. The library pauses at start-up mostly.
+    tests: [targeted_avr_clock]
+  - severity: minor
+    title: "Arduino Uno and Mega: the time goes back with the motor on some pins"
+    what: >-
+      With a motor on pins 5 or 6 of an Uno (4 or 13 of a Mega), `_micros()` goes back by up to 32 us, about 50 times each millisecond. The motor still follows the
+      speed asked; a program that compares two times can be wrong.
+    tests: [targeted_avr_clock]
+  - severity: minor
+    title: "Arduino Uno and Mega: wrong angle with an encoder of 8192 pulses or more"
+    what: The counts per turn do not fit in the 16 bits of an `int` there.
+    tests: [targeted_avr_numbers]
+  - severity: minor
+    title: "Arduino Uno and Mega: wrong angle with a magnetic sensor of 15 or 16 bits"
+    what: The counts per turn do not fit in the 16 bits of an `int` there. The usual sensors have 12 or 14 bits.
+    tests: [targeted_avr_numbers]
