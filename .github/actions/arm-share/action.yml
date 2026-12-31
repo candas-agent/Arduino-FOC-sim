@@ -17,10 +17,10 @@ runs:
       run: |
         if lscpu | grep -q '32-bit, 64-bit'; then echo "arm32=yes" >> "$GITHUB_OUTPUT"
         else echo "arm32=no" >> "$GITHUB_OUTPUT"; echo "::notice::64-bit only: this share goes to another machine"; fi
-    - name: Compilers for 32-bit ARM, with and without FPU
+    - name: Compilers for 32-bit ARM, with and without FPU; for the targeted tests, those of the Arduino Uno and Mega (suite/avr.py)
       if: steps.cpu.outputs.arm32 == 'yes'
       shell: bash
-      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi
+      run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi ${{ fromJson(inputs.share).suite == 'targeted' && 'gcc-avr avr-libc arduino-core-avr libsimavr-dev libelf-dev' || '' }}
     - uses: actions/setup-python@v5
       if: steps.cpu.outputs.arm32 == 'yes'
       with:

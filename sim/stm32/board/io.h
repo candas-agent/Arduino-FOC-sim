@@ -14,6 +14,8 @@ static std::map<int, bool> g_ext;               // pin -> level given from outsi
 static int pinKey(PinName p) { return p & ~ALTX_MASK; }
 #if defined(STM32F1xx) || defined(STM32G4xx)
 static const int PORTS = 7;  // other peripherals follow
+#elif defined(STM32F0xx) || defined(STM32G0xx)
+static const int PORTS = 6;
 #elif defined(STM32F4xx) || defined(STM32L4xx)
 static const int PORTS = 8;
 #else
@@ -65,7 +67,7 @@ static void gpioWrite(GPIO_TypeDef* g, uintptr_t a, uint32_t v) {
 }
 
 // ---------------------------------------------------------------- interrupts of the pins
-#if defined(STM32F1xx) || defined(ADC_F47)
+#if defined(STM32F0xx) || defined(STM32F1xx) || defined(ADC_F47)
 #define EXTI_PENDING EXTI->PR
 #define EXTI_MASK EXTI->IMR
 #define EXTI_RISING EXTI->RTSR
@@ -74,6 +76,10 @@ static void gpioWrite(GPIO_TypeDef* g, uintptr_t a, uint32_t v) {
 #ifdef STM32H7xx
 #define EXTI_PENDING EXTI_D1->PR1
 #define EXTI_MASK EXTI_D1->IMR1
+#elif defined(STM32G0xx)
+#define EXTI_PENDING EXTI->RPR1  // and FPR1: one register for each direction
+#define EXTI_PENDING_DOWN EXTI->FPR1
+#define EXTI_MASK EXTI->IMR1
 #else
 #define EXTI_PENDING EXTI->PR1
 #define EXTI_MASK EXTI->IMR1
@@ -81,23 +87,34 @@ static void gpioWrite(GPIO_TypeDef* g, uintptr_t a, uint32_t v) {
 #define EXTI_RISING EXTI->RTSR1
 #define EXTI_FALLING EXTI->FTSR1
 #endif
+#ifndef EXTI_PENDING_DOWN
+#define EXTI_PENDING_DOWN EXTI_PENDING
+#endif
 static long g_edges_lost = 0;
 long simEdgesLost() { return g_edges_lost; }
 static void extiEdge(int key, bool high) {
   const int n = key & 15;
 #ifdef STM32F1xx
   const uint32_t sel = raw(AFIO->EXTICR[n / 4]) >> 4 * (n % 4) & 15;
+#elif defined(STM32G0xx)
+  const uint32_t sel = raw(EXTI->EXTICR[n / 4]) >> 8 * (n % 4) & 255;
 #else
   const uint32_t sel = raw(SYSCFG->EXTICR[n / 4]) >> 4 * (n % 4) & 15;
 #endif
   if ((int)sel != key >> 4) return;  // another port has this line
   if (!(raw(high ? EXTI_RISING : EXTI_FALLING) >> n & 1)) return;
-  if (raw(EXTI_PENDING) >> n & raw(EXTI_MASK) >> n & 1) g_edges_lost++;
-  raw(EXTI_PENDING) |= 1u << n;
+  const SimReg& pending = high ? EXTI_PENDING : EXTI_PENDING_DOWN;
+  if (raw(pending) >> n & raw(EXTI_MASK) >> n & 1) g_edges_lost++;
+  raw(pending) |= 1u << n;
 }
 static bool extiLevel(int irq) {
-  const uint32_t p = raw(EXTI_PENDING) & raw(EXTI_MASK);
+  const uint32_t p = (raw(EXTI_PENDING) | raw(EXTI_PENDING_DOWN)) & raw(EXTI_MASK);
   switch (irq) {
+#ifdef CORTEX_M0
+    case EXTI0_1_IRQn: return p & 3;
+    case EXTI2_3_IRQn: return p & 12;
+    case EXTI4_15_IRQn: return p & 0xfff0;
+#else
     case EXTI0_IRQn: return p & 1;
     case EXTI1_IRQn: return p & 2;
     case EXTI2_IRQn: return p & 4;
@@ -105,15 +122,25 @@ static bool extiLevel(int irq) {
     case EXTI4_IRQn: return p & 16;
     case EXTI9_5_IRQn: return p & 0x3e0;
     case EXTI15_10_IRQn: return p & 0xfc00;
+#endif
   }
   return false;
 }
 extern "C" {
+#ifdef CORTEX_M0
+void EXTI0_1_IRQHandler(void); void EXTI2_3_IRQHandler(void); void EXTI4_15_IRQHandler(void);
+#else
 void EXTI0_IRQHandler(void); void EXTI1_IRQHandler(void); void EXTI2_IRQHandler(void); void EXTI3_IRQHandler(void);
 void EXTI4_IRQHandler(void); void EXTI9_5_IRQHandler(void); void EXTI15_10_IRQHandler(void);
+#endif
 }
 static bool extiHandler(int irq) {
   switch (irq) {
+#ifdef CORTEX_M0
+    case EXTI0_1_IRQn: EXTI0_1_IRQHandler(); return true;
+    case EXTI2_3_IRQn: EXTI2_3_IRQHandler(); return true;
+    case EXTI4_15_IRQn: EXTI4_15_IRQHandler(); return true;
+#else
     case EXTI0_IRQn: EXTI0_IRQHandler(); return true;
     case EXTI1_IRQn: EXTI1_IRQHandler(); return true;
     case EXTI2_IRQn: EXTI2_IRQHandler(); return true;
@@ -121,6 +148,7 @@ static bool extiHandler(int irq) {
     case EXTI4_IRQn: EXTI4_IRQHandler(); return true;
     case EXTI9_5_IRQn: EXTI9_5_IRQHandler(); return true;
     case EXTI15_10_IRQn: EXTI15_10_IRQHandler(); return true;
+#endif
   }
   return false;
 }

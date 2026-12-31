@@ -19,17 +19,19 @@ F4 = "variants/STM32F4xx/F446R(C-E)T"
 F7 = "variants/STM32F7xx/F745Z(E-G)T_F746Z(E-G)(T-Y)_F750Z8T_F756ZG(T-Y)"
 L4 = "variants/STM32L4xx/L475R(C-E-G)T_L476R(C-E-G)T_L486RGT"
 H7 = "variants/STM32H7xx/H742Z(G-I)T_H743Z(G-I)T_H747A(G-I)I_H747I(G-I)T_H750ZBT_H753ZIT_H757AII_H757IIT"
+F0 = "variants/STM32F0xx/F072R8T_F072RB(H-I-T)"
+G0 = "variants/STM32G0xx/G071R(6-8)T_G071RB(I-T)_G081RB(I-T)"
 H72 = "variants/STM32H7xx/H723Z(E-G)T_H730ZBT_H733ZGT"
-for _f in ("F1", "F4", "F7", "G4", "H7", "L4"):
+for _f in ("F0", "F1", "F4", "F7", "G0", "G4", "H7", "L4"):
     PATHS += ["/system/Drivers/STM32%sxx_HAL_Driver/Inc/" % _f, "/system/Drivers/STM32%sxx_HAL_Driver/Src/" % _f,
               "/system/Drivers/CMSIS/Device/ST/STM32%sxx/Include/" % _f, "/system/STM32%sxx/" % _f]
-PATHS += ["/%s/" % v for v in (F1, F4, F7, G4, H7, H72, L4)]
+PATHS += ["/%s/" % v for v in (F0, F1, F4, F7, G0, G4, H7, H72, L4)]
 
 # the simulated boards. files: of the HAL (drivers of ST) and of the variant that are compiled
 _HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio", "spi", "i2c", "uart"]
 
 
-_EX = {"F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex", "uart_ex"], "H7": ["i2c_ex", "spi_ex", "uart_ex"], "L4": ["i2c_ex", "spi_ex", "uart_ex"]}  # files that only some families have
+_EX = {"F0": ["i2c_ex", "spi_ex", "uart_ex"], "G0": ["i2c_ex", "spi_ex", "uart_ex"], "F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex", "uart_ex"], "H7": ["i2c_ex", "spi_ex", "uart_ex"], "L4": ["i2c_ex", "spi_ex", "uart_ex"]}  # files that only some families have
 
 
 def _generic(family, variant, chip, board, more):
@@ -47,6 +49,8 @@ BOARDS = {
     "esc1": {"family": "G4", "variant": G4, "defines": ["STM32G4xx", "STM32G431xx", "ARDUINO_B_G431B_ESC1", "HAL_OPAMP_MODULE_ENABLED"],
              "variant_h": "variant_B_G431B_ESC1.h", "hal": _HAL + ["dma_ex", "opamp", "opamp_ex", "pwr_ex"],
              "sources": ["PeripheralPins_B_G431B_ESC1.c", "variant_B_G431B_ESC1.cpp"]},
+    "f072": _generic("F0", F0, "STM32F072xB", "ARDUINO_GENERIC_F072RBTX", []),
+    "g071": _generic("G0", G0, "STM32G071xx", "ARDUINO_GENERIC_G071RBTX", ["pwr", "pwr_ex"]),
     "f446": _generic("F4", F4, "STM32F446xx", "ARDUINO_GENERIC_F446RETX", ["pwr", "pwr_ex"]),
     "f746": _generic("F7", F7, "STM32F746xx", "ARDUINO_GENERIC_F746ZGTX", ["pwr", "pwr_ex"]),
     "l476": _generic("L4", L4, "STM32L476xx", "ARDUINO_GENERIC_L476RGTX", ["pwr", "pwr_ex"]),
@@ -57,9 +61,14 @@ BOARDS = {
 }
 
 
+def cortex_m0(board):
+    """F0: Cortex-M0, G0: Cortex-M0+. No floating point unit, no division instruction, first Thumb instructions only."""
+    return BOARDS[board]["family"] in ("F0", "G0")
+
+
 def has_fpu(board):
     """F1: Cortex-M3, no floating point unit. The others are Cortex-M4 or M7."""
-    return BOARDS[board]["family"] != "F1"
+    return BOARDS[board]["family"] != "F1" and not cortex_m0(board)
 
 
 class NotFetched(Exception):
@@ -71,7 +80,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-20" % SHA[:12]  # last number: version of _prepare
+    return "%s-21" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):

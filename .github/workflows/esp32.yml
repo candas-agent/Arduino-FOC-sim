@@ -1,0 +1,47 @@
+name: ESP32 calculations
+# The calculations of the library in the program of an ESP32, run by the emulator of Espressif (docs/chips.md). By hand: no motor there.
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "repository of the library"
+        default: "simplefoc/Arduino-FOC"
+      ref:
+        description: "branch, tag or commit; a pull request: refs/pull/123/head"
+        default: "dev"
+permissions:
+  contents: read
+jobs:
+  esp32:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+          path: lib
+      - name: Arduino core of the ESP32
+        run: |
+          mkdir -p ~/bin
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/bin sh -s 1.3.1
+          ~/bin/arduino-cli core install esp32:esp32@3.3.4 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Emulator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q libsdl2-2.0-0 libslirp0 libpixman-1-0
+          mkdir emulator && cd emulator
+          gh release download esp-develop-9.2.2-20261109 --repo espressif/qemu --pattern 'qemu-xtensa-softmmu-*x86_64-linux-gnu.tar.xz' && tar xf *.tar.xz
+      - name: Build
+        run: |
+          mkdir -p s/targeted_chip_numbers && cp sketches/targeted_chip_numbers/*.ino sim/chips/chip_link.h s/targeted_chip_numbers/
+          ~/bin/arduino-cli compile --fqbn esp32:esp32:esp32 --library lib --output-dir build s/targeted_chip_numbers
+      - name: Run
+        run: |
+          g++ -std=c++17 -o numbers sim/chips/numbers.cpp
+          emulator/qemu/bin/qemu-system-xtensa -nographic -no-reboot -machine esp32 -drive file=build/targeted_chip_numbers.ino.merged.bin,if=mtd,format=raw < /dev/null > serial.txt 2>&1 &
+          for i in $(seq 60); do sleep 1; if grep -q '^DONE' serial.txt; then break; fi; done
+          kill %1
+          ./numbers < serial.txt

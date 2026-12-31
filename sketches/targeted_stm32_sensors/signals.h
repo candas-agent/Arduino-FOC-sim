@@ -2,7 +2,11 @@
 #pragma once
 #include <stdarg.h>
 #include "sim_truth.h"
-#ifdef STM32F1xx
+#ifdef STM32F0xx
+#define BOARD "F072"
+#elif defined(STM32G0xx)
+#define BOARD "G071"
+#elif defined(STM32F1xx)
 #define BOARD "F103"
 #elif defined(STM32F4xx)
 #define BOARD "F446"

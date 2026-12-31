@@ -34,7 +34,7 @@ def _rx(glob):
 def load(path=PATHS):
     with open(path) as f:
         spec = yaml.safe_load(f)
-    return dict({k: [_rx(g) for g in spec.get(k, [])] for k in ("include", "exclude", "keep", "stm32", "stm32_shared", "current")},
+    return dict({k: [_rx(g) for g in spec.get(k, [])] for k in ("include", "exclude", "keep", "stm32", "stm32_shared", "avr", "esp32", "current")},
                 stm32_boards=[(b, _rx(g)) for b, g in (spec.get("stm32_boards") or {}).items()])
 
 
@@ -55,13 +55,29 @@ def stm32(files, spec=None):
     return [f for f in files if any(r.match(f) for r in spec["stm32"])]
 
 
+def avr(files, spec=None):
+    """Files of the list that only the tests of the Arduino Uno and Mega compile."""
+    spec = spec or load()
+    return [f for f in files if any(r.match(f) for r in spec["avr"])]
+
+
+def esp32(files, spec=None):
+    """Files of the list that only the tests of the simulated ESP32 compile."""
+    spec = spec or load()
+    return [f for f in files if any(r.match(f) for r in spec["esp32"])]
+
+
 def stm32_boards(files, spec=None):
     """The simulated STM32 whose own code changes (`stm32_boards`), and "shared" when it is the code common to all of them, or
-    the classes that call it (`stm32_shared`)."""
+    the classes that call it (`stm32_shared`). "espressif": the simulated ESP32, for its own code and for these classes."""
     spec = spec or load()
-    found = [next((b for b, r in spec["stm32_boards"] if r.match(f)), "shared") for f in stm32(files, spec)]
-    found += ["shared" for f in files if any(r.match(f) for r in spec["stm32_shared"])]
-    return [b for b in ["shared"] + [b for b, _ in spec["stm32_boards"]] if b in found]
+    found = {next((b for b, r in spec["stm32_boards"] if r.match(f)), "shared") for f in stm32(files, spec)}
+    classes = any(r.match(f) for f in files for r in spec["stm32_shared"])
+    if classes:
+        found.add("shared")
+    if classes or esp32(files, spec):
+        found.add("espressif")
+    return [b for b in ["shared"] + [b for b, _ in spec["stm32_boards"]] + ["espressif"] if b in found]
 
 
 def current(files, spec=None):
@@ -71,6 +87,8 @@ def current(files, spec=None):
 
 
 if __name__ == "__main__":
-    rel = relevant(sys.argv[1:]) + ["%s (tests of the simulated STM32)" % f for f in stm32(sys.argv[1:])]
+    rel = relevant(sys.argv[1:]) + ["%s (tests of the simulated STM32)" % f for f in stm32(sys.argv[1:])] + \
+        ["%s (tests of the Arduino Uno and Mega)" % f for f in avr(sys.argv[1:])] + \
+        ["%s (tests of the simulated ESP32)" % f for f in esp32(sys.argv[1:])]
     print("\n".join(rel) if rel else "no relevant change")
     sys.exit(0 if rel else 1)

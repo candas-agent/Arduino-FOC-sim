@@ -45,6 +45,8 @@ BUILD = "computer"  # --build: "stm32" compiles the library as for a board (suit
 # --board, --stm32: a combination with a "board" plays the library with its own STM32 code, on this simulated processor
 # (docs/stm32.md)
 BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
+M0 = ["f072", "g071"]  # Cortex-M0: the library has no low-side sense for them
+ESP32 = ["esp32", "esp32s3", "esp32_ledc", "esp32_softdt"]  # the library's own ESP32 code (docs/esp32.md)
 ESC1 = "esc1"  # B-G431B-ESC1: always 6PWM, low-side sense of the three phases through the op-amps of its STM32G431
 ESC1_MV_PER_A = 0.003 * 64 / 7 * 1000  # shunt x gain, resistors included (sketches/targeted_stm32_adc)
 ESC1_ZERO = 16 * 3.3 / 22 / (1 / 1.5 + 1 / 22 + 1 / 2.2)  # [V] at the ADC without current
@@ -271,16 +273,17 @@ def known_as(sid, match):
 
 def on_stm32(spec, cs, which, motors, variants):
     """The runs of --stm32: those chosen in tests/phased.yaml on the boards of `which`, comma separated: names, "all", or
-    "shared": each run on one board only, a change of the code common to every STM32."""
+    "shared": each run on one board only, a change of the code common to every STM32. "espressif": those chosen for the ESP32."""
     lists = spec["stm32"]
     found = {tag_of(c): c for c in cs}
-    for tag in {tag for tags in lists.values() for tag in tags} - set(found):  # not one of the generic board
+    chosen = spec["espressif"]
+    for tag in {tag for tags in list(lists.values()) + list(chosen.values()) for tag in tags} - set(found):  # not one of the generic board
         c = dict(zip(("motor", "sensor", "driver", "torque", "angle", "modulation", "variant", "fault"), tag.split("-")))
         if tag_of(c) != tag or c["fault"] not in ["none"] + spec["axes"]["fault"] or c["variant"] not in {**variants, **spec["config_variants"]} or not valid(c, motors, variants, spec["config_variants"]):
             raise SystemExit("tests/phased.yaml, stm32: %s is not a possible run" % tag)
         found[tag] = c
 
-    def runs(name):
+    def runs(name, lists=lists):
         return sorted((found[x] for x in lists[name]), key=lambda c: (c["motor"], c["sensor"], tag_of(c)))
     three = [dict(c, low_side=name == "low_side") for name in ("low_side", "inline") for c in runs(name)]
     coils = [dict(c, low_side=name == "magnetic_low_side") for name in ("stepper", "magnetic", "magnetic_low_side") for c in runs(name)]
@@ -292,12 +295,26 @@ def on_stm32(spec, cs, which, motors, variants):
            "f103": [as_six(dict(c, low_side=False), "software") for c in runs("six_pwm_software")]}
     out = []
     for b in which.split(","):
-        if b not in BOARDS + [ESC1, "all", "shared"]:
-            raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(BOARDS + [ESC1])))
+        if b not in BOARDS + M0 + ESP32 + [ESC1, "all", "shared", "espressif"]:
+            raise SystemExit("--stm32: %s is none of all, shared, espressif, %s" % (b, ", ".join(BOARDS + M0 + ESP32 + [ESC1])))
         for some in (three, six, coils, faults):
             for k, c in enumerate(some):  # shared: every board gets some of each
                 for board in BOARDS if b == "all" else [BOARDS[k % len(BOARDS)]] if b == "shared" else [b] if b in BOARDS else []:
                     out.append(dict(c, board=board, group=board))
+        if b in M0:  # by its name only, no reference: everything but the low-side sense, the 6PWM driver with an in-line one
+            some = [c for c in three + coils + faults if not c["low_side"]] + [as_six(dict(c, low_side=False)) for c in runs("six_pwm")]
+            out += [dict(c, board=b, group=b) for c in some]
+        if b in ESP32:  # the same; LEDC: no low-side sense, and its 6PWM is not ready (docs/known-bugs.yaml)
+            ledc = b == "esp32_ledc"
+            some = [c for c in three + coils + faults if not (c["low_side"] and ledc)] + ([] if ledc else six)
+            out += [dict(c, board=b, group=b) for c in some]
+        if b == "espressif":  # lists named <board>[_low_side | _six_pwm]
+            for name in chosen:
+                board = max((x for x in ESP32 if name.startswith(x)), key=len)
+                kind = name[len(board):]
+                for c in runs(name, chosen):
+                    c = dict(c, low_side=kind != "", board=board, group=board)
+                    out.append(as_six(c) if kind == "_six_pwm" else c)
         for board in own:
             if b in (board, "all", "shared"):
                 out += [dict(c, board=board, group=board) for c in own[board]]
@@ -1284,14 +1301,14 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
-    ap.add_argument("--board", choices=BOARDS + [ESC1],
+    ap.add_argument("--board", choices=BOARDS + M0 + ESP32 + [ESC1],
                     help="the library with its own STM32 code on this simulated processor (docs/stm32.md)")
     ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
     ap.add_argument("--six-pwm", nargs="?", const="hardware", choices=["hardware", "software"],
                     help="--board: a 6PWM driver, its dead time made by the timer (hardware, default) or by the duty cycles "
                          "of six independent outputs (software). esc1 always has the first one")
     ap.add_argument("--stm32", metavar="BOARDS", help="the runs of tests/phased.yaml (stm32) on simulated STM32, with their own reference: "
-                    "names of --board, comma separated, all, or shared (each run on one of the boards)")
+                    "names of --board, comma separated, all, shared (each run on one of the boards), or espressif (a few runs on each ESP32)")
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
                     help="also phase 8: a long run of this many seconds (half forward, half backward)")
@@ -1722,7 +1739,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
         return one, {n: cell(x, was) for n, x in steps.items()}
     inits = {s["id"]: results[s["id"]][1].get("init") or split_init(s, {}, [], "") for s in scen}
     boards = sorted({s["combo"]["board"] for s in scen if "board" in s["combo"]})
-    lines = ["# Phased suite" + (" on a simulated STM32%s%s" % (", ".join(boards).upper(), ", PWM on TIM2" if BOARD_TIM2 else "") if boards else ""), "",
+    lines = ["# Phased suite" + (" on a simulated %s%s" % (", ".join(b.upper() if b in ESP32 else "STM32" + b.upper() for b in boards), ", PWM on TIM2" if BOARD_TIM2 else "") if boards else ""), "",
              "Library %s @ %s. %d combinations, %d runs with the continuations and the Commander drive." % (
                  lib.get("repo", "?"), rs.library.short(lib.get("sha", "?")), len(cs), len(scen)), "",
              "The column titles explain the phases and their steps (mouse over, or click). A new failure in a phase the next ones depend on stops the run there (see the failed checks); a failure already "

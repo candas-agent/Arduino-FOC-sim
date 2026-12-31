@@ -11,6 +11,8 @@ static const double LOOP = 205e-6;  // loopFOC() + move() on a GD32F103 at 64 MH
 static const double BYTE = 10 / 115200.0;
 #ifdef STM32G4xx
 SimSerial Port(PB4, PB3);  // PA2 is on the low-power serial port first
+#elif defined(STM32G0xx)
+SimSerial Port(PA15, PA14);  // the same
 #else
 SimSerial Port(PA3, PA2);
 #endif

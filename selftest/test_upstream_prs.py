@@ -41,9 +41,14 @@ def main():
     check([up.boards_for(x) for x in ([cs + "stm32g4/stm32g4_hal.cpp"], [cs + "stm32f1/a.cpp", cs + "stm32f4/a.h"], [cs + "stm32_mcu.cpp"],
                                       [cs + "stm32_mcu.cpp", cs + "stm32h7/a.cpp"], [cs + "b_g431/a.cpp"], ["src/BLDCMotor.cpp"],
                                       ["src/current_sense/LowsideCurrentSense.cpp"], ["src/drivers/StepperDriver2PWM.cpp"], ["src/sensors/MagneticSensorI2C.cpp"])]
-          == ["g431", "f103,f446", "shared", "shared,h723", "esc1", "", "shared", "shared", "shared"], "STM32 end-to-end: on the families that change, a few on each for what they share")
+          == ["g431", "f103,f446", "shared", "shared,h723", "esc1", ""] + 3 * ["shared,espressif"], "STM32 end-to-end: on the families that change, a few on each for what they share")
     check(up.long_options({"boards": "g431"}, "stm32") == ["--stm32", "g431"] and up.long_options({}, "low_side") == ["--low-side"], "options of each long suite")
-    check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
+    check(up.suites_for(["README.md", "src/drivers/hardware_specific/rp2040/x.cpp"], True) == [], "RP2040, documentation: none")
+    esp32 = ["src/current_sense/hardware_specific/esp32/esp32_mcu.cpp"]
+    check(up.suites_for(esp32, True) == ["targeted", "stm32"] and up.filter_of({"files": esp32}, "targeted") == "esp32_*" and up.boards_for(esp32) == "espressif",
+          "ESP32 current sense: its targeted tests, and end-to-end on simulated ESP32")
+    atmega = ["src/drivers/hardware_specific/atmega/atmega328_mcu.cpp"]
+    check(up.suites_for(atmega, True) == ["targeted"] and up.filter_of({"files": atmega}, "targeted") == "avr_*", "driver of the Arduino Uno: its targeted tests")
 
     check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
           "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")
@@ -66,15 +71,15 @@ def main():
     worse = [phased.worse_than_dev([{"name": "0 charac measured R", "value": x, "limit": 1.0, "ok": abs(x - 1) <= 0.2, "phase": "0 charac"}], r)
              for x in (1.0, 1.2, 1.45, 1.55, 0.5)]
     check([len(x) for x in worse] == [0, 0, 0, 1, 1], "characterisation: only a value further from the model than on dev is a regression")
-    ids = {w: ["%s/%s" % (c["group"], phased.tag_of(c)) for c in phased.on_stm32(spec, cs, w, motors, variants)] for w in ("all", "shared", "f446", "esc1")}
+    ids = {w: ["%s/%s" % (c["group"], phased.tag_of(c)) for c in phased.on_stm32(spec, cs, w, motors, variants)] for w in ("all", "shared", "f446", "esc1", "espressif")}
     check(set(ids["shared"]) <= set(ids["all"]) and all(len(set(x)) == len(x) for x in ids.values())
           and {i.split("/")[0] for i in ids["shared"]} == set(phased.BOARDS + ["esc1"])
           and set(ids["f446"]) == {i for i in ids["all"] if i.startswith("f446/")} and set(ids["esc1"]) == {i for i in ids["all"] if i.startswith("esc1/")},
           "STM32 end-to-end: a few runs on every board when the code is common, all those of the board for its own")
     check(all(phased.on_six(c, motors, c["board"]) for c in phased.on_stm32(spec, cs, "all", motors, variants) if "six" in c), "6PWM runs: none that its dead time makes impossible")
-    check({i for i in ref["stm32"] if "~from" not in i} == set(ids["all"])
+    check({i for i in ref["stm32"] if "~from" not in i} == set(ids["all"] + ids["espressif"])
           and up.reference("stm32.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
-          "STM32 reference: every run of tests/phased.yaml (stm32) on every board, same library as the end-to-end one")
+          "STM32 reference: every run of tests/phased.yaml (stm32) on every board and (espressif), same library as the end-to-end one")
     ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]
     known = next(i for i, v in ref["dev"].items() if v["_status"] == "known bug")
     same = {k: {"values": x} for k, x in ref["dev"][ok[0]].items() if not k.startswith("_")}
@@ -246,7 +251,7 @@ def main():
 
     # the drivers library: its own tests, table and reports
     f = up.driver_filters
-    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*"}, "drivers: the tests of the changed folder only")
+    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*,stm32_sensors_m0/*"}, "drivers: the tests of the changed folder only")
     check(list(f(["src/encoders/smoothing/SmoothingSensor.h"], True)) == ["examples", "targeted", "phased", "low_side"] and
           list(f(["src/encoders/smoothing/SmoothingSensor.h"], False)) == ["examples", "targeted"], "drivers: SmoothingSensor, the four suites")
     check(not f(["src/encoders/tle5012b/STM32TLE5012B.cpp", "src/encoders/smoothing/README.md"], True), "drivers: no test, or documentation only")

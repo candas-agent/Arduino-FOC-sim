@@ -22,8 +22,8 @@ jobs:
       CXX: g++-13
     steps:
       - uses: actions/checkout@v4
-      - name: 32-bit compiler support (examples built with arch 32)
-        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
+      - name: 32-bit compiler support (examples built with arch 32), compiler and emulator of the Arduino Uno and Mega (suite/avr.py)
+        run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib gcc-avr avr-libc arduino-core-avr libsimavr-dev libelf-dev
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

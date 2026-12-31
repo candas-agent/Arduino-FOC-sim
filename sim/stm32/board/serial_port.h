@@ -27,7 +27,9 @@ static bool isUart(uintptr_t p) { return p >= USART2_BASE && p < USART2_BASE + s
 static bool uartClock() {
 #ifdef STM32H7xx
   return raw(RCC->APB1LENR) >> 17 & 1;
-#elif defined(ADC_OLD)
+#elif defined(STM32G0xx)
+  return raw(RCC->APBENR1) >> 17 & 1;
+#elif defined(ADC_OLD) || defined(STM32F0xx)
   return raw(RCC->APB1ENR) >> 17 & 1;
 #else
   return raw(RCC->APB1ENR1) >> 17 & 1;

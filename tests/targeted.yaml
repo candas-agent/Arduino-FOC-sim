@@ -69,6 +69,7 @@ labels:   # names of the axes in the report
   protection: what stops the outputs
   watchdog_use: what the program does
   mcu_motors: timers of the two motors
+  chip_use: what the program uses
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -120,6 +121,25 @@ columns:
     position: ["position [[]*"]
     short pulse: ["short pulse*"]
     speed and direction: ["speed and direction*"]
+  avr_motor:
+    clock: ["_delay*", "*_micros()*"]
+    start: ["initFOC*", "current sense starts*"]
+    motor: ["*asked*"]
+  esp32_pwm:
+    start: ["starts*"]
+    frequency: ["frequency*"]
+    duty cycle: ["duty cycle*"]
+    same middle: ["same middle*"]
+    dead time: ["both sides*", "dead time*"]
+    phase states: ["phase states*"]
+  esp32_current:
+    start: ["starts*", "refused*"]
+    zero: ["zero*"]
+    currents: ["currents \\[*"]
+    instant: ["one phase per period*", "instant*", "duration*"]
+    currents with analogRead: ["currents, another pin*", "currents, analog sensor*"]
+    other pin: ["other pin*", "angle*"]
+    encoder: ["encoder*"]
   stm32_break:
     start: ["starts*"]
     stop: ["stop*"]
@@ -539,7 +559,7 @@ families:
     axes:
       mcu: [esc1, esc1_irq]
       mcu_wiring: [TIM1]
-  stm32_analog_read:
+  stm32_analog_read: &stm32_analog_read
     title: In-line current sense and analogRead() on STM32
     columns: stm32_analog
     no_motor: true
@@ -551,7 +571,14 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
-  stm32_sensors:
+  stm32_analog_read_m0:
+    <<: *stm32_analog_read
+    title: In-line current sense on STM32F0 and G0
+    about: the in-line current sense on an STM32F072 and an STM32G071, for which the library has no low-side one
+    axes:
+      mcu: [f072, g071]
+      analog_use: [inline, low_side_refused]
+  stm32_sensors: &stm32_sensors
     title: Position sensors with interrupts on STM32
     columns: stm32_sensors
     no_motor: true
@@ -563,6 +590,12 @@ families:
     axes:
       mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
       mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
+  stm32_sensors_m0:
+    <<: *stm32_sensors
+    title: Position sensors with interrupts on STM32F0 and G0
+    axes:
+      mcu: [f072, g071]
+      mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
   stm32_pwm_input:
     title: PWM sensors measured by a timer of an STM32
     columns: stm32_pwm_input
@@ -573,8 +606,106 @@ families:
     drivers: [encoders/stm32pwmsensor, utilities/stm32pwm, comms/stm32speeddir]
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
+  esp32_pwm: &esp32_pwm
+    title: PWM of the ESP32 and ESP32-S3
+    columns: esp32_pwm
+    no_motor: true
+    about: >-
+      the PWM code of the library for the ESP32 and the drivers of Espressif on simulated registers: one to four motors, every edge of their pins
+    sketch: targeted_esp32_pwm
+    motors: [gimbal]
+    axes:
+      mcu: [esp32, esp32s3]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies, four_3PWM, three_4PWM, 6PWM_and_two_3PWM, two_6PWM]
+  esp32_pwm_ledc:
+    <<: *esp32_pwm
+    title: PWM of the ESP32 made by the LEDC peripheral
+    about: the same with the flag SIMPLEFOC_ESP32_USELEDC, the code of the chips that have no motor control PWM
+    axes:
+      mcu: [esp32_ledc]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies, four_3PWM, three_4PWM]
+  esp32_pwm_software:
+    <<: *esp32_pwm
+    title: 6PWM of the ESP32, dead time made by the program
+    about: the same with SIMPLEFOC_ESP32_HW_DEADTIME=false
+    axes:
+      mcu: [esp32_softdt]
+      esp32_pwm: [6PWM, two_6PWM]
+  esp32_current: &esp32_current
+    title: Current sense of the ESP32 and ESP32-S3
+    columns: esp32_current
+    no_motor: true
+    about: >-
+      the in-line and low-side current senses of the library on an ESP32 and an ESP32-S3, one or two motors, with other analog pins read by the program
+    sketch: targeted_esp32_adc
+    motors: [gimbal]
+    axes:
+      mcu: [esp32, esp32s3]
+      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_and_pin, low_side_and_pin_adc2, low_side_and_sensor, low_side_and_encoder]
+  esp32_current_software:
+    <<: *esp32_current
+    title: Low-side current sense of the ESP32, 6PWM with the dead time made by the program
+    about: the six comparators are taken by the duty cycles, the current is read at another instant
+    axes:
+      mcu: [esp32_softdt]
+      esp32_current: [low_side_6PWM]
+  esp32_current_ledc:
+    <<: *esp32_current
+    title: Current sense of the ESP32 with the LEDC peripheral
+    about: in-line only, the low-side current sense must be refused
+    axes:
+      mcu: [esp32_ledc]
+      esp32_current: [inline, two_inline, low_side_25_kHz]
+  avr_numbers:
+    title: Calculations on an Arduino Mega
+    no_motor: true
+    about: >-
+      the program of the chip, emulated: numbers of 16 and 32 bits (int has 16 bits, double is a float); functions, currents, voltages, angle of
+      an encoder and of a magnetic sensor
+    section: avr
+    sketch: targeted_chip_numbers
+    motors: [gimbal]
+    axes:
+      mcu: [mega]
+      chip_numbers: [functions, currents, voltages, encoder_2048, encoder_8192, encoder_10000, magnetic_14_bits, magnetic_15_bits, magnetic_16_bits]
+  avr_clock:
+    title: Clock of an Arduino Uno and Mega
+    columns: avr_motor
+    about: _delay() and _micros(), with the PWM on the timer of micros() or not, and when their 32 bits are full
+    section: avr
+    sketch: targeted_avr_motor
+    motors: [gimbal]
+    set: {setup_max: 5}
+    axes:
+      mcu: [uno, mega]
+      chip_use: [clock, clock_timer0, clock_restarts, clock_restarts_timer0]
+  avr_motor: &avr_motor
+    title: Motor on an Arduino Uno and Mega
+    columns: avr_motor
+    about: >-
+      the program of the chip, emulated, with the simulated motor: start-up, speed, angle and open loop, encoder or halls, PWM on the timer of micros() or not
+    section: avr
+    sketch: targeted_avr_motor
+    motors: [gimbal]
+    axes:
+      mcu: [uno, mega]
+      chip_use: [voltage, voltage_timer0, angle, open_loop]
+  avr_halls:
+    <<: *avr_motor
+    title: Hall sensors on an Arduino Mega
+    axes:
+      mcu: [mega]
+      chip_use: [halls, halls_timer0]
+  avr_current:
+    <<: *avr_motor
+    title: Current sense on an Arduino Uno and Mega
+    about: in-line current sense, foc_current torque control
+    set: {J: 2.0e-3}   # the speed must not change much during the measure
+    axes:
+      mcu: [uno_inline, mega]
+      chip_use: [current, current_timer0]
   stm32_break:
     title: Emergency stop input of an STM32 timer
     columns: stm32_break
@@ -584,7 +715,7 @@ families:
     sketch: targeted_stm32_protect
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       protection: [pin, pin_before_init]
   stm32_comparator:
     title: Emergency stop by the comparators of an STM32G4
@@ -606,7 +737,7 @@ families:
     sketch: targeted_stm32_protect
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       watchdog_use: [loop, loop_stops]
   stm32_serial:
     title: Serial port of an STM32
@@ -617,7 +748,7 @@ families:
     sketch: targeted_stm32_serial
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       serial_use: [sending, receiving, 100_commands_per_s, no_pause_no_answer, no_pause, no_pause_LF, monitor]
   stm32_bus:
     title: Magnetic sensors on the SPI and I2C of an STM32
@@ -628,7 +759,7 @@ families:
     sketch: targeted_stm32_bus
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600, AS5600_400_kHz_before_init, AS5600_400_kHz, AS5600_unplugged, AS5600_bus_stuck]
   stm32_two_motors:
     title: Two motors on one STM32
@@ -944,7 +1075,7 @@ known_bugs:
   - about: >-
       STM32, in-line current sense: the library counts 1024 steps for 3.3 V but never sets the resolution. After analogReadResolution(12) in the
       program (GenericVoltageSense::init(12) of Arduino-FOC-drivers does it), the currents are read 4 times too large
-    cases: ["stm32_analog_read/*[0-9]_inline"]
+    cases: ["stm32_analog_read/*[0-9]_inline", stm32_analog_read_m0/*_inline]
     check: "currents after analogReadResolution*"
   - about: >-
       STM32, in-line current sense and _readRegularADCVoltage(): analogRead() has switched off or reset the ADC, which the library takes for still
@@ -954,12 +1085,12 @@ known_bugs:
   - about: >-
       STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
       to 0 too early, position and speed are wrong
-    cases: [stm32_sensors/*_hw_encoder_80000]
+    cases: [stm32_sensors*/*_hw_encoder_80000]
     check: "speed*"
   - about: >-
       STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
       to 0 too early, position and speed are wrong
-    cases: [stm32_sensors/*_hw_encoder_80000]
+    cases: [stm32_sensors*/*_hw_encoder_80000]
     check: "position*"
   - about: >-
       STM32MagneticSensorPWM (Arduino-FOC-drivers): the frequency given to the constructor is not passed on to STM32PWMInput, which
@@ -979,16 +1110,22 @@ known_bugs:
   - about: >-
       STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) leaves the angle of the last speed as it was: the next getVelocity() takes the
       change for a movement, thousands of rad/s for a motor that stands still
-    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    cases: [stm32_sensors*/*_hw_encoder_set_angle]
     check: "speed after setCurrentAngle*"
   - about: >-
       STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) with a tiny negative angle: the angle rounds to a whole turn, and the count written
       is one more than the timer can hold
-    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    cases: [stm32_sensors*/*_hw_encoder_set_angle]
     check: "monitor mcu_unsupported*"
   - about: >-
       STM32H7: STM32PWMInput of Arduino-FOC-drivers does not compile, the register field RCC_CFGR_PPRE1 does not exist there
     cases: [stm32_pwm_input/h723_*]
+    check: "compiles"
+  - about: >-
+      STM32F0 and G0 (Cortex-M0): the library itself does not compile, LL_ADC_INJ_IsTriggerSourceSWStart does not exist for their ADC
+      (issue 539, open PR 585). With that PR, STM32PWMInput of Arduino-FOC-drivers does not compile either, for the field
+      RCC_CFGR_PPRE1. The other cases of these processors are played without the file that does not compile
+    cases: ["stm32_pwm_input/[fg]07*"]
     check: "compiles"
   - about: >-
       STM32L4, two sensors of which one on phase C: three conversions are announced to the driver of ST and only two are
@@ -1260,3 +1397,51 @@ known_bugs:
       the first speed is far too high
     cases: [user_functions/generic_sensor]
     check: "GenericSensor: * [[]reading failed at power-up]"
+  - about: >-
+      Arduino Uno and Mega: _delay() waits for `_micros() < t` without thinking of the clock that starts again from 0 (each 71 min): a pause at that
+      moment ends at once
+    cases: [avr_clock/*_clock_restarts]
+    check: "_delay*"
+  - about: >-
+      Arduino Uno and Mega, PWM on the timer of micros() (pins 5, 6 or 4, 13): the clock starts again from 0 each 134 s, at 2^27 us; a _delay() that ends after
+      that moment never ends
+    cases: [avr_clock/*_clock_restarts_timer0]
+    check: "runs to its end"
+  - about: >-
+      Arduino Uno and Mega, PWM on the timer of micros(): this timer counts up then down, so _micros() goes back by up to 32 us, about 50 times each ms. The
+      motor still follows the speed asked (avr_motor)
+    cases: [avr_clock/*_clock_timer0]
+    check: "_micros() never goes back"
+  - about: >-
+      Arduino Uno and Mega: Encoder::update() puts the counts per turn in an int, which stops at 32767: wrong angle and turns from 8192 pulses per turn
+    cases: [avr_numbers/*_encoder_8192, avr_numbers/*_encoder_10000]
+    check: "Encoder of * pulses per turn: angle *"
+  - about: >-
+      Arduino Uno and Mega: _powtwo() calculates the counts per turn of a magnetic sensor in an int: negative with 15 bits, 0 with 16
+    cases: [avr_numbers/*_magnetic_15_bits, avr_numbers/*_magnetic_16_bits]
+    check: "Magnetic sensor of *"
+  - about: >-
+      ESP32 with LEDC, 6PWM: a phase that must be off (PHASE_OFF, PHASE_HI) keeps its low side on all the time: a duty cycle of 0 is written to an output
+      that is inverted. The library warns that this 6PWM is not tested
+    cases: [esp32_pwm_ledc/*_6PWM]
+    check: "phase states*"
+  - about: >-
+      ESP32 with LEDC: the channels are counted from 1 with 1, 2, 4 and 6 PWM outputs (from 0 with 3PWM), so the last one of each group of 8 does not
+      exist: the second motor of 4PWM is refused, though the 16 channels are enough
+    cases: [esp32_pwm_ledc/*_three_4PWM]
+    check: "starts*"
+  - about: >-
+      ESP32 with LEDC: every motor of a group uses the same timer: the PWM frequency of the second motor becomes that of the first one, without a message
+    cases: [esp32_pwm_ledc/*_two_3PWM_two_frequencies]
+    check: "frequency*"
+  - about: >-
+      ESP32, low-side current sense on two motors: the interrupt of a motor lasts about 11 us (the conversion). One that comes during that of the other motor is
+      served late, and the library then asks the timer whether it counts up or down: it counts down by then, the reading is left out. According to the
+      moment when the second motor starts, the currents of one motor are never read again
+    cases: [esp32_current/*_two_low_side]
+    check: "*"
+  - about: >-
+      ESP32, encoder read with interrupts next to a current sense: the pins wait during the 11 us of the conversion of a current. When both have changed meanwhile, the
+      driver of Espressif serves them in the order of their numbers, not of their edges; Encoder::handleA() and handleB() then count two steps the wrong way
+    cases: [esp32_current/*_low_side_and_encoder]
+    check: "encoder*"

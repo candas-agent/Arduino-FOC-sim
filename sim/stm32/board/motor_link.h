@@ -133,25 +133,5 @@ void simConnectMotor(const SimMotorPins& x) {
   sim_adc_no_clock_ok = true;  // analogRead() writes to an ADC whose clock is off (F1)
   g_linked = true;
 }
-// time that the board needs to compute the new duty cycles (linker option --wrap, suite/build.py): the simulated STM32 only
-// counts the time of the accesses to its registers
-extern "C" void __real__Z19_writeDutyCycle3PWMfffPv(float a, float b, float c, void* params);
-extern "C" void __wrap__Z19_writeDutyCycle3PWMfffPv(float a, float b, float c, void* params) {
-  if (g_linked) simMotorCalculate(a, b, c);
-  __real__Z19_writeDutyCycle3PWMfffPv(a, b, c, params);
-}
-extern "C" void __real__Z19_writeDutyCycle6PWMfffP10PhaseStatePv(float a, float b, float c, void* states, void* params);
-extern "C" void __wrap__Z19_writeDutyCycle6PWMfffP10PhaseStatePv(float a, float b, float c, void* states, void* params) {
-  if (g_linked) simMotorCalculate(a, b, c);
-  __real__Z19_writeDutyCycle6PWMfffP10PhaseStatePv(a, b, c, states, params);
-}
-extern "C" void __real__Z19_writeDutyCycle2PWMffPv(float a, float b, void* params);
-extern "C" void __wrap__Z19_writeDutyCycle2PWMffPv(float a, float b, void* params) {
-  if (g_linked) simMotorCalculate(a, b, 0);
-  __real__Z19_writeDutyCycle2PWMffPv(a, b, params);
-}
-extern "C" void __real__Z19_writeDutyCycle4PWMffffPv(float a1, float b1, float a2, float b2, void* params);
-extern "C" void __wrap__Z19_writeDutyCycle4PWMffffPv(float a1, float b1, float a2, float b2, void* params) {
-  if (g_linked) simMotorCalculate(a1 + b1, a2 + b2, 0);
-  __real__Z19_writeDutyCycle4PWMffffPv(a1, b1, a2, b2, params);
-}
+static void calculated(float a, float b, float c) { simMotorCalculate(a, b, c); }
+#include "../../duty_time.h"

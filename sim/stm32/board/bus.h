@@ -19,7 +19,11 @@ static struct SpiState {
   int64_t end = 0;
   int left = 0;  // H7: bytes still to come in this transfer
 } g_spi;
+#ifdef STM32G0xx
+static bool spiClock() { return raw(RCC->APBENR2) & RCC_APBENR2_SPI1EN; }
+#else
 static bool spiClock() { return raw(RCC->APB2ENR) & RCC_APB2ENR_SPI1EN; }
+#endif
 static size_t spiDepth() {
 #if defined(STM32F1xx) || defined(STM32F4xx)
   return 1;
@@ -158,7 +162,9 @@ static I2c* i2c(uintptr_t p) { for (I2c& x : g_i2c) if ((uintptr_t)x.i == (p & ~
 static bool i2cClock(int n) {
 #ifdef STM32H7xx
   return raw(RCC->APB1LENR) >> (n == 1 ? 21 : 22) & 1;
-#elif defined(ADC_OLD)
+#elif defined(STM32G0xx)
+  return raw(RCC->APBENR1) >> (n == 1 ? 21 : 22) & 1;
+#elif defined(ADC_OLD) || defined(STM32F0xx)
   return raw(RCC->APB1ENR) >> (n == 1 ? 21 : 22) & 1;
 #else
   return raw(RCC->APB1ENR1) >> (n == 1 ? 21 : 22) & 1;
@@ -185,6 +191,8 @@ double simI2cClock(int n) {
   if (__HAL_RCC_GET_I2C1_SOURCE() != RCC_I2C1CLKSOURCE_PCLK1) unsupported("this clock of the I2C is not simulated");
 #endif
   const double f = HAL_RCC_GetPCLK1Freq();
+#elif defined(CORTEX_M0)
+  const double f = n == 1 ? HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_I2C1) : HAL_RCC_GetPCLK1Freq();  // I2C2 has no other clock
 #else
   const double f = HAL_RCCEx_GetPeriphCLKFreq(n == 1 ? RCC_PERIPHCLK_I2C1 : RCC_PERIPHCLK_I2C2);
 #endif
@@ -418,19 +426,32 @@ static void busFreed(int64_t now) {  // SDA or SCL has changed: a start that wai
 static bool busLevel(int irq) {
   if (irq == USART2_IRQn) return uartLevel();
   for (const I2c& x : g_i2c) {
+#ifdef CORTEX_M0  // one interrupt for the events and the errors
+    if (irq == (x.n == 1 ? I2C1_IRQn : I2C2_IRQn)) return i2cLevel(x, false) || i2cLevel(x, true);
+#else
     if (irq == (x.n == 1 ? I2C1_EV_IRQn : I2C2_EV_IRQn)) return i2cLevel(x, false);
     if (irq == (x.n == 1 ? I2C1_ER_IRQn : I2C2_ER_IRQn)) return i2cLevel(x, true);
+#endif
   }
   return false;
 }
+#ifdef CORTEX_M0
+extern "C" { void I2C1_IRQHandler(void); void I2C2_IRQHandler(void); }
+#else
 extern "C" { void I2C1_EV_IRQHandler(void); void I2C1_ER_IRQHandler(void); void I2C2_EV_IRQHandler(void); void I2C2_ER_IRQHandler(void); }
+#endif
 static bool busHandler(int irq) {
   switch (irq) {
     case USART2_IRQn: USART2_IRQHandler(); return true;
+#ifdef CORTEX_M0
+    case I2C1_IRQn: I2C1_IRQHandler(); return true;
+    case I2C2_IRQn: I2C2_IRQHandler(); return true;
+#else
     case I2C1_EV_IRQn: I2C1_EV_IRQHandler(); return true;
     case I2C1_ER_IRQn: I2C1_ER_IRQHandler(); return true;
     case I2C2_EV_IRQn: I2C2_EV_IRQHandler(); return true;
     case I2C2_ER_IRQn: I2C2_ER_IRQHandler(); return true;
+#endif
   }
   return false;
 }

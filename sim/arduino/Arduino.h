@@ -46,6 +46,7 @@ class __FlashStringHelper;
 #define A4 18
 #define A5 19
 
+struct StringSumHelper;
 struct String {
   std::string s;
   String(const char* c = "") : s(c) {}
@@ -58,9 +59,12 @@ struct String {
   const char* c_str() const { return s.c_str(); }
   unsigned length() const { return (unsigned)s.size(); }
   String& operator+=(const String& o) { s += o.s; return *this; }
-  friend String operator+(const String& a, const String& b) { return String(a.s + b.s); }
 };
-struct StringSumHelper : String { using String::String; };
+struct StringSumHelper : String {  // the result of a sum, as in the Arduino cores
+  using String::String;
+  StringSumHelper(const String& x) : String(x) {}
+};
+inline StringSumHelper operator+(const String& a, const String& b) { return StringSumHelper(a.s + b.s); }
 
 void sim_out(const char* x);  // hal.cpp: serial output (stdout and the test's log)
 

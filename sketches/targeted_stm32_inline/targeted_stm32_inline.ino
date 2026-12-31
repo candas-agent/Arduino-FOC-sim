@@ -4,13 +4,20 @@
 // The currents are given (no motor). An in-line amplifier shows the current of its phase all the time, a low-side one only
 // while the low side conducts.
 //   use: 0 in-line, 1 in-line on two motors, 2 low-side and a pin read with analogRead(), 3 low-side and MagneticSensorAnalog,
-//        4 low-side on a motor and in-line on another, 5 in-line and _readRegularADCVoltage()
+//        4 low-side on a motor and in-line on another, 5 in-line and _readRegularADCVoltage(),
+//        6 low-side on a processor for which the library has none (F0, G0): init() must refuse
 // Every check runs:  CHECK <ok|FAIL> <name> [<board>] | <detail>
 #include <SimpleFOC.h>
 #include <stdarg.h>
 #include "sim_truth.h"
+#if !defined(STM32F0xx) && !defined(STM32G0xx)
 #include "current_sense/hardware_specific/stm32/stm32_adc_utils.h"
-#ifdef STM32F1xx
+#endif
+#ifdef STM32F0xx
+#define BOARD "F072"
+#elif defined(STM32G0xx)
+#define BOARD "G071"
+#elif defined(STM32F1xx)
 #define BOARD "F103"
 #elif defined(STM32F4xx)
 #define BOARD "F446"
@@ -27,7 +34,7 @@
 #endif
 
 static const int PWM_PINS[2][3] = {{PA8, PA9, PA10}, {PB6, PB7, PB8}};  // TIM1, TIM4
-#ifdef STM32G4xx
+#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
 static const int SENSE[2][3] = {{PA0, PA1, PA2}, {PA4, PA5, PA6}}, OTHER = PA3;
 #elif defined(STM32H7xx)
 static const int SENSE[2][3] = {{PC0, PC1, PA3}, {PA4, PA5, PA7}}, OTHER = PC4;
@@ -120,7 +127,9 @@ static void readOther() {
   if (fabs(g_seen - other) > 2 * LSB10) g_wrong++;
 }
 static void readRegular() {
+#if !defined(STM32F0xx) && !defined(STM32G0xx)
   g_seen = _readRegularADCVoltage(OTHER);
+#endif
   if (fabs(g_seen - other) > 2 * LSB10) g_wrong++;
 }
 static MagneticSensorAnalog* magnet;
@@ -184,6 +193,14 @@ void setup() {
     if (!start(1, false)) return;
     zero(1);
     follow(2, step);
+  } else if (use == 6) {
+    static BLDCDriver3PWM d(PWM_PINS[0][0], PWM_PINS[0][1], PWM_PINS[0][2]);
+    static LowsideCurrentSense cs((float)VOLT_PER_A, 1, SENSE[0][0], SENSE[0][1], SENSE[0][2]);
+    d.voltage_power_supply = 12;
+    const bool ok = d.init();
+    cs.linkDriver(&d);
+    const bool ok2 = cs.init();
+    check(ok && !ok2, "starts, no low-side sense", "driver.init() %s, current_sense.init() %s: it must refuse", ok ? "right" : "failed", ok2 ? "right" : "refuses");
   } else {
     if (!start(0, false)) return;
     follow(1, "currents");

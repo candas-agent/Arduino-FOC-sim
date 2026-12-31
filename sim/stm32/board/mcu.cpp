@@ -1,6 +1,7 @@
 // A simulated STM32 (F103, F446, F746, G431, H723, H743 or L476) at the level of its registers: the drivers of ST (HAL), the STM32 Arduino core and
 // the library run on it as they are. Every access to a register comes here (sim_reg.h). Written from the reference manuals
-// RM0008 (F103) and RM0440 (G4), not from the library; F4, F7, L4 and H7 from RM0390, RM0385, RM0351 and RM0433 and the headers of ST.
+// RM0008 (F103) and RM0440 (G4), not from the library; F4, F7, L4 and H7 from RM0390, RM0385, RM0351 and RM0433 and the headers of ST;
+// F0 and G0 from the headers and drivers of ST only.
 //
 //   timers  up and centre-aligned counting, prescaler, preload, repetition counter, update event, trigger output (reset,
 //           enable, update, channel 4), channel 4 as a trigger of the ADC, gated slave, PWM outputs with their dead time
@@ -28,6 +29,10 @@
 #include "stm32l4xx_ll_adc.h"
 #elif defined(STM32H7xx)
 #include "stm32h7xx_ll_adc.h"
+#elif defined(STM32F0xx)
+#include "stm32f0xx_ll_adc.h"
+#elif defined(STM32G0xx)
+#include "stm32g0xx_ll_adc.h"
 #else
 #include "stm32g4xx_ll_adc.h"
 #endif
@@ -38,6 +43,10 @@
 #if defined(STM32F4xx) || defined(STM32F7xx)
 #define ADC_F47
 #endif
+#if defined(STM32F0xx) || defined(STM32G0xx)
+#define CORTEX_M0  // one ADC, with regular conversions only and its own registers; one interrupt for several lines
+#endif
+#include <algorithm>
 #include <map>
 #include <unordered_map>
 #include <array>
@@ -127,11 +136,29 @@ static const Clocks& clocks() {
   Model m;
   g_clk.ok = true;
   g_clk.sys = HAL_RCC_GetSysClockFreq();
+#ifdef CORTEX_M0
+  const double p1 = HAL_RCC_GetPCLK1Freq(), p2 = p1, h = HAL_RCC_GetHCLKFreq();  // one bus
+#else
   const double p1 = HAL_RCC_GetPCLK1Freq(), p2 = HAL_RCC_GetPCLK2Freq(), h = HAL_RCC_GetHCLKFreq();
+#endif
   g_clk.tim1 = p2 == h ? p2 : 2 * p2;  // timers on APB2 (TIM1, TIM8, TIM15...) and APB1
   g_clk.tim2 = p1 == h ? p1 : 2 * p1;
 #ifdef STM32F1xx
   g_clk.adc = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_ADC);
+#elif defined(CORTEX_M0)
+  switch (raw(ADC1->CFGR2) >> ADC_CFGR2_CKMODE_Pos & 3) {
+    case 1: g_clk.adc = p1 / 2; break;
+    case 2: g_clk.adc = p1 / 4; break;
+#ifdef STM32G0xx
+    case 3: g_clk.adc = p1; break;
+    default: {
+      static const int presc[16] = {1, 2, 4, 6, 8, 10, 12, 16, 32, 64, 128, 256, 1, 1, 1, 1};
+      g_clk.adc = HAL_RCCEx_GetPeriphCLKFreq(RCC_PERIPHCLK_ADC) / (double)presc[raw(ADC1_COMMON->CCR) >> ADC_CCR_PRESC_Pos & 15];
+    }
+#else
+    default: g_clk.adc = 14e6;  // its own oscillator
+#endif
+  }
 #elif defined(ADC_F47)
   g_clk.adc = p2 / (2 * ((raw(ADC123_COMMON->CCR) >> ADC_CCR_ADCPRE_Pos & 3) + 1));
 #else
@@ -251,16 +278,25 @@ struct Timer {
 static std::map<uintptr_t, Timer> g_tim;
 static Timer* timer(uintptr_t a) { auto it = g_tim.find(a & ~1023u); return it == g_tim.end() ? nullptr : &it->second; }
 static int timNumber(const TIM_TypeDef* t) {
-  return t == TIM1 ? 1 : t == TIM2 ? 2 : t == TIM3 ? 3 : t == TIM4 ? 4 :
+  return t == TIM1 ? 1 : t == TIM2 ? 2 : t == TIM3 ? 3 :
+#ifdef TIM4
+         t == TIM4 ? 4 :
+#endif
 #ifdef TIM5
          t == TIM5 ? 5 :
 #endif
-         t == TIM8 ? 8 : 0;
+#ifdef TIM8
+         t == TIM8 ? 8 :
+#endif
+         0;
 }
 // which timer is behind the internal trigger selected in a slave: table "TIMx internal trigger connection" of RM0008 (F1),
 // RM0390 (F4), RM0385 (F7), RM0351 (L4), RM0433 (H7), RM0440 (G4)
 static int triggerSource(int slave, uint32_t smcr) {
 #ifndef STM32G4xx
+#ifdef CORTEX_M0  // TIM14, TIM15 and TIM17 are not simulated
+  static const std::map<int, std::array<int, 4>> tab = {{1, {15, 2, 3, 17}}, {2, {1, 15, 3, 14}}, {3, {1, 2, 15, 14}}};
+#else
 #ifdef ADC_OLD
   const int x = 5;
 #else
@@ -268,6 +304,7 @@ static int triggerSource(int slave, uint32_t smcr) {
 #endif
   static const std::map<int, std::array<int, 4>> tab = {{1, {x, 2, 3, 4}}, {2, {1, 8, 3, 4}}, {3, {1, 2, x, 4}}, {4, {1, 2, 3, 8}},
                                                         {5, {2, 3, 4, 8}}, {8, {1, 2, 4, 5}}};
+#endif
   const uint32_t ts = smcr >> 4 & 7;
   return ts < 4 && tab.count(slave) ? tab.at(slave)[ts] : 0;
 #else
@@ -360,7 +397,10 @@ TIM_TypeDef* simPinTimer(PinName pin) {
 }
 PinName simAdcPin(int adc, int channel) {
   for (const PinMap* m = PinMap_ADC; m->pin != NC; m++)
-    if (m->peripheral == (adc == 1 ? ADC1 : adc == 2 ? ADC2 :
+    if (m->peripheral == (adc == 1 ? ADC1 :
+#ifdef ADC2
+                          adc == 2 ? ADC2 :
+#endif
 #ifdef ADC3
                           ADC3
 #else
@@ -425,6 +465,8 @@ void HAL_NVIC_DisableIRQ(IRQn_Type n) { g_irqs.erase(n); }
 void HAL_NVIC_ClearPendingIRQ(IRQn_Type) {}  // an interrupt waits here as long as its flag is set
 #if defined(ADC_F47) || defined(STM32H7xx)
 __attribute__((weak)) void ADC_IRQHandler(void) { unsupported("interrupt of the ADC without a handler"); g_irqs.erase(ADC_IRQn); }
+#elif defined(CORTEX_M0)
+__attribute__((weak)) void ADC1_COMP_IRQHandler(void) { unsupported("interrupt of the ADC without a handler"); g_irqs.erase(ADC1_COMP_IRQn); }
 #else
 __attribute__((weak)) void ADC1_2_IRQHandler(void) { unsupported("interrupt of the ADC without a handler"); g_irqs.erase(ADC1_2_IRQn); }
 #endif
@@ -446,6 +488,8 @@ static int adcIrq(int n) {  // the interrupt of each ADC
 #endif
 #ifdef STM32H7xx
   return ADC_IRQn;
+#elif defined(CORTEX_M0)
+  return ADC1_COMP_IRQn;
 #else
   return ADC1_2_IRQn;
 #endif
@@ -507,6 +551,21 @@ struct Adc {
   int64_t start = 0, t1 = 0, t2 = 0, cal = INT64_MAX;
   double v = 0;
 
+#ifdef CORTEX_M0
+  // the channels of CHSELR in the order of their numbers, or (G0, CHSELRMOD) up to eight of them, 4 bits each, 15: end
+  std::vector<int> list() const {
+    const uint32_t s = raw(a->CHSELR), c = raw(a->CFGR1);
+    std::vector<int> l;
+#ifdef ADC_CFGR1_CHSELRMOD
+    if (c & ADC_CFGR1_CHSELRMOD) { for (int k = 0; k < 8 && (s >> 4 * k & 15) != 15; k++) l.push_back(s >> 4 * k & 15); return l; }
+#endif
+    for (int k = 0; k < 19; k++) if (s >> k & 1) l.push_back(k);
+    if (c & ADC_CFGR1_SCANDIR) std::reverse(l.begin(), l.end());
+    return l;
+  }
+  int count(int) const { return std::max<int>(1, list().size()); }
+  int channel(int, int i) const { const auto l = list(); return i < (int)l.size() ? l[i] : 31; }
+#else
   int count(int g) const {
 #ifdef ADC_OLD
     if (!(raw(a->CR1) & ADC_CR1_SCAN)) return 1;
@@ -525,8 +584,11 @@ struct Adc {
     return (i < 5 ? raw(a->SQR1) : i < 10 ? raw(a->SQR2) : i < 15 ? raw(a->SQR3) : raw(a->SQR4)) >> 6 * (i < 5 ? i : (i - 5) % 5) & 31;
 #endif
   }
+#endif
   int64_t sampling(int ch) const {  // [half cycles of the ADC clock]
-#ifdef STM32F1xx
+#ifdef STM32G0xx
+    static const int s[8] = {3, 7, 15, 25, 39, 79, 159, 321};
+#elif defined(STM32F1xx) || defined(STM32F0xx)
     static const int s[8] = {3, 15, 27, 57, 83, 111, 143, 479};
 #elif defined(ADC_F47)
     static const int s[8] = {6, 30, 56, 112, 168, 224, 288, 960};
@@ -536,7 +598,11 @@ struct Adc {
 #else
     static const int s[8] = {5, 13, 25, 49, 95, 185, 495, 1281};
 #endif
-#ifdef ADC_OLD
+#ifdef STM32G0xx
+    const uint32_t x = raw(a->SMPR) >> (raw(a->SMPR) >> (ADC_SMPR_SMPSEL_Pos + ch) & 1 ? ADC_SMPR_SMP2_Pos : ADC_SMPR_SMP1_Pos);
+#elif defined(STM32F0xx)
+    const uint32_t x = raw(a->SMPR);
+#elif defined(ADC_OLD)
     const uint32_t x = ch < 10 ? raw(a->SMPR2) >> 3 * ch : raw(a->SMPR1) >> 3 * (ch - 10);
 #else
     const uint32_t x = ch < 10 ? raw(a->SMPR1) >> 3 * ch : raw(a->SMPR2) >> 3 * (ch - 10);
@@ -557,6 +623,8 @@ struct Adc {
     return n;
 #elif defined(ADC_F47)
     return 12 - 2 * (raw(a->CR1) >> ADC_CR1_RES_Pos & 3);
+#elif defined(CORTEX_M0)
+    return 12 - 2 * (raw(a->CFGR1) >> ADC_CFGR1_RES_Pos & 3);
 #elif defined(ADC_CFGR_RES)
     return 12 - 2 * (raw(a->CFGR) >> ADC_CFGR_RES_Pos & 3);
 #else
@@ -613,6 +681,9 @@ void Adc::event(int64_t now) {
 #endif
 #else
     raw(a->CR) &= ~ADC_CR_ADCAL;
+#ifdef ADC_ISR_EOCAL
+    raw(a->ISR) |= ADC_ISR_EOCAL;
+#endif
 #endif
     return;
   }
@@ -662,6 +733,12 @@ void Adc::finishConversion(int64_t now) {
     if (last) raw(a->SR) |= ADC_SR_EOC;
 #endif
   }
+#elif defined(CORTEX_M0)
+  const uint32_t cfgr1 = raw(a->CFGR1);
+  const bool lost = raw(a->ISR) & ADC_ISR_EOC;
+  if (lost) raw(a->ISR) |= ADC_ISR_OVR;
+  if (!lost || (cfgr1 & ADC_CFGR1_OVRMOD)) raw(a->DR) = x;
+  raw(a->ISR) |= ADC_ISR_EOC | ADC_ISR_EOSMP | (last ? ADC_ISR_EOS : 0);
 #else
   if (g == INJECTED) {
     const SimReg* jdr = &a->JDR1;
@@ -682,7 +759,7 @@ void Adc::finishConversion(int64_t now) {
   if (!last) { i++; begin(g, now); return; }
   if (g == INJECTED) {
     inj = false;
-#ifndef ADC_OLD
+#if !defined(ADC_OLD) && !defined(CORTEX_M0)
     if (!(raw(a->JSQR) & ADC_JSQR_JEXTEN)) raw(a->CR) &= ~ADC_CR_JADSTART;
 #endif
     if (reg) begin(REGULAR, now);
@@ -690,6 +767,9 @@ void Adc::finishConversion(int64_t now) {
   }
 #ifdef ADC_OLD
   const bool again = raw(a->CR2) & ADC_CR2_CONT;
+#elif defined(CORTEX_M0)
+  const bool again = cfgr1 & ADC_CFGR1_CONT;
+  if (!again && !(cfgr1 & ADC_CFGR1_EXTEN)) raw(a->CR) &= ~ADC_CR_ADSTART;
 #else
   const bool again = raw(a->CFGR) & ADC_CFGR_CONT;
   if (!again && !(raw(a->CFGR) & ADC_CFGR_EXTEN)) raw(a->CR) &= ~ADC_CR_ADSTART;
@@ -698,6 +778,43 @@ void Adc::finishConversion(int64_t now) {
   if (again) begin(REGULAR, now);
 }
 
+#ifdef CORTEX_M0
+static void trigger(TIM_TypeDef*, bool) {}  // adcWrite() refuses a start by a timer
+static void adcWrite(Adc& x, uintptr_t p, uint32_t v, int64_t now) {
+  ADC_TypeDef* a = x.a;
+  if (!adcClock(x.n)) { if (!sim_adc_no_clock_ok) simEvent("mcu_no_clock", x.n, "write to an ADC whose clock is off: lost"); return; }
+  const uint32_t old = at(p);
+  if (p == (uintptr_t)&a->ISR) { at(p) = old & ~v; return; }
+  if (p == (uintptr_t)&a->CR) {
+    const uint32_t rs = ADC_CR_ADCAL | ADC_CR_ADSTP | ADC_CR_ADSTART | ADC_CR_ADDIS | ADC_CR_ADEN;
+    uint32_t c = (v & ~rs) | (old & rs);  // these bits are set by the code and cleared by the hardware
+    if (v & ADC_CR_ADEN) { c |= ADC_CR_ADEN; raw(a->ISR) |= ADC_ISR_ADRDY; }
+    if ((v & ADC_CR_ADDIS) && (old & ADC_CR_ADEN)) { c &= ~(ADC_CR_ADEN | ADC_CR_ADSTART); x.stop(); }
+    if (v & ADC_CR_ADCAL) {
+      if (old & ADC_CR_ADEN) unsupported("calibration of an ADC that is on");
+      c |= ADC_CR_ADCAL; x.cal = now + 83 * halfCycles(simAdcClock(x.n));
+    }
+    if (v & ADC_CR_ADSTP) { c &= ~ADC_CR_ADSTART; x.reg = false; x.cur = Adc::NONE; }
+    at(p) = c;
+    if ((c & ADC_CR_ADEN) && (v & ADC_CR_ADSTART) && !(old & ADC_CR_ADSTART)) {
+      at(p) |= ADC_CR_ADSTART;
+      if (raw(a->CFGR1) & ADC_CFGR1_EXTEN) unsupported("trigger of the ADC");
+      x.startRegular(now);
+    }
+    return;
+  }
+  if (p == (uintptr_t)&a->CFGR1 && (v & (ADC_CFGR1_DMAEN | ADC_CFGR1_ALIGN | ADC_CFGR1_WAIT | ADC_CFGR1_AUTOFF | ADC_CFGR1_DISCEN | ADC_CFGR1_AWD1EN)))
+    unsupported("function of the ADC in CFGR1");
+#ifdef ADC_CFGR2_OVSE
+  if (p == (uintptr_t)&a->CFGR2 && (v & ADC_CFGR2_OVSE)) unsupported("oversampling of the ADC");
+#endif
+  at(p) = v;
+#ifdef ADC_ISR_CCRDY  // the new list of channels is taken at once
+  if (p == (uintptr_t)&a->CHSELR || p == (uintptr_t)&a->CFGR1) raw(a->ISR) |= ADC_ISR_CCRDY;
+#endif
+  if (p == (uintptr_t)&a->CFGR2) g_clk.ok = false;
+}
+#else
 // the trigger inputs of the ADC: names of ST for the bits EXTSEL / JEXTSEL
 struct Source { TIM_TypeDef* t; uint32_t injected, regular; };
 static const uint32_t NO = 0xffffffff;
@@ -909,6 +1026,7 @@ static void adcWrite(Adc& x, uintptr_t p, uint32_t v, int64_t now) {
 #endif
   at(p) = v;
 }
+#endif
 static uint32_t adcRead(Adc& x, uintptr_t p) {
   if (!adcClock(x.n)) return 0;  // RM0008, RM0390: "the returned value is always 0x0" when the clock of a peripheral is off
   const uint32_t v = at(p);
@@ -959,20 +1077,31 @@ static bool dmaWrite(uintptr_t p, uint32_t v) {
 // ---------------------------------------------------------------- clock and reset control
 static bool timClock(const TIM_TypeDef* t) {
   switch (timNumber(t)) {
+#ifdef STM32G0xx
+    case 1: return raw(RCC->APBENR2) & RCC_APBENR2_TIM1EN;
+    case 2: case 3: return raw(RCC->APBENR1) >> (timNumber(t) - 2) & 1;
+#else
     case 1: return raw(RCC->APB2ENR) & RCC_APB2ENR_TIM1EN;
+#ifdef TIM8
     case 8: return raw(RCC->APB2ENR) & RCC_APB2ENR_TIM8EN;
-#ifdef ADC_OLD
+#endif
+#if defined(ADC_OLD) || defined(STM32F0xx)
     case 2: case 3: case 4: case 5: return raw(RCC->APB1ENR) >> (timNumber(t) - 2) & 1;
 #elif defined(STM32H7xx)
     case 2: case 3: case 4: case 5: return raw(RCC->APB1LENR) >> (timNumber(t) - 2) & 1;
 #else
     case 2: case 3: case 4: case 5: return raw(RCC->APB1ENR1) >> (timNumber(t) - 2) & 1;
 #endif
+#endif
   }
   return true;
 }
 static bool adcClock(int n) {
-#ifdef ADC_OLD
+#ifdef STM32G0xx
+  return raw(RCC->APBENR2) & RCC_APBENR2_ADCEN;
+#elif defined(STM32F0xx)
+  return raw(RCC->APB2ENR) & RCC_APB2ENR_ADCEN;
+#elif defined(ADC_OLD)
   return raw(RCC->APB2ENR) & (n == 1 ? RCC_APB2ENR_ADC1EN : n == 2 ? RCC_APB2ENR_ADC2EN : RCC_APB2ENR_ADC3EN);
 #elif defined(STM32H7xx)
   return n == 3 ? raw(RCC->AHB4ENR) & RCC_AHB4ENR_ADC3EN : raw(RCC->AHB1ENR) & RCC_AHB1ENR_ADC12EN;
@@ -987,7 +1116,7 @@ static void adcReset(int n) {  // reset of ADC n by the RCC: registers at their 
     if (x.n != n) continue;
     x.stop(); x.cal = INT64_MAX;
     for (uintptr_t a = (uintptr_t)x.a; a < (uintptr_t)x.a + sizeof(ADC_TypeDef); a += 4) at(a) = 0;
-#ifndef ADC_OLD
+#if !defined(ADC_OLD) && !defined(CORTEX_M0)
     raw(x.a->CR) = ADC_CR_DEEPPWD; raw(x.a->CFGR) = ADC_CFGR_JQDIS;
 #endif
   }
@@ -996,7 +1125,11 @@ static void adcResets(uintptr_t p, uint32_t v) {  // which bit of the RCC resets
   auto resets = [&](const SimReg& r, uint32_t b, std::initializer_list<int> adcs) {
     if (p == (uintptr_t)&r && (v & b)) for (int n : adcs) adcReset(n);
   };
-#ifdef STM32F1xx
+#ifdef STM32G0xx
+  resets(RCC->APBRSTR2, RCC_APBRSTR2_ADCRST, {1});
+#elif defined(STM32F0xx)
+  resets(RCC->APB2RSTR, RCC_APB2RSTR_ADCRST, {1});
+#elif defined(STM32F1xx)
   resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC1RST, {1});
   resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC2RST, {2});
   resets(RCC->APB2RSTR, RCC_APB2RSTR_ADC3RST, {3});
@@ -1013,7 +1146,14 @@ static void adcResets(uintptr_t p, uint32_t v) {  // which bit of the RCC resets
 }
 static void rccWrite(uintptr_t p, uint32_t v) {
   adcResets(p, v);
+#ifdef STM32G0xx
+  if (p == (uintptr_t)&RCC->APBRSTR2 && (v & RCC_APBRSTR2_SPI1RST)) spiReset();
+#else
   if (p == (uintptr_t)&RCC->APB2RSTR && (v & RCC_APB2RSTR_SPI1RST)) spiReset();
+#endif
+#ifdef STM32F0xx
+  if (p == (uintptr_t)&RCC->CR2) v = (v & ~(RCC_CR2_HSI14RDY | RCC_CR2_HSI48RDY)) | (v & RCC_CR2_HSI14ON ? RCC_CR2_HSI14RDY : 0) | (v & RCC_CR2_HSI48ON ? RCC_CR2_HSI48RDY : 0);
+#endif
   // every clock is ready as soon as it is switched on
   auto ready = [&](const SimReg& r, uint32_t on, uint32_t rdy) { if (p == (uintptr_t)&r) v = (v & ~rdy) | (v & on ? rdy : 0); };
   ready(RCC->CR, RCC_CR_HSION, RCC_CR_HSIRDY);
@@ -1080,7 +1220,7 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   else if (GPIO_TypeDef* g = gpio(p)) gpioWrite(g, p, v);
   else if (busWrite(p, v, g_byte, now)) {}
   else if (isDog(p)) dogWrite(p, v, now);
-  else if (p == (uintptr_t)&EXTI_PENDING) at(p) &= ~v;
+  else if (p == (uintptr_t)&EXTI_PENDING || p == (uintptr_t)&EXTI_PENDING_DOWN) at(p) &= ~v;
   else if ((p & ~1023u) == RCC_BASE) {
     rccWrite(p, v);
     g_clk.ok = false;
@@ -1088,6 +1228,8 @@ void simRegWrite(uintptr_t p, uint32_t v) {
   }
 #ifdef ADC_F47
   else if (p == (uintptr_t)&ADC123_COMMON->CCR) { at(p) = v; g_clk.ok = false; }
+#elif defined(CORTEX_M0)
+  else if (p == (uintptr_t)&ADC1_COMMON->CCR) { at(p) = v; g_clk.ok = false; }
 #elif !defined(ADC_OLD)
   else if (p == (uintptr_t)&ADC_COMMON_REGS->CCR) { at(p) = v; g_clk.ok = false; }
 #endif
@@ -1141,6 +1283,8 @@ static void handler(int irq) {
   switch (irq) {
 #if defined(ADC_F47) || defined(STM32H7xx)
     case ADC_IRQn: ADC_IRQHandler(); break;
+#elif defined(CORTEX_M0)
+    case ADC1_COMP_IRQn: ADC1_COMP_IRQHandler(); break;
 #else
     case ADC1_2_IRQn: ADC1_2_IRQHandler(); break;
 #endif
@@ -1203,8 +1347,13 @@ void simMcuRun() { runEvents(toH(simTime())); g_next = -1; }
 // ---------------------------------------------------------------- start: reset values, then the clock of the board
 extern "C" {
 uint32_t SystemCoreClock = 8000000, uwTickPrio = TICK_INT_PRIORITY;
-extern const uint8_t AHBPrescTable[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9};
-extern const uint8_t APBPrescTable[8] = {0, 0, 0, 0, 1, 2, 3, 4};
+#ifdef STM32G0xx
+#define PRESC_T uint32_t
+#else
+#define PRESC_T uint8_t
+#endif
+extern const PRESC_T AHBPrescTable[16] = {0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 6, 7, 8, 9};
+extern const PRESC_T APBPrescTable[8] = {0, 0, 0, 0, 1, 2, 3, 4};
 #ifdef STM32L4xx
 extern const uint32_t MSIRangeTable[12] = {100000, 200000, 400000, 800000, 1000000, 2000000, 4000000, 8000000, 16000000, 24000000, 32000000, 48000000};
 #endif
@@ -1235,13 +1384,18 @@ void simMcuStart() {
     exit(2);
   }
   static const struct { TIM_TypeDef* t; bool rcr; bool wide; } all[] = {
-      {TIM1, true, false}, {TIM8, true, false}, {TIM3, false, false}, {TIM4, false, false},
+      {TIM1, true, false}, {TIM3, false, false},
+#ifdef CORTEX_M0
+      {TIM2, false, true}};
+#else
+      {TIM8, true, false}, {TIM4, false, false},
 #ifdef STM32F1xx
       {TIM2, false, false}, {TIM5, false, false}};
 #elif !defined(STM32G4xx)
       {TIM2, false, true}, {TIM5, false, true}};
 #else
       {TIM2, false, true}};
+#endif
 #endif
   for (auto& x : all) {
     Timer T{};
@@ -1250,12 +1404,21 @@ void simMcuStart() {
     g_tim.emplace((uintptr_t)x.t, T);
   }
   int n = 0;
-  for (ADC_TypeDef* a : {ADC1, ADC2,
+  for (ADC_TypeDef* a : {ADC1,
+#ifdef ADC2
+                         ADC2,
+#endif
 #ifdef ADC3
                          ADC3
 #endif
        }) { Adc x; x.a = a; x.n = ++n; g_adc.push_back(x); }
-#ifdef STM32F1xx
+#ifdef STM32F0xx
+  raw(RCC->CR) = 0x83;
+#elif defined(STM32G0xx)
+  raw(RCC->CR) = 0x500; raw(RCC->PLLCFGR) = 0x1000;
+  raw(PWR->CR1) = 0x208;
+  SystemCoreClock = 16000000;
+#elif defined(STM32F1xx)
   raw(RCC->CR) = 0x83;
 #elif defined(ADC_F47)
   raw(RCC->CR) = 0x83; raw(RCC->PLLCFGR) = 0x24003010;

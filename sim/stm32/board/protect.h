@@ -61,6 +61,8 @@ static bool breakActive() {
     const bool wired = m.af && (raw(GPIOB->AFR[1]) >> 16 & 15) ==
 #ifdef STM32G4xx
         6;
+#elif defined(CORTEX_M0)
+        2;
 #else
         1;
 #endif

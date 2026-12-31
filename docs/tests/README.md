@@ -99,14 +99,21 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [6PWM driver, current sense](targeted_six_pwm_current.md)
 - [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
 - [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md), [Low-side current sense on STM32, 6PWM without a timer for the ADC](targeted_stm32_current_sense_six_pwm.md)
-- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md)
-- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
+- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md), [In-line current sense on STM32F0 and G0](targeted_stm32_analog_read_m0.md)
+- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [Position sensors with interrupts on STM32F0 and G0](targeted_stm32_sensors_m0.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
 - [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
 - [Serial port of an STM32](targeted_stm32_serial.md)
 - [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md)
 - [Two motors on one STM32](targeted_stm32_two_motors.md)
 - [Current sense, low side](targeted_current_sense_low_side.md)
 - [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
+
+### Arduino Uno and Mega
+
+- [PWM of the ESP32 and ESP32-S3](targeted_esp32_pwm.md), [PWM of the ESP32 made by the LEDC peripheral](targeted_esp32_pwm_ledc.md), [6PWM of the ESP32, dead time made by the program](targeted_esp32_pwm_software.md)
+- [Current sense of the ESP32 and ESP32-S3](targeted_esp32_current.md), [Low-side current sense of the ESP32, 6PWM with the dead time made by the program](targeted_esp32_current_software.md), [Current sense of the ESP32 with the LEDC peripheral](targeted_esp32_current_ledc.md)
+- [Calculations on an Arduino Mega](targeted_avr_numbers.md), [Clock of an Arduino Uno and Mega](targeted_avr_clock.md)
+- [Motor on an Arduino Uno and Mega](targeted_avr_motor.md), [Hall sensors on an Arduino Mega](targeted_avr_halls.md), [Current sense on an Arduino Uno and Mega](targeted_avr_current.md)
 
 ### Sensors of the drivers library, motor at high speed
 
