@@ -66,7 +66,7 @@ CHOICES["top_speed_of"] = {
     "drone": dict(pp=7, R=0.060, L=15e-6, kv=1700, J=1e-5, tc=2e-4, B=1e-7, vbus=8, cs_gain=0.05, cs_noise=0.024, pwm=40000,
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 # sketches/targeted_stm32_adc: number of each wiring there
-MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first"]
+MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first", "six_pwm_no_timer"]
 # sketches/targeted_stm32_inline: number of each use of analogRead() there
 ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
 # sketches/targeted_stm32_sensors: number of each sensor there

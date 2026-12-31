@@ -58,12 +58,26 @@ cases of `stm32_two_motors`. No real chip was measured for the channel 4.
 
 `python3 suite/phased.py --board f103` (or `f446`, `f746`, `g431`, `h723`, `l476`) plays the scenarios of [phased.md](phased.md) with the STM32 code of the library instead of the
 generic board: the timer outputs switch the legs of the power stage at the instant of each edge, the currents of the motor come back on the
-pins of the ADC, the hall sensors and the encoder on pins with interrupts, the AS5047 on SPI1 (`sim/stm32/board/motor_link.h`). PWM on TIM1, or on TIM2 with `--tim2`; `--low-side` works too. Same motors, faults and sensor errors: the
+pins of the ADC, the hall sensors and the encoder on pins with interrupts, the AS5047 on SPI1 (`sim/stm32/board/motor_link.h`). PWM on TIM1, or on TIM2 with `--tim2`; `--low-side` works too, `--six-pwm` and `--board esc1`: below. Same motors, faults and sensor errors: the
 amplifiers have a gain 0.66 times lower, so that the 3.3 V range of the ADC covers the same currents as the 5 V one of the generic board.
 
-**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) with their own
-reference on each processor, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
-common code shares them between the six: [pull-requests.md](pull-requests.md).
+**6PWM driver** (`--six-pwm`): `BLDCDriver6PWM` on the outputs of TIM1 and their complementary ones. Each transistor follows its own pin, with
+the dead time that the registers of the timer give: `dead_zone` of `tests/phased.yaml`, 0.8 us as by default in the library, 0.2 us on the
+drone motor. Both transistors of a leg on at once, or one switched on less than 50 ns after the other
+one was switched off (`dead_min`), fail the run: events `shoot_through` and `short_dead_time`. The motor alone would not show it. `--six-pwm software`: six independent outputs, of TIM1 and a second timer, the dead
+time made by the duty cycles that the library writes. What this dead time makes impossible is left out, as in the variant `dead_time`: voltage mode on
+the hub and drone motors, `estimated_current`.
+
+**B-G431B-ESC1** (`--board esc1`): the six outputs of the board, its three shunts and their resistors on the op-amps of the processor, hall sensors or an encoder on its
+three pins. The current goes from the shunt to the program through the registers that the library has set: gain, inputs, outputs, ADC and
+DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off (open PR #604). On a motor aligned with less than 0.4 A,
+the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
+magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
+
+**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) and 8 with a 6PWM driver, on
+each processor, 3 with the software 6PWM on the STM32F103 and 10 on the B-G431B-ESC1, with their own
+reference, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
+common code shares them between the processors: [pull-requests.md](pull-requests.md).
 
 What it shows on `dev` on the STM32F103 at 64 MHz, on 52 low-side and 52 inline scenarios of the gimbal, hub and drone motors (30/12/2026): the same behaviour as the generic
 board, plus the limits of the processor and the known defects of its code.
@@ -75,14 +89,17 @@ board, plus the limits of the processor and the known defects of its code.
 - Zero of the current wrong by one step (open PR #604): 88 speed ripples out of their limits, 9 with that PR.
 - PWM on TIM2: no motor starts, `initFOC()` finds a current of 0 (open PR #594). With that PR one of three scenarios is still refused, and
   another one has an overcurrent of 25 A: the lost start of the ADC. Both are right once this is corrected too.
-
-- Left out: steppers, 2PWM and 6PWM drivers, the I2C, analog and PWM sensors, the loss of the sensor, ADCs of 10 and 16 bits.
+- Software 6PWM with a low-side sense on the STM32F103, on TIM1 and TIM8: `current_sense.init()` must refuse, for no timer can start the ADC. It reads
+  the memory after its list of timers instead, and can stop the program (`stm32_current_sense_six_pwm`). The software 6PWM scenarios use the in-line sense.
+- Left out: steppers, 2PWM drivers, the I2C, analog and PWM sensors, the loss of the sensor, ADCs of 10 and 16 bits.
 - Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Four scenarios are played by the self-tests.
 - `info.txt` gives the mean time taken by `loop()` (`loop_taken_us`): computation time of the settings, plus the registers and the interrupts.
   An encoder edge that comes while the interrupt of the one before is still waiting is reported (`mcu_edges_lost`).
 
 ## What is not
 
+- 6PWM: a dead time that spans the instant when new duty cycles come into use is computed with the new ones. The current of the body diodes through the
+  shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
 - The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:

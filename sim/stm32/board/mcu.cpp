@@ -165,6 +165,8 @@ struct Timer {
   int64_t pos = 0;      // centre-aligned: 0..ARR up, then ARR..2 ARR down; else the counter
   int64_t h = 0;        // instant of pos
   uint32_t psc = 0, arr = 0xffff, rep = 0, ccr[4] = {0, 0, 0, 0};  // values in use (behind the preload)
+  uint32_t before[4] = {0, 0, 0, 0};  // those of the duty cycles until the instant `loaded`: a dead time can span it
+  int64_t loaded = 0;
   bool running = false;
   bool was_down = false;  // DIR of a stopped timer: that of its last count, whatever is written in CNT
   uint32_t& r(const SimReg& x) const { return raw(x); }
@@ -216,7 +218,10 @@ struct Timer {
     const uint32_t cr1 = raw(t->CR1);
     if (all) psc = raw(t->PSC);
     if (all || !(cr1 & TIM_CR1_ARPE)) arr = raw(t->ARR);
-    for (int k = 0; k < 4; k++) if (all || !(ocm(k) & TIM_CCMR1_OC1PE)) ccr[k] = ccrReg(t, k);
+    for (int k = 0; k < 4; k++) if ((all || !(ocm(k) & TIM_CCMR1_OC1PE)) && ccr[k] != ccrReg(t, k)) {
+      if (loaded != h) { std::copy(ccr, ccr + 4, before); loaded = h; }
+      ccr[k] = ccrReg(t, k);
+    }
   }
   void update(bool by_ug) {
     const uint32_t cr1 = raw(t->CR1);
@@ -235,10 +240,11 @@ struct Timer {
     else { update(false); pos = over ? arr : 0; }  // the counter takes the new auto-reload value
     if (cc4() && !before && ref(3, pos)) compare();
   }
-  bool ref(int k, int64_t p) const {
+  bool ref(int k, int64_t p) const { return ref(k, p, ccr[k]); }
+  bool ref(int k, int64_t p, uint32_t x) const {  // x: compare value
     const uint32_t m = ocm(k) >> 4 & 7;
     const uint32_t c = cnt(p);
-    const bool pwm = ccr[k] && (centre() && p > arr ? c <= ccr[k] : c < ccr[k]);
+    const bool pwm = x && (centre() && p > arr ? c <= x : c < x);
     return m == 6 ? pwm : m == 7 ? !pwm : m == 5;
   }
 };
@@ -363,10 +369,17 @@ PinName simAdcPin(int adc, int channel) {
                           ) && (int)STM_PIN_CHANNEL(m->function) == channel) return (PinName)(m->pin & ~ALTX_MASK);
   return NC;
 }
+// a / b and its rest for b > 0, rounded down; most values fit in 32 bits, where the division is much shorter
+static int64_t floorDiv(int64_t a, int64_t b) {
+  if (a == (int32_t)a && b == (int32_t)b) { const int32_t q = (int32_t)a / (int32_t)b; return q - ((int32_t)a % (int32_t)b < 0); }
+  return a / b - (a % b < 0);
+}
+static int64_t floorMod(int64_t a, int64_t b) { return a - floorDiv(a, b) * b; }
 static int64_t deadTime(const Timer& T) {  // [half cycles]
   const uint32_t g = raw(T.t->BDTR) & TIM_BDTR_DTG, ckd = raw(T.t->CR1) >> 8 & 3;
   const int64_t n = g < 128 ? g : g < 192 ? (64 + (g & 63)) * 2 : g < 224 ? (32 + (g & 31)) * 8 : (32 + (g & 31)) * 16;
-  return n * (1 << ckd) * halfCycles(simTimerClock(T.t));
+  T.tick();  // brings its clock up to date
+  return n * (1 << ckd) * T.clock;
 }
 bool simPinHigh(PinName pin, double time) {
   auto it = g_pin_tim.find(pin & ~ALTX_MASK);
@@ -380,9 +393,8 @@ bool simPinHigh(PinName pin, double time) {
   if (!(e & (n ? 4 : 1))) return false;
   const int64_t h = toH(time);
   auto ref = [&](int64_t x) {
-    int64_t p = T.pos + (T.running ? (int64_t)std::floor((double)(x - T.h) / T.tick()) : 0);
-    const int64_t per = std::max<int64_t>(1, T.period());
-    return T.ref(k, (p % per + per) % per);
+    const int64_t p = T.pos + (T.running ? floorDiv(x - T.h, T.tick()) : 0);
+    return T.ref(k, floorMod(p, std::max<int64_t>(1, T.period())), x < T.loaded ? T.before[k] : T.ccr[k]);
   };
   bool on = ref(h);
   if ((e & 5) == 5) {  // complementary outputs: each switches on later by the dead time

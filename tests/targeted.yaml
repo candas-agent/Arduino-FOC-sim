@@ -525,6 +525,13 @@ families:
     axes:
       mcu: [h743]
       mcu_wiring: [TIM1]
+  stm32_current_sense_six_pwm:
+    <<: *stm32_adc
+    title: Low-side current sense on STM32, 6PWM without a timer for the ADC
+    about: six outputs on two timers, neither of which can start the ADC; the current sense must refuse
+    axes:
+      mcu: [f103, f446]
+      mcu_wiring: [six_pwm_no_timer]
   stm32_current_sense_esc1:
     <<: *stm32_adc
     title: Low-side current sense on the B-G431B-ESC1
@@ -1009,6 +1016,12 @@ known_bugs:
       ADC3_SAMPLETIME_2CYCLES_5 only exists for the STM32H72x and H73x
     cases: [stm32_current_sense_h743/*]
     check: "compiles"
+  - about: >-
+      STM32, low-side current sense with a 6PWM driver whose timers cannot start the ADC: the search of a timer tests the end of the
+      list after reading beyond it (timers_handle[tim_num] != NP && tim_num < 6), and the compiler then drops this test, also at -Os for a
+      Cortex-M3. What follows the six timers is read as timers; with two timers the program can stop there. A 3PWM driver is refused as it must be
+    cases: [stm32_current_sense_six_pwm/*]
+    check: "*: starts [[]*"
   - about: >-
       low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
       0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)

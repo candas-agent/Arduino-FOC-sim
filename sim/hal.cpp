@@ -157,6 +157,7 @@ long simMotorChanges();
 bool simMotorLegEnabled(int k);
 bool simMotorHigh(int k, double t);
 bool simMotorLow(int k, double t);
+bool simMotorSix();
 double simMotorDuty(int k);
 double simMotorEdge(double t);
 long simEdgesLost();
@@ -705,6 +706,8 @@ static void record() {
 // ---------------------------------------------------------------- the motor on the pins of the simulated STM32
 static int g_leg_state[3] = {0, 0, 0};  // asked by the pins: 1 high side on, 0 low side on, 2 none
 static double g_leg_edge[3] = {-1, -1, -1};  // last switching of the leg
+static bool g_side_on[3][2];                 // low, high side asked on by the pins
+static double g_side_off[3][2] = {{-1, -1}, {-1, -1}, {-1, -1}};  // the last time it was switched off
 static double legDead() { return C("td", 0) + C("tsw", 0); }  // made by the driver chip; 6PWM: only tsw, what a MOSFET takes more to switch on than off
 static double linkLegs() {  // the state of the legs now; returns the instant of the next change
   const double t = g_m->time();
@@ -717,7 +720,17 @@ static double linkLegs() {  // the state of the legs now; returns the instant of
   for (int k = 0; k < 3; k++) {
     const int m = g_bldc->wire[k];
     const bool high = simMotorHigh(k, t), low = simMotorLow(k, t);
-    if (high && low) event("shoot_through", k, "6PWM: the high and the low side of a leg are on at the same time (leg)");
+    if (simMotorSix()) {
+      if (high && low) event("shoot_through", k, "6PWM: the high and the low side of a leg are on at the same time (leg)");
+      for (int s = 0; s < 2; s++) {
+        const bool now = s ? high : low;
+        const double gap = t - g_side_off[k][!s];
+        if (now && !g_side_on[k][s] && g_side_off[k][!s] >= 0 && gap < C("dead_min", 50e-9))
+          event("short_dead_time", gap, "6PWM: a side of a leg switched on less than dead_min after the other one was switched off [s]");
+        if (!now && g_side_on[k][s]) g_side_off[k][s] = t;
+      }
+      g_side_on[k][0] = low; g_side_on[k][1] = high;
+    }
     const int state = high ? 1 : low ? 0 : 2;
     if (state != g_leg_state[k]) { g_leg_state[k] = state; g_leg_edge[k] = t; }
     const double ready = g_leg_edge[k] + legDead();

@@ -98,7 +98,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [6PWM driver, motor running](targeted_six_pwm_motor.md)
 - [6PWM driver, current sense](targeted_six_pwm_current.md)
 - [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
-- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md)
+- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md), [Low-side current sense on STM32, 6PWM without a timer for the ADC](targeted_stm32_current_sense_six_pwm.md)
 - [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md)
 - [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
 - [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
@@ -141,7 +141,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 
 One sketch plays the whole life of a motor, step by step, on about 1800 combinations of motor, sensor, driver and
 settings. When a step fails, the next ones are not judged, because they would mostly show the consequences. The exact
-combinations and limits are in [phased.md](../phased.md). About 770 of them can be played again [with a low-side current sense](low_side.md), and 50 [on a simulated STM32](stm32_end_to_end.md).
+combinations and limits are in [phased.md](../phased.md). About 770 of them can be played again [with a low-side current sense](low_side.md), and 71 [on a simulated STM32](stm32_end_to_end.md).
 
 ### The steps
 

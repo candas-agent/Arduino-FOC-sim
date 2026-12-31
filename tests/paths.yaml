@@ -38,6 +38,7 @@ stm32_shared:  # library code that uses that of the processor at once: some of i
   - "src/current_sense/InlineCurrentSense.*"
   - "src/current_sense/hardware_api.h"
   - "src/drivers/BLDCDriver3PWM.*"
+  - "src/drivers/BLDCDriver6PWM.*"
   - "src/drivers/hardware_api.h"
 stm32_boards:  # the simulated STM32 that plays the end-to-end runs of a family (phased.py --stm32); any other file of `stm32`: a few on each
   f103: "src/current_sense/hardware_specific/stm32/stm32f1/**"
@@ -46,4 +47,4 @@ stm32_boards:  # the simulated STM32 that plays the end-to-end runs of a family 
   g431: "src/current_sense/hardware_specific/stm32/stm32g4/**"
   h723: "src/current_sense/hardware_specific/stm32/stm32h7/**"
   l476: "src/current_sense/hardware_specific/stm32/stm32l4/**"
-  esc1: "src/current_sense/hardware_specific/stm32/b_g431/**"  # targeted tests only: no motor on its pins
+  esc1: "src/current_sense/hardware_specific/stm32/b_g431/**"

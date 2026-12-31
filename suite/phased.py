@@ -270,21 +270,30 @@ def known_as(sid, match):
 def on_stm32(spec, cs, which):
     """The runs of --stm32: those chosen in tests/phased.yaml on the boards of `which`, comma separated: names, "all", or
     "shared": each run on one board only, a change of the code common to every STM32."""
-    sense = {tag: name == "low_side" for name, tags in spec["stm32"].items() for tag in tags}
-    chosen = [c for c in cs if tag_of(c) in sense]
-    if len(chosen) != len(sense):
+    lists = spec["stm32"]
+    found = {tag_of(c): c for c in cs}
+    if any(tag not in found for tags in lists.values() for tag in tags):
         raise SystemExit("tests/phased.yaml, stm32: a run that does not exist")
-    chosen.sort(key=lambda c: (not sense[tag_of(c)], c["motor"], c["sensor"], tag_of(c)))  # every board gets some of each
-    names, out = BOARDS, []
+
+    def runs(name):
+        return sorted((found[x] for x in lists[name]), key=lambda c: (c["motor"], c["sensor"], tag_of(c)))
+    three = [dict(c, low_side=name == "low_side") for name in ("low_side", "inline") for c in runs(name)]
+    six = [as_six(dict(c, low_side=True)) for c in runs("six_pwm")]
+    # these two on one processor only
+    own = {ESC1: [as_six(c, board=ESC1) for c in runs("esc1")],
+           "f103": [as_six(dict(c, low_side=False), "software") for c in runs("six_pwm_software")]}
+    out = []
     for b in which.split(","):
-        if b not in names + ["all", "shared"]:
-            raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(names)))
-        for k, c in enumerate(chosen):
-            for board in names if b == "all" else [names[k % len(names)]] if b == "shared" else [b]:
-                x = dict(c, board=board, group=board, low_side=sense[tag_of(c)])
-                if x not in out:
-                    out.append(x)
-    return out
+        if b not in BOARDS + [ESC1, "all", "shared"]:
+            raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(BOARDS + [ESC1])))
+        for some in (three, six):
+            for k, c in enumerate(some):  # shared: every board gets some of each
+                for board in BOARDS if b == "all" else [BOARDS[k % len(BOARDS)]] if b == "shared" else [b] if b in BOARDS else []:
+                    out.append(dict(c, board=board, group=board))
+        for board in own:
+            if b in (board, "all", "shared"):
+                out += [dict(c, board=board, group=board) for c in own[board]]
+    return [c for k, c in enumerate(out) if c not in out[:k]]
 
 
 def tag_of(c):
@@ -314,7 +323,7 @@ def on_board(c, motors):
 def as_six(c, how="hardware", board=None):
     """The combination c with a 6PWM driver; board: None keeps its own."""
     c = dict(c, six=how, **({"board": board} if board else {}))
-    if c["board"] == ESC1:
+    if c.get("board") == ESC1:
         c.update(driver="3pwm_cs_abc", low_side=True)
     return c
 
@@ -1210,7 +1219,7 @@ def main():
     ap.add_argument("--six-pwm", nargs="?", const="hardware", choices=["hardware", "software"],
                     help="--board: a 6PWM driver, its dead time made by the timer (hardware, default) or by the duty cycles "
                          "of six independent outputs (software). esc1 always has the first one")
-    ap.add_argument("--stm32", metavar="BOARDS", help="the 50 runs of tests/phased.yaml (stm32) on simulated STM32, with their own reference: "
+    ap.add_argument("--stm32", metavar="BOARDS", help="the runs of tests/phased.yaml (stm32) on simulated STM32, with their own reference: "
                     "names of --board, comma separated, all, or shared (each run on one of the boards)")
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,

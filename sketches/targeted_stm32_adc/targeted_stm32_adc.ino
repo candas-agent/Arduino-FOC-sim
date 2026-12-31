@@ -4,6 +4,8 @@
 // Here the currents are given (no motor), and an amplifier shows the current of a phase only while its low side conducts.
 // Every check runs:  CHECK <ok|FAIL> <wiring>: <name> [<board>] | <detail>
 #include <SimpleFOC.h>
+#include <setjmp.h>
+#include <signal.h>
 #include <stdarg.h>
 #include <string.h>
 #include "sim_truth.h"
@@ -57,6 +59,7 @@ static const Wiring WIRINGS[] = {
     {"first pin PA0", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PC3, PC4}},
     {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}, {{PB6, PB7, PB8}, {PA1, PA2, PA3}}}, {PC3, PC4}},
     {"other pin read first", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"6PWM, no timer for the ADC", 1, {{{PA8, PA10, PC8}, {PC0, PC1, PC2}}}, {PC3, PC4}},
 #elif defined(ARDUINO_B_G431B_ESC1)
     {"TIM1", 1, {{{A_PHASE_UH, A_PHASE_VH, A_PHASE_WH}, {A_OP1_OUT, A_OP2_OUT, A_OP3_OUT}}}, {A_VBUS, A_POTENTIOMETER}},
 #elif defined(STM32F4xx) || defined(STM32F7xx) || defined(STM32L4xx)
@@ -67,6 +70,7 @@ static const Wiring WIRINGS[] = {
     {"first pin PA0", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PC3, PC4}},
     {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}, {{PB6, PB7, PB8}, {PA1, PA2, PA3}}}, {PC3, PC4}},
     {"other pin read first", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
+    {"6PWM, no timer for the ADC", 1, {{{PA8, PA10, PC8}, {PC0, PC1, PC2}}}, {PC3, PC4}},
 #elif defined(STM32H7xx)
     {"TIM1", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PA3}}}, {PC4, PC5}},
     {"TIM2", 1, {{{PA15, PB3, PB10}, {PC0, PC1, PA3}}}, {PC4, PC5}},
@@ -167,6 +171,28 @@ static bool start(int m) {
 }
 
 static const double SETS[4][3] = {{4, -9, 5}, {-12, 3, 9}, {7.5, 7.5, -15}, {0.5, -20, 19.5}};
+#if defined(STM32F1xx) || defined(STM32F4xx) || defined(STM32F7xx)
+// six outputs of TIM1 and TIM8: TIM1 starts TIM8, and TIM8 cannot start the ADC (RM0008, RM0390, RM0385). To be refused
+static sigjmp_buf crash_point;
+static void onCrash(int) { siglongjmp(crash_point, 1); }
+static void noTimerLeft() {
+  BLDCDriver6PWM* d = new BLDCDriver6PWM(PA8, PA9, PA10, PA11, PC8, PC9);
+  d->voltage_power_supply = 12;
+  if (!d->init()) { check(false, "starts", "driver.init() failed"); return; }
+  LowsideCurrentSense* s = new LowsideCurrentSense((float)VOLT_PER_A, 1, PC0, PC1, PC2);
+  s->linkDriver(d);
+  d->enable();
+  signal(SIGSEGV, onCrash);
+  if (sigsetjmp(crash_point, 1)) {
+    check(false, "starts", "current_sense.init() reads the memory after the list of timers and stops the program, instead of refusing");
+    return;
+  }
+  const bool ok = s->init();
+  signal(SIGSEGV, SIG_DFL);
+  check(!ok, "starts", ok ? "accepted, but no timer can start these conversions" : "refused as it must be: no timer can start these conversions");
+}
+#endif
+
 static float value(const PhaseCurrent_s& c, int k) { return k == 0 ? c.a : k == 1 ? c.b : c.c; }
 static double lsb(int m, int k) {  // error of the reading now, in steps of the ADC
   return W->w[m].sense[k] == NO_PIN ? 0 : (value(sense[m]->getPhaseCurrents(), k) - current[m][k]) * fabs(VOLT_PER_A) / LSB;
@@ -209,6 +235,7 @@ void setup() {
   sim_on_error = onError;
   W = &WIRINGS[(int)sim_cfg("wiring", 0)];
 #if defined(STM32F1xx) || defined(STM32F4xx) || defined(STM32F7xx)
+  if (!strcmp(W->name, "6PWM, no timer for the ADC")) { noTimerLeft(); return; }
   if (!strcmp(W->name, "TIM3")) {  // RM0008, RM0390, RM0385, external triggers of the injected channels: none from the TRGO of TIM3
     refused = true;
     const bool ok = start(0);

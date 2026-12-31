@@ -47,7 +47,7 @@ double simMotorEdge(double time) {
     const int64_t tick = T.tick(), per = std::max<int64_t>(1, T.period()), c = T.ccr[STM_PIN_CHANNEL(it->second->function) - 1];
     const int64_t dead = simMotorSix() ? deadTime(T) : 0;
     for (int64_t late : {(int64_t)0, dead}) {  // a complementary output switches on later by the dead time
-      const int64_t x = (int64_t)std::floor((double)(h - late - T.h) / tick), p = ((T.pos + x) % per + per) % per;
+      const int64_t x = floorDiv(h - late - T.h, tick), p = floorMod(T.pos + x, per);
       for (int64_t e : {c, T.centre() ? per - c : (int64_t)0}) {
         int64_t d = e - p;
         while (d <= 0) d += per;
