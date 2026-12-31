@@ -18,6 +18,7 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   `--special` (faults, trapezoid, characterisation, endurance)
 - `suite/targeted.py`, `tests/targeted.yaml`, `sketches/targeted*`: short cases on one calibration or calculation each,
   judged against the true state of the model, no stored reference ([docs/targeted.md](docs/targeted.md))
+- `suite/timing.py`, `suite/cortexm.py`, `sim/timing/`, `sketches/timing`: cycles of the calculations in an emulator, apart from the simulated motor ([docs/timing.md](docs/timing.md))
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
 - `.github/workflows/library-pr.yml`, `library-pr-comment.yml`, `suite/pr_result.py`: called by the repository of the library for each of
   its pull requests ([docs/check-each-pr.md](docs/check-each-pr.md)); `github.*` is then the repository of the library, not this one
@@ -59,10 +60,12 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 ./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
 ./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
 python3 suite/targeted.py                        # targeted tests (a few minutes on 4 cores)
+python3 suite/timing.py --lib pull/123            # time of the calculations, compared with dev (requirements-timing.txt)
 python3 suite/upstream_prs.py --prs 123          # a pull request merged into dev, report and table (docs/pull-requests.md)
 python3 selftest/run_selftests.py                # tests of the tool
 python3 selftest/test_targeted.py                # tests of the targeted tests
 python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
+python3 selftest/test_timing.py                  # tests of the time of the calculations
 python3 suite/replays.py 123                     # page that replays what this pull request changes (docs/replays.md)
 python3 selftest/test_replays.py                 # tests of the replays
 python3 selftest/test_docs.py                    # links of the documentation, a page for each test

@@ -41,6 +41,7 @@ import build  # noqa: E402
 import library  # noqa: E402
 import path_filter  # noqa: E402
 import report  # noqa: E402
+import timing  # noqa: E402
 import unchanged  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -55,7 +56,7 @@ DRIVER_SENSORS = {"observer": "encoders/MXLEMMING_observer", "hall_smooth": "enc
 CODE = (".h", ".hpp", ".c", ".cpp")
 DRIVERS_SHARES_MAX = 4  # the same for one of the drivers library: a few of the runs only
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
-PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
+PRESENT = ("suite/timing.py", "suite/cortexm.py", "suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
@@ -293,6 +294,8 @@ def plan(args):
         play.insert(0, p)
     if not main_lib and not args.play_same:
         same_programs(args, dev, [p for p in play if p["pr"]])
+    if not main_lib and not args.no_timing:
+        time_them(args, dev, [p for p in todo if p["pr"] and "targeted" in p["suites"] and p["merge"] != "conflict" and path_filter.relevant(p["files"])])
     long = {}
     for s in LONG:
         todo_long, machines, long[s] = [p for p in play if s in p["suites"]], {}, []
@@ -336,6 +339,21 @@ def same_programs(args, dev, prs):
         write(os.path.join(args.out, "same-%d.json" % p["pr"]), p["same"])
         print("#%d, programs that are the same as with dev: %s" % (p["pr"], ", ".join(
             "%s %d of %d" % (SUITES[s], len(x), len(base[s])) for s, x in p["same"].items()) or "unknown"), flush=True)
+
+
+def time_them(args, dev, prs):
+    """The time of the calculations with each pull request, against dev (suite/timing.py): p["time"], {"why": reason} without a result."""
+    try:
+        old, *new = timing.measure_all([library.resolve(x, CACHE)["path"] for x in ["%s@%s" % (args.repo, dev)] + [p["lib"] for p in prs]],
+                                       os.path.join(args.out, "timing")) if prs else [None]
+    except timing.NotMeasured as e:
+        old, new = str(e), []
+    if isinstance(old, str):
+        print("the time of the calculations is not measured: %s" % old)
+        return
+    for p, x in zip(prs, new):
+        p["time"] = {"why": x} if isinstance(x, str) else dict(timing.verdict(x, old), new=x, old=old)
+        print("#%d, time of the calculations: %s" % (p["pr"], p["time"].get("why") or timing.in_short(p["time"])), flush=True)
 
 
 def same_file(args, p, suite):
@@ -621,6 +639,14 @@ def overview(p, dev, res):
             continue
         L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
         L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], tests_link(s, g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
+    t = p.get("time")
+    if t:
+        L += ["## Computing time", ""]
+        if "why" in t:
+            L += ["Not measured: %s" % report.code(t["why"]), ""]
+        else:
+            L += ["**%s** compared with dev: [what is measured](%s)." % (timing.in_short(t).capitalize(), page("docs/timing.md")), ""]
+            L += [] if t["word"] == "same" and t["new"] == t["old"] else timing.table(t["new"], t["old"]) + ["", timing.note(), ""]
     L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
     if len(p["files"]) > 40:
         L.append("- ... %d more" % (len(p["files"]) - 40))
@@ -654,8 +680,8 @@ def home(p):
 
 def short(p, res):
     """The result in a few numbers, for the comment in the pull request (pr_result.py): {"verdict", "suites": {suite: {"n",
-    "breaks" and "fixes": {group: number of tests}}}, "errors": number of compiler errors}."""
-    return {"verdict": verdict(p, res), "errors": len({e for r in res.values() if r for e in r["errors"]}), "suites": {
+    "breaks" and "fixes": {group: number of tests}}}, "errors": number of compiler errors, "time": {"word", "most"} of timing.verdict}."""
+    return {"verdict": verdict(p, res), "time": {k: (p.get("time") or {}).get(k) for k in ("word", "most")}, "errors": len({e for r in res.values() if r for e in r["errors"]}), "suites": {
         s: {"n": r["n"], **{k: {g[0]: g[1] for g in grouped(r[k])} for k in ("breaks", "fixes")}} for s, r in res.items() if r}}
 
 
@@ -735,6 +761,15 @@ def narrow(title):
     return re.sub(r"(?<=[a-z]{2})(?=[A-Z(])|(?<=_)(?=[A-Za-z]{2})", "\u200b", title)
 
 
+def time_cell(t):
+    """The change of the computing time in a few words: the largest ones."""
+    if not t or "word" not in t:
+        return "" if not t else "not measured"
+    if t["word"] == "same":
+        return "same"
+    return "<br>".join("%s %+.0f %%" % (sign, t["most"][k]) for sign, k in (("🔺", "up"), ("🔽", "down")) if t["most"][k])
+
+
 def table_text(repo, dev, rows, links=None):
     """The table: one short line for each pull request. rows: [(pull request, result)], in order; links: replays()."""
     count = [r["verdict"] for p, r in rows if p["pr"]]
@@ -746,7 +781,10 @@ def table_text(repo, dev, rows, links=None):
     if of_drivers(repo):
         L += ["The simulator has tests for these folders only: %s. A change elsewhere is *not testable here*." % ", ".join(
             "`%s`" % d for d in sorted({d for folders in driver_tests().values() for d in folders})), ""]
-    L += ["| Pull request | Result | Breaks | Fixes | Likely cause (written by an AI) |", "|---|---|---|---|---|"]
+    timed = any(r.get("time") for p, r in rows)
+    if timed:
+        L += ["[*Computing time*](%s): the largest changes among the calculations, on an F103 or a G431; 🔺 slower, 🔽 faster." % page("docs/timing.md"), ""]
+    L += ["| Pull request | Result | Breaks | Fixes |%s Likely cause (written by an AI) |" % (" Computing time |" if timed else ""), "|---|---|---|---|---|" + "---|" * timed]
     keys = {"example": "examples", **{v: k for k, v in SUITES.items()}}
     for p, r in rows:
         name = RESULT[r["verdict"]]
@@ -755,9 +793,9 @@ def table_text(repo, dev, rows, links=None):
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
         replay = "<br>[▶ replay](%s)" % links[p["pr"]] if p["pr"] in (links or {}) else ""
-        L.append("| [%s](%s) %s%s | %s | %s | %s | %s |" % (
+        L.append("| [%s](%s) %s%s | %s | %s | %s |%s %s |" % (
             "#%d" % p["pr"] if p["pr"] else "dev", p["url"], narrow(cell(p["title"])), " (draft)" if p["draft"] else "",
-            ("[%s](%s)" % (name, r["report"]) if r["report"] else name) + replay, broken, fixed, (cause(p) or {}).get("short", "")))
+            ("[%s](%s)" % (name, r["report"]) if r["report"] else name) + replay, broken, fixed, " %s |" % time_cell(r.get("time")) if timed else "", (cause(p) or {}).get("short", "")))
     return "\n".join(L + [""])
 
 
@@ -779,6 +817,8 @@ def make_table(args, the_plan):
                    "played": [s for s in p["suites"] if res.get(s)]}
             if n and row["verdict"] != "error":  # without a result: played again next time
                 state[str(known_as(p))] = row
+        if p.get("time"):  # measured each time
+            row["time"] = {k: p["time"][k] for k in ("word", "most", "text", "why") if k in p["time"]}
         rows.append((p, row))
     write(args.state, state)
     rows.sort(key=lambda x: position(dict(x[1], pr=x[0]["pr"])))
@@ -797,6 +837,7 @@ def main():
     ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores), and "
                     "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
     ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
+    ap.add_argument("--no-timing", action="store_true", help="do not measure the time of the calculations (suite/timing.py)")
     ap.add_argument("--again", action="store_true", help="test again what did not change since the last time")
     ap.add_argument("--play-same", action="store_true", help="play also the tests whose program is the same as with dev "
                     "(suite/unchanged.py): slower, a check that the result does not depend on it")

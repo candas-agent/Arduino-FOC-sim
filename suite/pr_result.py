@@ -15,6 +15,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import timing  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 MARK = "<!-- arduino-foc-sim: result -->"  # finds the comment again: it is updated, not written twice
@@ -29,6 +30,10 @@ def count(x):
     return x if type(x) is int and 0 <= x < 100000 else 0
 
 
+def number(x):
+    return float(x) if type(x) in (int, float) and abs(x) < 100000 else 0
+
+
 def load(path):
     """The file with only what is expected in it."""
     with open(path, encoding="utf-8") as f:
@@ -37,6 +42,9 @@ def load(path):
     r = {"verdict": raw.get("verdict"), "errors": count(raw.get("errors")), "suites": {}}
     if not isinstance(r["verdict"], str) or r["verdict"] not in SAY:
         r["verdict"] = "error"
+    t = raw.get("time") if isinstance(raw.get("time"), dict) else {}
+    most = t.get("most") if isinstance(t.get("most"), dict) else {}
+    r["time"] = {"word": t["word"], "most": {k: number(most.get(k)) for k in ("up", "down")}} if t.get("word") in ("slower", "faster", "mixed", "same") else None
     suites = raw.get("suites") if isinstance(raw.get("suites"), dict) else {}
     for s in up.SUITES:
         x = suites.get(s)
@@ -89,6 +97,9 @@ def comment(r, run, commit):
             L.append("**%s:** %s%s" % (title, ", ".join("%s (%d)" % x for x in rows[:ROWS]),
                                        ", and %d more groups" % (len(rows) - ROWS) if len(rows) > ROWS else ""))
             L.append("")
+    if r["time"]:
+        most = ["%+.0f %%" % x for x in (r["time"]["most"]["up"], r["time"]["most"]["down"]) if x]
+        L += ["**[Computing time](%s):** %s%s" % (up.page("docs/timing.md"), timing.SAY[r["time"]["word"]], ", up to " + " and ".join(most) if most else ""), ""]
     L += ["[Full report](%s) of commit %s, merged into dev. A difference with dev on a simulated board and motor, not a "
           "judgement: a change can move a result on purpose." % (run, commit[:10])]
     return "\n".join(L + [""])

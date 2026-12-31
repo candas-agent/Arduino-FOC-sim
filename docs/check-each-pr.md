@@ -41,6 +41,8 @@ The pull request is merged into `dev` and goes through the examples suite (full 
 those that its files can change; how it is judged is in [pull-requests.md](pull-requests.md#what-it-does). When `dev` is newer than the
 reference stored with this version, `dev` is played too, and its own differences are not counted against the change.
 
+The report also gives the [time of the calculations](timing.md), compared with `dev`. A slower version does not make the check red.
+
 To play the end-to-end suite only on some pull requests, choose them with a label:
 
 ```yaml

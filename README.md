@@ -7,8 +7,8 @@ and no motor.** The library and its own example sketches are compiled unmodified
 simulated driver, current sense, sensors and motor. Every scenario sends serial commands over time and measures what
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
 whether a branch, a commit or a pull request still behaves like `dev`: about 880 scenarios in about 8 minutes on 4 cores.
-It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
-test timing or performance, or real drivers. MCU-specific code is tested for the STM32 only, on a [simulated processor](docs/stm32.md): a pass
+It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). The [time of its calculations](docs/timing.md) is
+measured apart, in an emulator. It does **not** test real drivers. MCU-specific code is tested for the STM32 only, on a [simulated processor](docs/stm32.md): a pass
 here is not a proof that a version works on a board.
 
 Three suites, each run on its own:
@@ -123,6 +123,8 @@ It is **not** made for:
   this code: [docs/stm32.md](docs/stm32.md#with-a-motor-the-end-to-end-scenarios-on-a-simulated-processor)
 - **Processor without FPU**: the calculations are always played compiled for one, the three suites on request (`--build stm32-nofpu`):
   [docs/phased.md](docs/phased.md#compiled-as-for-a-board)
+- **Time of the calculations** (`python3 suite/timing.py`): `loopFOC()`, `move()` and the interrupts of the sensors, compiled for a Cortex-M3 and an M4 and
+  run in an emulator that counts the cycles, compared with `dev`; within a few percent of real boards: [docs/timing.md](docs/timing.md)
 - **Linear halls, steps and direction, functions of the user** (`LinearHall`, `StepDirListener`, `GenericSensor`, `GenericCurrentSense`),
   a second calibration by command and leaving the open loop, targeted tests: [docs/targeted.md](docs/targeted.md)
 - **Braking that raises the bus voltage**: the same wheel on a lab supply, a battery and a brake resistor:

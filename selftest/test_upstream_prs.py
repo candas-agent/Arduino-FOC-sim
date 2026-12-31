@@ -13,6 +13,7 @@ import phased  # noqa: E402
 import pr_result  # noqa: E402
 import pr_site  # noqa: E402
 import targeted  # noqa: E402
+import timing  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 os.environ.pop("GITHUB_RUN_ID", None)  # no request to GitHub from here: refused at random without a token (rate limit)
@@ -281,18 +282,35 @@ def main():
     text = pr_site.bugs_text({"checked": "today", "bugs": [dict(one, title="D", prs=["drivers#1"])]}, "simplefoc/Arduino-FOC", {"drivers#1"})
     check("](../drivers/reports/1/)" in text, "known bugs: link to the report of a pull request of the drivers library")
 
+    # the time of the calculations (suite/timing.py)
+    old = {p: {"size": 1000, "cycles": {"loop": [10000, 11000], "move": [2000, 2100]}} for p in timing.PROCESSORS}
+    new = {"f103": {"size": 1010, "cycles": {"loop": [11200, 12000], "move": [2010, 2100]}}, "g431": {"size": 1000, "cycles": {"loop": [10300, 11000], "move": [1700, 2100]}}}
+    v = timing.verdict(new, old)
+    check(v == {"word": "mixed", "most": {"up": 12.0, "down": -15.0}, "text": "+12 % (loop, F103), -15 % (move, G431)"} and timing.verdict(old, old)["word"] == "same",
+          "computing time: the largest changes, without the small ones: %s" % v)
+    t1 = dict(prs[0], time=dict(v, new=new, old=old))
+    text = up.overview(t1, "a" * 40, {"examples": r})
+    check("## Computing time" in text and "| loop | 175.0 | **+12.0 %** | 60.6 | +3.0 % |" in text and "| +10 |" in text, "computing time: a table in the report")
+    text = up.overview(dict(prs[0], time={"why": "x.cpp: error"}), "a" * 40, {"examples": r})
+    check("Not measured: " in text and "x.cpp: error" in text, "computing time: the reason when there is none")
+    row = up.read(args.state)["1"]
+    text = up.table_text("a/b", "a" * 40, [(t1, dict(row, time=v)), (prs[1], row)])
+    rows = [x for x in text.splitlines() if x.startswith("| [#")]
+    check("| Computing time |" in text and "| 🔺 +12 %<br>🔽 -15 % | a sign |" in rows[0] and len({x.count("|") for x in rows}) == 1 and "Computing time" not in
+          up.table_text("a/b", "a" * 40, [(prs[0], row)]), "computing time: a column of the table, only when it was measured")
+
     # the short result, for the check and the comment of library-pr.yml
-    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")
+    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b", time=t1["time"])
     f = os.path.join(d, "short.json")
     up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q, "low_side": q}))
     s = pr_result.load(f)
     text = pr_result.comment(s, "https://x/run", "c" * 40)
     check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 test that passes on dev fails") and
-          "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
+          "slower and faster, up to +12 % and -15 %" in text and "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
     x = {"n": 9, "breaks": {"velocity (hall)": 2}, "fixes": {}}
     up.write(f, {"verdict": "breaks", "errors": 0, "suites": {"phased": x, "low_side": x}})
     check(pr_result.comment(pr_result.load(f), "R", "c" * 40).count("velocity (hall)") == 1, "short result: one line for the same tests of two suites")
-    up.write(f, {"verdict": "@all", "errors": "x", "suites": {"examples": {"n": "[x](y)", "breaks": {
+    up.write(f, {"verdict": "@all", "errors": "x", "time": {"word": "slower", "most": {"up": "@bad"}}, "suites": {"examples": {"n": "[x](y)", "breaks": {
         "@simplefoc": 2, "www.bad.com` <b>": 3, "x](http://bad)": 1, "a": "many"}, "fixes": ["@x"]}, "@other": {}}})
     text = pr_result.comment(pr_result.load(f), "R", "c" * 40)
     check(not any(x in text for x in ("@", "bad", "<b>", "http://", "many")) and "no result" in text, "short result: nothing copied from a forged file")

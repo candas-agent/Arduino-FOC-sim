@@ -33,9 +33,9 @@ ARCH_FLAGS["checked"] = ["-fsanitize=bounds,float-cast-overflow"]
 # programs, or through qemu-user (about 25 times slower)
 STM32_CXX = os.environ.get("STM32_CXX", "arm-linux-gnueabihf-g++-13")
 STM32_ABI = ["-fshort-enums", "-fno-pie"]  # the same for the simulator: both exchange enums
-_CORE = ["-mthumb", "-Os", "-std=gnu++17", "-fno-threadsafe-statics",
-         "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit", "--param", "max-inline-insns-single=500", "-DNDEBUG",
-         "-fno-stack-protector", "-U_FORTIFY_SOURCE"]
+CORE_OPTIONS = ["-Os", "-std=gnu++17", "-fno-threadsafe-statics", "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit",
+                "--param", "max-inline-insns-single=500", "-DNDEBUG"]
+_CORE = ["-mthumb"] + CORE_OPTIONS + ["-fno-stack-protector", "-U_FORTIFY_SOURCE"]
 ARCH_FLAGS["stm32"] = STM32_ABI + ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfloat-abi=hard"] + _CORE
 # "stm32-nofpu": the same for a Cortex-M3, without FPU (STM32F1): __ARM_FP is not defined, so the library takes the code it has
 # for these processors, and each operation on a float is a call to a function of the compiler, as on the board. These functions

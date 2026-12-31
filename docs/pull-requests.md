@@ -58,6 +58,10 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    or passes depending on a few microseconds and passes with the change. If `dev` moved since the references of [tests/reference](../tests/reference) were stored, `dev` is
    played too (first line of the table) and its own differences are not counted against the pull requests.
 
+5. **Computing time.** For a change of the common code: the time of `loopFOC()`, `move()` and the interrupts of the sensors, with the change and with
+   `dev` ([timing.md](timing.md)). It has its own column and does not enter in *breaks*: a repair can cost time. It needs `requirements-timing.txt`;
+   without it, or with `--no-timing`, there is no column.
+
 A pull request already tested keeps its result until its commit, `dev` or the tests change.
 
 ## The drivers library

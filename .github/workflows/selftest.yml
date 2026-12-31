@@ -47,6 +47,11 @@ jobs:
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 selftest/test_targeted.py --lib "$LIB"
+      - name: Self-tests of the computing time
+        if: always()
+        env:
+          LIB: ${{ inputs.library || 'dev' }}
+        run: pip install -r requirements-timing.txt && python3 selftest/test_timing.py --lib "$LIB" && python3 suite/timing.py --lib "$LIB" --against none >> "$GITHUB_STEP_SUMMARY"
 
   # the motor model against an ngspice circuit and scipy, neither written here (selftest/independent/)
   independent:
