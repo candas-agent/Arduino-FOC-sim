@@ -100,8 +100,7 @@ board, plus the limits of the processor and the known defects of its code.
 
 - No observer scenario with 6PWM: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it, and does
   not close its speed loop even with 0.2 us (it does with 0.05 us).
-- 6PWM: a dead time that spans the instant when new duty cycles come into use is computed with the new ones. The current of the body diodes through the
-  shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
+- 6PWM: the current of the body diodes through the shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
 - The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:
