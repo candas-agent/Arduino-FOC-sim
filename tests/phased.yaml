@@ -151,6 +151,33 @@ stm32:
     - hub-hall_smooth-3pwm_cs-foc_current-nocascade-svpwm-perfect-none
     - hub-openloop-3pwm_cs-foc_current-cascade-sine-perfect-none
 
+  # stepper on two H-bridges (2PWM, 4PWM) or on the three legs of a 3PWM driver (hybrid), in-line sense or none
+  stepper:
+    - nema17-magnetic-2pwm-estimated_current-cascade-sine-perfect-none
+    - nema17_load-magnetic-2pwm-voltage-cascade_ff-sine-perfect-none
+    - nema17_load-encoder-4pwm-estimated_current-nocascade-sine-perfect-none
+    - nema17_load-encoder-4pwm_cs-foc_current-cascade_ff-sine-perfect-none
+    - nema17_load-magnetic-4pwm_cs-foc_current-cascade-sine-perfect-none
+    - nema17_load-openloop-4pwm_cs-foc_current-cascade-sine-slow_mcu-none
+    - nema17_load-encoder-hybrid_cs-foc_current-cascade-sine-perfect-none
+    - nema17_load-magnetic-hybrid-voltage-cascade_ff-svpwm-perfect-none
+    - nema17_load-magnetic-hybrid_cs_bc-foc_current-cascade_ff-sine-perfect-none  # fails on dev: known bug below
+    - nema17_load-openloop-hybrid_cs_abc-foc_current-cascade-svpwm-perfect-none
+  # magnetic sensors other than on SPI: I2C1, a pin of the ADC, a pin with interrupts
+  magnetic:
+    - gimbal-magnetic_analog-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - gimbal_load-magnetic_i2c-3pwm-voltage-cascade_ff-sine-motor_values-none
+    - gimbal_load-magnetic_pwm-3pwm-voltage-cascade_ff-svpwm-cogging-none
+    - hub-magnetic_i2c-3pwm_cs-dc_current-cascade_ff-sine-dead_time-none
+    - nema17_load-magnetic_analog-2pwm-voltage-cascade-sine-perfect-none
+    - nema17_load-magnetic_i2c-4pwm_cs-foc_current-cascade-sine-perfect-none
+    - nema17_load-magnetic_pwm-4pwm_cs-foc_current-cascade-sine-perfect-none
+  # the same with a low-side sense. Not the analog one: analogRead() on the ADC of the low-side sense gives wrong currents, a known bug
+  # (targeted test stm32_analog_read)
+  magnetic_low_side:
+    - gimbal-magnetic_pwm-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+    - hub-magnetic_i2c-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
   # known limits: not library bugs, shown like known bugs so that they do not count as failures (checked 19-20/12)
@@ -202,6 +229,11 @@ known_bugs:
       not reported yet: hybrid stepper, current sensors on legs B and C: the alignment compares phase A (not measured)
       with C in place of B with C (alignHybridDriver) and exchanges A and B. Only with noise (sense_errors): without it
       phase B reads exactly 0 with a voltage on A, and the alignment skips the comparison
+  - match: "phased/*-hybrid_cs_bc-*"
+    processor: stm32
+    about: >-
+      not reported yet: the same exchange of A and B, without noise: on a processor the zero of the current is never exact
+      (one step of the ADC), so phase B does not read exactly 0
   - match: "phased/*-hybrid_cs-dc_current-*"
     about: >-
       not reported yet: hybrid stepper, current sensors on legs A and B: getABCurrents takes a phase that reads exactly 0

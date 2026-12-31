@@ -36,6 +36,13 @@ BOARD_RUNS = ["phased/gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none"
 # (name, options of suite/phased.py, runs)
 BOARDS = [("STM32F103", ["--board", "f103", "--low-side"], BOARD_RUNS),
           ("STM32F103 with 6PWM", ["--board", "f103", "--low-side", "--six-pwm"], ["phased/gimbal-hall-6pwm_cs-foc_current-cascade-sine-perfect-none"]),
+          ("STM32F103, steppers and the other magnetic sensors", ["--board", "f103"], [
+              "phased/nema17_load-magnetic-4pwm_cs-foc_current-cascade-sine-perfect-none",
+              "phased/nema17_load-magnetic-2pwm-voltage-cascade_ff-sine-perfect-none",
+              "phased/nema17_load-encoder-hybrid_cs-foc_current-cascade-sine-perfect-none",
+              "phased/gimbal-magnetic_analog-3pwm_cs-foc_current-cascade-sine-perfect-none",
+              "phased/gimbal_load-magnetic_i2c-3pwm-voltage-cascade_ff-sine-motor_values-none",
+              "phased/gimbal_load-magnetic_pwm-3pwm-voltage-cascade_ff-svpwm-cogging-none"]),
           ("B-G431B-ESC1", ["--board", "esc1"], ["phased/gimbal-hall-6pwm_cs_abc-foc_current-cascade-sine-perfect-none"])]
 
 

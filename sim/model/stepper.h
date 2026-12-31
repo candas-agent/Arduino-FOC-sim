@@ -39,7 +39,14 @@ class StepperPlant {
   void setCoils(double ua, double ub) { pend[0] = ua; pend[1] = ub; }  // signed duties -1..1, next PWM period
   void setCoilEnable(int mask) { pend_en = mask & 3; }  // bit 0: bridge of coil A switching, bit 1: coil B
   bool enabled() const { return en != 0; }
-  double duty(int x) const { return x < 2 ? u[x] : 0; }  // signed duty applied in the current period
+  double duty(int x) const { return x > 1 ? 0 : ext ? d_ext[x] : u[x]; }  // signed duty applied in the current period
+  // the bridges are switched from outside (the outputs of a simulated timer) from now on, no PWM period of the model's own.
+  // v: voltage of each coil now, as a part of the bus (-1, 0 or 1); duties: for the trace only; mask: bridges enabled
+  void setBridges(const int* v, const double* duties, int mask) {
+    ext = true; en = mask;
+    for (int x = 0; x < 2; x++) { u[x] = v[x]; d_ext[x] = duties[x]; }
+  }
+  bool pause = false;  // set by onEnc with setBridges(): advance() stops there, the caller first deals with the edge
   void configure(double fpwm) { P.fpwm = fpwm; Ts = 1.0 / fpwm; }
   void advance(double dt);
   double time() const { return t; }
@@ -68,6 +75,8 @@ class StepperPlant {
   void updateEnc();
   double t = 0, Ts, per_end = 0;
   double th = 0, th_start = 0;
+  bool ext = false;
+  double d_ext[2] = {0, 0};
   double i[2] = {0, 0}, u[2] = {0, 0}, pend[2] = {0, 0};
   int en = 0, pend_en = 0, enc_q = 0;
 };

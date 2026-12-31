@@ -221,7 +221,7 @@ supply. Off by default; played for the pull requests about the current ([pull-re
 `tests/reference/low_side.json`, to be made again whenever `phased.json` is: `--low-side --no-reference --save-reference
 tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits only, unless `--reference` names one.
 
-`--stm32 f103,g431`: 58 of these combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 8 with a 6PWM driver) with the STM32 code of the
-library, on the simulated processors named: `f103` (and 3 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 10 of its own), or `all`. `shared` plays each one on one processor only. The runs are
-named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 354 runs and is to be made
+`--stm32 f103,g431`: 76 combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 7 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor; a few of them are not among the ones above) with the STM32 code of the
+library, on the simulated processors named: `f103` (and 3 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 9 of its own), or `all`. `shared` plays each one on one processor only. The runs are
+named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 468 runs and is to be made
 again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all --no-reference --save-reference tests/reference/stm32.json`.
