@@ -54,6 +54,8 @@ struct SimMotorPins {
   bool low_side;        // under the low sides, else in line with the phases
   int in[6];            // hall A, B, C, encoder A, B, index
   int spi_cs;           // AS5047 on SPI1
+  int pwm_low[3] = {-1, -1, -1};  // 6PWM: the low sides, pwm being the high ones, without enable pins; -1: the driver chip makes them
+  double opamp = 0;     // STM32G4: the sensors are on inputs of op-amps of the processor, behind resistors that divide by this; 0: on the ADC
 };
 void simConnectMotor(const SimMotorPins& pins);  // to call first in setup()
 extern void (*sim_on_reset)(double t);              // the watchdog resets the processor, the timers are stopped; the run ends there

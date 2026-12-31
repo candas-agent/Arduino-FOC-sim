@@ -1,44 +1,59 @@
 // The simulated STM32 (mcu.cpp) wired to the simulated motor and power stage (sim/hal.cpp): part of mcu.cpp, which includes it once.
 // Only when the sketch asks for it (simConnectMotor); without it the pins stay free, as in the targeted tests.
 //   timer outputs -> legs of the inverter, at the instant of each edge; GPIO -> enable of each leg
+//   6PWM: one timer output for each MOSFET, no enable pin; the dead time is what these outputs do
 //   hall sensors, encoder -> levels of the pins, with their interrupts; AS5047 on SPI1
-//   currents of the legs -> voltages on the pins of the ADC (in line, or under the low sides)
+//   currents of the legs -> voltages on the pins of the ADC (in line, or under the low sides), or on inputs of the op-amps (G4)
 double simSenseVolts(int leg, double t);  // sim/hal.cpp
 uint16_t sim_spi_transfer16(uint16_t command);
 void simMotorCalculate(float a, float b, float c);
 bool simMotorPinLevel(int which);         // 0..2 hall, 3..5 encoder A, B, index
 static SimMotorPins g_link{};
 static bool g_linked = false, g_leg_en[3] = {false, false, false};
-static PinName g_pwm_pin[3], g_en_pin[3], g_cs_pin[3], g_in_pin[6], g_spi_cs = NC;
+static PinName g_pwm_pin[3], g_low_pin[3] = {NC, NC, NC}, g_en_pin[3] = {NC, NC, NC}, g_cs_pin[3], g_in_pin[6], g_spi_cs = NC;
 static int g_spi_n = 0;
 static uint16_t g_spi_in = 0, g_spi_answer = 0;
 
 long simMotorChanges() { return g_changes; }
 bool simMotorLinked() { return g_linked; }
 bool simMotorLowSide() { return g_link.low_side; }
-bool simMotorLegEnabled(int k) { return g_leg_en[k]; }
+bool simMotorSix() { return g_link.pwm_low[0] >= 0; }
+static bool outputOn(PinName pin) {  // the timer drives this pin
+  const auto it = g_pin_tim.find(pinKey(pin));
+  if (it == g_pin_tim.end()) return false;
+  const TIM_TypeDef* t = (TIM_TypeDef*)it->second->peripheral;
+  if (timer((uintptr_t)t)->rcr && !(raw(t->BDTR) & TIM_BDTR_MOE)) return false;
+  return raw(t->CCER) >> 4 * (STM_PIN_CHANNEL(it->second->function) - 1) & (STM_PIN_INVERTED(it->second->function) ? 4 : 1);
+}
+// 6PWM: at least one of its two MOSFETs is commanded
+bool simMotorLegEnabled(int k) { return simMotorSix() ? outputOn(g_pwm_pin[k]) || outputOn(g_low_pin[k]) : g_leg_en[k]; }
 bool simMotorHigh(int k, double t) { return simPinHigh(g_pwm_pin[k], t); }
+bool simMotorLow(int k, double t) { return simMotorSix() ? simPinHigh(g_low_pin[k], t) : g_leg_en[k] && !simMotorHigh(k, t); }
 double simMotorDuty(int k) {
   const TIM_TypeDef* t = simPinTimer(g_pwm_pin[k]);
   if (!t) return 0;
   const Timer& T = *timer((uintptr_t)t);
   return T.arr ? std::min(1.0, (double)T.ccr[STM_PIN_CHANNEL(g_pin_tim[pinKey(g_pwm_pin[k])]->function) - 1] / T.arr) : 0;
 }
-// the next instant after t when one of the three outputs can change, if no register changes before
+// the next instant after t when one of the outputs can change, if no register changes before
 double simMotorEdge(double time) {
   int64_t n = INT64_MAX;
   const int64_t h = toH(time);
-  for (int k = 0; k < 3; k++) {
-    const auto it = g_pin_tim.find(pinKey(g_pwm_pin[k]));
+  for (int k = 0; k < (simMotorSix() ? 6 : 3); k++) {
+    const auto it = g_pin_tim.find(pinKey(k < 3 ? g_pwm_pin[k] : g_low_pin[k - 3]));
     if (it == g_pin_tim.end()) continue;
     const Timer& T = *timer((uintptr_t)it->second->peripheral);
     if (!T.running) continue;
     const int64_t tick = T.tick(), per = std::max<int64_t>(1, T.period()), c = T.ccr[STM_PIN_CHANNEL(it->second->function) - 1];
-    const int64_t x = (int64_t)std::floor((double)(h - T.h) / tick), p = ((T.pos + x) % per + per) % per;
-    for (int64_t e : {c, T.centre() ? per - c : (int64_t)0}) {
-      int64_t d = e - p;
-      while (d <= 0) d += per;
-      n = std::min(n, T.h + (x + d) * tick);
+    const int64_t dead = simMotorSix() ? deadTime(T) : 0;
+    for (int64_t late : {(int64_t)0, dead}) {  // a complementary output switches on later by the dead time
+      const int64_t x = (int64_t)std::floor((double)(h - late - T.h) / tick), p = ((T.pos + x) % per + per) % per;
+      for (int64_t e : {c, T.centre() ? per - c : (int64_t)0}) {
+        int64_t d = e - p;
+        while (d <= 0) d += per;
+        n = std::min(n, T.h + (x + d) * tick + late);
+      }
+      if (!dead) break;
     }
   }
   return n == INT64_MAX ? 1e30 : toS(n);
@@ -46,6 +61,12 @@ double simMotorEdge(double time) {
 static double linkAnalog(int adc, int channel, double t) {
   const PinName pin = simAdcPin(adc, channel);
   for (int k = 0; k < 3; k++) if (g_link.cs[k] >= 0 && pin == g_cs_pin[k]) return simSenseVolts(k, t);
+  return 0;
+}
+// + input of an op-amp of the processor: the voltage that the shunt and its resistors give, so that a gain other than the one
+// of the board gives a wrong current
+static double linkOpamp(PinName pin, double t) {
+  for (int k = 0; k < 3; k++) if (g_link.cs[k] >= 0 && pin == g_cs_pin[k]) return simSenseVolts(k, t) / g_link.opamp;
   return 0;
 }
 static void linkWritten(PinName pin, bool high, double) {
@@ -67,13 +88,15 @@ void simConnectMotor(const SimMotorPins& x) {
   g_link = x;
   for (int k = 0; k < 3; k++) {
     g_pwm_pin[k] = digitalPinToPinName(x.pwm[k]);
-    g_en_pin[k] = digitalPinToPinName(x.en[k]);
+    if (x.en[k] >= 0) g_en_pin[k] = digitalPinToPinName(x.en[k]);
+    if (x.pwm_low[k] >= 0) g_low_pin[k] = digitalPinToPinName(x.pwm_low[k]);
     if (x.cs[k] >= 0) g_cs_pin[k] = (PinName)(digitalPinToPinName(x.cs[k]) & ~ALTX_MASK);
   }
   for (int k = 0; k < 6; k++)
     if (x.in[k] >= 0) { g_in_pin[k] = digitalPinToPinName(x.in[k]); simPin(g_in_pin[k], simMotorPinLevel(k)); }
   if (x.spi_cs >= 0) { g_spi_cs = digitalPinToPinName(x.spi_cs); sim_spi = linkSpi; }
   sim_analog = linkAnalog;
+  if (x.opamp > 0) sim_opamp_pin = linkOpamp;
   sim_pin_written = linkWritten;
   sim_adc_no_clock_ok = true;  // analogRead() writes to an ADC whose clock is off (F1)
   g_linked = true;
@@ -84,4 +107,9 @@ extern "C" void __real__Z19_writeDutyCycle3PWMfffPv(float a, float b, float c, v
 extern "C" void __wrap__Z19_writeDutyCycle3PWMfffPv(float a, float b, float c, void* params) {
   if (g_linked) simMotorCalculate(a, b, c);
   __real__Z19_writeDutyCycle3PWMfffPv(a, b, c, params);
+}
+extern "C" void __real__Z19_writeDutyCycle6PWMfffP10PhaseStatePv(float a, float b, float c, void* states, void* params);
+extern "C" void __wrap__Z19_writeDutyCycle6PWMfffP10PhaseStatePv(float a, float b, float c, void* states, void* params) {
+  if (g_linked) simMotorCalculate(a, b, c);
+  __real__Z19_writeDutyCycle6PWMfffP10PhaseStatePv(a, b, c, states, params);
 }

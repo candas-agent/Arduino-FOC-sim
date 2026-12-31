@@ -156,6 +156,7 @@ bool simMotorLowSide();
 long simMotorChanges();
 bool simMotorLegEnabled(int k);
 bool simMotorHigh(int k, double t);
+bool simMotorLow(int k, double t);
 double simMotorDuty(int k);
 double simMotorEdge(double t);
 long simEdgesLost();
@@ -702,9 +703,9 @@ static void record() {
 }
 #ifdef SIM_MCU
 // ---------------------------------------------------------------- the motor on the pins of the simulated STM32
-static bool g_leg_high[3] = {false, false, false};
+static int g_leg_state[3] = {0, 0, 0};  // asked by the pins: 1 high side on, 0 low side on, 2 none
 static double g_leg_edge[3] = {-1, -1, -1};  // last switching of the leg
-static double legDead() { return C("td", 0) + C("tsw", 0); }  // made by the driver chip
+static double legDead() { return C("td", 0) + C("tsw", 0); }  // made by the driver chip; 6PWM: only tsw, what a MOSFET takes more to switch on than off
 static double linkLegs() {  // the state of the legs now; returns the instant of the next change
   const double t = g_m->time();
   static double until = -1;
@@ -715,12 +716,14 @@ static double linkLegs() {  // the state of the legs now; returns the instant of
   double duty[3], next = simMotorEdge(t);
   for (int k = 0; k < 3; k++) {
     const int m = g_bldc->wire[k];
-    const bool high = simMotorHigh(k, t);
-    if (high != g_leg_high[k]) { g_leg_high[k] = high; g_leg_edge[k] = t; }
+    const bool high = simMotorHigh(k, t), low = simMotorLow(k, t);
+    if (high && low) event("shoot_through", k, "6PWM: the high and the low side of a leg are on at the same time (leg)");
+    const int state = high ? 1 : low ? 0 : 2;
+    if (state != g_leg_state[k]) { g_leg_state[k] = state; g_leg_edge[k] = t; }
     const double ready = g_leg_edge[k] + legDead();
     const bool on = simMotorLegEnabled(k), wait = t < ready - 1e-12;
     if (wait) next = std::min(next, ready);
-    st[m] = !on || wait ? 2 : high;
+    st[m] = !on || wait ? 2 : state;
     duty[m] = simMotorDuty(k);
     mask |= on << m;
   }
@@ -734,7 +737,7 @@ double simSenseVolts(int k, double t) {
   if (simMotorLowSide()) {
     // the shunt carries the current while the low side is on; amplifier with the time constant ls_settle
     const double on = t - g_leg_edge[k] - legDead(), settle = C("ls_settle", 0);
-    if (!simMotorLegEnabled(k) || simMotorHigh(k, t) || on < 0) i = C("ls_off", 0);
+    if (!simMotorLow(k, t) || on < 0) i = C("ls_off", 0);
     else if (settle > 0) i *= 1 - std::exp(-on / settle);
   }
   return senseVolts(P(k == 0 ? "pin_cs_a" : k == 1 ? "pin_cs_b" : "pin_cs_c"), i);

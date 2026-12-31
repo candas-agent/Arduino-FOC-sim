@@ -10,6 +10,7 @@
 //   | SENSOR_MAGNETIC_I2C | SENSOR_MAGNETIC_ANALOG | SENSOR_MAGNETIC_PWM | SENSOR_OBSERVER (MXLEMMING, Arduino-FOC-drivers)
 //   | SENSOR_NONE (open loop)
 //   DRIVER_3PWM | DRIVER_2PWM | DRIVER_4PWM | DRIVER_HYBRID (stepper on a 3PWM driver)
+//   | DRIVER_6PWM (+ DRIVER_6PWM_SOFTWARE; DEAD_ZONE; simulated STM32 only)
 //   CS_MV_PER_A: inline current sense (else none) on phases A and B, or CS_PHASES_AC | CS_PHASES_BC | CS_PHASES_ABC
 //   CS_LOW_SIDE: low-side current sense instead of inline; DRIVER_LIMIT: driver.voltage_limit (else the supply)
 //   CUR_P, CUR_I, CUR_TF: current loop; VEL_P, VEL_I, VEL_TF: velocity loop; ANGLE_P: angle loop (cascade); computed
@@ -62,6 +63,13 @@
 #define PIN_IN_B PB7
 #define PIN_IN_C PB8
 #define PIN_SPI_CS PA4
+#ifdef DRIVER_6PWM_SOFTWARE  // no complementary outputs: the library makes the dead time with the duty cycles
+#define SIX_PINS PA8, PA9, PA10, PA11, PC8, PC9
+#elif defined(ARDUINO_B_G431B_ESC1)
+#define SIX_PINS A_PHASE_UH, A_PHASE_UL, A_PHASE_VH, A_PHASE_VL, A_PHASE_WH, A_PHASE_WL
+#else
+#define SIX_PINS PA8, PB13, PA9, PB14, PA10, PB15
+#endif
 #else
 #define PIN_PWM_A 9
 #define PIN_PWM_B 5
@@ -110,6 +118,8 @@ int in2[] = {12, 13};  // coil B direction pins
 StepperDriver2PWM driver = StepperDriver2PWM(5, in1, 6, in2, A3, A4);
 #elif defined(DRIVER_4PWM)
 StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6, 8);
+#elif defined(DRIVER_6PWM)
+BLDCDriver6PWM driver = BLDCDriver6PWM(SIX_PINS);
 #else
 // one enable pin per phase: Trapezoid_120 lets the third phase float (setPhaseState)
 BLDCDriver3PWM driver = BLDCDriver3PWM(PIN_PWM_A, PIN_PWM_B, PIN_PWM_C, PIN_EN_A, PIN_EN_B, PIN_EN_C);
@@ -155,7 +165,9 @@ MXLEMMINGObserverSensor sensor = MXLEMMINGObserverSensor(motor);
 #else
 #define SENSE InlineCurrentSense
 #endif
-#if defined(CS_PHASES_AC)
+#if defined(ARDUINO_B_G431B_ESC1)  // the shunts of the board, as in the example of the library
+SENSE current_sense = SENSE(0.003f, -64.0f / 7.0f, A_OP1_OUT, A_OP2_OUT, A_OP3_OUT);
+#elif defined(CS_PHASES_AC)
 SENSE current_sense = SENSE((float)CS_MV_PER_A, PIN_CS_A, _NC, PIN_CS_C);
 #elif defined(CS_PHASES_BC)
 SENSE current_sense = SENSE((float)CS_MV_PER_A, _NC, PIN_CS_B, PIN_CS_C);
@@ -241,6 +253,14 @@ static void connectMotor() {
 #ifdef CS_LOW_SIDE
   p.low_side = true;
 #endif
+#ifdef DRIVER_6PWM
+  const int six[6] = {SIX_PINS};
+  for (int k = 0; k < 3; k++) { p.pwm[k] = six[2 * k]; p.pwm_low[k] = six[2 * k + 1]; p.en[k] = -1; }
+#endif
+#ifdef ARDUINO_B_G431B_ESC1
+  p.cs[0] = PA1; p.cs[1] = PA7; p.cs[2] = PB0;  // + inputs of the op-amps
+  p.opamp = 16;
+#endif
 #if defined(SENSOR_HALL)
   p.in[0] = PIN_IN_A; p.in[1] = PIN_IN_B; p.in[2] = PIN_IN_C;
 #elif defined(SENSOR_ENCODER)
@@ -280,6 +300,9 @@ void setup() {
   motor.linkSensor(&sensor);
 #endif
   driver.voltage_power_supply = SUPPLY_V;
+#ifdef DEAD_ZONE
+  driver.dead_zone = DEAD_ZONE;
+#endif
 #ifdef DRIVER_LIMIT
   driver.voltage_limit = DRIVER_LIMIT;
 #endif
