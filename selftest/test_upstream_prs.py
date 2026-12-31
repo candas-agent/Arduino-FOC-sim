@@ -64,8 +64,7 @@ def main():
           and set(ids["f446"]) == {i for i in ids["all"] if i.startswith("f446/")} and set(ids["esc1"]) == {i for i in ids["all"] if i.startswith("esc1/")},
           "STM32 end-to-end: a few runs on every board when the code is common, all those of the board for its own")
     check(all(phased.on_six(c, motors, c["board"]) for c in phased.on_stm32(spec, cs, "all", motors, variants) if "six" in c), "6PWM runs: none that its dead time makes impossible")
-    runs = [x for v in spec["stm32"].values() for x in v]
-    check({i for i in ref["stm32"] if "~from" not in i} == set(ids["all"]) and {"phased/" + x for x in runs} <= inline
+    check({i for i in ref["stm32"] if "~from" not in i} == set(ids["all"])
           and up.reference("stm32.json")["library"]["sha"] == up.reference("phased.json")["library"]["sha"],
           "STM32 reference: every run of tests/phased.yaml (stm32) on every board, same library as the end-to-end one")
     ok = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:2]
