@@ -5,7 +5,7 @@ report per pull request (docs/pull-requests.md).
 Each pull request is merged into today's dev on this computer (nothing is written on GitHub), then goes through the
 three suites: examples (full series), targeted tests, end-to-end (phased.py, long: --phased); one that is about the
 current also plays the end-to-end runs that measure it with a low-side sense (phased.py --low-side). One that changes the
-STM32 code plays 50 end-to-end runs on simulated STM32 (phased.py --stm32), with or without --phased. One that changes no code
+STM32 code plays end-to-end runs on simulated STM32 (phased.py --stm32), with or without --phased. One that changes no code
 the suites compile (tests/paths.yaml) is listed, not played. One already tested with the same dev, the same commit and
 the same tests keeps its result (state.json), unless --again.
 
@@ -118,7 +118,7 @@ def suites_for(files, phased):
 
 def boards_for(files):
     """The simulated STM32 of the end-to-end runs (phased.py --stm32), "" if none: those of the families that change."""
-    return ",".join(b for b in path_filter.stm32_boards(files) if b != "esc1")
+    return ",".join(path_filter.stm32_boards(files))
 
 
 def long_options(p, s):
@@ -299,7 +299,7 @@ def plan(args):
         most = DRIVERS_SHARES_MAX if main_lib else SHARES_MAX
         for p in todo_long:
             tests, same, options = filter_of(p, s), same_file(args, p, s), long_options(p, s)
-            if s == "stm32":  # one machine for each list of 50 runs
+            if s == "stm32":  # one machine for each list of runs
                 most = len(p["boards"].split(","))
             key = (tests, same, *options)
             if key not in machines:

@@ -44,6 +44,11 @@ BUILD = "computer"  # --build: "stm32" compiles the library as for a board (suit
 # --board, --stm32: a combination with a "board" plays the library with its own STM32 code, on this simulated processor
 # (docs/stm32.md)
 BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
+ESC1 = "esc1"  # B-G431B-ESC1: always 6PWM, low-side sense of the three phases through the op-amps of its STM32G431
+ESC1_MV_PER_A = 0.003 * 64 / 7 * 1000  # shunt x gain, resistors included (sketches/targeted_stm32_adc)
+ESC1_ZERO = 16 * 3.3 / 22 / (1 / 1.5 + 1 / 22 + 1 / 2.2)  # [V] at the ADC without current
+ESC1_ALIGN = 0.8  # [A]
+BOARD_PWM = 25000  # [Hz] of the STM32 code of the library when the program sets none
 BOARD_PWM_STEPS = 1280  # of the slowest one, the F103: 64 MHz / (2 x 25 kHz)
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
 BOARD_TIM2 = False  # --tim2
@@ -258,31 +263,42 @@ def low_side(c):
 
 def known_as(sid, match):
     """Is a known bug of tests/phased.yaml about this run? The same ones for the runs of --stm32 (f103/... for phased/...)."""
-    return fnmatch.fnmatch("phased/" + sid.split("/", 1)[1], match)
+    name = "phased/" + sid.split("/", 1)[1]
+    return any(fnmatch.fnmatch(x, match) for x in (name, re.sub("-6pwm(_sw)?", "-3pwm", name)))
 
 
 def on_stm32(spec, cs, which):
     """The runs of --stm32: those chosen in tests/phased.yaml on the boards of `which`, comma separated: names, "all", or
     "shared": each run on one board only, a change of the code common to every STM32."""
-    sense = {tag: name == "low_side" for name, tags in spec["stm32"].items() for tag in tags}
-    chosen = [c for c in cs if tag_of(c) in sense]
-    if len(chosen) != len(sense):
+    lists = spec["stm32"]
+    found = {tag_of(c): c for c in cs}
+    if any(tag not in found for tags in lists.values() for tag in tags):
         raise SystemExit("tests/phased.yaml, stm32: a run that does not exist")
-    chosen.sort(key=lambda c: (not sense[tag_of(c)], c["motor"], c["sensor"], tag_of(c)))  # every board gets some of each
-    names, out = BOARDS, []
+
+    def runs(name):
+        return sorted((found[x] for x in lists[name]), key=lambda c: (c["motor"], c["sensor"], tag_of(c)))
+    three = [dict(c, low_side=name == "low_side") for name in ("low_side", "inline") for c in runs(name)]
+    six = [as_six(dict(c, low_side=True)) for c in runs("six_pwm")]
+    # these two on one processor only
+    own = {ESC1: [as_six(c, board=ESC1) for c in runs("esc1")],
+           "f103": [as_six(dict(c, low_side=False), "software") for c in runs("six_pwm_software")]}
+    out = []
     for b in which.split(","):
-        if b not in names + ["all", "shared"]:
-            raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(names)))
-        for k, c in enumerate(chosen):
-            for board in names if b == "all" else [names[k % len(names)]] if b == "shared" else [b]:
-                x = dict(c, board=board, group=board, low_side=sense[tag_of(c)])
-                if x not in out:
-                    out.append(x)
-    return out
+        if b not in BOARDS + [ESC1, "all", "shared"]:
+            raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(BOARDS + [ESC1])))
+        for some in (three, six):
+            for k, c in enumerate(some):  # shared: every board gets some of each
+                for board in BOARDS if b == "all" else [BOARDS[k % len(BOARDS)]] if b == "shared" else [b] if b in BOARDS else []:
+                    out.append(dict(c, board=board, group=board))
+        for board in own:
+            if b in (board, "all", "shared"):
+                out += [dict(c, board=board, group=board) for c in own[board]]
+    return [c for k, c in enumerate(out) if c not in out[:k]]
 
 
 def tag_of(c):
-    return "-".join([c["motor"], c["sensor"], c["driver"], c["torque"], c["angle"], c["modulation"], c["variant"], c["fault"]])
+    driver = c["driver"].replace("3pwm", {"hardware": "6pwm", "software": "6pwm_sw"}[c["six"]]) if "six" in c else c["driver"]
+    return "-".join([c["motor"], c["sensor"], driver, c["torque"], c["angle"], c["modulation"], c["variant"], c["fault"]])
 
 
 def dead_time_loss(m, vbus, pwm):
@@ -294,7 +310,7 @@ def dead_time_loss(m, vbus, pwm):
 def build_key(c):
     # the dead time variant has its own alignment voltage (make)
     return "phased_%s_%s_%s%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "",
-                                    "_%s%s%s" % (c["board"], "_tim2" if BOARD_TIM2 else "", "_ls" if low_side(c) else "") if "board" in c else "")
+                                    "_%s%s%s%s" % (c["board"], "_tim2" if BOARD_TIM2 else "", "_6pwm_" + c["six"] if "six" in c else "", "_ls" if low_side(c) else "") if "board" in c else "")
 
 
 def on_board(c, motors):
@@ -304,17 +320,43 @@ def on_board(c, motors):
         c["variant"] not in ("adc_10bit", "adc_16bit") and c["fault"] != "sensor_loss"
 
 
+def as_six(c, how="hardware", board=None):
+    """The combination c with a 6PWM driver; board: None keeps its own."""
+    c = dict(c, six=how, **({"board": board} if board else {}))
+    if c.get("board") == ESC1:
+        c.update(driver="3pwm_cs_abc", low_side=True)
+    return c
+
+
+def on_six(c, motors, board):
+    """Those of on_board() for a 6PWM driver: its dead time is always there, with the limits of the variant dead_time (valid)."""
+    if c["torque"] == "estimated_current" or c["torque"] == "voltage" and motors[c["motor"]]["model"]["R"] < 1:
+        return False
+    # B-G431B-ESC1: the hall sensors or the encoder on its three pins, no SPI
+    return on_board(c, motors) and (board != ESC1 or has_cs(c) and c["sensor"] != "magnetic")
+
+
 def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=False):
     """Scenario of one combination (dict in the format of run_suite: cfg, commands, phases...)."""
     mname = c["motor"]
     model = dict(motors[mname]["model"])
     mp = dict(spec["motors"][mname])
     # current loop bandwidth at most a tenth of the loop rate (slow MCU variant: 2.5 kHz loop -> 250 Hz)
+    if c.get("board") == ESC1:
+        mp["cs_mv_per_a"] = ESC1_MV_PER_A / 0.66
+        # made for 40 A: one step of the ADC is 29 mA, and dev finds its zero 1.25 steps wrong. The library looks for a current twice
+        # the two others: with less than 0.8 A in one phase (ESC1_ALIGN) these errors hide it, and it refuses to start
+        mp["align_v"] = max(mp["align_v"], round(1.5 * model["R"] * ESC1_ALIGN, 3))
     var = variants.get(c["variant"]) or cfgs.get(c["variant"]) or {}
     loop_us = var.get("settings", {}).get("loop_us", defaults()["loop_us"])
     if c["variant"] == "dead_time":  # a motor can have its own dead time (tests/phased.yaml)
         var = dict(var, model=dict(var["model"], **mp.get("dead_time", {})))
     lost = dead_time_loss(var.get("model", {}), model["vbus"], mp.get("pwm", defaults()["pwm"]))
+    if "six" in c:  # the timer makes the dead time, not a driver chip: dead_zone of the program
+        dead_zone = mp.get("dead_zone", spec["dead_zone"])
+        if "td" in var.get("model", {}):
+            var = dict(var, model=dict(var["model"], td=0))
+        lost = 2 * (dead_zone + var.get("model", {}).get("tsw", 0) * BOARD_PWM) * model["vbus"]
     if lost and not model.get("stepper"):  # as a user would: raised until the alignments get a current
         mp["align_v"] = float(num(mp["align_v"] + lost))
     mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
@@ -337,7 +379,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         defines["SENSOR_SMOOTHING"] = 1
     if sensor == "observer":  # motor values in the constructor (see the sketch)
         defines.update(MOTOR_R=num(model["R"]), MOTOR_KV=num(model["kv"]), MOTOR_L=num(model.get("L", 2e-3)))
-    defines["DRIVER_" + c["driver"].split("_")[0].upper()] = 1
+    defines["DRIVER_" + ("6PWM" if "six" in c else c["driver"].split("_")[0].upper())] = 1
+    if "six" in c:
+        defines["DEAD_ZONE"] = num(dead_zone)
+        if c["six"] == "software":
+            defines["DRIVER_6PWM_SOFTWARE"] = 1
     if stepper:
         defines["MOTOR_STEPPER"] = 1
     if cs:
@@ -362,6 +408,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         if "board" in c:  # an ADC of 3.3 V instead of 5 V: same range and same step in amps
             defines["CS_MV_PER_A"] = num(mp["cs_mv_per_a"] * 0.66)
             wiring.update(cs_gain=mp["cs_mv_per_a"] * 0.66 / 1000, cs_mid=1.65, cs_vref=3.3)
+        if c.get("board") == ESC1:  # the op-amps read the current with the other sign (sketches/phased)
+            wiring.update(cs_gain=-ESC1_MV_PER_A / 1000, cs_mid=ESC1_ZERO)
     if "board" in c and BOARD_TIM2:
         defines["BOARD_TIM2"] = 1
     if sensor == "magnetic_i2c":
@@ -718,7 +766,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             extra_i = max(extra_i, ADC_RANGE / 1024 / (mp["cs_mv_per_a"] / 1000.0))
         s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + extra_i)
     if "board" in c:  # what an STM32 cannot do better: one step of the PWM (or as much of zero error), one of analogRead() (10 bits)
-        steps = max(model["vbus"] / BOARD_PWM_STEPS / model["R"],
+        steps = max(model["vbus"] / BOARD_PWM_STEPS / model["R"], 3.3 / 4096 / (ESC1_MV_PER_A / 1000) if c["board"] == ESC1 else 0,
                     ADC_RANGE / 1024 / (mp["cs_mv_per_a"] / 1000.0) if cs and not low_side(c) else 0)
         s["settle"]["band_abs"] = dict(s["settle"]["band_abs"], iq=s["settle"]["band_abs"]["iq"] + steps)
     tag = tag_of(c)
@@ -1165,10 +1213,13 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
-    ap.add_argument("--board", choices=BOARDS,
+    ap.add_argument("--board", choices=BOARDS + [ESC1],
                     help="the library with its own STM32 code on this simulated processor, three phase motors only (docs/stm32.md)")
     ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
-    ap.add_argument("--stm32", metavar="BOARDS", help="the 50 runs of tests/phased.yaml (stm32) on simulated STM32, with their own reference: "
+    ap.add_argument("--six-pwm", nargs="?", const="hardware", choices=["hardware", "software"],
+                    help="--board: a 6PWM driver, its dead time made by the timer (hardware, default) or by the duty cycles "
+                         "of six independent outputs (software). esc1 always has the first one")
+    ap.add_argument("--stm32", metavar="BOARDS", help="the runs of tests/phased.yaml (stm32) on simulated STM32, with their own reference: "
                     "names of --board, comma separated, all, or shared (each run on one of the boards)")
     ap.add_argument("--phase0", action="store_true", help="also phase 0 (characterisation, slow)")
     ap.add_argument("--endurance", type=float, default=0.0,
@@ -1207,10 +1258,12 @@ def main():
     g.add_argument("--part", help="write the results to this file for --merge, no report")
     g.add_argument("--merge", metavar="DIR", help="no run: one report from the --part files of this directory")
     args = ap.parse_args()
+    if args.six_pwm and (not args.board or args.tim2 or args.board == ESC1 and args.six_pwm == "software"):
+        ap.error("--six-pwm needs --board, without --tim2; esc1: hardware only")
     if args.save_reference and (args.part or args.merge):
         ap.error("--save-reference needs the whole suite on one machine")
     if args.stm32:
-        if args.board or args.tim2 or args.low_side:
+        if args.board or args.tim2 or args.low_side or args.six_pwm:
             ap.error("--stm32 already chooses the board and the current sense")
         if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
             ap.error("--stm32: the stored reference is the one of the generic board, save another file")
@@ -1232,7 +1285,11 @@ def main():
     global ENDURANCE, BUILD, LOW_SIDE, BOARD_TIM2
     if args.board:
         BOARD_TIM2 = args.tim2
-        cs = [dict(c, board=args.board) for c in cs if on_board(c, motors)]
+        if args.six_pwm or args.board == ESC1:
+            cs = [as_six(c, args.six_pwm or "hardware", args.board) for c in cs if on_six(c, motors, args.board)]
+            cs = [c for k, c in enumerate(cs) if c not in cs[:k]]
+        else:
+            cs = [dict(c, board=args.board) for c in cs if on_board(c, motors)]
     if args.stm32:
         cs = on_stm32(spec, cs, args.stm32)
     LOW_SIDE = args.low_side

@@ -53,7 +53,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `low_side_top_speed` | 4 | current control up to the top speed with a low-side sense, on a wheel and an outrunner of very low resistance, with and without enough time to measure |
 | `low_side_enable` | 2 | first readings after `enable()`, 6PWM driver |
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
-| `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1` | 87 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
+| `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`, `stm32_current_sense_six_pwm` | 89 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
 | `stm32_two_motors` | 96 cases | two drivers and two low-side current senses on one simulated STM32, then both motors in closed loop: six processors, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, eight pairs of timers |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
 | `math_no_fpu` | 5 groups | the same, compiled for a processor without FPU ([phased.md](phased.md#compiled-as-for-a-board)); on a computer, the same as `math` |
@@ -313,11 +313,12 @@ The motor is calibrated and turns, then the zero of the angle is moved by 1 rad,
 | <a name="stm32_six_pwm-usual"></a>usual | every check of the case, one case per row. `timer_choice`: twelve sets of six pins, then a second motor. `timer_outputs`: for the accepted sets, five sets of duties, one phase off, high or low side only | the right answer for these pins (hardware 6PWM, software 6PWM or refused), then the state of the six pins worked out from the timer registers over a whole period | a set is accepted or refused by mistake, or gets the wrong timer outputs; a timer does not run at the frequency asked (0.2 %); both sides of a leg are on; the mean voltage is off by more than 0.2 % of the supply; the dead time is not between half of `dead_zone` and `dead_zone` (3 % margin) |
 
 <a name="stm32_adc"></a>
-### Low-side current sense on STM32 (`stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`)
+### Low-side current sense on STM32 (`stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`, `stm32_current_sense_six_pwm`)
 
 25 kHz PWM, currents up to 20 A, three amplifiers with their zero in the middle of the range. One step of the ADC is 0.8 mV. On the
 B-G431B-ESC1 the amplifiers are those of the processor, as the library sets them, behind the shunts and the resistors of the board:
 9.1 V per volt of the shunt, 2.06 V without current ([docs/stm32.md](stm32.md)).
+`stm32_current_sense_six_pwm`: six outputs of TIM1 and TIM8, neither of which can start the ADC. Only the column start is checked: the current sense must refuse.
 
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
