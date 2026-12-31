@@ -37,7 +37,7 @@ loop only on motors of 1 Ohm or more, the observer needs current sense, and so o
 usage rather than impossibility: voltage mode with the dead time variant on a motor under 1 Ohm (no current feedback,
 the voltage lost in the dead time is worth amps), and a hall sensor with the no-cascade angle mode (the PD damps only
 with the velocity, which a hall sensor gives late, held or zero between edges: the angle hunts by about 1 rad). `--trapezoid` and `--faults` add
-their own covering sets to the default one, which stays the same.
+their own covering sets to the default one, which stays the same; [`--special`](#special) plays only what these options add.
 
 One build per motor, sensor and driver, and one more for the dead time variant, whose alignment voltage is raised by what the dead
 time takes (`dead_time_loss()`), as its user would do (the drone has a shorter dead time, see `dead_time` in
@@ -140,21 +140,39 @@ trace. Relative moves, the target ramp and the feed-forward have no Commander co
     comparison with dev and passes once, or failed a limit and passes twice, it is not a failure; it is listed under "Different from dev, but not every time" at the end of the
     report. A start-up error, a monitor (overcurrent...) or a crash is never forgiven.
   Regenerate it with `python3 suite/phased.py --no-reference --save-reference tests/reference/phased.json` (default
-set; `--trapezoid` / `--faults` / `--endurance` runs have no reference: release / exploration runs. First endurance run
-(dev, 60 s, 20/12): 836 runs + 86 continuations, no new failure; the only phase-8 failures are known bugs).
+set). `--trapezoid`, `--faults`, `--phase0` and `--endurance` added to the default set have no reference; `--special` has one.
+
+## <a name="special"></a>Faults, trapezoid, characterisation, endurance
+
+`--special` plays 914 runs that the default set does not have, in four groups (`special` in [tests/phased.yaml](../tests/phased.yaml)). The run
+is named after its group: `faults/hub-hall-...`.
+
+| group | runs | what |
+|---|---|---|
+| `faults` | 490 | what `--faults` adds: a loop pause, a load step, an unplugged hall wire (phase 7), a current sense amplifier or hall wires exchanged at power-up. Every phase |
+| `trapezoid` | 302 | what `--trapezoid` adds: Trapezoid_120 and Trapezoid_150. Every phase |
+| `charac` | 62 | `characteriseMotor()` and the current gains computed from it (phases 0 and 1): all pairs of motor, sensor, current sense, modulation and board variant |
+| `endurance` | 60 | 60 s of rotation (phase 8 only), all pairs of values of every axis. The clock of the board starts 30 s before the wrap of a 32-bit `micros()` (71.6 minutes after power-up): it goes back to 0 during the run (on GitHub, where the library is 32-bit code) |
+
+Not covered: a fault on a simulated STM32, the loss of a sensor other than a hall sensor.
+
+On GitHub, `.github/workflows/special.yml` plays them every week on the library's `dev` (a scheduled run is started from the `main` branch), and for the pull requests of this
+repository that change what they use. By hand, on any version: *Simulation suite*, *Run workflow*, `suite: special`.
+Their reference, `tests/reference/special.json`, is to be made again whenever `phased.json` is: `--special --no-reference
+--save-reference tests/reference/special.json`.
 
 ## On GitHub: several machines, one report
 
 Run workflow (Actions tab, "Simulation suite") with `suite: phased` shares the runs between 18 machines at most (the free plan runs
 20 jobs at once) and puts one report of the whole suite on the run page, the same as a run on one machine
-([suite/split.py](../suite/split.py)):
+([phased.yml](../.github/workflows/phased.yml), [suite/split.py](../suite/split.py)):
 
-1. `phased-plan`: the list of combinations and the share of each machine. The runs of a motor and a sensor stay
+1. `plan`: the list of combinations and the share of each machine. The runs of a motor and a sensor stay
    together; the shares have about the same length (simulated time x PWM frequency). The library is resolved to a commit
    here, so every machine tests the same one.
-2. `phased` ([arm-shares.yml](../.github/workflows/arm-shares.yml)): each machine plays its share and stores its
+2. `play` ([arm-shares.yml](../.github/workflows/arm-shares.yml)): each machine plays its share and stores its
    results. It is red only if it stopped before the end. These are ARM machines, see below.
-3. `phased-report`: the report, red if a run failed. A run without result (its machine stopped) is a failure.
+3. `report`: the report, red if a run failed. A run without result (its machine stopped) is a failure.
 
 The same by hand: `--plan 3`, then `--only <pairs> --part parts/<n>.json` for each share, then `--merge parts`.
 
@@ -191,7 +209,7 @@ ARM compilers cannot be installed together.
 
 The compiled programs are not kept: they are about 2 % of the time, and a new library version has to be compiled anyway.
 
-Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--strength 2|3`,
+Options: `--list`, `--filter <glob>`, `--lib <version>`, `--phase0`, `--faults`, `--endurance <s>`, `--trapezoid`, `--special` ([above](#special)), `--strength 2|3`,
 `--low-side` (below), `--board f103` (the STM32 code of the library on a simulated processor: [stm32.md](stm32.md)), `--stm32 <boards>` (below), `--build stm32` or `stm32-nofpu`, `--keep-going`, `--no-continue`, `--reuse-runs` (keep the result of a run already in `--out` with the same scenario and binary: for
 analysis or report changes), `--alone` (each run from power-up, see "Common starts" in [scenarios.md](scenarios.md)), `--inertia <factor>` and `--start-us <us>` (e.g. 1.0007 and 7: the same runs, none should fail).
 Report: `out/phased/report.md` (one line per run, one column per phase), `summary.json`.
