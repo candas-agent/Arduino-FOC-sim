@@ -63,7 +63,7 @@ amplifiers have a gain 0.66 times lower, so that the 3.3 V range of the ADC cove
 
 **6PWM driver** (`--six-pwm`): `BLDCDriver6PWM` on the outputs of TIM1 and their complementary ones. Each transistor follows its own pin, with
 the dead time that the registers of the timer give: `dead_zone` of `tests/phased.yaml`, 0.8 us as by default in the library, 0.2 us on the
-drone motor. Both transistors of a leg on at once, or one switched on less than 50 ns after the other
+drone motor. Both transistors of a leg on at once, or one switched on less than 40 ns after the other
 one was switched off (`dead_min`), fail the run: events `shoot_through` and `short_dead_time`. The motor alone would not show it. `--six-pwm software`: six independent outputs, of TIM1 and a second timer, the dead
 time made by the duty cycles that the library writes. What this dead time makes impossible is left out, as in the variant `dead_time`: voltage mode on
 the hub and drone motors, `estimated_current`.

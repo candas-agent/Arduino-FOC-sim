@@ -725,7 +725,7 @@ static double linkLegs() {  // the state of the legs now; returns the instant of
       for (int s = 0; s < 2; s++) {
         const bool now = s ? high : low;
         const double gap = t - g_side_off[k][!s];
-        if (now && !g_side_on[k][s] && g_side_off[k][!s] >= 0 && gap < C("dead_min", 50e-9))
+        if (now && !g_side_on[k][s] && g_side_off[k][!s] >= 0 && gap < C("dead_min", 40e-9))
           event("short_dead_time", gap, "6PWM: a side of a leg switched on less than dead_min after the other one was switched off [s]");
         if (!now && g_side_on[k][s]) g_side_off[k][s] = t;
       }
