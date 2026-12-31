@@ -16,6 +16,11 @@ double StepperPlant::iq() const { const double e = elAngle(); return -i[0] * std
 
 void StepperPlant::advance(double dt) {
   const double target = t + dt;
+  if (ext) {
+    pause = false;
+    while (target - t > 1e-12 && !pause) step(std::min(Ts / P.hdiv, target - t));
+    return;
+  }
   while (target - t > 1e-12) {
     if (t >= per_end - 1e-12) {  // PWM update event: new duties and enables
       t = std::max(t, per_end);

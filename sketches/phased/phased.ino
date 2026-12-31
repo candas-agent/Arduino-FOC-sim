@@ -31,7 +31,7 @@
 //   ffv <x>               motor.feed_forward_velocity (no Commander command: always code)
 //   ramp <rad/s>          the target moves at this rate, a little at every loop (no Commander command); 0 stops
 //
-// On a simulated STM32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board, three phase motors only.
+// On a simulated STM32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board.
 #include <SimpleFOC.h>
 #ifdef SIM_BOARD
 #ifdef BOARD_TIM2
@@ -63,6 +63,17 @@
 #define PIN_IN_B PB7
 #define PIN_IN_C PB8
 #define PIN_SPI_CS PA4
+#define PIN_MAG_PWM PB6
+#if defined(STM32G4xx)
+#define PIN_MAG_ANALOG PA3
+#elif defined(STM32H7xx)
+#define PIN_MAG_ANALOG PC4
+#else
+#define PIN_MAG_ANALOG PC3
+#endif
+#define COIL_PINS PA8, PA9, PA10, PA11  // 4PWM: 1A, 1B, 2A, 2B; 2PWM: the first two
+#define DIR_PINS_A PB14, PB15
+#define DIR_PINS_B PB0, PB1
 #ifdef DRIVER_6PWM_SOFTWARE  // no complementary outputs: the library makes the dead time with the duty cycles
 #define SIX_PINS PA8, PA9, PA10, PA11, PC8, PC9
 #elif defined(ARDUINO_B_G431B_ESC1)
@@ -84,6 +95,8 @@
 #define PIN_IN_B 3
 #define PIN_IN_C 4
 #define PIN_SPI_CS 10
+#define PIN_MAG_PWM 2
+#define PIN_MAG_ANALOG A1
 #endif
 #if defined(SENSOR_ENCODER) && !defined(SIM_BOARD)
 #include <PciManager.h>
@@ -113,9 +126,17 @@ BLDCMotor motor = BLDCMotor(POLE_PAIRS);
 #endif
 
 #if defined(DRIVER_2PWM)
+#ifdef SIM_BOARD
+int in1[] = {DIR_PINS_A};
+int in2[] = {DIR_PINS_B};
+StepperDriver2PWM driver = StepperDriver2PWM(PIN_PWM_A, in1, PIN_PWM_B, in2, PIN_EN_A, PIN_EN_B);
+#else
 int in1[] = {4, 7};    // coil A direction pins
 int in2[] = {12, 13};  // coil B direction pins
 StepperDriver2PWM driver = StepperDriver2PWM(5, in1, 6, in2, A3, A4);
+#endif
+#elif defined(DRIVER_4PWM) && defined(SIM_BOARD)
+StepperDriver4PWM driver = StepperDriver4PWM(COIL_PINS, PIN_EN_A, PIN_EN_B);
 #elif defined(DRIVER_4PWM)
 StepperDriver4PWM driver = StepperDriver4PWM(9, 5, 10, 6, 8);
 #elif defined(DRIVER_6PWM)
@@ -130,9 +151,9 @@ MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, PIN_SPI_CS);
 #elif defined(SENSOR_MAGNETIC_I2C)
 MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
 #elif defined(SENSOR_MAGNETIC_ANALOG)
-MagneticSensorAnalog sensor = MagneticSensorAnalog(A1, 14, 1020);
+MagneticSensorAnalog sensor = MagneticSensorAnalog(PIN_MAG_ANALOG, 14, 1020);
 #elif defined(SENSOR_MAGNETIC_PWM)
-MagneticSensorPWM sensor = MagneticSensorPWM(2, 920, 4351, 128, 4223);  // AS5600 at 920 Hz
+MagneticSensorPWM sensor = MagneticSensorPWM(PIN_MAG_PWM, 920, 4351, 128, 4223);  // AS5600 at 920 Hz
 void doPWM() { sensor.handlePWM(); }
 #elif defined(SENSOR_ENCODER)
 #ifdef SIM_BOARD
@@ -246,7 +267,7 @@ static void script(char* line) {
 
 #ifdef SIM_BOARD
 static void connectMotor() {
-  SimMotorPins p = {{PIN_PWM_A, PIN_PWM_B, PIN_PWM_C}, {PIN_EN_A, PIN_EN_B, PIN_EN_C}, {-1, -1, -1}, false, {-1, -1, -1, -1, -1, -1}, -1};
+  SimMotorPins p = {{PIN_PWM_A, PIN_PWM_B, PIN_PWM_C}, {PIN_EN_A, PIN_EN_B, PIN_EN_C}, {-1, -1, -1}, false, {-1, -1, -1, -1, -1, -1, -1}, -1};
 #ifdef CS_MV_PER_A
   p.cs[0] = PIN_CS_A; p.cs[1] = PIN_CS_B; p.cs[2] = PIN_CS_C;
 #endif
@@ -256,6 +277,17 @@ static void connectMotor() {
 #ifdef DRIVER_6PWM
   const int six[6] = {SIX_PINS};
   for (int k = 0; k < 3; k++) { p.pwm[k] = six[2 * k]; p.pwm_low[k] = six[2 * k + 1]; p.en[k] = -1; }
+#endif
+#if defined(DRIVER_2PWM) || defined(DRIVER_4PWM)
+  const int coil[4] = {COIL_PINS};
+  for (int k = 0; k < 3; k++) p.pwm[k] = -1;
+  p.en[2] = -1;
+#ifdef DRIVER_2PWM
+  const int dir[4] = {DIR_PINS_A, DIR_PINS_B};
+  for (int k = 0; k < 4; k++) { p.coil[k] = k < 2 ? coil[k] : -1; p.dir[k] = dir[k]; }
+#else
+  for (int k = 0; k < 4; k++) p.coil[k] = coil[k];
+#endif
 #endif
 #ifdef ARDUINO_B_G431B_ESC1
   p.cs[0] = PA1; p.cs[1] = PA7; p.cs[2] = PB0;  // + inputs of the op-amps
@@ -267,6 +299,12 @@ static void connectMotor() {
   p.in[3] = PIN_IN_A; p.in[4] = PIN_IN_B; p.in[5] = PIN_IN_C;
 #elif defined(SENSOR_MAGNETIC)
   p.spi_cs = PIN_SPI_CS;
+#elif defined(SENSOR_MAGNETIC_I2C)
+  p.i2c = true;
+#elif defined(SENSOR_MAGNETIC_ANALOG)
+  p.analog = PIN_MAG_ANALOG;
+#elif defined(SENSOR_MAGNETIC_PWM)
+  p.in[6] = PIN_MAG_PWM;
 #endif
   simConnectMotor(p);
 }

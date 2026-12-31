@@ -58,8 +58,17 @@ cases of `stm32_two_motors`. No real chip was measured for the channel 4.
 
 `python3 suite/phased.py --board f103` (or `f446`, `f746`, `g431`, `h723`, `l476`) plays the scenarios of [phased.md](phased.md) with the STM32 code of the library instead of the
 generic board: the timer outputs switch the legs of the power stage at the instant of each edge, the currents of the motor come back on the
-pins of the ADC, the hall sensors and the encoder on pins with interrupts, the AS5047 on SPI1 (`sim/stm32/board/motor_link.h`). PWM on TIM1, or on TIM2 with `--tim2`; `--low-side` works too, `--six-pwm` and `--board esc1`: below. Same motors, faults and sensor errors: the
+pins of the ADC, the hall sensors and the encoder on pins with interrupts, the AS5047 on SPI1, the AS5600 on the I2C, the analog output of a
+magnetic sensor on another pin of the ADC, its PWM output on a pin with interrupts (`sim/stm32/board/motor_link.h`). PWM on TIM1, or on TIM2 with `--tim2`; `--low-side` works too, `--six-pwm` and `--board esc1`: below. Same motors, faults and sensor errors: the
 amplifiers have a gain 0.66 times lower, so that the 3.3 V range of the ADC covers the same currents as the 5 V one of the generic board.
+
+**Steppers**: `StepperDriver4PWM` on the four outputs of TIM1, each one a leg of the two H-bridges; `StepperDriver2PWM` with one output of
+TIM1 and two direction pins for each bridge, as on a L298 or a TB6612 (equal direction pins put the coil in short circuit); `HybridStepperMotor` on the
+three outputs of a 3PWM driver. In-line current sense or none: no low-side one, no `--tim2`, no dead time, as on the generic board.
+
+**Magnetic sensors**: the I2C runs at the 100 kHz that `Wire.begin()` sets, and `update()` takes about 0.5 ms. The PWM output is timed with `micros()`, by steps of
+1 us of the 1087 us of a period. The low-side sense is played with the I2C and PWM ones, not with the analog one: `analogRead()` on the ADC of the low-side sense
+gives wrong currents (known bug, `stm32_analog_read`), and `initFOC()` then stops with "Align error!" on the STM32F103.
 
 **6PWM driver** (`--six-pwm`): `BLDCDriver6PWM` on the outputs of TIM1 and their complementary ones. Each transistor follows its own pin, with
 the dead time that the registers of the timer give: `dead_zone` of `tests/phased.yaml`, 0.8 us as by default in the library, 0.2 us on the
@@ -74,7 +83,7 @@ DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off
 the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
 magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
-**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) and 7 with a 6PWM driver, on
+**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) 7 with a 6PWM driver, 10 with a stepper and 9 with an I2C, analog or PWM sensor, on
 each processor, 3 with the software 6PWM on the STM32F103 and 9 on the B-G431B-ESC1, with their own
 reference, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
 common code shares them between the processors: [pull-requests.md](pull-requests.md).
@@ -91,7 +100,10 @@ board, plus the limits of the processor and the known defects of its code.
   another one has an overcurrent of 25 A: the lost start of the ADC. Both are right once this is corrected too.
 - Software 6PWM with a low-side sense on the STM32F103, on TIM1 and TIM8: `current_sense.init()` must refuse, for no timer can start the ADC. It reads
   the memory after its list of timers instead, and can stop the program (`stm32_current_sense_six_pwm`). The software 6PWM scenarios use the in-line sense.
-- Left out: steppers, 2PWM drivers, the I2C, analog and PWM sensors, the loss of the sensor, ADCs of 10 and 16 bits.
+- Hybrid stepper with its current sensors on the legs B and C: `initFOC()` exchanges the currents A and B, and `foc_current` does not reach its target. On the generic
+  board only with noise; here always, for the zero of the current is never exact.
+- A stepper has 50 pole pairs: one step of 1006 of the analog sensor is 0.31 electrical rad, one step of 1 us of the PWM one 0.3. The zero angle found is off by as much.
+- Left out: the low-side sense of a stepper, the loss of the sensor, ADCs of 10 and 16 bits.
 - Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Four scenarios are played by the self-tests.
 - `info.txt` gives the mean time taken by `loop()` (`loop_taken_us`): computation time of the settings, plus the registers and the interrupts.
   An encoder edge that comes while the interrupt of the one before is still waiting is reported (`mcu_edges_lost`).

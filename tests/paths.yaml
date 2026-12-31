@@ -39,6 +39,11 @@ stm32_shared:  # library code that uses that of the processor at once: some of i
   - "src/current_sense/hardware_api.h"
   - "src/drivers/BLDCDriver3PWM.*"
   - "src/drivers/BLDCDriver6PWM.*"
+  - "src/drivers/StepperDriver2PWM.*"
+  - "src/drivers/StepperDriver4PWM.*"
+  - "src/sensors/MagneticSensorI2C.*"
+  - "src/sensors/MagneticSensorAnalog.*"
+  - "src/sensors/MagneticSensorPWM.*"
   - "src/drivers/hardware_api.h"
 stm32_boards:  # the simulated STM32 that plays the end-to-end runs of a family (phased.py --stm32); any other file of `stm32`: a few on each
   f103: "src/current_sense/hardware_specific/stm32/stm32f1/**"
