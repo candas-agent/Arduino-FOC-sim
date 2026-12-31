@@ -1,6 +1,6 @@
 name: ESP32 calculations
 # trial: the calculations of the library on an emulated ESP32
-on:
+# trial 3: the calculations of the library on an emulated ESP32
   push:
     branches: [claude/project-thread-krtlsz]
     paths: [.github/workflows/esp32.yml]

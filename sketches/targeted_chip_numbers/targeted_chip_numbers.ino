@@ -78,6 +78,7 @@ static void encoder(float ppr) {
   const long counts[] = {0L, 1L, turn / 4, turn / 2, turn - 1, turn, 3 * turn + 7, -1L, -turn / 4, -turn, -2 * turn - 5};
   for (long n : counts) e.at(n);
 }
+#ifdef __AVR__
 static void magnetic(int bits) {  // a quarter of a turn; this chip sends the high bits first
   static MagneticSensorSPIConfig_s c = MA730_SPI;
   c.bit_resolution = bits;
@@ -87,6 +88,7 @@ static void magnetic(int bits) {  // a quarter of a turn; this chip sends the hi
   s.update();
   sim_function("bits", bits, s.getMechanicalAngle());
 }
+#endif
 
 static void play() {
   switch (SIM_USE) {
@@ -96,9 +98,11 @@ static void play() {
     case 3: encoder(2048); break;
     case 4: encoder(8192); break;
     case 5: encoder(10000); break;
+#ifdef __AVR__
     case 6: magnetic(14); break;
     case 7: magnetic(15); break;
     case 8: magnetic(16); break;
+#endif
   }
 }
 void setup() {
