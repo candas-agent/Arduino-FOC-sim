@@ -275,7 +275,7 @@ def on_stm32(spec, cs, which, motors, variants):
     found = {tag_of(c): c for c in cs}
     for tag in {tag for tags in lists.values() for tag in tags} - set(found):  # not one of the generic board
         c = dict(zip(("motor", "sensor", "driver", "torque", "angle", "modulation", "variant", "fault"), tag.split("-")))
-        if tag_of(c) != tag or c["fault"] != "none" or c["variant"] not in variants or not valid(c, motors, variants, spec["config_variants"]):
+        if tag_of(c) != tag or c["fault"] not in ["none"] + spec["axes"]["fault"] or c["variant"] not in {**variants, **spec["config_variants"]} or not valid(c, motors, variants, spec["config_variants"]):
             raise SystemExit("tests/phased.yaml, stm32: %s is not a possible run" % tag)
         found[tag] = c
 
@@ -284,14 +284,16 @@ def on_stm32(spec, cs, which, motors, variants):
     three = [dict(c, low_side=name == "low_side") for name in ("low_side", "inline") for c in runs(name)]
     coils = [dict(c, low_side=name == "magnetic_low_side") for name in ("stepper", "magnetic", "magnetic_low_side") for c in runs(name)]
     six = [as_six(dict(c, low_side=True)) for c in runs("six_pwm")]
+    faults = [dict(c, low_side=name == "faults_low_side") for name in ("faults_low_side", "faults_inline") for c in runs(name)] + \
+        [as_six(dict(c, low_side=True)) for c in runs("faults_six_pwm")]
     # these two on one processor only
-    own = {ESC1: [as_six(c, board=ESC1) for c in runs("esc1")],
+    own = {ESC1: [as_six(c, board=ESC1) for name in ("esc1", "faults_esc1") for c in runs(name)],
            "f103": [as_six(dict(c, low_side=False), "software") for c in runs("six_pwm_software")]}
     out = []
     for b in which.split(","):
         if b not in BOARDS + [ESC1, "all", "shared"]:
             raise SystemExit("--stm32: %s is none of all, shared, %s" % (b, ", ".join(BOARDS + [ESC1])))
-        for some in (three, six, coils):
+        for some in (three, six, coils, faults):
             for k, c in enumerate(some):  # shared: every board gets some of each
                 for board in BOARDS if b == "all" else [BOARDS[k % len(BOARDS)]] if b == "shared" else [b] if b in BOARDS else []:
                     out.append(dict(c, board=board, group=board))
@@ -322,7 +324,7 @@ def on_board(c, motors):
     """The combinations that --board can play: what is on its pins (sim/stm32/board/motor_link.h)."""
     if is_stepper(motors, c["motor"]) and (BOARD_TIM2 or c["modulation"] == "trap120"):
         return False  # no four outputs of TIM2 on these pins; hybrid stepper with one leg off: the model has no such state
-    return c["variant"] not in ("adc_10bit", "adc_16bit") and c["fault"] != "sensor_loss"
+    return c["variant"] not in ("adc_10bit", "adc_16bit")
 
 
 def as_six(c, how="hardware", board=None):

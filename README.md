@@ -118,7 +118,7 @@ It is **not** made for:
   simulated timers, ADC, DMA and interrupts, for the F1, F4, F7, G4, H7 and L4 families, with one motor and with two: [docs/stm32.md](docs/stm32.md)
 - **Other peripherals of the STM32**, targeted tests: `analogRead()`, interrupts of the pins, inputs of the timers, SPI, I2C, serial port, emergency
   stop and watchdog, with the sensors of the library and of the drivers library that use them: [docs/targeted.md](docs/targeted.md#stm32_analog)
-- **A motor on a simulated STM32, end to end** (`python3 suite/phased.py --stm32 all`): 468 runs on six processors and on the B-G431B-ESC1, with
+- **A motor on a simulated STM32, end to end** (`python3 suite/phased.py --stm32 all`): 586 runs on six processors and on the B-G431B-ESC1, with
   the library's own STM32 code; 3PWM and 6PWM drivers, steppers, in-line and low-side current sense, every kind of sensor. Played for the pull requests that change
   this code: [docs/stm32.md](docs/stm32.md#with-a-motor-the-end-to-end-scenarios-on-a-simulated-processor)
 - **Processor without FPU**: the calculations are always played compiled for one, the three suites on request (`--build stm32-nofpu`):

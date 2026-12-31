@@ -178,6 +178,36 @@ stm32:
     - gimbal-magnetic_pwm-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - hub-magnetic_i2c-3pwm_cs-foc_current-cascade-svpwm-perfect-none
 
+  # faults: loop blocked for 20 ms, load step, hall wire broken while turning, and from power-up the current sense of phase A wired
+  # backwards or two hall wires swapped (a start-up that fails on every board: one run is enough)
+  faults_low_side:
+    - drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-cogging-loop_pause
+    - hub-hall-3pwm_cs-foc_current-cascade-sine-cogging-loop_pause
+    - hub-observer-3pwm_cs-voltage-cascade-svpwm-perfect-loop_pause
+    - drone-hall-3pwm_cs-foc_current-cascade-sine-perfect-load_step
+    - hub-encoder-3pwm_cs-dc_current-cascade_ff-svpwm-sense_errors-load_step
+    - drone-hall_smooth-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
+    - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
+    - gimbal-magnetic-3pwm_cs-foc_current-nocascade-sine-cs_a_inverted-none
+    - hub-hall-3pwm_cs-foc_current-cascade-sine-cs_a_inverted-none
+    - hub-openloop-3pwm_cs-dc_current-cascade-sine-cs_a_inverted-none
+  faults_inline:
+    - gimbal-encoder-3pwm_cs-voltage-cascade_ff-sine-cogging-loop_pause
+    - gimbal-openloop-3pwm_cs-dc_current-cascade-svpwm-perfect-load_step
+    - gimbal-hall-3pwm_cs-foc_current-cascade-svpwm-cogging-sensor_loss
+    - drone-magnetic-3pwm_cs-dc_current-cascade-svpwm-cs_a_inverted-none
+    - gimbal-hall-3pwm_cs-foc_current-cascade-sine-hall_swapped-none
+    - nema17-encoder-4pwm_cs-foc_current-cascade_ff-sine-perfect-load_step
+    - nema17_load-magnetic-4pwm_cs-foc_current-nocascade-sine-perfect-loop_pause
+  faults_six_pwm:
+    - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
+    - hub-encoder-3pwm_cs-foc_current-nocascade-sine-cs_a_inverted-none
+  faults_esc1:
+    - drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-cogging-loop_pause
+    - drone-hall-3pwm_cs-foc_current-cascade-sine-perfect-load_step
+    - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
+    - drone-encoder-3pwm_cs-foc_current-nocascade-svpwm-cs_a_inverted-none
+
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
   # known limits: not library bugs, shown like known bugs so that they do not count as failures (checked 19-20/12)

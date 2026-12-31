@@ -83,8 +83,12 @@ DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off
 the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
 magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
-**Played for the pull requests that change the STM32 code**: 76 of these scenarios on each processor (`stm32` in `tests/phased.yaml`, `phased.py --stm32`): 50 with a three phase motor on a 3PWM driver,
-7 with a 6PWM driver, 10 with a stepper and 9 with an I2C, analog or PWM sensor; 3 more with the software 6PWM on the STM32F103 and 9 on the B-G431B-ESC1, with their own
+**Faults** (`faults_low_side`, `faults_inline`, `faults_six_pwm` and `faults_esc1` in `tests/phased.yaml`): the ones of [`--special`](phased.md#special), on the pins of
+the processor. `loop()` blocked for 20 ms: the timers keep the last duty cycles, the interrupts of the sensors go on. Load step. A hall wire broken while
+turning: the pin goes high through its pull-up, with its interrupt. The current sense of phase A wired backwards, or two hall wires swapped, from power-up.
+
+**Played for the pull requests that change the STM32 code**: 95 of these scenarios on each processor (`stm32` in `tests/phased.yaml`, `phased.py --stm32`): 50 with a three phase motor on a 3PWM driver,
+7 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor and 19 with a fault; 3 more with the software 6PWM on the STM32F103 and 13 on the B-G431B-ESC1 (4 with a fault), with their own
 reference, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
 common code shares them between the processors: [pull-requests.md](pull-requests.md).
 
@@ -104,8 +108,8 @@ board, plus the limits of the processor and the known defects of its code.
   board only with noise; here always, for the zero of the current is never exact.
 - A stepper has 50 pole pairs: one step of 1006 of the analog sensor is 0.31 electrical rad, one step of 1 us of the PWM one 0.3. The zero angle found is off by up to as much,
   and a held rotor gets a current that moves around its target: 0.25 to 0.32 A for 0.3 A asked. The PWM sensor on the stepper leaves the limits for this on four processors of six.
-- Left out: the low-side sense of a stepper, the loss of the sensor, ADCs of 10 and 16 bits.
-- Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Four scenarios are played by the self-tests.
+- Left out: the low-side sense of a stepper, the loss of a sensor other than a hall sensor, ADCs of 10 and 16 bits.
+- Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Thirteen scenarios are played by the self-tests.
 - `info.txt` gives the mean time taken by `loop()` (`loop_taken_us`): computation time of the settings, plus the registers and the interrupts.
   An encoder edge that comes while the interrupt of the one before is still waiting is reported (`mcu_edges_lost`).
 

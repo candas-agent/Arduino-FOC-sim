@@ -154,7 +154,7 @@ is named after its group: `faults/hub-hall-...`.
 | `charac` | 62 | `characteriseMotor()` and the current gains computed from it (phases 0 and 1): all pairs of motor, sensor, current sense, modulation and board variant |
 | `endurance` | 60 | 60 s of rotation (phase 8 only), all pairs of values of every axis. The clock of the board starts 30 s before the wrap of a 32-bit `micros()` (71.6 minutes after power-up): it goes back to 0 during the run, compiled as 32-bit code on a computer too (`g++-multilib`) |
 
-Not covered: a fault on a simulated STM32, the loss of a sensor other than a hall sensor.
+19 of these faults are also played on each [simulated STM32](stm32.md). Not covered: the loss of a sensor other than a hall sensor.
 
 On GitHub, `.github/workflows/special.yml` plays them every week on the library's `dev` (a scheduled run is started from the `main` branch), and for the pull requests of this
 repository that change what they use. By hand, on any version: *Simulation suite*, *Run workflow*, `suite: special`.
@@ -221,7 +221,7 @@ supply. Off by default; played for the pull requests about the current ([pull-re
 `tests/reference/low_side.json`, to be made again whenever `phased.json` is: `--low-side --no-reference --save-reference
 tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits only, unless `--reference` names one.
 
-`--stm32 f103,g431`: 76 combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 7 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor; a few of them are not among the ones above) with the STM32 code of the
-library, on the simulated processors named: `f103` (and 3 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 9 of its own), or `all`. `shared` plays each one on one processor only. The runs are
-named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 468 runs and is to be made
+`--stm32 f103,g431`: 95 combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 7 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor, 19 with a fault; a few of them are not among the ones above) with the STM32 code of the
+library, on the simulated processors named: `f103` (and 3 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 13 of its own), or `all`. `shared` plays each one on one processor only. The runs are
+named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 586 runs and is to be made
 again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all --no-reference --save-reference tests/reference/stm32.json`.
