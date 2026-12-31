@@ -1,7 +1,7 @@
 # The simulated STM32
 
-For the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), `stm32_analog_read` ([docs/targeted.md](targeted.md#stm32_analog)), `stm32_sensors`,
-`stm32_pwm_input` ([docs/targeted.md](targeted.md#stm32_sensors)), `stm32_bus` ([docs/targeted.md](targeted.md#stm32_bus)), `stm32_serial` ([docs/targeted.md](targeted.md#stm32_serial)), `stm32_break`, `stm32_comparator` ([docs/targeted.md](targeted.md#stm32_break)) `stm32_watchdog` ([docs/targeted.md](targeted.md#stm32_watchdog)) and `stm32_two_motors` ([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
+For the end-to-end runs with a motor ([below](#with-a-motor-the-end-to-end-scenarios-on-a-simulated-processor)) and for the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), `stm32_analog_read` ([docs/targeted.md](targeted.md#stm32_analog)), `stm32_sensors`,
+`stm32_pwm_input` ([docs/targeted.md](targeted.md#stm32_sensors)), `stm32_bus` ([docs/targeted.md](targeted.md#stm32_bus)), `stm32_serial` ([docs/targeted.md](targeted.md#stm32_serial)), `stm32_break`, `stm32_comparator` ([docs/targeted.md](targeted.md#stm32_break)), `stm32_watchdog` ([docs/targeted.md](targeted.md#stm32_watchdog)) and `stm32_two_motors` ([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
 and sensors: it is an STM32, at the level of its registers. What runs on it is what runs on a real board, unchanged:
 
 - a sketch: driver, `LowsideCurrentSense`, `InlineCurrentSense`, `getPhaseCurrents()`;
@@ -83,8 +83,8 @@ DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off
 the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
 magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
-**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) 7 with a 6PWM driver, 10 with a stepper and 9 with an I2C, analog or PWM sensor, on
-each processor, 3 with the software 6PWM on the STM32F103 and 9 on the B-G431B-ESC1, with their own
+**Played for the pull requests that change the STM32 code**: 76 of these scenarios on each processor (`stm32` in `tests/phased.yaml`, `phased.py --stm32`): 50 with a three phase motor on a 3PWM driver,
+7 with a 6PWM driver, 10 with a stepper and 9 with an I2C, analog or PWM sensor; 3 more with the software 6PWM on the STM32F103 and 9 on the B-G431B-ESC1, with their own
 reference, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
 common code shares them between the processors: [pull-requests.md](pull-requests.md).
 
@@ -114,7 +114,7 @@ board, plus the limits of the processor and the known defects of its code.
 - No observer scenario with 6PWM: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it, and does
   not close its speed loop even with 0.2 us (it does with 0.05 us).
 - 6PWM: the current of the body diodes through the shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
-- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
+- The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in most of the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.
 - The other serial ports, the low-power one, USB, DMA and the FIFO; two ends with different speeds. The code that writes the numbers as text takes no time here:
   0.06 ms for one on a GD32F103.

@@ -10,7 +10,7 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   Arduino API for the PC (`arduino/`), motor and inverter model (`model/`; battery and MOSFET temperatures:
   [docs/power.md](docs/power.md)), STM32 timer registers (`stm32/`, only for
   `sketches/targeted_stm32`), STM32 processor with its timers, ADC, DMA and interrupts (`stm32/board/`, only for
-  `sketches/targeted_stm32_adc`, `_inline`, `_sensors`, `_pwm_input`, `_bus`, `_serial`, `_protect` and `_two_motors`, with the code of ST that `suite/stm32core.py` downloads: [docs/stm32.md](docs/stm32.md))
+  `sketches/targeted_stm32_adc`, `_inline`, `_sensors`, `_pwm_input`, `_bus`, `_serial`, `_protect` and `_two_motors`, and for the end-to-end runs `phased.py --board` / `--stm32`, with the code of ST that `suite/stm32core.py` downloads: [docs/stm32.md](docs/stm32.md))
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
   `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:
@@ -54,10 +54,10 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 ```
 ./run_tests.sh                                   # quick series, dev
-./run_tests.sh --series full                     # everything (~13 min on 4 cores)
+./run_tests.sh --series full                     # everything (~8 min on 4 cores)
 ./run_tests.sh --filter 'edge_hub_hall/*'        # some scenarios; --list to see them
 ./run_tests.sh --lib pull/123                    # another version: branch, pull/N, owner/repo@<full sha>, local path
-python3 suite/targeted.py                        # targeted tests (~1 min on 4 cores)
+python3 suite/targeted.py                        # targeted tests (a few minutes on 4 cores)
 python3 suite/upstream_prs.py --prs 123          # a pull request merged into dev, report and table (docs/pull-requests.md)
 python3 selftest/run_selftests.py                # tests of the tool
 python3 selftest/test_targeted.py                # tests of the targeted tests
@@ -75,7 +75,7 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 - Results are bit-identical for the same compiler and flags (`suite/build.py`): the stored reference was made with
   `g++-13`; another compiler can shift values slightly.
 - An x86 PC hides what an ARM processor does (a negative float converted to unsigned gives 0): on GitHub the three suites are
-  compiled as for an STM32 (`--build stm32`, or `stm32-nofpu` for a processor without FPU, [docs/phased.md](docs/phased.md)), or on a simulated STM32F103 (`--board f103`, [docs/stm32.md](docs/stm32.md)).
+  compiled as for an STM32 (`--build stm32`, or `stm32-nofpu` for a processor without FPU, [docs/phased.md](docs/phased.md)), or on a simulated STM32 (`--board f103`, `g431`..., [docs/stm32.md](docs/stm32.md)).
 - `micros()` costs 1 us of simulated time per call: without it, loops that wait on `micros()` never end.
 - Examples marked `arch: 32` are built as 32-bit code (needs `g++-multilib`).
 - Library versions before v2.3 have another hardware API (`SIM_HWAPI_V22`, detected in `suite/build.py`).
