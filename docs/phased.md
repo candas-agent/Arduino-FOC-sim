@@ -192,8 +192,8 @@ column `negative` of the open loop).
   `check:` it excuses these checks only.
 - Some of the GitHub ARM machines accept 64-bit programs only. Their share goes to another machine, up to ten tries
   ([arm-share.yml](../.github/workflows/arm-share.yml)): nothing is played as 64-bit code.
-- Registers, timers, interrupts and the time a calculation takes are still not tested: only the generic code of the library
-  runs.
+- Registers, timers and interrupts are not tested this way: only the generic code of the library runs, unless a [simulated STM32](stm32.md) is
+  asked for. The time a calculation takes is not tested at all.
 
 `--build stm32-nofpu` compiles the library for a **processor without FPU** (Cortex-M3, STM32F1) instead: `__ARM_FP` is not
 defined, so the code that the library has for these processors is played, and every operation on a float is a call to a

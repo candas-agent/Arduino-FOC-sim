@@ -1,7 +1,7 @@
 # Targeted tests
 
 `python3 suite/targeted.py` plays many **short independent cases**, each on **one calibration or one calculation** of
-the library, in about 45 s on 4 cores. They complement the end-to-end scenarios (`run_tests.sh`, `suite/phased.py`):
+the library, in a few minutes on 4 cores. They complement the end-to-end scenarios (`run_tests.sh`, `suite/phased.py`):
 a failure names the function and the wiring, not only its effect on the motion. Nothing else has to be run.
 
 ```
@@ -453,7 +453,7 @@ the compare registers of the timers.
 | <a name="stm32_two_motors-zero"></a>zero | the zeros found by the calibration of the library | the voltage of the amplifiers without current | off by more than 0.4 step of the ADC |
 | <a name="stm32_two_motors-currents"></a>currents | four sets of currents and duty cycles, different for the two motors | the current given to each phase | off by more than 2.5 steps |
 | <a name="stm32_two_motors-instant"></a>instant | instant of the first conversion of each period, 20 periods | the middle of the time when the low side of this motor conducts | not one conversion with the low side on per period, or more than 0.3 us from the middle (plus half of the dead time) |
-| <a name="stm32_two_motors-age"></a>age | the currents change at 12 instants of the PWM period | the time until all are read right | more than 1.2 PWM period |
+| <a name="stm32_two_motors-age"></a>age | the currents change at 12 instants of the PWM period | the time until all are read right | more than 1.3 PWM period (the two motors can share an ADC) |
 | <a name="stm32_two_motors-closed-loop"></a>closed loop | both motors with `foc_current`, targets of 1 to 3 A in both directions, one changed at a time; then motor 1 is disabled and enabled three times while motor 2 runs | the true currents of the motors | more than 0.1 A from the target |
 | <a name="stm32_two_motors-duty-changes"></a>duty changes | 1000 readings while the duty cycles of both motors are written at every instant of the PWM period, then the instant again; made last | the currents given | a reading is off by more than 2.5 steps |
 
@@ -723,8 +723,9 @@ only excuses the checks that fail on dev too. To test a change of Arduino-FOC-dr
 [sketches/targeted](../sketches/targeted/targeted.ino) or
 [sketches/targeted_math](../sketches/targeted_math/targeted_math.ino) (6PWM: `sketches/targeted_six_pwm`, STM32 timers:
 `sketches/targeted_stm32`, STM32 current sense: `sketches/targeted_stm32_adc`, two motors: `sketches/targeted_stm32_two_motors`, control of a motor and serial port: `sketches/targeted_control`). A bug of the library that is already known is
-listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run. Before that, show it is
+listed under `known_bugs` with the check it breaks: it is shown, and does not fail the run (`chance`: checks that pass or fail with the instant of the
+start, on dev too; no change is blamed or praised for them). Before that, show it is
 one: the same case passes with the suspected line corrected.
 
-`python3 selftest/test_targeted.py` breaks the library on purpose in 66 places
+`python3 selftest/test_targeted.py` breaks the library on purpose in 71 places
 ([selftest/mutants_targeted.yaml](../selftest/mutants_targeted.yaml)); the targeted tests must see each one.

@@ -975,11 +975,11 @@ int main(int argc, char** argv) {
   hp.on = C("heat", 0) != 0; hp.rds_tc = C("rds_tc", hp.rds_tc); hp.ton = C("sw_on", hp.ton); hp.toff = C("sw_off", hp.toff);
   hp.qrr = C("qrr", hp.qrr); hp.rjc = C("rth_jc", hp.rjc); hp.cj = C("cth_j", hp.cj); hp.rcs = C("rth_cs", hp.rcs);
   hp.cc = C("cth_c", hp.cc); hp.rsa = C("rth_sa", hp.rsa); hp.cs = C("cth_s", hp.cs); hp.tamb = C("tamb", hp.tamb);
-  if (C("stepper", 0) != 0) {  // two phase stepper motor on two H-bridges (perfect board)
+  if (C("stepper", 0) != 0) {  // two phase stepper motor on two H-bridges, or on a three phase driver
     StepperParams sp;
     sp.vbus = pp.vbus; sp.vf = pp.vf; sp.fpwm = pp.fpwm; sp.pp = pp.pp; sp.R = pp.R; sp.L = C("L", 2.8e-3);
     sp.kt = C("kt", 0.17); sp.det = C("det", 0.01); sp.J = pp.J; sp.B = pp.B; sp.tc = pp.tc; sp.tl = pp.tl;
-    sp.tload = pp.tload; sp.th0 = C("th0", 0) * M_PI / 180; sp.ppr = pp.ppr; sp.hdiv = C("model_div", 16);
+    sp.tload = pp.tload; sp.th0 = C("th0", 0) * M_PI / 180; sp.ppr = pp.ppr; sp.hdiv = C("model_div", 16); sp.td = pp.td;
     StepperModel* m = new StepperModel(sp);
     g_stepper = &m->p;
     g_stepper->onEnc = encEdge;
