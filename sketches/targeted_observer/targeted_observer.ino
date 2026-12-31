@@ -183,9 +183,49 @@ static void motion() {
   { Spin s(OUTRUNNER, "many turns"); s.loop_us = 230; s.amps = 20; s.noise_a = 0.1; s.start(733); s.run(1200, 733); }
 }
 
+// ------------------------------------------------------------------------- the voltage that the motor gives to the observer
+struct FakeDriver : BLDCDriver {
+  FakeDriver() { voltage_power_supply = voltage_limit = 24; initialized = true; }
+  int init() override { return 1; }
+  void enable() override {}
+  void disable() override {}
+  void setPwm(float, float, float) override {}
+  void setPhaseState(PhaseState, PhaseState, PhaseState) override {}
+};
+
+// motor.Ualpha and Ubeta, the only voltages the observer reads, against the voltages set on the three phases
+static void given_voltage(FOCModulationType modulation, const char* name, float uq) {
+  BLDCMotor motor(PP, R, KV, L);
+  FakeDriver driver;
+  motor.linkDriver(&driver);
+  motor.foc_modulation = modulation;
+  double worst = 0, at = 0;
+  for (int k = 0; k < 360; k++) {
+    const double angle = (k + 0.5) * M_PI / 180;  // away from the limits of the sectors
+    motor.setPhaseVoltage(uq, 0, angle);
+    const double al = (2 * motor.Ua - motor.Ub - motor.Uc) / 3, be = (motor.Ub - motor.Uc) / sqrt(3.0);
+    const double e = hypot(motor.Ualpha - al, motor.Ubeta - be) / hypot(al, be);
+    if (!(e <= worst)) worst = std::isnan(e) ? 1e9 : e, at = k + 0.5;
+  }
+  char what[120];
+  snprintf(what, sizeof what, "MXLEMMING observer, voltage given to it: %s [%s]", name, uq > 0 ? "usual" : "negative");
+  // half: a phase left floating can be counted in several ways
+  check(worst < 0.5, what, "largest error %.0f %% of the voltage on the phases, at %.1f electrical degrees", 100 * worst, at);
+}
+
+static void voltages() {
+  for (float uq : {2.0f, -2.0f}) {
+    given_voltage(FOCModulationType::SinePWM, "SinePWM", uq);
+    given_voltage(FOCModulationType::SpaceVectorPWM, "SpaceVectorPWM", uq);
+    given_voltage(FOCModulationType::Trapezoid_120, "Trapezoid_120", uq);
+    given_voltage(FOCModulationType::Trapezoid_150, "Trapezoid_150", uq);
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   if (sim_cfg("group", 90) == 91) motion();
+  else if (sim_cfg("group", 90) == 92) voltages();
   else for (bool late : {false, true}) for (double speed : {10.0, -10.0}) turn(late, speed);
   Serial.println("DONE");
   sim_end();

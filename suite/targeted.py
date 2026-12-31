@@ -40,7 +40,7 @@ GROUPS = {"clarke": 0, "park": 1, "modulation": 2, "pid": 3, "filter": 4,
           "i2c": 60, "i2c_faults": 61, "i2c_bus": 62, "analog": 63, "pwm": 64, "pwm_faults": 65, "pwm_clock": 66, "spi": 67,
           "monitor": 70, "monitor_effect": 71, "target_limits": 72, "command_lines": 73, "motor_commands": 74, "bad_limits": 75, "measure": 76, "other_commands": 77, "command_list": 78, "no_sensor": 79, "no_sensor_time": 84,
           "limit": 100, "pulled_to_0": 101, "no_margin": 102, "enable": 103, "top_speed": 104, "top_speed_no_margin": 105,
-          "feed_forward": 80, "open_loop": 81, "stop_restart": 82, "torque_limit": 83, "mxlemming": 90, "mxlemming_motion": 91, "smoothing_halls": 110, "smoothing_slow_sensor": 111,
+          "feed_forward": 80, "open_loop": 81, "stop_restart": 82, "torque_limit": 83, "mxlemming": 90, "mxlemming_motion": 91, "mxlemming_voltage": 92, "smoothing_halls": 110, "smoothing_slow_sensor": 111,
           "smoothing_top_speed": 120, "observer_top_speed": 121, "step_dir": 130, "generic_sensor": 131, "generic_current_sense": 132,
           "linear_hall": 140}
 MODULATIONS = {"SinePWM": 0, "SpaceVectorPWM": 1, "Trapezoid_120": 2, "Trapezoid_150": 3}

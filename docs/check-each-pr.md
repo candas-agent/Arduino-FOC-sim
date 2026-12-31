@@ -33,7 +33,7 @@ later), or better the full commit of this release, which nobody can move. The te
 
 | Input (`with:`) | Default | Meaning |
 |---|---|---|
-| `end-to-end` | `false` | also the end-to-end suite ([phased.md](phased.md)): about 110 minutes of machine time (160 when the change is about the current: a low-side current sense is played too), on up to 18 machines. A change of the STM32 code plays 13 to 111 end-to-end runs on simulated STM32 in any case |
+| `end-to-end` | `false` | also the end-to-end suite ([phased.md](phased.md)): about 110 minutes of machine time (160 when the change is about the current: a low-side current sense is played too), on up to 18 machines. A change of the STM32 code plays 16 to 117 end-to-end runs on simulated STM32 in any case |
 | `fail` | `true` | the check is red when a test that passes on `dev` fails with the change; `false`: only the report |
 | `pr`, `library` | the pull request that starts the workflow | another one: its number, and its repository `owner/name` |
 

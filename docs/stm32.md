@@ -83,12 +83,27 @@ DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off
 the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
 magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
+**Sensorless with 6PWM**: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it. The speed loop holds only where the
+back-emf is well above that loss. Low-side sense, `foc_current`, `SpaceVectorPWM`, 25 kHz, slowest speed of the run, STM32F103:
+
+| motor | dead time | holds | does not hold |
+|---|---|---|---|
+| hub, 26 V | 0.8 us (default of the library) | 4.5 rad/s | 3 rad/s |
+| hub, 26 V | 0.4 us | 3 rad/s | 1.5 rad/s |
+| gimbal, 12 V | 0.8 us | 10 rad/s | 5 rad/s |
+| gimbal, 12 V | 0.2 us | 5 rad/s | not looked for |
+| drone, 16 V | 0.8 us | not looked for | 90 rad/s |
+
+With a 3PWM driver and no dead time the hub holds 1.5 rad/s. With the loss taken off the voltage in the observer (a trial, with the sign of each phase current), the hub
+holds 1.5 rad/s with 0.8 us too: the dead time is the whole cause. The scenarios with an observer and 6PWM therefore multiply the speeds of the motor until the back-emf of a phase is
+2.5 times the loss at the lowest one (`faster()` in [suite/phased.py](../suite/phased.py)): hub 6 rad/s, gimbal 15, drone 90 with its 0.2 us.
+
 **Faults** (`faults_low_side`, `faults_inline`, `faults_six_pwm` and `faults_esc1` in `tests/phased.yaml`): the ones of [`--special`](phased.md#special), on the pins of
 the processor. `loop()` blocked for 20 ms: the timers keep the last duty cycles, the interrupts of the sensors go on. Load step. A hall wire broken while
 turning: the pin goes high through its pull-up, with its interrupt. The current sense of phase A wired backwards, or two hall wires swapped, from power-up.
 
-**Played for the pull requests that change the STM32 code**: 95 of these scenarios on each processor (`stm32` in `tests/phased.yaml`, `phased.py --stm32`): 50 with a three phase motor on a 3PWM driver,
-7 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor and 19 with a fault; 3 more with the software 6PWM on the STM32F103 and 13 on the B-G431B-ESC1 (4 with a fault), with their own
+**Played for the pull requests that change the STM32 code**: 97 of these scenarios on each processor (`stm32` in `tests/phased.yaml`, `phased.py --stm32`): 50 with a three phase motor on a 3PWM driver,
+9 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor and 19 with a fault; 4 more with the software 6PWM on the STM32F103 and 16 on the B-G431B-ESC1 (5 with a fault), with their own
 reference, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
 common code shares them between the processors: [pull-requests.md](pull-requests.md).
 
@@ -115,8 +130,6 @@ board, plus the limits of the processor and the known defects of its code.
 
 ## What is not
 
-- No observer scenario with 6PWM: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it, and does
-  not close its speed loop even with 0.2 us (it does with 0.05 us).
 - 6PWM: the current of the body diodes through the shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
 - The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in most of the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,
   the settling and the speed of the amplifiers. Op-amps with their feedback outside the processor, behind the DAC, or switched by a timer.

@@ -51,6 +51,7 @@ ESC1_ZERO = 16 * 3.3 / 22 / (1 / 1.5 + 1 / 22 + 1 / 2.2)  # [V] at the ADC witho
 ESC1_ALIGN = 0.8  # [A]
 BOARD_PWM = 25000  # [Hz] of the STM32 code of the library when the program sets none
 BOARD_PWM_STEPS = 1280  # of the slowest one, the F103: 64 MHz / (2 x 25 kHz)
+OBSERVER_MARGIN = 2.5  # faster()
 ENDURANCE = 0.0  # --endurance: seconds of phase 8 (0: not played)
 BOARD_TIM2 = False  # --tim2
 LOW_SIDE = None  # --low-side: "margin" or "no-margin"
@@ -314,6 +315,13 @@ def dead_time_loss(m, vbus, pwm):
     return 2 * (m.get("td", 0) + m.get("tsw", 0)) * pwm * vbus
 
 
+def faster(speed, lost, model):
+    """How many times faster an observer run with the dead time in the timer has to turn: at its lowest speed, the back-emf of a phase
+    must be OBSERVER_MARGIN times what the dead time takes from it (first harmonic of the loss of one leg, half of `lost`)."""
+    bemf = speed / (model["kv"] * math.sqrt(3) * 0.104719755)
+    return max(1, math.ceil(OBSERVER_MARGIN * 4 / math.pi * lost / 2 / bemf))
+
+
 def build_key(c):
     # the dead time variant has its own alignment voltage (make)
     return "phased_%s_%s_%s%s%s" % (c["motor"], c["sensor"], c["driver"], ("_dead_time" if c["variant"] == "dead_time" else "") + ("_32" if c.get("group") == "endurance" else ""),
@@ -368,6 +376,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         if "td" in var.get("model", {}):
             var = dict(var, model=dict(var["model"], td=0))
         lost = 2 * (dead_zone + var.get("model", {}).get("tsw", 0) * BOARD_PWM) * model["vbus"]
+        if c["sensor"] == "observer":  # does not know this loss: needs a back-emf well above it
+            mp["speeds"] = [v * faster(mp["speeds"][0], lost, model) for v in mp["speeds"]]
     if lost and not model.get("stepper"):  # as a user would: raised until the alignments get a current
         mp["align_v"] = float(num(mp["align_v"] + lost))
     mp["bw_current"] = min(mp["bw_current"], 1e6 / loop_us / 10)
