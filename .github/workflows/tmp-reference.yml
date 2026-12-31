@@ -1,0 +1,25 @@
+# Temporary: reference of dev for the faults on the simulated STM32 (removed before the pull request)
+name: Temporary reference
+on:
+  push:
+    branches: [claude/project-thread-hmsh3g]
+    paths: [tmp_ref/run]
+permissions: {contents: read}
+jobs:
+  ref:
+    strategy:
+      fail-fast: false
+      matrix:
+        b: [f446, f746, g431, l476, h723]
+        f: ["*-loop_pause,*-load_step", "*-sensor_loss,*inverted*,*swapped*"]
+    name: ref ${{ matrix.b }} ${{ matrix.f }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib g++-multilib && pip install -r requirements.txt
+      - env: {B: "${{ matrix.b }}", F: "${{ matrix.f }}", CXX: g++-13}
+        run: |
+          python3 suite/phased.py --stm32 "$B" --filter "$F" --no-reference --save-reference ref.json > log 2>&1 || true
+          tail -3 log
+          echo BEGIN64; xz -9e -c ref.json | base64 -w 1000; echo END64
