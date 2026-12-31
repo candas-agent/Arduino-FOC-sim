@@ -55,6 +55,21 @@ low_side: {ls_tsamp: 0.14e-6, ls_tconv: 1.31e-6, ls_settle: 0.3e-6}
 # 6PWM on a simulated STM32 (docs/stm32.md): dead time, as a fraction of the PWM period; 0.02 = default of the library, 0.8 us
 dead_zone: 0.02
 
+# --special: what the default set does not play (docs/phased.md#special). Groups faults and trapezoid: the runs that --faults and
+# --trapezoid add, every phase. The two below: all pairs of values of the axes, these phases only
+special:
+  charac:  # characteriseMotor() depends on neither the torque mode nor the angle mode; it runs before any movement (no observer)
+    phases: [0 charac, 1 tune]
+    axes:
+      sensor: [hall, hall_smooth, encoder, magnetic, openloop]
+      driver: [3pwm_cs, 3pwm_cs_ac, 3pwm_cs_bc, 3pwm_cs_abc, 4pwm_cs, hybrid_cs]
+      torque: [foc_current]
+      angle: [cascade]
+  endurance:
+    phases: [8 endurance]
+    seconds: 60
+    wrap: 30   # [s] after power-up, micros() goes from 2^32 to 0, as after 71.6 minutes
+
 # --stm32: the runs on the simulated STM32 (docs/stm32.md), each with one current sense
 stm32:
   low_side:
@@ -190,9 +205,19 @@ known_bugs:
     processor: arm
     phase: "4 angle"
     check: "*below zero*"
+    not: "phased/*-trap*"  # its voltage does not come from _sin()
     about: >-
       open loop, move to a negative angle: _sin() of a negative angle is 0 on an ARM processor (float converted to
       unsigned int), so the three phases get the same voltage and the rotor stops (open pull request 524)
+  - match: "phased/*-openloop-*-trap*"
+    processor: arm
+    phase: "4 angle"
+    check: ["*below zero*", "monitor overcurrent"]
+    sometimes: true  # not without a current loop, nor on a motor whose resistance is enough to limit the current
+    about: >-
+      open loop with a trapezoid modulation and a current loop, move to a negative angle: the same _sin() of a negative angle
+      is 0 on an ARM processor, here in the measured current (Park transform). It reads 0 while the voltage is there, so
+      the voltage rises to its limit: 50 A on the hub motor (open pull request 524)
   - match: "phased/*-openloop-*-estimated_current-*"
     about: >-
       not reported yet: velocity_openloop / angle_openloop return the current limit as a positive magnitude and

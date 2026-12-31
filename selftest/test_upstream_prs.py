@@ -58,6 +58,14 @@ def main():
     motors = phased.load("motors.yaml")["motors"]
     variants = phased.load("variants.yaml")["variants"]
     cs = phased.combos(spec, motors, variants)
+    special = phased.combos(spec, motors, variants, special=True)
+    names = ["%s/%s" % (c["group"], phased.tag_of(c)) for c in special]
+    check(len(set(names)) == len(names) and set(names) == {i for i in up.reference("special.json")["scenarios"] if "~from" not in i},
+          "phased.py --special: every run is in its reference")
+    r = {"_measured": {"0 charac measured R": 1.4}}  # model 1: dev is 40 % too high
+    worse = [phased.worse_than_dev([{"name": "0 charac measured R", "value": x, "limit": 1.0, "ok": abs(x - 1) <= 0.2, "phase": "0 charac"}], r)
+             for x in (1.0, 1.2, 1.45, 1.55, 0.5)]
+    check([len(x) for x in worse] == [0, 0, 0, 1, 1], "characterisation: only a value further from the model than on dev is a regression")
     ids = {w: ["%s/%s" % (c["group"], phased.tag_of(c)) for c in phased.on_stm32(spec, cs, w, motors, variants)] for w in ("all", "shared", "f446", "esc1")}
     check(set(ids["shared"]) <= set(ids["all"]) and all(len(set(x)) == len(x) for x in ids.values())
           and {i.split("/")[0] for i in ids["shared"]} == set(phased.BOARDS + ["esc1"])

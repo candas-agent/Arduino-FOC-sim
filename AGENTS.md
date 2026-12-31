@@ -14,7 +14,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
   `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:
-  the phased suite (`suite/phased.py`, sketch `sketches/phased`, [docs/phased.md](docs/phased.md))
+  the phased suite (`suite/phased.py`, sketch `sketches/phased`, [docs/phased.md](docs/phased.md)); `reference/special.json`: its option
+  `--special` (faults, trapezoid, characterisation, endurance)
 - `suite/targeted.py`, `tests/targeted.yaml`, `sketches/targeted*`: short cases on one calibration or calculation each,
   judged against the true state of the model, no stored reference ([docs/targeted.md](docs/targeted.md))
 - `sketches/`: feature and edge-case sketches of this repository; `selftest/`: tests of the tool; `docs/`
