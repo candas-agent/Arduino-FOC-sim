@@ -109,7 +109,7 @@ board, plus the limits of the processor and the known defects of its code.
 - A stepper has 50 pole pairs: one step of 1006 of the analog sensor is 0.31 electrical rad, one step of 1 us of the PWM one 0.3. The zero angle found is off by up to as much,
   and a held rotor gets a current that moves around its target: 0.25 to 0.32 A for 0.3 A asked. The PWM sensor on the stepper leaves the limits for this on four processors of six.
 - Left out: the low-side sense of a stepper, the loss of a sensor other than a hall sensor, ADCs of 10 and 16 bits.
-- Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Four scenarios are played by the self-tests.
+- Four to five times slower than the generic board: 0.8 to 1 s of computation per simulated second, 10 to 70 s per scenario. Thirteen scenarios are played by the self-tests.
 - `info.txt` gives the mean time taken by `loop()` (`loop_taken_us`): computation time of the settings, plus the registers and the interrupts.
   An encoder edge that comes while the interrupt of the one before is still waiting is reported (`mcu_edges_lost`).
 
