@@ -475,7 +475,11 @@ static void applyFault(const std::string& line) {
   if (k == "hall_open" || k == "hall_swap") {  // a level that changes raises an edge on the pin
     for (int j = 0; j < 3; j++) {
       const int pin = j == 0 ? P("pin_hall_a") : j == 1 ? P("pin_hall_b") : P("pin_hall_c");
-      if (digitalRead(pin) != before[j]) pinEdge(pin);
+      if (digitalRead(pin) == before[j]) continue;
+#ifdef SIM_MCU
+      if (simMotorLinked()) simMotorPinEdge(j);
+#endif
+      pinEdge(pin);
     }
   }
 }
