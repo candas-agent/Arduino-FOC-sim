@@ -36,6 +36,7 @@ ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
 DEFAULT_REFERENCE = os.path.join(TESTS, "reference", "phased.json")
 STM32_REFERENCE = os.path.join(TESTS, "reference", "stm32.json")  # --stm32
+SPECIAL_REFERENCE = os.path.join(TESTS, "reference", "special.json")  # --special
 LOW_SIDE_REFERENCE = os.path.join(TESTS, "reference", "low_side.json")  # the same with --low-side margin
 SKETCH = "sketches/phased/phased.ino"
 PHASES = ["prologue", "0 charac", "1 tune", "2 torque", "3 velocity", "4 angle", "5 ff", "6 limits", "7 fault",
@@ -338,6 +339,10 @@ def on_six(c, motors, board):
 
 def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=False):
     """Scenario of one combination (dict in the format of run_suite: cfg, commands, phases...)."""
+    special = spec["special"].get(c.get("group")) or {}  # --special: these runs may play some phases only
+    only = special.get("phases")
+    phase0 = phase0 or "0 charac" in (only or ())
+    endurance = special.get("seconds") or ENDURANCE
     mname = c["motor"]
     model = dict(motors[mname]["model"])
     mp = dict(spec["motors"][mname])
@@ -474,7 +479,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     def wait(s):
         t[0] = round(t[0] + s, 6)
 
-    want = lambda n: start_phase <= PHASES.index(n)  # noqa: E731
+    want = lambda n: start_phase <= PHASES.index(n) and (not only or n in only)  # noqa: E731
     v1, v2, vslow, vhi = mp["speeds"]
     # hall: the speed hunts between edges (creeps at 0, sticks and slips at low speed): mean speeds judged within
     # half the motor's settling band at least. SmoothingSensor (hall_smooth) only extrapolates between edges: near 0
@@ -705,7 +710,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         extra.append(("fault", "7 fault", t[0], t[0] + step, {"limit": cur_lim}))
         wait(step)
         marks["_fault"] = fault_t
-    if ENDURANCE and want("8 endurance") and c["fault"] == "none":
+    if endurance and want("8 endurance") and c["fault"] == "none":
         # endurance (optional, --endurance s): a long run at the step speed, half forward, half backward; the speed
         # must hold and the current stay within its limit all along
         begin("8 endurance")
@@ -714,7 +719,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
             say("pid vp %s" % num(gt["VEL_P"]))
             say("pid vi %s" % num(gt["VEL_I"]))
         wait(0.05)
-        half = round(ENDURANCE / 2, 3)
+        half = round(endurance / 2, 3)
         base = vslow if sensor == "openloop" else v1
         for k, tgt in enumerate((base, -base if sensor != "observer" else base)):
             say("target %s" % num(tgt))
@@ -793,6 +798,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     for k, f in var.get("scale", {}).items():
         if k in cfg or k == "L":
             cfg[k] = cfg.get(k, 2e-3) * f
+    if special.get("wrap"):  # the 32-bit clock of the board goes back to 0 during the run (no effect on a 64-bit computer)
+        cfg["micros_start"] = 2 ** 32 - special["wrap"] * 1e6
     for k, val in var.get("settings", {}).items():
         s[k] = val
         cfg[k] = val
@@ -822,13 +829,16 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     return s
 
 
-def combos(spec, motors, variants, faults=False, trapezoid=False, strength=None):
+def combos(spec, motors, variants, faults=False, trapezoid=False, strength=None, special=False):
     """Combinations: the full product of the `full_product` axes (ideal variant), plus a t-way covering set
     (`strength`: 2 = all pairs, 3 = all triples) of every axis. The default set has no trapezoid modulation, no
     fault phase and no wiring-fault variant (trapezoids are rarely used, fault injection tests special cases more
     than the library); --trapezoid and --faults ADD their own covering sets (of the trapezoid values / of the faults
     with the other axes),
-    so the default combinations, and their reference, stay the same whatever the options."""
+    so the default combinations, and their reference, stay the same whatever the options.
+    `special`: only what these two add, and the sets of the characterisation and of the endurance (`special` in the yaml),
+    each with its "group"."""
+    faults, trapezoid = faults or special, trapezoid or special
     cfgv = spec["config_variants"]
     ok = lambda c: valid(c, motors, variants, cfgv)  # noqa: E731
     full = spec["axes"]
@@ -853,11 +863,18 @@ def combos(spec, motors, variants, faults=False, trapezoid=False, strength=None)
     for added in spec.get("added_values") or []:  # sets of their own: the combinations above stay the same
         axes = dict(base, **{k: v for k, v in added.items() if k != "cover"})
         out += pairwise(axes, ok, seed, 2, done=out) if added.get("cover") == "pairs" else cover(axes)
+    default = len(out)
     if trapezoid:
         out += pairwise(dict(base, modulation=[m for m in full["modulation"] if m.startswith("trap")]), ok, seed, t)
     if faults:
         out += pairwise(dict(base, fault=full["fault"]), ok, seed, t)
         out += pairwise(dict(base, variant=fault_vars), ok, seed, t)
+    if special:
+        played = out[:default]
+        out = [dict(c, group="trapezoid" if c["modulation"].startswith("trap") else "faults") for c in out[default:] if c not in played]
+        for group in ("charac", "endurance"):
+            axes = dict(base, **spec["special"][group].get("axes", {}))
+            out += [dict(c, group=group) for c in pairwise(axes, ok, seed, 2)]
     seen, uniq = set(), []
     for c in out:
         k = tuple(sorted(c.items()))
@@ -1232,6 +1249,9 @@ def main():
                     help="also the fault injection: phase 7 and the wiring-fault variants (optional, off by default)")
     ap.add_argument("--trapezoid", action="store_true",
                     help="also the trapezoid modulations Trapezoid_120 / _150 (optional, off by default)")
+    ap.add_argument("--special", action="store_true",
+                    help="only the runs that the default set does not have: injected faults, trapezoid modulations, characterisation, "
+                         "endurance (special in tests/phased.yaml), with their own reference")
     ap.add_argument("--low-side", nargs="?", const="margin", choices=["margin", "no-margin"],
                     help="only the runs of a three phase motor with a current sense, read by a low-side sense with the "
                          "conversion times of an STM32F103 (phased.yaml). margin (default): driver.voltage_limit leaves "
@@ -1269,6 +1289,13 @@ def main():
             ap.error("--stm32: the stored reference is the one of the generic board, save another file")
         if args.reference == DEFAULT_REFERENCE:
             args.reference = STM32_REFERENCE
+    if args.special:
+        if args.board or args.stm32 or args.low_side or args.faults or args.trapezoid or args.phase0 or args.endurance:
+            ap.error("--special already chooses the runs")
+        if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
+            ap.error("--special: the stored reference is the one of the default runs, save another file")
+        if args.reference == DEFAULT_REFERENCE:
+            args.reference = SPECIAL_REFERENCE
     if args.low_side:
         if args.save_reference and os.path.abspath(args.save_reference) == os.path.abspath(DEFAULT_REFERENCE):
             ap.error("--low-side: the stored reference is the one of the inline sense, save another file")
@@ -1281,7 +1308,7 @@ def main():
     motors = load("motors.yaml")["motors"]
     variants = load("variants.yaml")["variants"]
     cfgs = spec["config_variants"]
-    cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength)
+    cs = combos(spec, motors, variants, args.faults, args.trapezoid, args.strength, args.special)
     global ENDURANCE, BUILD, LOW_SIDE, BOARD_TIM2
     if args.board:
         BOARD_TIM2 = args.tim2
@@ -1298,7 +1325,7 @@ def main():
     scen = [make(c, cfgs, motors, variants, spec, phase0=args.phase0) for c in cs]
     # commander drive: the first combination of each sensor, played through the Commander
     seen = set()
-    for c in cs if not args.stm32 else []:
+    for c in cs if not (args.stm32 or args.special) else []:
         if c["sensor"] not in seen:
             seen.add(c["sensor"])
             scen.append(make(c, cfgs, motors, variants, spec, drive="commander", phase0=args.phase0))
@@ -1403,7 +1430,7 @@ def main():
         for s in pending:
             ff = results[s["id"]][1]["first_fail"]
             later = [p for p in PHASES[PHASES.index(ff) + 1:] if p != "0 charac"]
-            if not later:
+            if not later or s["combo"].get("group") == "charac":  # nothing after it depends on the measured values
                 continue
             c = make(s["combo"], cfgs, motors, variants, spec, start_phase=PHASES.index(later[0]))
             if len(c["phase_list"]) <= 1:

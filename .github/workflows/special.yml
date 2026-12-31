@@ -1,0 +1,25 @@
+# Runs that the usual suites do not have (suite/phased.py --special, docs/phased.md#special): injected faults, trapezoid modulations,
+# characteriseMotor(), long runs. Every week on the library's dev, and for the pull requests of this repository that
+# change what they use. By hand, on any library version: tests.yml with suite = special.
+name: Faults, trapezoid, characterisation, endurance
+on:
+  schedule:
+    - cron: "17 3 * * 0"   # Sunday night
+  workflow_dispatch:
+  pull_request:
+    paths: ["suite/phased.py", "suite/split.py", "suite/spread.py", "suite/measures.py", "sketches/phased/**", "sim/**", "!sim/stm32/**",
+            "tests/phased.yaml", "tests/motors.yaml", "tests/variants.yaml", "tests/reference/special.json",
+            ".github/workflows/special.yml", ".github/workflows/phased.yml"]
+
+permissions:
+  contents: read
+
+concurrency:   # a new push replaces the runs of the one before
+  group: special-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  special:
+    uses: ./.github/workflows/phased.yml
+    with:
+      suite: special

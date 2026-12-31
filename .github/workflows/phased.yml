@@ -1,0 +1,86 @@
+# Phased suite (docs/phased.md) on several machines: the shares (plan), the runs (play), one report (report). Called by tests.yml and special.yml.
+name: Phased suite
+on:
+  workflow_call:
+    inputs:
+      library: {type: string, default: dev}
+      filter: {type: string, default: "*"}
+      build: {type: string, default: stm32}
+      suite:
+        description: "phased (the default runs) or special (phased.py --special: faults, trapezoid, characterisation, endurance)"
+        type: string
+        default: phased
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      shares: ${{ steps.plan.outputs.shares }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Share the runs between the machines
+        id: plan
+        env:
+          LIB: ${{ inputs.library }}
+          FILTER: ${{ inputs.filter }}
+          BUILD: ${{ inputs.build }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          python3 suite/phased.py $([ "$SUITE" = special ] && echo --special) --lib "$LIB" --filter "$FILTER" --plan 18
+          echo "shares=$(jq -c --arg filter "$FILTER" --arg build "$BUILD" --arg suite "$SUITE" '.library as $lib | [.machines | to_entries[] |
+            {suite: $suite, name: "\(.key)", lib: $lib, filter: $filter, build: $build, pairs: .value}]' plan.json)" >> "$GITHUB_OUTPUT"
+
+  play:   # on ARM machines, the library compiled as for an STM32
+    needs: plan
+    uses: ./.github/workflows/arm-shares.yml
+    with:
+      shares: ${{ needs.plan.outputs.shares }}
+
+  report:
+    needs: [plan, play]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}   # also when a machine stopped: its runs are failures
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ inputs.suite }}-*
+          path: parts
+      - name: Report of the whole suite
+        env:
+          FILTER: ${{ inputs.filter }}
+          SUITE: ${{ inputs.suite }}
+        shell: bash
+        run: |
+          set +e
+          python3 suite/phased.py $([ "$SUITE" = special ] && echo --special) --filter "$FILTER" --merge parts
+          rc=$?
+          set -e
+          echo "::group::phased report"; cat out/phased/report.md; echo "::endgroup::"
+          # GitHub refuses a summary above 1 MiB (many failures): cut, the whole report is in the artifact
+          head -c 1000000 out/phased/report.md | { iconv -c -f utf-8 -t utf-8 || true; } >> "$GITHUB_STEP_SUMMARY"   # may cut a character
+          if [ "$(wc -c < out/phased/report.md)" -gt 1000000 ]; then
+            printf '\n\nCut here (too long for this page): the whole report is in the artifact `report`.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: |
+            out/phased/report.md
+            out/phased/summary.json
+          if-no-files-found: ignore
