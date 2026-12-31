@@ -120,6 +120,10 @@ columns:
     position: ["position [[]*"]
     short pulse: ["short pulse*"]
     speed and direction: ["speed and direction*"]
+  avr_motor:
+    clock: ["_delay*", "*_micros()*"]
+    start: ["initFOC*", "current sense starts*"]
+    motor: ["*asked*"]
   stm32_break:
     start: ["starts*"]
     stop: ["stop*"]
@@ -588,6 +592,54 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
+  avr_numbers:
+    title: Calculations on an Arduino Mega
+    no_motor: true
+    about: >-
+      the program of the chip, emulated: numbers of 16 and 32 bits (int has 16 bits, double is a float); functions, currents, voltages, angle of
+      an encoder and of a magnetic sensor
+    section: avr
+    sketch: targeted_chip_numbers
+    motors: [gimbal]
+    axes:
+      mcu: [mega]
+      chip_numbers: [functions, currents, voltages, encoder_2048, encoder_8192, encoder_10000, magnetic_14_bits, magnetic_15_bits, magnetic_16_bits]
+  avr_clock:
+    title: Clock of an Arduino Uno and Mega
+    columns: avr_motor
+    about: _delay() and _micros(), with the PWM on the timer of micros() or not, and when their 32 bits are full
+    section: avr
+    sketch: targeted_avr_motor
+    motors: [gimbal]
+    set: {setup_max: 5}
+    axes:
+      mcu: [uno, mega]
+      chip_use: [clock, clock_timer0, clock_restarts, clock_restarts_timer0]
+  avr_motor: &avr_motor
+    title: Motor on an Arduino Uno and Mega
+    columns: avr_motor
+    about: >-
+      the program of the chip, emulated, with the simulated motor: start-up, speed, angle and open loop, encoder or halls, PWM on the timer of micros() or not
+    section: avr
+    sketch: targeted_avr_motor
+    motors: [gimbal]
+    axes:
+      mcu: [uno, mega]
+      chip_use: [voltage, voltage_timer0, angle, open_loop]
+  avr_halls:
+    <<: *avr_motor
+    title: Hall sensors on an Arduino Mega
+    axes:
+      mcu: [mega]
+      chip_use: [halls, halls_timer0]
+  avr_current:
+    <<: *avr_motor
+    title: Current sense on an Arduino Uno and Mega
+    about: in-line current sense, foc_current torque control
+    set: {J: 2.0e-3}   # the speed must not change much during the measure
+    axes:
+      mcu: [uno_inline, mega]
+      chip_use: [current, current_timer0]
   stm32_break:
     title: Emergency stop input of an STM32 timer
     columns: stm32_break

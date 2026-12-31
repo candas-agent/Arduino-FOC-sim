@@ -44,6 +44,8 @@ def main():
           == ["g431", "f103,f446", "shared", "shared,h723", "esc1", "", "shared", "shared", "shared"], "STM32 end-to-end: on the families that change, a few on each for what they share")
     check(up.long_options({"boards": "g431"}, "stm32") == ["--stm32", "g431"] and up.long_options({}, "low_side") == ["--low-side"], "options of each long suite")
     check(up.suites_for(["README.md", "src/drivers/hardware_specific/esp32/x.cpp"], True) == [], "ESP32, documentation: none")
+    atmega = ["src/drivers/hardware_specific/atmega/atmega328_mcu.cpp"]
+    check(up.suites_for(atmega, True) == ["targeted"] and up.filter_of({"files": atmega}, "targeted") == "avr_*", "driver of the Arduino Uno: its targeted tests")
 
     check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
           "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")

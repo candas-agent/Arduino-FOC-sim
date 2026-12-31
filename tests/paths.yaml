@@ -33,6 +33,9 @@ stm32:
   - "src/current_sense/hardware_specific/stm32/stm32h7/**"
   - "src/current_sense/hardware_specific/stm32/stm32l4/**"
   - "src/current_sense/hardware_specific/stm32/b_g431/**"
+avr:  # compiled only by the targeted tests of the Arduino Uno and Mega (avr_*, docs/chips.md)
+  - "src/drivers/hardware_specific/atmega/**"
+  - "src/current_sense/hardware_specific/atmega_mcu.cpp"
 stm32_shared:  # library code that uses that of the processor at once: some of its defects show on a processor only (zero of the current)
   - "src/current_sense/LowsideCurrentSense.*"
   - "src/current_sense/InlineCurrentSense.*"

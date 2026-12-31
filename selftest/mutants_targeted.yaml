@@ -436,3 +436,9 @@ mutants:
     old: "motor->zero_electric_angle = NOT_SET; // reset zero electric angle"
     new: ""
     filter: "calibrate_again/*"
+  - name: uno_pwm_half
+    about: Arduino Uno, the duty cycle is written as half of what is asked
+    file: src/drivers/hardware_specific/atmega/atmega328_mcu.cpp
+    old: "analogWrite(((GenericDriverParams*)params)->pins[2], 255.0f*dc_c);"
+    new: "analogWrite(((GenericDriverParams*)params)->pins[2], 128.0f*dc_c);"
+    filter: "avr_motor/uno_open_loop,avr_current/uno_inline_current"
