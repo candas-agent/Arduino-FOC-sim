@@ -209,6 +209,12 @@ bugs:
       STM32 families accept it.
     tests: [targeted_stm32_current_sense]
   - severity: medium
+    title: "STM32, low-side current sense with a 6PWM driver on two timers that cannot start the ADC: crash instead of a refusal"
+    what: >-
+      `current_sense.init()` looks for a timer that can start the measurement. When none of the six outputs has one (outputs on TIM1 and
+      TIM8 of an STM32F103 for example), it reads past the end of the list of timers and the program crashes, without a message.
+    tests: [targeted_stm32_current_sense_six_pwm]
+  - severity: medium
     title: "STM32F7 and H7: the ADC runs faster than its datasheet allows"
     what: >-
       At the full speed of the processor, 54 MHz instead of 36 on an STM32F746 and 68 MHz instead of 50 on an STM32H723. The accuracy is then not

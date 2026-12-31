@@ -33,6 +33,10 @@ BOARD_RUNS = ["phased/gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none"
               "phased/gimbal-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none",
               "phased/gimbal-magnetic-3pwm_cs-foc_current-cascade-sine-perfect-none",
               "phased/gimbal-openloop-3pwm_cs-voltage-cascade-sine-slow_mcu-none"]
+# (name, options of suite/phased.py, runs)
+BOARDS = [("STM32F103", ["--board", "f103", "--low-side"], BOARD_RUNS),
+          ("STM32F103 with 6PWM", ["--board", "f103", "--low-side", "--six-pwm"], ["phased/gimbal-hall-6pwm_cs-foc_current-cascade-sine-perfect-none"]),
+          ("B-G431B-ESC1", ["--board", "esc1"], ["phased/gimbal-hall-6pwm_cs_abc-foc_current-cascade-sine-perfect-none"])]
 
 
 def step(title):
@@ -203,14 +207,14 @@ def main():
     step("5. broken builds and endless loops")
     failures += broken_builds(lib["path"], args.out)
 
-    step("6. a motor on a simulated STM32F103")
-    r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", args.lib, "--board", "f103", "--low-side",
-                        "--no-reference", "--out", os.path.join(args.out, "board"), "--filter", ",".join(BOARD_RUNS)],
-                       capture_output=True, text=True)
-    print("   " + (r.stdout.strip().splitlines() or ["(no output)"])[-1])
-    if r.returncode:
-        print(r.stdout[-2000:] + r.stderr[-2000:])
-        failures.append("scenarios on a simulated STM32F103")
+    step("6. a motor on a simulated STM32")
+    for name, opts, runs in BOARDS:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "suite", "phased.py"), "--lib", args.lib, *opts, "--no-reference",
+                            "--out", os.path.join(args.out, "board-" + name), "--filter", ",".join(runs)], capture_output=True, text=True)
+        print("   %s: %s" % (name, (r.stdout.strip().splitlines() or ["(no output)"])[-1]))
+        if r.returncode:
+            print(r.stdout[-2000:] + r.stderr[-2000:])
+            failures.append("scenarios on a simulated " + name)
 
     print("\nself-tests: %s" % ("all passed" if not failures else "FAILED: " + ", ".join(failures)))
     return 1 if failures else 0
