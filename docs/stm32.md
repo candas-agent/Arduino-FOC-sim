@@ -74,8 +74,8 @@ DMA. One step of the ADC is 29 mA there, and `dev` finds the zero 1.25 steps off
 the current sense alignment then does not find one current twice the two others, and `initFOC()` fails ("all currents same
 magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 
-**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) and 8 with a 6PWM driver, on
-each processor, 3 with the software 6PWM on the STM32F103 and 10 on the B-G431B-ESC1, with their own
+**Played for the pull requests that change the STM32 code**: 50 of these scenarios (`stm32` in `tests/phased.yaml`, `phased.py --stm32`) and 7 with a 6PWM driver, on
+each processor, 3 with the software 6PWM on the STM32F103 and 9 on the B-G431B-ESC1, with their own
 reference, `tests/reference/stm32.json`. A change of one family (`stm32_boards` in `tests/paths.yaml`) plays them on its processor, a change of the
 common code shares them between the processors: [pull-requests.md](pull-requests.md).
 
@@ -98,6 +98,8 @@ board, plus the limits of the processor and the known defects of its code.
 
 ## What is not
 
+- No observer scenario with 6PWM: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it, and does
+  not close its speed loop even with 0.2 us (it does with 0.05 us).
 - 6PWM: a dead time that spans the instant when new duty cycles come into use is computed with the new ones. The current of the body diodes through the
   shunts during the dead time is left out: the ADC never reads at that moment, unless the low side is on for less than about 1 us.
 - The other STM32 families (the library has no low-side current sense for them), the DMA other than on the STM32G4, the motor in the targeted tests (the currents are given), the noise and the accuracy of the ADC, the offset,

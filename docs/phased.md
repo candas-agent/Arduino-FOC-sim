@@ -205,5 +205,5 @@ tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits
 
 `--stm32 f103,g431`: 58 of these combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 8 with a 6PWM driver) with the STM32 code of the
 library, on the simulated processors named: `f103` (and 3 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 10 of its own), or `all`. `shared` plays each one on one processor only. The runs are
-named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 361 runs and is to be made
+named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 354 runs and is to be made
 again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all --no-reference --save-reference tests/reference/stm32.json`.

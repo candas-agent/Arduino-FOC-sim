@@ -110,7 +110,7 @@ stm32:
     - hub-magnetic-3pwm_cs_ac-voltage-nocascade-sine-sense_errors-none
     - hub-openloop-3pwm_cs-dc_current-cascade-svpwm-dead_time-none
   # the same with a 6PWM driver in place of the 3PWM one, and a low-side sense: high and low side outputs of TIM1, its dead time
-  # (no observer on the hub and gimbal motors: it does not close its loop with 0.8 us of dead time, as in the variant dead_time)
+  # (no observer: it does not know the voltage the dead time takes and does not close its loop, as in the variant dead_time)
   six_pwm:
     - drone-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - drone-hall-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none
@@ -119,7 +119,6 @@ stm32:
     - gimbal-openloop-3pwm_cs-dc_current-cascade-sine-perfect-none
     - hub-encoder-3pwm_cs-dc_current-cascade_ff-sine-dead_time-none
     - hub-hall_smooth-3pwm_cs-foc_current-nocascade-svpwm-perfect-none
-    - drone-observer-3pwm_cs-foc_current-cascade-sine-perfect-none
   # six independent outputs of two timers, on the f103 only; in-line sense: no timer is left to start the ADC
   six_pwm_software:
     - drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-perfect-none
@@ -129,7 +128,6 @@ stm32:
   esc1:
     - drone-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - drone-hall_smooth-3pwm_cs-dc_current-cascade-svpwm-perfect-none
-    - drone-observer-3pwm_cs-foc_current-cascade-sine-perfect-none
     - gimbal-encoder-3pwm_cs-voltage-cascade-svpwm-perfect-none
     - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
     - gimbal-openloop-3pwm_cs-dc_current-cascade-sine-perfect-none

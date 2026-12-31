@@ -1,8 +1,8 @@
 # From start-up to the limits, on a simulated STM32
 
-**What is tested.** The same steps as the end-to-end tests, on 71 combinations of motor, sensor, motor driver and settings. The usual tests use a
+**What is tested.** The same steps as the end-to-end tests, on 69 combinations of motor, sensor, motor driver and settings. The usual tests use a
 simulated board without a brand. Here the library runs its own code for the STM32: its timers make the voltage, its ADC reads the
-current, its interrupts read the sensor. Some of them drive the six transistors one by one (6PWM), and ten are played on a complete board, the
+current, its interrupts read the sensor. Some of them drive the six transistors one by one (6PWM), and nine are played on a complete board, the
 B-G431B-ESC1, with its own current sensors.
 
 **What must happen.** The motor must do as well as with the `dev` version on the same processor. A processor has limits of its own: the
