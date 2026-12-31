@@ -83,7 +83,7 @@ def changed(repo, base, head, cache_dir):
 def not_compiled(path):
     """A file of the library that no test of the suites compiles."""
     import path_filter
-    return not path_filter.relevant([path]) and not path_filter.stm32([path]) and not path_filter.avr([path])
+    return not path_filter.relevant([path]) and not path_filter.stm32([path]) and not path_filter.avr([path]) and not path_filter.esp32([path])
 
 
 def _extract(git_dir, tree, dest):

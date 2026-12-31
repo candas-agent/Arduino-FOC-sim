@@ -223,5 +223,5 @@ tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits
 
 `--stm32 f103,g431`: 97 combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 9 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor, 19 with a fault; a few of them are not among the ones above) with the STM32 code of the
 library, on the simulated processors named: `f103` (and 4 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 16 of its own), or `all`. `shared` plays each one on one processor only. The runs are
-named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. Their reference, `tests/reference/stm32.json`, has the 602 runs and is to be made
-again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all --no-reference --save-reference tests/reference/stm32.json`.
+named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. `espressif` plays 24 runs on the [simulated ESP32](esp32.md). Their reference, `tests/reference/stm32.json`, has the 602 runs of `all` and these 24, and is to be made
+again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all,espressif --no-reference --save-reference tests/reference/stm32.json`.

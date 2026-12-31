@@ -87,6 +87,10 @@ CHIP_USES = ["clock", "clock_timer0", "clock_restarts", "clock_restarts_timer0",
 PWM_SIGNALS = ["1_kHz", "200_Hz", "short_pulse", "speed_and_direction"]
 # sketches/targeted_stm32_two_motors: the timers of its two motors
 MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4", "TIM4_TIM1", "TIM2_TIM4", "TIM1_TIM3+4"]
+# sketches/targeted_esp32_pwm: number of each group of motors there; targeted_esp32_adc: of each current sense
+ESP32_PWM = ["1PWM", "2PWM", "3PWM", "4PWM", "6PWM", "two_3PWM", "two_3PWM_two_frequencies", "four_3PWM", "three_4PWM", "6PWM_and_two_3PWM", "two_6PWM"]
+ESP32_CURRENT = ["inline", "two_inline", "low_side_10_kHz", "low_side_25_kHz", "low_side_50_kHz", "low_side_6PWM", "two_low_side", "low_side_and_inline",
+                 "low_side_and_pin", "low_side_and_pin_adc2", "low_side_and_sensor", "low_side_and_encoder"]
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -180,6 +184,10 @@ def wiring(v):
         pwm = (9, 10, 11) if "timer0" not in use else (9, 4, 13) if mega else (9, 5, 6)
         cfg.update(zip(("pwm_a", "pwm_b", "pwm_c"), pwm), use=CHIP_USES.index(use), inline=int("current" in use))
         cfg.update({"hall_a": 2, "hall_b": 3, "hall_c": 18} if "halls" in use else {"enc_a": 2, "enc_b": 3, "ppr": 500})
+    if "esp32_pwm" in v:
+        v["use"] = ESP32_PWM.index(v.pop("esp32_pwm"))
+    if "esp32_current" in v:
+        v["use"] = ESP32_CURRENT.index(v.pop("esp32_current"))
     if "mcu_motors" in v:  # two motors on one STM32, sketches/targeted_stm32_two_motors
         v["wiring"] = MCU_MOTORS.index(v.pop("mcu_motors"))
     if "group" in v:
@@ -198,7 +206,7 @@ def expand(spec):
             m = spec["motors"][motor]
             for values in itertools.product(*f["axes"].values()):
                 axes = dict(zip(f["axes"], values))
-                board = axes.get("mcu")  # an STM32 with its own code (suite/build.py, BOARD_ARCH)
+                board = axes.get("mcu")  # a processor with its own code (suite/build.py: BOARD_ARCH, ESP32_ARCH; suite/avr.py)
                 settings = dict(motors[m["model"]]["model"], **spec["settings"]["model"])
                 settings.update(m["set"])
                 settings.update(f.get("set") or {})
@@ -502,7 +510,7 @@ def play(cases, lib, out, a, drivers=None):
     drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
         key = sk, arch
-        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.BOARD_ARCH or arch in avr.BOARDS or arch == "stm32-nofpu" else ""))
+        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.OWN_CODE or arch in avr.BOARDS or arch == "stm32-nofpu" else ""))
         for f in (exes[key], exes[key] + ".error"):
             if os.path.exists(f):
                 os.remove(f)
@@ -516,7 +524,7 @@ def play(cases, lib, out, a, drivers=None):
                 if arch not in objs:
                     objs[arch] = build.build_library(lib["path"], cache, a.jobs, reuse=lib["repo"] != "local", arch=arch)
                 err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders[sk] else None, folders[sk])
-        except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST fail
+        except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST or of Espressif fail
             objs.setdefault(arch, ([], {}))
             err = str(e)
         if err:
@@ -525,7 +533,7 @@ def play(cases, lib, out, a, drivers=None):
             os.makedirs(os.path.dirname(exes[key]), exist_ok=True)
             with open(exes[key] + ".error", "w") as f:
                 f.write(build.build_error(errors[key], lib["path"])["line"])
-    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32" and arch not in build.BOARD_ARCH and arch not in avr.BOARDS) and errors:
+    if len(errors) == len(exes) or any(failed for arch, (_, failed) in objs.items() if arch != "32" and arch not in build.OWN_CODE and arch not in avr.BOARDS) and errors:
         return next(iter(errors.values()))
     # one sketch or one STM32 alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     with ThreadPoolExecutor(a.jobs) as ex:

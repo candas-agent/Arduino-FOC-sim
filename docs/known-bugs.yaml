@@ -552,3 +552,32 @@ bugs:
     title: "Arduino Uno and Mega: wrong angle with a magnetic sensor of 15 or 16 bits"
     what: The counts per turn do not fit in the 16 bits of an `int` there. The usual sensors have 12 or 14 bits.
     tests: [targeted_avr_numbers]
+  - severity: severe
+    title: "ESP32, two motors with low-side current sense: the currents of one can freeze"
+    what: >-
+      The reading of a current is made by an interrupt that lasts about 11 us. When those of the two motors overlap, the late one finds the timer in its second half and gives up.
+      According to the moment when the second motor starts, this can happen at each period: the currents of one motor stay at their last value.
+    tests: [targeted_esp32_current]
+    seen: on the simulated ESP32 only, with an estimated duration of the interrupts
+  - severity: medium
+    title: "ESP32: an encoder loses its position at high speed when the currents are measured"
+    what: >-
+      The pulses wait while a current is read (about 11 us). When both outputs of the encoder have changed meanwhile, the chip serves them in the order of their pins, and the library
+      counts the wrong way. With 2048 pulses per turn and a low-side sense at 25 kHz, right at 300 rpm, wrong at 720 rpm. A counter of the chip does not have this limit
+      (`ESP32HWEncoder` of the drivers library).
+    tests: [targeted_esp32_current]
+    seen: on the simulated ESP32 only, with an estimated duration of the interrupts
+  - severity: medium
+    title: "ESP32 with LEDC, 6PWM: a phase switched off keeps its low side on"
+    what: >-
+      The low side stays on all the time when the phase must be off, also when the driver is disabled: the motor is braked instead of free. The library warns that this
+      driver is not tested. The usual 6PWM of the ESP32 (MCPWM) is right.
+    tests: [targeted_esp32_pwm_ledc]
+  - severity: minor
+    title: "ESP32 with LEDC: two motors cannot have two PWM frequencies"
+    what: The first motor takes the frequency of the second one, without a message.
+    tests: [targeted_esp32_pwm_ledc]
+  - severity: minor
+    title: "ESP32 with LEDC: a second motor with 4 PWM outputs is refused"
+    what: The first of the 8 outputs of each group is not used, except with 3 PWM outputs. There is no room left for the last one.
+    tests: [targeted_esp32_pwm_ledc]

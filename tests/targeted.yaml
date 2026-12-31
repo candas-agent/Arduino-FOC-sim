@@ -125,6 +125,21 @@ columns:
     clock: ["_delay*", "*_micros()*"]
     start: ["initFOC*", "current sense starts*"]
     motor: ["*asked*"]
+  esp32_pwm:
+    start: ["starts*"]
+    frequency: ["frequency*"]
+    duty cycle: ["duty cycle*"]
+    same middle: ["same middle*"]
+    dead time: ["both sides*", "dead time*"]
+    phase states: ["phase states*"]
+  esp32_current:
+    start: ["starts*", "refused*"]
+    zero: ["zero*"]
+    currents: ["currents \\[*"]
+    instant: ["one phase per period*", "instant*", "duration*"]
+    currents with analogRead: ["currents, another pin*", "currents, analog sensor*"]
+    other pin: ["other pin*", "angle*"]
+    encoder: ["encoder*"]
   stm32_break:
     start: ["starts*"]
     stop: ["stop*"]
@@ -593,6 +608,56 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
+  esp32_pwm: &esp32_pwm
+    title: PWM of the ESP32 and ESP32-S3
+    columns: esp32_pwm
+    no_motor: true
+    about: >-
+      the PWM code of the library for the ESP32 and the drivers of Espressif on simulated registers: one to four motors, every edge of their pins
+    sketch: targeted_esp32_pwm
+    motors: [gimbal]
+    axes:
+      mcu: [esp32, esp32s3]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies, four_3PWM, three_4PWM, 6PWM_and_two_3PWM, two_6PWM]
+  esp32_pwm_ledc:
+    <<: *esp32_pwm
+    title: PWM of the ESP32 made by the LEDC peripheral
+    about: the same with the flag SIMPLEFOC_ESP32_USELEDC, the code of the chips that have no motor control PWM
+    axes:
+      mcu: [esp32_ledc]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies, four_3PWM, three_4PWM]
+  esp32_pwm_software:
+    <<: *esp32_pwm
+    title: 6PWM of the ESP32, dead time made by the program
+    about: the same with SIMPLEFOC_ESP32_HW_DEADTIME=false
+    axes:
+      mcu: [esp32_softdt]
+      esp32_pwm: [6PWM, two_6PWM]
+  esp32_current: &esp32_current
+    title: Current sense of the ESP32 and ESP32-S3
+    columns: esp32_current
+    no_motor: true
+    about: >-
+      the in-line and low-side current senses of the library on an ESP32 and an ESP32-S3, one or two motors, with other analog pins read by the program
+    sketch: targeted_esp32_adc
+    motors: [gimbal]
+    axes:
+      mcu: [esp32, esp32s3]
+      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_and_pin, low_side_and_pin_adc2, low_side_and_sensor, low_side_and_encoder]
+  esp32_current_software:
+    <<: *esp32_current
+    title: Low-side current sense of the ESP32, 6PWM with the dead time made by the program
+    about: the six comparators are taken by the duty cycles, the current is read at another instant
+    axes:
+      mcu: [esp32_softdt]
+      esp32_current: [low_side_6PWM]
+  esp32_current_ledc:
+    <<: *esp32_current
+    title: Current sense of the ESP32 with the LEDC peripheral
+    about: in-line only, the low-side current sense must be refused
+    axes:
+      mcu: [esp32_ledc]
+      esp32_current: [inline, two_inline, low_side_25_kHz]
   avr_numbers:
     title: Calculations on an Arduino Mega
     no_motor: true
@@ -1355,3 +1420,28 @@ known_bugs:
       Arduino Uno and Mega: _powtwo() calculates the counts per turn of a magnetic sensor in an int: negative with 15 bits, 0 with 16
     cases: [avr_numbers/*_magnetic_15_bits, avr_numbers/*_magnetic_16_bits]
     check: "Magnetic sensor of *"
+  - about: >-
+      ESP32 with LEDC, 6PWM: a phase that must be off (PHASE_OFF, PHASE_HI) keeps its low side on all the time: a duty cycle of 0 is written to an output
+      that is inverted. The library warns that this 6PWM is not tested
+    cases: [esp32_pwm_ledc/*_6PWM]
+    check: "phase states*"
+  - about: >-
+      ESP32 with LEDC: the channels are counted from 1 with 1, 2, 4 and 6 PWM outputs (from 0 with 3PWM), so the last one of each group of 8 does not
+      exist: the second motor of 4PWM is refused, though the 16 channels are enough
+    cases: [esp32_pwm_ledc/*_three_4PWM]
+    check: "starts*"
+  - about: >-
+      ESP32 with LEDC: every motor of a group uses the same timer: the PWM frequency of the second motor becomes that of the first one, without a message
+    cases: [esp32_pwm_ledc/*_two_3PWM_two_frequencies]
+    check: "frequency*"
+  - about: >-
+      ESP32, low-side current sense on two motors: the interrupt of a motor lasts about 11 us (the conversion). One that comes during that of the other motor is
+      served late, and the library then asks the timer whether it counts up or down: it counts down by then, the reading is left out. According to the
+      moment when the second motor starts, the currents of one motor are never read again
+    cases: [esp32_current/*_two_low_side]
+    check: "*"
+  - about: >-
+      ESP32, encoder read with interrupts next to a current sense: the pins wait during the 11 us of the conversion of a current. When both have changed meanwhile, the
+      driver of Espressif serves them in the order of their numbers, not of their edges; Encoder::handleA() and handleB() then count two steps the wrong way
+    cases: [esp32_current/*_low_side_and_encoder]
+    check: "encoder*"

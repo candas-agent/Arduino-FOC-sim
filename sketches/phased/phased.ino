@@ -31,9 +31,51 @@
 //   ffv <x>               motor.feed_forward_velocity (no Commander command: always code)
 //   ramp <rad/s>          the target moves at this rate, a little at every loop (no Commander command); 0 stops
 //
-// On a simulated STM32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board.
+// On a simulated STM32 or ESP32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board.
 #include <SimpleFOC.h>
-#ifdef SIM_BOARD
+#if defined(SIM_BOARD) && defined(ARDUINO_ARCH_ESP32)
+#ifdef SIM_ESP32S3
+#define PIN_PWM_A 4
+#define PIN_PWM_B 5
+#define PIN_PWM_C 6
+#define PIN_EN_A 7
+#define PIN_EN_B 15
+#define PIN_EN_C 16
+#define PIN_CS_A 1
+#define PIN_CS_B 2
+#define PIN_CS_C 3
+#define PIN_IN_A 17
+#define PIN_IN_B 18
+#define PIN_IN_C 8
+#define PIN_SPI_CS 10
+#define PIN_MAG_PWM 17
+#define PIN_MAG_ANALOG 9
+#define COIL_PINS 4, 5, 6, 21  // 4PWM: 1A, 1B, 2A, 2B; 2PWM: the first two
+#define DIR_PINS_A 38, 39
+#define DIR_PINS_B 40, 41
+#define SIX_PINS 4, 5, 6, 21, 7, 15
+#else
+#define PIN_PWM_A 16
+#define PIN_PWM_B 17
+#define PIN_PWM_C 4
+#define PIN_EN_A 13
+#define PIN_EN_B 14
+#define PIN_EN_C 12
+#define PIN_CS_A 36
+#define PIN_CS_B 39
+#define PIN_CS_C 34
+#define PIN_IN_A 25
+#define PIN_IN_B 26
+#define PIN_IN_C 27
+#define PIN_SPI_CS 5
+#define PIN_MAG_PWM 25
+#define PIN_MAG_ANALOG 35
+#define COIL_PINS 16, 17, 4, 2
+#define DIR_PINS_A 32, 33
+#define DIR_PINS_B 21, 22
+#define SIX_PINS 16, 17, 4, 2, 13, 14
+#endif
+#elif defined(SIM_BOARD)
 #ifdef BOARD_TIM2
 #define PIN_PWM_A PA15
 #define PIN_PWM_B PB3
@@ -151,7 +193,11 @@ MagneticSensorSPI sensor = MagneticSensorSPI(AS5147_SPI, PIN_SPI_CS);
 #elif defined(SENSOR_MAGNETIC_I2C)
 MagneticSensorI2C sensor = MagneticSensorI2C(AS5600_I2C);
 #elif defined(SENSOR_MAGNETIC_ANALOG)
+#ifdef ARDUINO_ARCH_ESP32  // its analogRead() has 12 bits instead of 10
+MagneticSensorAnalog sensor = MagneticSensorAnalog(PIN_MAG_ANALOG, 4 * 14, 4 * 1020);
+#else
 MagneticSensorAnalog sensor = MagneticSensorAnalog(PIN_MAG_ANALOG, 14, 1020);
+#endif
 #elif defined(SENSOR_MAGNETIC_PWM)
 MagneticSensorPWM sensor = MagneticSensorPWM(PIN_MAG_PWM, 920, 4351, 128, 4223);  // AS5600 at 920 Hz
 void doPWM() { sensor.handlePWM(); }

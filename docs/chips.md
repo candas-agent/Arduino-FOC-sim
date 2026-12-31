@@ -32,6 +32,9 @@ the 6PWM driver, the I2C sensors, other chips of the family (ATmega32U4, 168).
 
 ## ESP32
 
-The calculations only (the same sketch as `avr_numbers`, without the magnetic sensors), played by hand on GitHub: **Actions**, **ESP32 calculations**, **Run workflow**. On `dev`
-they are all right (31/12/2026), negative angles included. The emulator has neither the PWM timers (MCPWM) nor the ADC as the library uses them, so no motor
-turns there and the code of `hardware_specific/esp32` is compiled but not run.
+Two ways, which do not test the same thing:
+
+- The code of the library for its PWM and its ADC, with the simulated motor, on simulated registers: [esp32.md](esp32.md).
+- The calculations in the program of the chip (the same sketch as `avr_numbers`, without the magnetic sensors), in the emulator, played by hand on GitHub:
+  **Actions**, **ESP32 calculations**, **Run workflow**. On `dev` they are all right (31/12/2026), negative angles included. The emulator has neither the PWM timers
+  (MCPWM) nor the ADC as the library uses them, so no motor turns there.

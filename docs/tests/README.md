@@ -110,6 +110,8 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 
 ### Arduino Uno and Mega
 
+- [PWM of the ESP32 and ESP32-S3](targeted_esp32_pwm.md), [PWM of the ESP32 made by the LEDC peripheral](targeted_esp32_pwm_ledc.md), [6PWM of the ESP32, dead time made by the program](targeted_esp32_pwm_software.md)
+- [Current sense of the ESP32 and ESP32-S3](targeted_esp32_current.md), [Low-side current sense of the ESP32, 6PWM with the dead time made by the program](targeted_esp32_current_software.md), [Current sense of the ESP32 with the LEDC peripheral](targeted_esp32_current_ledc.md)
 - [Calculations on an Arduino Mega](targeted_avr_numbers.md), [Clock of an Arduino Uno and Mega](targeted_avr_clock.md)
 - [Motor on an Arduino Uno and Mega](targeted_avr_motor.md), [Hall sensors on an Arduino Mega](targeted_avr_halls.md), [Current sense on an Arduino Uno and Mega](targeted_avr_current.md)
 

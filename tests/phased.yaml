@@ -214,6 +214,40 @@ stm32:
     - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
     - drone-encoder-3pwm_cs-foc_current-nocascade-svpwm-cs_a_inverted-none
 
+# --stm32 espressif: the runs on the simulated ESP32 (docs/esp32.md); <board>: in-line sense or none
+espressif:
+  esp32_low_side:
+    - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - gimbal-encoder-3pwm_cs-foc_current-nocascade-svpwm-dead_time-none
+    - hub-encoder-3pwm_cs-dc_current-nocascade-svpwm-perfect-none
+    - hub-magnetic-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - hub-openloop-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+    - hub-observer-3pwm_cs-foc_current-cascade-svpwm-perfect-none
+    - drone-hall-3pwm_cs-foc_current-cascade-sine-perfect-load_step
+  esp32:
+    - hub-encoder-3pwm_cs-dc_current-nocascade-sine-cogging-none
+    - nema17_load-magnetic-2pwm-voltage-cascade_ff-sine-perfect-none
+    - nema17_load-encoder-4pwm_cs-foc_current-cascade_ff-sine-perfect-none
+    - nema17_load-encoder-hybrid_cs-foc_current-cascade-sine-perfect-none
+    - gimbal-magnetic_analog-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - nema17_load-magnetic_i2c-4pwm_cs-foc_current-cascade-sine-perfect-none
+  esp32_six_pwm:
+    - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - hub-encoder-3pwm_cs-dc_current-cascade_ff-sine-dead_time-none
+  esp32s3_low_side:
+    - gimbal-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-cogging-none
+    - hub-hall_smooth-3pwm_cs-voltage-cascade_ff-svpwm-perfect-none
+    - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
+  esp32s3:
+    - gimbal-openloop-3pwm_cs-dc_current-cascade-svpwm-sense_errors-none
+    - nema17_load-magnetic-4pwm_cs-foc_current-cascade-sine-perfect-none
+  esp32s3_six_pwm:
+    - hub-hall_smooth-3pwm_cs-foc_current-nocascade-svpwm-perfect-none
+  esp32_ledc:  # the PWM of the chips without motor PWM
+    - hub-encoder-3pwm_cs-foc_current-cascade_ff-svpwm-bemf_harmonics-none
+    - gimbal-hall-3pwm_cs-foc_current-cascade-svpwm-cogging-sensor_loss
+    - nema17_load-openloop-4pwm_cs-foc_current-cascade-sine-slow_mcu-none
+
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
   # known limits: not library bugs, shown like known bugs so that they do not count as failures (checked 19-20/12)

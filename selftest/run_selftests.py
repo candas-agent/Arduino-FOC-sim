@@ -44,6 +44,7 @@ BOARDS = [("STM32F103", ["--board", "f103", "--low-side"], BOARD_RUNS),
               "phased/gimbal_load-magnetic_i2c-3pwm-voltage-cascade_ff-sine-motor_values-none",
               "phased/gimbal_load-magnetic_pwm-3pwm-voltage-cascade_ff-svpwm-cogging-none"]),
           ("STM32F103, a hall wire that breaks", ["--stm32", "f103"], ["f103/gimbal-hall-3pwm_cs-foc_current-cascade-svpwm-cogging-sensor_loss"]),
+          ("ESP32, low-side sense", ["--stm32", "espressif"], ["esp32/gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none"]),
           ("B-G431B-ESC1", ["--board", "esc1"], ["phased/gimbal-hall-6pwm_cs_abc-foc_current-cascade-sine-perfect-none"])]
 
 

@@ -12,6 +12,7 @@ import platform
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
+import esp32core
 import stm32core
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -65,6 +66,18 @@ for _a, (_b, _i) in list(BOARD_ARCH.items()):
     BOARD_ARCH["stm32_" + _a] = (_b, _i)
 
 
+# "esp32", "esp32s3"...: the library as for this board, its ESP32 files and the PWM drivers of Espressif included, on the simulated
+# registers of sim/esp32 (docs/esp32.md). 32 bits, as the processor
+ESP32_ARCH = {}
+for _b in esp32core.BOARDS:
+    for _p, _from in (("", "32"), ("stm32_", "stm32")):  # stm32_: run by an ARM machine
+        ESP32_ARCH[_p + _b] = _b
+        ARCH_FLAGS[_p + _b] = ARCH_FLAGS[_from] + ["-std=gnu++17", "-fpermissive", "-UNDEBUG"]
+
+
+OWN_CODE = {**BOARD_ARCH, **ESP32_ARCH}  # the simulated processors: their own code in the library is compiled
+
+
 def on_arm(target):
     """The programs run as ARM code: --build stm32, or an ARM computer."""
     return target.startswith("stm32") or platform.machine() in ("aarch64", "arm64")
@@ -75,7 +88,7 @@ def arch_of(how, arch):
     not whatever the --build; on a computer, no_fpu is a normal build: __ARM_FP is not defined there either."""
     if how == "computer":
         return "64" if arch == "no_fpu" else arch
-    if arch in BOARD_ARCH:
+    if arch in BOARD_ARCH or arch in ESP32_ARCH:
         return "stm32_" + arch
     if arch == "no_fpu":
         return "stm32-nofpu"
@@ -131,6 +144,9 @@ def api_flags(lib):
 
 
 def includes(lib, arch="64"):
+    if arch in ESP32_ARCH:
+        core = esp32core.fetch(os.path.join(ROOT, ".cache"))
+        return esp32core.flags(core, ESP32_ARCH[arch], SIM) + ["-I", os.path.join(SIM, "model"), "-I", os.path.join(lib, "src")]
     if arch in BOARD_ARCH:
         core = stm32core.fetch(os.path.join(ROOT, ".cache"))
         return stm32core.flags(core, BOARD_ARCH[arch][0], SIM) + ["-I", os.path.join(SIM, "model"), "-I", os.path.join(lib, "src")]
@@ -145,7 +161,7 @@ def library_sources(lib, arch="64"):
     for d, _, files in os.walk(src):
         rel = os.path.relpath(d, src)
         path = rel.split(os.sep)
-        if "hardware_specific" in path and not (arch in BOARD_ARCH and "stm32" in path):
+        if "hardware_specific" in path and not (arch in BOARD_ARCH and "stm32" in path or arch in ESP32_ARCH and "esp32" in path):
             continue
         out += [os.path.join(d, f) for f in files if f.endswith(".cpp")]
     out += [os.path.join(src, "drivers", "hardware_specific", "generic_mcu.cpp"),
@@ -207,7 +223,9 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
         h.update(options)
         st.update(options)
         st.update(("%s|%s|%s|%s|%s" % (arch.replace("_irq", ""), compiler(arch), FLAGS, ARCH_FLAGS[arch.replace("_irq", "")], stm32core.version())).encode())
-    for d in ("arduino", "model") + ((os.path.join("stm32", "board"),) if arch in BOARD_ARCH else ()):
+    if arch in ESP32_ARCH:
+        h.update((arch + esp32core.version() + " ".join(esp32core.BOARDS[ESP32_ARCH[arch]]["defines"])).encode())
+    for d in ("arduino", "model") + ((".", os.path.join("stm32", "board")) if arch in BOARD_ARCH else (".", "esp32", os.path.join("esp32", "idf")) if arch in ESP32_ARCH else ()):
         for f in sorted(os.listdir(os.path.join(SIM, d))):
             if f.endswith(".h"):
                 with open(os.path.join(SIM, d, f), "rb") as fh:
@@ -231,6 +249,11 @@ def build_library(lib, build_dir, jobs, reuse=False, arch="64"):
         for s in stm32core.sources(stm32core.fetch(os.path.join(ROOT, ".cache")), BOARD_ARCH[arch][0]):
             first = [] if "_hal_" in os.path.basename(s) else ["-include", "Arduino.h"]
             work.append((s, os.path.join(st_dir, os.path.basename(s) + ".o"), inc + first + ["-x", "c++"], True, arch))
+    if arch in ESP32_ARCH:
+        own = includes(lib) + ["-DSIM_MCU"]
+        work.append((os.path.join(SIM, "esp32", "mcu.cpp"), os.path.join(obj_dir, "sim_mcu.o"), inc + ["-std=gnu++17"], False, arch))
+        for s in esp32core.sources(esp32core.fetch(os.path.join(ROOT, ".cache")), ESP32_ARCH[arch]):
+            work.append((s, os.path.join(obj_dir, "idf_" + os.path.basename(s) + ".o"), inc + ["-x", "c", "-std=gnu17"], reuse, arch))
     for s in ("model/plant.cpp", "model/stepper.cpp", "hal.cpp"):
         work.append((os.path.join(SIM, s), os.path.join(obj_dir, "sim_" + os.path.basename(s) + ".o"), own, False, arch))
     if no_fpu(arch):
@@ -256,6 +279,9 @@ def driver_sources(drivers, dirs):
     return out
 
 
+WRAP = "-Wl,--wrap=_Z19_writeDutyCycle2PWMffPv,--wrap=_Z19_writeDutyCycle4PWMffffPv,--wrap=_Z19_writeDutyCycle3PWMfffPv,--wrap=_Z19_writeDutyCycle6PWMfffP10PhaseStatePv"  # sim/duty_time.h
+
+
 def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), defines=None):
     """Compiles one sketch unmodified and links it with the library (and, for sketches that use them, the given
     folders of the Arduino-FOC-drivers library). Returns None or the compiler error."""
@@ -277,11 +303,13 @@ def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), 
     # version declares but its generic code does not define (e.g. low-side sense before v2.2) does not stop the link
     # checked: without the run-time library of the compiler; stm32: a complete program, no ARM library to install
     link = [] if arch == "checked" else ["-static", "-no-pie"] if arch.startswith("stm32") else ARCH_FLAGS[arch]
+    if arch in ESP32_ARCH:
+        link = link + [WRAP]
     if arch in BOARD_ARCH:
         # H7: its peripherals end at 0x5c002000, where Linux puts a program that can be placed anywhere (-pie): put it at 0x08048000
         if stm32core.BOARDS[BOARD_ARCH[arch][0]]["family"] == "H7" and "-no-pie" not in link:
             link = link + ["-no-pie"]
-        link = link + ["-Wl,--wrap=pinmap_pinout,--wrap=_Z19_writeDutyCycle2PWMffPv,--wrap=_Z19_writeDutyCycle4PWMffffPv,--wrap=_Z19_writeDutyCycle3PWMfffPv,--wrap=_Z19_writeDutyCycle6PWMfffP10PhaseStatePv"]  # sim/stm32/board/mcu.cpp
+        link = link + [WRAP + ",--wrap=pinmap_pinout"]  # sim/stm32/board/mcu.cpp
     r = subprocess.run([compiler(arch)] + link + ["-Wl,--gc-sections", "-o", out] + objs + [obj], capture_output=True, text=True)
     return r.stderr if r.returncode else None
 
