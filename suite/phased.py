@@ -310,7 +310,7 @@ def dead_time_loss(m, vbus, pwm):
 
 def build_key(c):
     # the dead time variant has its own alignment voltage (make)
-    return "phased_%s_%s_%s%s%s" % (c["motor"], c["sensor"], c["driver"], "_dead_time" if c["variant"] == "dead_time" else "",
+    return "phased_%s_%s_%s%s%s" % (c["motor"], c["sensor"], c["driver"], ("_dead_time" if c["variant"] == "dead_time" else "") + ("_32" if c.get("group") == "endurance" else ""),
                                     "_%s%s%s%s" % (c["board"], "_tim2" if BOARD_TIM2 else "", "_6pwm_" + c["six"] if "six" in c else "", "_ls" if low_side(c) else "") if "board" in c else "")
 
 
@@ -798,7 +798,8 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     for k, f in var.get("scale", {}).items():
         if k in cfg or k == "L":
             cfg[k] = cfg.get(k, 2e-3) * f
-    if special.get("wrap"):  # the 32-bit clock of the board goes back to 0 during the run (no effect on a 64-bit computer)
+    if special.get("wrap"):  # the 32-bit clock of the board goes back to 0 during the run (32-bit program, also on a computer: with
+        # 64 bits the clock goes on while the library keeps some instants on 32 bits, and the open loop turns 10 times too fast)
         cfg["micros_start"] = 2 ** 32 - special["wrap"] * 1e6
     for k, val in var.get("settings", {}).items():
         s[k] = val
@@ -820,7 +821,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     s["ino_root"] = "suite"
     s["derive"] = None
     s["serial_ok"] = ["Phased sketch ready"]
-    s["arch"] = build.arch_of(BUILD, c.get("board", "64"))
+    s["arch"] = build.arch_of(BUILD, c.get("board", "32" if special.get("wrap") else "64"))
     s["defines"] = defines
     s["drivers"] = ["encoders/MXLEMMING_observer"] if sensor == "observer" else \
         ["encoders/smoothing"] if sensor == "hall_smooth" else []

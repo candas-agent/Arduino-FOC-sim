@@ -152,7 +152,7 @@ is named after its group: `faults/hub-hall-...`.
 | `faults` | 490 | what `--faults` adds: a loop pause, a load step, an unplugged hall wire (phase 7), a current sense amplifier or hall wires exchanged at power-up. Every phase |
 | `trapezoid` | 302 | what `--trapezoid` adds: Trapezoid_120 and Trapezoid_150. Every phase |
 | `charac` | 62 | `characteriseMotor()` and the current gains computed from it (phases 0 and 1): all pairs of motor, sensor, current sense, modulation and board variant |
-| `endurance` | 60 | 60 s of rotation (phase 8 only), all pairs of values of every axis. The clock of the board starts 30 s before the wrap of a 32-bit `micros()` (71.6 minutes after power-up): it goes back to 0 during the run (on GitHub, where the library is 32-bit code) |
+| `endurance` | 60 | 60 s of rotation (phase 8 only), all pairs of values of every axis. The clock of the board starts 30 s before the wrap of a 32-bit `micros()` (71.6 minutes after power-up): it goes back to 0 during the run, compiled as 32-bit code on a computer too (`g++-multilib`) |
 
 Not covered: a fault on a simulated STM32, the loss of a sensor other than a hall sensor.
 
