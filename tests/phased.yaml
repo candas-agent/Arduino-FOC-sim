@@ -125,30 +125,35 @@ stm32:
     - hub-magnetic-3pwm_cs_ac-voltage-nocascade-sine-sense_errors-none
     - hub-openloop-3pwm_cs-dc_current-cascade-svpwm-dead_time-none
   # the same with a 6PWM driver in place of the 3PWM one, and a low-side sense: high and low side outputs of TIM1, its dead time
-  # (no observer: it does not know the voltage the dead time takes and does not close its loop, as in the variant dead_time)
+  # (observer: it does not know the voltage the dead time takes, its runs are faster ones, see faster() in suite/phased.py)
   six_pwm:
     - drone-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - drone-hall-3pwm_cs-dc_current-cascade_ff-svpwm-perfect-none
     - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
     - gimbal-magnetic-3pwm_cs-voltage-nocascade-svpwm-perfect-none
+    - gimbal-observer-3pwm_cs-voltage-cascade-sine-perfect-none
     - gimbal-openloop-3pwm_cs-dc_current-cascade-sine-perfect-none
     - hub-encoder-3pwm_cs-dc_current-cascade_ff-sine-dead_time-none
+    - hub-observer-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - hub-hall_smooth-3pwm_cs-foc_current-nocascade-svpwm-perfect-none
   # six independent outputs of two timers, on the f103 only; in-line sense: no timer is left to start the ADC
   six_pwm_software:
     - drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-perfect-none
     - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
     - hub-encoder-3pwm_cs-foc_current-cascade_ff-svpwm-perfect-none
+    - hub-observer-3pwm_cs-foc_current-cascade-sine-perfect-none
   # B-G431B-ESC1: 6PWM, its shunts and op-amps on the three phases
   esc1:
     - drone-encoder-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - drone-hall_smooth-3pwm_cs-dc_current-cascade-svpwm-perfect-none
+    - drone-observer-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - gimbal-encoder-3pwm_cs-voltage-cascade-svpwm-perfect-none
     - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
     - gimbal-openloop-3pwm_cs-dc_current-cascade-sine-perfect-none
     - hub-encoder-3pwm_cs-dc_current-nocascade-sine-perfect-none
     - hub-hall-3pwm_cs-foc_current-cascade_ff-svpwm-perfect-none
     - hub-hall_smooth-3pwm_cs-foc_current-nocascade-svpwm-perfect-none
+    - hub-observer-3pwm_cs-foc_current-cascade-svpwm-perfect-none
     - hub-openloop-3pwm_cs-foc_current-cascade-sine-perfect-none
 
   # stepper on two H-bridges (2PWM, 4PWM) or on the three legs of a 3PWM driver (hybrid), in-line sense or none
@@ -205,6 +210,7 @@ stm32:
   faults_esc1:
     - drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-cogging-loop_pause
     - drone-hall-3pwm_cs-foc_current-cascade-sine-perfect-load_step
+    - gimbal-observer-3pwm_cs-voltage-cascade-svpwm-perfect-loop_pause
     - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
     - drone-encoder-3pwm_cs-foc_current-nocascade-svpwm-cs_a_inverted-none
 
