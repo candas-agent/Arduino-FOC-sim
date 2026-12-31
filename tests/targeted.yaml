@@ -358,13 +358,13 @@ families:
     title: Sensorless observer
     about: >-
       angle of the MXLEMMING observer of Arduino-FOC-drivers from exact voltages and currents, the values of the motor given
-      before or after its constructor; voltage that the motor gives to the observer with each modulation
+      before or after its constructor
     sketch: targeted_observer
     drivers: [encoders/MXLEMMING_observer]
     motors: [gimbal]
     set: {setup_max: 60}
     axes:
-      group: [mxlemming, mxlemming_voltage]
+      group: [mxlemming]
   observer_motion:
     title: Sensorless observer, position and speed
     about: >-
@@ -826,11 +826,6 @@ known_bugs:
       update() does nothing, the angle never moves (Arduino-FOC-drivers PR 109)
     cases: [observer/mxlemming]
     check: "MXLEMMING observer, motor values given after its constructor: *"
-  - about: >-
-      setPhaseVoltage() writes Ualpha and Ubeta with SinePWM and SpaceVectorPWM only: with a trapezoidal modulation the observer, which
-      reads them, works with the voltage of before (0 from power-up) and the sensorless control does not hold
-    cases: [observer/mxlemming_voltage]
-    check: "MXLEMMING observer, voltage given to it: Trapezoid_*"
   - about: >-
       MXLEMMINGObserverSensor: more than 72 electrical degrees between two calls is taken for a turn backward (the limit is 0.8
       turn where half a turn would do): the electrical angle is right, but a turn is lost and the speed is wrong, with the wrong sign

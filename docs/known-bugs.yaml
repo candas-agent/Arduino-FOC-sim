@@ -339,12 +339,6 @@ bugs:
     tests: [targeted_observer_motion]
     seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
   - severity: medium
-    title: "MXLEMMING observer: no control with a trapezoidal modulation"
-    what: >-
-      The observer needs the voltage of the motor, which the library only writes down for `SinePWM` and `SpaceVectorPWM`. With `Trapezoid_120` and
-      `Trapezoid_150` it reads 0, or the voltage of before a change of modulation: its angle is wrong and the motor does not hold its speed.
-    tests: [targeted_observer]
-  - severity: medium
     title: Two SPI sensors with different resolutions
     what: The bit mask of the first sensor is used for all of them. After a 12-bit sensor, a 14-bit one gives a wrong angle.
     tests: [targeted_read_spi]

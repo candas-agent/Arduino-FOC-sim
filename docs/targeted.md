@@ -495,9 +495,6 @@ the values of the motor: before the constructor of the observer, or after it.
 | <a name="observer-usual"></a>usual | 4 s forward. During the last 2 s the electrical angle must stay within 0.1 rad of the true one |
 | <a name="observer-negative"></a>negative | the same backward |
 
-A second case (`mxlemming_voltage`), one row per modulation: the voltage that the observer reads (`motor.Ualpha` and `motor.Ubeta`) against the one set on
-the three phases, over one electrical turn, for 2 V and -2 V.
-
 <a name="observer_motion"></a>
 ### Sensorless observer, position and speed (`observer_motion`)
 
