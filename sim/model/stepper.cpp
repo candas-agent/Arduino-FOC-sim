@@ -64,6 +64,25 @@ void StepperPlant::sharedLegOff(const double* e, double* v) const {
   v[0] = n[0] - n[2]; v[1] = n[1] - n[2];
 }
 
+// Dead time, averaged over the PWM period: at one edge the leg carries its mean current less the ripple, at the other the mean
+// plus the ripple, and each edge loses half of td x fpwm x vbus against the current it finds. Between -+5 mA: in proportion.
+double StepperPlant::legLoss(double amps, double ripple) const {
+  auto side = [](double x) { return std::min(1.0, std::max(-1.0, x / .005)); };
+  return P.td * P.fpwm * P.vbus / 2 * (side(amps - ripple) + side(amps + ripple));
+}
+
+// Taken from the voltages v of the coils. H-bridge: one of its two legs switches, the other stays low. Three phase driver: the
+// three legs switch, and leg C carries both currents back.
+void StepperPlant::deadTime(double* v) const {
+  double ripple[2], lost[2];
+  for (int x = 0; x < 2; x++) {  // half of the peak to peak, centred PWM: the coil sees one pulse per period, two on a three phase driver
+    ripple[x] = P.vbus * std::fabs(u[x]) * (1 - std::fabs(u[x])) / ((P.hybrid ? 4 : 2) * P.L * P.fpwm);
+    lost[x] = !P.hybrid && u[x] == 0 ? 0 : legLoss(i[x], ripple[x]);
+  }
+  const double back = P.hybrid ? legLoss(-i[0] - i[1], std::max(ripple[0], ripple[1])) : 0;
+  for (int x = 0; x < 2; x++) v[x] = u[x] * P.vbus - lost[x] + back;
+}
+
 void StepperPlant::step(double h) {
   if (!energy.begun) energy.store(stored());
   const double i0[2] = {i[0], i[1]}, w0 = w;
@@ -71,7 +90,8 @@ void StepperPlant::step(double h) {
   const double emf[2] = {-P.kt * w * std::sin(em), P.kt * w * std::cos(em)}, sn = std::sin(e), cs = std::cos(e);
   const double k = P.R * h / (2 * P.L);
   auto next = [&](int x, double v) { return ((1 - k) * i[x] + h / P.L * (v - emf[x])) / (1 + k); };  // mean current in R
-  double vs[2];  // shared leg C, driver off
+  double vs[2], vd[2] = {u[0] * P.vbus, u[1] * P.vbus};  // shared leg C, driver off; bridges on
+  if (P.td > 0 && !ext) deadTime(vd);
   const bool shared = P.hybrid && en == 0;
   if (shared) {
     const double es[2] = {P.R * i[0] + emf[0], P.R * i[1] + emf[1]};
@@ -85,7 +105,7 @@ void StepperPlant::step(double h) {
     for (double& x : i) if (std::fabs(x) < 1e-9) x = 0;
   }
   for (int x = 0; x < 2 && !shared; x++) {
-    if (en >> x & 1) { i[x] = next(x, u[x] * P.vbus); continue; }
+    if (en >> x & 1) { i[x] = next(x, vd[x]); continue; }
     // bridge off: the current flows back to the bus through the body diodes until zero. It starts again when the back-EMF
     // is higher than the bus and two diodes
     const double vc = P.vbus + 2 * P.vf;
@@ -114,7 +134,7 @@ void StepperPlant::step(double h) {
   for (int x = 0; x < 2; x++) {
     const double m = (i0[x] + i[x]) / 2;
     p += P.R * m * m;
-    energy.in += (shared ? vs[x] * m : (en >> x & 1) ? u[x] * P.vbus * m : -vc * std::fabs(m)) * h;  // with the two diodes
+    energy.in += (shared ? vs[x] * m : (en >> x & 1) ? vd[x] * m : -vc * std::fabs(m)) * h;  // with the two diodes
   }
   energy.out += p * h;
   energy.store(stored());
