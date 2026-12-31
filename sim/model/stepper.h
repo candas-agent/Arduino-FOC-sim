@@ -7,7 +7,7 @@
 // plus the detent torque -det sin(4 theta_e) (one period per full step: the rotor rests on a full step when no
 // current flows).
 //
-// Perfect board: each H-bridge applies its signed duty x bus voltage, averaged over the PWM period (no ripple, no
+// Perfect board by default (td: dead time): each H-bridge applies its signed duty x bus voltage, averaged over the PWM period (no ripple, no
 // dead time; the off-time of the duty recirculates through the low sides, slow decay). A coil whose bridge is
 // disabled (both sides of both legs off) only conducts through the body diodes: its current decays to zero against
 // the bus and stays there, unless the back-EMF is higher than the bus and two diodes: it then flows back to the bus.
@@ -30,6 +30,7 @@ struct StepperParams {
   double th0 = 0;            // initial electrical angle [rad] (the rotor then settles on the nearest detent)
   double ppr = 0;            // incremental encoder lines per turn (0: none)
   double hdiv = 16;          // integration steps per PWM period
+  double td = 0;             // dead time [s]: each leg that switches loses td x fpwm x vbus against its current (not with setBridges())
   bool hybrid = false;       // three phase driver: coil A between legs A and C, coil B between legs B and C (ua = duty A - C...)
 };
 
@@ -69,6 +70,8 @@ class StepperPlant {
   void step(double h);
   void sharedLegOff(const double* e, double* v) const;
   double stored() const;
+  double legLoss(double amps, double ripple) const;
+  void deadTime(double* v) const;
   // sine and cosine of 4 theta_e (detent torque and its energy), computed once per angle
   void detentTrig(double e) const { if (e != e_det) { e_det = e; sn_det = std::sin(4 * e); cs_det = std::cos(4 * e); } }
   mutable double e_det = NAN, sn_det = 0, cs_det = 1;
