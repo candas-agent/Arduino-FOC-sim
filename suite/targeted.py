@@ -68,7 +68,7 @@ CHOICES["top_speed_of"] = {
 # sketches/targeted_stm32_adc: number of each wiring there
 MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first", "six_pwm_no_timer"]
 # sketches/targeted_stm32_inline: number of each use of analogRead() there
-ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular"]
+ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular", "low_side_refused"]
 # sketches/targeted_stm32_sensors: number of each sensor there
 MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000",
                "hw_encoder_set_angle"]

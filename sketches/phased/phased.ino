@@ -46,7 +46,7 @@
 #define PIN_EN_A PB12
 #define PIN_EN_B PB13
 #define PIN_EN_C PB14
-#if defined(STM32G4xx)  // the small package has no PC0 to PC3
+#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)  // the small packages have no PC0 to PC3, or not on the ADC
 #define PIN_CS_A PA0
 #define PIN_CS_B PA1
 #define PIN_CS_C PA2
@@ -64,7 +64,7 @@
 #define PIN_IN_C PB8
 #define PIN_SPI_CS PA4
 #define PIN_MAG_PWM PB6
-#if defined(STM32G4xx)
+#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
 #define PIN_MAG_ANALOG PA3
 #elif defined(STM32H7xx)
 #define PIN_MAG_ANALOG PC4

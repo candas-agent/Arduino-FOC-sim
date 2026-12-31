@@ -45,6 +45,7 @@ BUILD = "computer"  # --build: "stm32" compiles the library as for a board (suit
 # --board, --stm32: a combination with a "board" plays the library with its own STM32 code, on this simulated processor
 # (docs/stm32.md)
 BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
+M0 = ["f072", "g071"]  # Cortex-M0: no low-side sense in the library, so not in "all" and "shared" of --stm32
 ESC1 = "esc1"  # B-G431B-ESC1: always 6PWM, low-side sense of the three phases through the op-amps of its STM32G431
 ESC1_MV_PER_A = 0.003 * 64 / 7 * 1000  # shunt x gain, resistors included (sketches/targeted_stm32_adc)
 ESC1_ZERO = 16 * 3.3 / 22 / (1 / 1.5 + 1 / 22 + 1 / 2.2)  # [V] at the ADC without current
@@ -1274,7 +1275,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
-    ap.add_argument("--board", choices=BOARDS + [ESC1],
+    ap.add_argument("--board", choices=BOARDS + M0 + [ESC1],
                     help="the library with its own STM32 code on this simulated processor (docs/stm32.md)")
     ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
     ap.add_argument("--six-pwm", nargs="?", const="hardware", choices=["hardware", "software"],

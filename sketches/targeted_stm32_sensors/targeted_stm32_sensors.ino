@@ -75,7 +75,7 @@ void setup() {
     check(fabs(x - truth) < 1e-3, "position after the index", "%.4f rad for %.4f rad", x, truth);
   } else if (use == 2) {
     static BLDCDriver3PWM driver(PA8, PA9, PA10);
-#ifdef STM32G4xx
+#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
     static LowsideCurrentSense cs(0.05f, 1, PA0, PA1, PA2);
 #elif defined(STM32H7xx)
     static LowsideCurrentSense cs(0.05f, 1, PC0, PC1, PA3);

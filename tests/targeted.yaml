@@ -539,7 +539,7 @@ families:
     axes:
       mcu: [esc1, esc1_irq]
       mcu_wiring: [TIM1]
-  stm32_analog_read:
+  stm32_analog_read: &stm32_analog_read
     title: In-line current sense and analogRead() on STM32
     columns: stm32_analog
     no_motor: true
@@ -551,7 +551,14 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
-  stm32_sensors:
+  stm32_analog_read_m0:
+    <<: *stm32_analog_read
+    title: In-line current sense on the STM32 with a Cortex-M0
+    about: the in-line current sense on an STM32F072 and an STM32G071, for which the library has no low-side one
+    axes:
+      mcu: [f072, g071]
+      analog_use: [inline, low_side_refused]
+  stm32_sensors: &stm32_sensors
     title: Position sensors with interrupts on STM32
     columns: stm32_sensors
     no_motor: true
@@ -563,6 +570,12 @@ families:
     axes:
       mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
       mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
+  stm32_sensors_m0:
+    <<: *stm32_sensors
+    title: Position sensors with interrupts on the STM32 with a Cortex-M0
+    axes:
+      mcu: [f072, g071]
+      mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
   stm32_pwm_input:
     title: PWM sensors measured by a timer of an STM32
     columns: stm32_pwm_input
@@ -573,7 +586,7 @@ families:
     drivers: [encoders/stm32pwmsensor, utilities/stm32pwm, comms/stm32speeddir]
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
   stm32_break:
     title: Emergency stop input of an STM32 timer
@@ -584,7 +597,7 @@ families:
     sketch: targeted_stm32_protect
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       protection: [pin, pin_before_init]
   stm32_comparator:
     title: Emergency stop by the comparators of an STM32G4
@@ -606,7 +619,7 @@ families:
     sketch: targeted_stm32_protect
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       watchdog_use: [loop, loop_stops]
   stm32_serial:
     title: Serial port of an STM32
@@ -617,7 +630,7 @@ families:
     sketch: targeted_stm32_serial
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       serial_use: [sending, receiving, 100_commands_per_s, no_pause_no_answer, no_pause, no_pause_LF, monitor]
   stm32_bus:
     title: Magnetic sensors on the SPI and I2C of an STM32
@@ -628,7 +641,7 @@ families:
     sketch: targeted_stm32_bus
     motors: [gimbal]
     axes:
-      mcu: [f103, f446, f746, g431, h723, l476]
+      mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600, AS5600_400_kHz_before_init, AS5600_400_kHz, AS5600_unplugged, AS5600_bus_stuck]
   stm32_two_motors:
     title: Two motors on one STM32
@@ -944,7 +957,7 @@ known_bugs:
   - about: >-
       STM32, in-line current sense: the library counts 1024 steps for 3.3 V but never sets the resolution. After analogReadResolution(12) in the
       program (GenericVoltageSense::init(12) of Arduino-FOC-drivers does it), the currents are read 4 times too large
-    cases: ["stm32_analog_read/*[0-9]_inline"]
+    cases: ["stm32_analog_read/*[0-9]_inline", stm32_analog_read_m0/*_inline]
     check: "currents after analogReadResolution*"
   - about: >-
       STM32, in-line current sense and _readRegularADCVoltage(): analogRead() has switched off or reset the ADC, which the library takes for still
@@ -954,12 +967,12 @@ known_bugs:
   - about: >-
       STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
       to 0 too early, position and speed are wrong
-    cases: [stm32_sensors/*_hw_encoder_80000]
+    cases: [stm32_sensors*/*_hw_encoder_80000]
     check: "speed*"
   - about: >-
       STM32HWEncoder (Arduino-FOC-drivers), more than 65536 counts per turn on a 16-bit timer: init() reports a success, the counter goes back
       to 0 too early, position and speed are wrong
-    cases: [stm32_sensors/*_hw_encoder_80000]
+    cases: [stm32_sensors*/*_hw_encoder_80000]
     check: "position*"
   - about: >-
       STM32MagneticSensorPWM (Arduino-FOC-drivers): the frequency given to the constructor is not passed on to STM32PWMInput, which
@@ -979,16 +992,22 @@ known_bugs:
   - about: >-
       STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) leaves the angle of the last speed as it was: the next getVelocity() takes the
       change for a movement, thousands of rad/s for a motor that stands still
-    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    cases: [stm32_sensors*/*_hw_encoder_set_angle]
     check: "speed after setCurrentAngle*"
   - about: >-
       STM32HWEncoder::setCurrentAngle() (Arduino-FOC-drivers) with a tiny negative angle: the angle rounds to a whole turn, and the count written
       is one more than the timer can hold
-    cases: [stm32_sensors/*_hw_encoder_set_angle]
+    cases: [stm32_sensors*/*_hw_encoder_set_angle]
     check: "monitor mcu_unsupported*"
   - about: >-
       STM32H7: STM32PWMInput of Arduino-FOC-drivers does not compile, the register field RCC_CFGR_PPRE1 does not exist there
     cases: [stm32_pwm_input/h723_*]
+    check: "compiles"
+  - about: >-
+      STM32F0 and G0 (Cortex-M0): the library itself does not compile, LL_ADC_INJ_IsTriggerSourceSWStart does not exist for their ADC
+      (issue 539, open PR 585). With that PR, STM32PWMInput of Arduino-FOC-drivers does not compile either, for the field
+      RCC_CFGR_PPRE1. The other cases of these processors are played without the file that does not compile
+    cases: ["stm32_pwm_input/[fg]07*"]
     check: "compiles"
   - about: >-
       STM32L4, two sensors of which one on phase C: three conversions are announced to the driver of ST and only two are

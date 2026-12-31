@@ -44,6 +44,9 @@ ARCH_FLAGS["stm32"] = STM32_ABI + ["-mcpu=cortex-m4", "-mfpu=fpv4-sp-d16", "-mfl
 NOFPU_CXX = os.environ.get("NOFPU_CXX", "arm-linux-gnueabi-g++-13")
 NOFPU_ABI = STM32_ABI + ["-march=armv7-a", "-mfpu=vfpv3-d16", "-mfloat-abi=softfp", "-mthumb"]
 NOFPU_CORE = STM32_ABI + ["-mcpu=cortex-m3", "-mfloat-abi=soft"] + _CORE
+# Cortex-M0 and M0+ (STM32F0, G0): only the first Thumb instructions. The tables of a switch would need functions that the
+# library of the Linux compiler does not have
+M0_CORE = STM32_ABI + ["-mcpu=cortex-m0plus", "-mfloat-abi=soft", "-fno-jump-tables"] + _CORE
 ARCH_FLAGS["stm32-nofpu"] = NOFPU_CORE
 for _a in ("stm32", "stm32-nofpu"):
     ARCH_FLAGS[_a + "_checked"] = ARCH_FLAGS[_a] + ARCH_FLAGS["checked"]
@@ -58,7 +61,7 @@ for _a, (_b, _i) in list(BOARD_ARCH.items()):
     # -UNDEBUG: _Error_Handler() of the core is then a function, which sim/stm32/board/mcu.cpp makes visible, not an empty endless loop
     _more = ["-std=gnu++17", "-fpermissive", "-UNDEBUG"] + (["-DSIMPLEFOC_STM32_ADC_INTERRUPT"] if _i else [])
     ARCH_FLAGS[_a] = ARCH_FLAGS["32"] + _more
-    ARCH_FLAGS["stm32_" + _a] = (ARCH_FLAGS["stm32"] if stm32core.has_fpu(_b) else NOFPU_CORE) + _more
+    ARCH_FLAGS["stm32_" + _a] = (ARCH_FLAGS["stm32"] if stm32core.has_fpu(_b) else M0_CORE if stm32core.cortex_m0(_b) else NOFPU_CORE) + _more
     BOARD_ARCH["stm32_" + _a] = (_b, _i)
 
 
