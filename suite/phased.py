@@ -694,7 +694,11 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         begin("7 fault")
         tgt = vslow if sensor == "openloop" else v1
         say("target %s" % num(tgt))
-        measure("speed", tgt, "P7 before fault")
+        # open loop: the rotor swings around the turning field, its speed is judged on the mean, as in phase 3
+        swings = " open loop" if sensor == "openloop" else ""
+        measure("speed", None if swings else tgt, "P7 before fault" + swings)
+        if swings:
+            extra.append(("mean_speed", "7 fault", t[0] + step / 2, t[0] + step, {"target": tgt}))
         wait(step)
         f = c["fault"]
         if f == "loop_pause":
@@ -704,7 +708,7 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
         else:
             sim("hall_open=c")  # sensor_loss: hall only (no encoder / magnetic faults for now)
         fault_t = t[0]
-        measure("speed", None, "P7 after %s" % f)
+        measure("speed", None, "P7 after %s%s" % (f, swings))
         cur_lim = mp["current_limit"] if torque != "voltage" else \
             (mp["align_v"] if sensor == "openloop" else mp["voltage_limit"]) / R
         extra.append(("fault", "7 fault", t[0], t[0] + step, {"limit": cur_lim}))
