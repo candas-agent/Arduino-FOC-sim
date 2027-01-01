@@ -77,6 +77,22 @@ def unlisted(files, prefix=""):
     return bad
 
 
+def changed(old, new, prefix=""):
+    """[(level, what, [files])]: the entries of docs/coverage.yaml whose files differ between two versions of a library."""
+    def read(lib, f):
+        p = os.path.join(lib, f)
+        return open(p, "rb").read() if os.path.exists(p) else None
+    files = [f for f in sorted(set(sources(old)) | set(sources(new))) if read(old, f) != read(new, f)]
+    out, seen = [], set()
+    for e in sorted(entries(), key=lambda e: bool(e.get("rest"))):  # the rest last
+        globs = [g[len(prefix):] for g in e.get("files", []) if g.startswith(prefix) and (prefix or ":" not in g)]
+        mine = [f for f in files if f not in seen and any(fnmatch.fnmatchcase(f, g) and ("**" in g or f.count("/") == g.count("/")) for g in globs)]
+        seen |= set(mine)
+        if mine:
+            out.append((e["level"], e["what"], mine))
+    return out + ([("none", "In no entry of docs/coverage.yaml", [f for f in files if f not in seen])] if set(files) - seen else [])
+
+
 def sources(lib):
     """Its .cpp and .h files below src/."""
     return sorted(os.path.relpath(os.path.join(d, f), lib).replace(os.sep, "/") for d, _, fs in os.walk(os.path.join(lib, "src"))
@@ -121,7 +137,20 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lib", help="library whose files must all be listed (suite/library.py), with the pinned drivers library")
     ap.add_argument("--write", action="store_true", help="write docs/coverage.md")
+    ap.add_argument("--since", metavar="REF", help="only list what changed in the library from this version to --lib (default dev), and "
+                    "whether it is played: to decide what to adapt at a release of SimpleFOC (docs/simplefoc-releases.md)")
+    ap.add_argument("--drivers-since", metavar="REF", help="the same for Arduino-FOC-drivers, up to the version the tests use")
     args = ap.parse_args()
+    if args.since or args.drivers_since:
+        cache = os.path.join(ROOT, ".cache", "lib")
+        for since, now, prefix in ((args.since, args.lib or "dev", ""), (args.drivers_since, run_suite.DEFAULT_DRIVERS, "drivers:")):
+            if since:
+                since = "simplefoc/Arduino-FOC-drivers@" + since if prefix and "@" not in since else since
+                print("## %s -> %s\n" % (since, now))
+                for level, what, files in changed(*(library.resolve(x, cache)["path"] for x in (since, now)), prefix):
+                    print("- %s: %s\n  %s" % (LEVELS[level], what, ", ".join("`%s`" % f.replace("src/", "", 1) for f in files)))
+                print()
+        return 0
     known = tests()
     bad = problems(known)
     text = page(known)
