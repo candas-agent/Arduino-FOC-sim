@@ -120,6 +120,8 @@ board, plus the limits of the processor and the known defects of its code.
 - The PWM has 1280 steps, 12.5 mV on the drone motor at 16 V: 0.2 A in its 0.06 Ohm. The generic board has no steps.
 - `analogRead()` gives 10 bits: the inline currents have steps four times larger than on the generic board (its variant `adc_10bit`).
 - Zero of the current wrong by one step (open PR #604): 88 speed ripples out of their limits, 9 with that PR.
+- Three amplifiers, one of them inverted (`esc1/drone-encoder-...-cs_a_inverted-none`): the error of the zero no longer cancels between the phases, and the
+  steps of the current depend on it. They are not compared with `dev`, only judged on the fixed limits: the right zero (open PR #604) looked like a defect there.
 - PWM on TIM2: no motor starts, `initFOC()` finds a current of 0 (open PR #594). With that PR one of three scenarios is still refused, and
   another one has an overcurrent of 25 A: the lost start of the ADC. Both are right once this is corrected too.
 - Software 6PWM with a low-side sense on the STM32F103, on TIM1 and TIM8: `current_sense.init()` must refuse, for no timer can start the ADC. It reads
