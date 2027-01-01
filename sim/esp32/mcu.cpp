@@ -379,6 +379,7 @@ unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout) {
 uint16_t sim_spi_transfer16(uint16_t x, int bus = 0);
 SPIClass SPI;
 TwoWire Wire;  // its functions: sim/magnetic.h
+SimI2cDevice* sim_i2c_device = nullptr;  // sim/arduino/Wire.h
 uint16_t SPIClass::transfer16(uint16_t x) {
   settle();
   waitUntil(simTime() + 2e-6 + 16.0 / now.clock);  // the driver of the Arduino core around the 16 bits
