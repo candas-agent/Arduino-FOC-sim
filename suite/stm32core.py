@@ -11,7 +11,15 @@ import shutil
 import subprocess
 
 REPO = "https://github.com/stm32duino/Arduino_Core_STM32"
-TAG, SHA = "2.7.1", "08ab4549b71076c8fc80ee0b1d0e557f099e6e55"  # the version of PlatformIO's ststm32 19 and of the pins of targeted_stm32
+# versions that can be played. The first one is that of PlatformIO's ststm32 19 and of the pins of targeted_stm32; the others with
+# STM32_CORE=3.1.0 (docs/stm32.md). api: the commit of ArduinoCore-API (LGPL 2.1), a submodule since version 3
+CORES = {"2.7.1": {"sha": "08ab4549b71076c8fc80ee0b1d0e557f099e6e55"},
+         "3.1.0": {"sha": "649bedf3d616ec10b98700a07cb2dbe3e43d58cf", "api": "bce6000b5b1aaa6cc15374ecdc0ba5c80136e93c"}}
+API_REPO = "https://github.com/stm32duino/ArduinoCore-API"
+TAG = os.environ.get("STM32_CORE") or "2.7.1"
+if TAG not in CORES:
+    raise SystemExit("STM32_CORE=%s: not one of %s" % (TAG, ", ".join(CORES)))
+SHA, MAJOR = CORES[TAG]["sha"], int(TAG.split(".")[0])
 F1 = "variants/STM32F1xx/F103R(C-D-E)T"
 G4 = "variants/STM32G4xx/G431C(6-8-B)U_G441CBU"
 PATHS = ["/cores/arduino/*.h", "/cores/arduino/*.c", "/cores/arduino/*.cpp", "/libraries/SPI/src/", "/libraries/Wire/src/", "/libraries/IWatchdog/src/", "/cores/arduino/stm32/*.h", "/cores/arduino/stm32/LL/", "/libraries/SrcWrapper/"]
@@ -110,6 +118,13 @@ def fetch(cache_dir):
         _git(["fetch", "-q", "--depth", "1", "--filter=blob:none", "origin", SHA], part)
         _git(["checkout", "-q", "FETCH_HEAD"], part)
         shutil.rmtree(os.path.join(part, ".git"))
+        if "api" in CORES[TAG]:
+            api = os.path.join(part, "cores", "arduino", "api")
+            os.makedirs(api, exist_ok=True)
+            _git(["init", "-q"], api)
+            _git(["fetch", "-q", "--depth", "1", API_REPO, CORES[TAG]["api"]], api)
+            _git(["checkout", "-q", "FETCH_HEAD"], api)
+            shutil.rmtree(os.path.join(api, ".git"))
         _prepare(part)
         if not os.path.isdir(dest):
             os.rename(part, dest)
@@ -122,7 +137,10 @@ def fetch(cache_dir):
 
 def _prepare(root):
     for f in ("Arduino.h", "Print.h", "Stream.h", "WString.h", "wiring_time.h"):  # those of sim/stm32/board take their place
-        os.remove(os.path.join(root, "cores", "arduino", f))
+        if MAJOR < 3 or f == "Arduino.h":
+            os.remove(os.path.join(root, "cores", "arduino", f))
+    if MAJOR >= 3:
+        _prepare_api(os.path.join(root, "cores", "arduino"))
     for d, _, files in os.walk(root):
         for f in files:
             if not f.endswith((".h", ".c", ".cpp")):
@@ -145,8 +163,8 @@ def _prepare(root):
                 new = re.sub(r"\bcase \(uint32_t\)(TIM\d+):", r"case \1_BASE:", new)
             if f == "twi.c":  # Wire.setClock() before Wire.begin(): the clock is 0, and a division by 0 gives 0 on these processors
                 new = new.replace("uint32_t valid_timing_nbr = 0;", "uint32_t valid_timing_nbr = 0;\n  if (!clkSrcFreq) return 0;", 1)
-            if f in ("HardwareSerial.h", "HardwareSerial.cpp"):  # the simulator has a class of this name, the output of the tests
-                new = re.sub(r"\bHardwareSerial\b(?!\.h)", "CoreSerial", new)
+            if f in ("HardwareSerial.h", "HardwareSerial.cpp", "Serial.h", "Serial.cpp"):  # the simulator has a class of this name, the output of the tests
+                new = re.sub(r"\b%s\b(?!\.h)" % ("Uart" if MAJOR >= 3 else "HardwareSerial"), "CoreSerial", new)
                 # loops that wait for an interrupt by looking at the memory only: time must pass there
                 new = re.sub(r"(int CoreSerial::available\w*\(void\)\n\{)", r"\1\n  simWaitTurn();", new)
                 new = new.replace("while ((_serial.tx_head != _serial.tx_tail)) {", "while ((_serial.tx_head != _serial.tx_tail)) {\n      simWaitTurn();")
@@ -156,9 +174,42 @@ def _prepare(root):
                 new = '#include "clock.h"\n' + new
             if "_spi." in f:  # data written by the byte
                 new = re.sub(r"\b__IO uint8_t(\s*)\*", r"SimReg8\1*", new)
+                new = re.sub(r"\b__IO const uint8_t(\s*)\*", r"SimReg8\1*", new)
+            if f == "wiring_pulse.cpp":
+                new = re.sub(r"\b__IM uint32_t(\s*)\*", r"SimReg\1*", new)
+            if MAJOR >= 3 and f == "Wire.h":
+                new = re.sub(r"\boverride\b", "", new)
             if new != text:
                 with open(path, "w", encoding="latin-1", newline="") as fh:
                     fh.write(new)
+
+
+def _prepare_api(arduino):
+    """Since version 3, the classes and the functions of Arduino come from ArduinoCore-API. Only the interfaces of the buses and the types of the
+    pins are kept: the rest (text, time, `setup()`...) is that of the simulator."""
+    api = os.path.join(arduino, "api")
+    with open(os.path.join(api, "HardwareSerial.h"), encoding="latin-1") as fh:  # data bits, parity
+        serial = "\n".join(re.findall(r"^#define SERIAL_[^\n]*", fh.read(), flags=re.M))
+    for f in os.listdir(api):
+        path = os.path.join(api, f)
+        if f not in ("Common.h", "Compat.h", "HardwareI2C.h", "HardwareSPI.h", "itoa.h", "deprecated-avr-comp"):
+            shutil.rmtree(path) if os.path.isdir(path) else os.remove(path)
+    def edit(path, *changes):
+        with open(path, encoding="latin-1", newline="") as fh:
+            text = fh.read()
+        for old, new in changes:
+            text, n = re.subn(old, new, text, flags=re.M | re.S)
+            if not n:
+                raise SystemExit("%s: %r not found, this version of the STM32 Arduino core is not supported" % (path, old))
+        with open(path, "w", encoding="latin-1", newline="") as fh:
+            fh.write(text)
+    edit(os.path.join(api, "Common.h"),
+         (r"^void yield\(void\);", ""), (r"^void init\(void\);.*?(?=#ifdef EXTENDED_PIN_MODE)", ""),
+         (r"^unsigned long millis\(void\);.*?(?=unsigned long pulseIn\()", ""), (r"^void setup\(void\);\nvoid loop\(void\);", ""),
+         (r"^#ifdef __cplusplus\n  template<class T, class L>.*?(?=#ifdef __cplusplus\n\n/\* C\+\+ prototypes)", ""),
+         (r"^// WMath prototypes.*?(?=#endif // __cplusplus)", ""))
+    edit(os.path.join(arduino, "wiring.h"), (r'^ *#include "WSerial.h"$', ""))
+    edit(os.path.join(arduino, "Serial.h"), (r'^#include "HardwareSerial.h"$', lambda m: serial), (r"\boverride\b", ""), (r": public arduino::HardwareSerial\b", ": public Stream"))
 
 
 def flags(core, board, sim):
@@ -168,9 +219,9 @@ def flags(core, board, sim):
     j = lambda *x: os.path.join(core, *x)
     inc = [os.path.join(sim, "stm32", "board"), j("libraries/SPI/src"), j("libraries/SPI/src/utility"), j("libraries/Wire/src"), j("libraries/Wire/src/utility"), j("libraries/IWatchdog/src"), os.path.join(sim, "arduino"), j(b["variant"]), j("cores/arduino/stm32"), j("cores/arduino/stm32/LL"), j("system", fam),
            j("system/Drivers", fam + "_HAL_Driver", "Inc"), j("system/Drivers", fam + "_HAL_Driver", "Src"),
-           j("system/Drivers/CMSIS/Device/ST", fam, "Include"), j("libraries/SrcWrapper/inc"), j("cores/arduino")]
+           j("system/Drivers/CMSIS/Device/ST", fam, "Include"), j("libraries/SrcWrapper/inc"), j("libraries/SrcWrapper/inc/LL"), j("cores/arduino")]
     return [x for p in inc for x in ("-I", p)] + ["-D" + x for x in b["defines"]] + [
-        "-DSIM_BOARD=\"%s\"" % board, "-DARDUINO_ARCH_STM32", "-DHAL_DAC_MODULE_DISABLED", "-DHAL_UART_MODULE_ENABLED", "-DHAVE_HWSERIAL2", "-DUSE_FULL_LL_DRIVER", "-DVARIANT_H=\"%s\"" % b["variant_h"], "-DBOARD_NAME=\"sim\""]
+        "-DSIM_BOARD=\"%s\"" % board, "-DARDUINO_ARCH_STM32", "-DHAL_DAC_MODULE_DISABLED", "-DHAL_UART_MODULE_ENABLED", "-DHAVE_HWSERIAL2", "-DSIM_STM32_CORE=%d" % MAJOR, *(["-DUSE_HAL_DRIVER", "-DEXTENDED_PIN_MODE"] if MAJOR >= 3 else []), "-DUSE_FULL_LL_DRIVER", "-DVARIANT_H=\"%s\"" % b["variant_h"], "-DBOARD_NAME=\"sim\""]
 
 
 def sources(core, board):
@@ -179,5 +230,5 @@ def sources(core, board):
     j = lambda *x: os.path.join(core, *x)
     return [j("system/Drivers/%sxx_HAL_Driver/Src" % ("STM32" + b["family"]), "%s_hal_%s.c" % (fam, m)) for m in b["hal"] + _EX.get(b["family"], [])] + \
         [j(b["variant"], s) for s in b["sources"]] + [j("libraries/SrcWrapper/src/stm32", s) for s in ("pinmap.c", "PortNames.c", "analog.cpp", "timer.c", "interrupt.cpp", "uart.c")] + [j("libraries/SrcWrapper/src/HardwareTimer.cpp")] + \
-        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp", "HardwareSerial.cpp")] + \
+        [j("cores/arduino", s) for s in ("pins_arduino.c", "wiring_analog.c", "wiring_digital.c", "WInterrupts.cpp", "wiring_pulse.cpp", "Serial.cpp" if MAJOR >= 3 else "HardwareSerial.cpp")] + \
         [j("libraries", s) for s in ("SPI/src/SPI.cpp", "SPI/src/utility/spi_com.c", "Wire/src/Wire.cpp", "Wire/src/utility/twi.c", "IWatchdog/src/IWatchdog.cpp")]

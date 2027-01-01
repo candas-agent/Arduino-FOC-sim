@@ -24,8 +24,8 @@ static const int PORTS = 11;
 static GPIO_TypeDef* gpio(uintptr_t a) {
   return a >= GPIOA_BASE && a < GPIOA_BASE + PORTS * 0x400u ? (GPIO_TypeDef*)(a & ~1023u) : nullptr;
 }
-struct PinMode { bool out, af, open, up; };
-static PinMode pinModeOf(const GPIO_TypeDef* g, int n) {
+struct PadMode { bool out, af, open, up; };
+static PadMode pinModeOf(const GPIO_TypeDef* g, int n) {
 #ifdef GPIO_F1
   const uint32_t c = (n < 8 ? raw(g->CRL) : raw(g->CRH)) >> 4 * (n & 7) & 15;
   const bool drives = c & 3;
@@ -37,7 +37,7 @@ static PinMode pinModeOf(const GPIO_TypeDef* g, int n) {
 }
 static bool pinLevel(const GPIO_TypeDef* g, int n) {
   const int key = (int)(((uintptr_t)g - GPIOA_BASE) / 0x400) << 4 | n;
-  const PinMode m = pinModeOf(g, n);
+  const PadMode m = pinModeOf(g, n);
   const auto e = g_ext.find(key);
   const bool odr = raw(g->ODR) >> n & 1;
   if (m.out && !m.open) return odr;
@@ -261,6 +261,9 @@ extern "C" uint32_t getCurrentMicros(void) {  // clock.c of the core, where the 
 #endif
 unsigned long micros() {
   if (g_in_irq || simInAdvance() || !simClockFree()) return getCurrentMicros();
-  return g_ticks * 1000 + (uint32_t)std::min(999.0, (simMcuTime() - g_tick0) * 1e6);  // in loop(): without the time it takes
+  g_free = true;  // in loop(): without the time it takes
+  const unsigned long us = getCurrentMicros();
+  g_free = false;
+  return us;
 }
 unsigned long millis() { return getCurrentMillis(); }

@@ -54,7 +54,7 @@ static bool breakActive() {
 #endif
   if (pin) {
     const auto e = g_ext.find(pinKey(PB_12));
-    const PinMode m = pinModeOf(GPIOB, 12);
+    const PadMode m = pinModeOf(GPIOB, 12);
 #ifdef GPIO_F1
     const bool wired = !m.out;  // the pin as an input
 #else

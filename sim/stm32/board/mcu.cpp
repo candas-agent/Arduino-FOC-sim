@@ -112,8 +112,9 @@ static void runEvents(int64_t now);
 // the machine code of the interrupt of the ADC (Cortex-M4, -Os: 166 cycles until the first result is read on G431 and on F103,
 // 294 and 270 in all). This matters: on G4 the interrupt comes at the first conversion of three, and reads all three
 static const double ACCESS = 17, ENTRY = 24;
+static bool g_free = false;  // micros() in loop(), see simClockFree()
 static void spend(double cycles = ACCESS) {
-  if (g_model) return;
+  if (g_model || g_free) return;
   g_busy = simMcuTime() + cycles / g_fsys;
   if (g_in_irq) { runEvents(toH(g_busy)); return; }  // timers and ADC go on during an interrupt
   if (simInAdvance()) return;

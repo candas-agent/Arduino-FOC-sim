@@ -49,7 +49,11 @@ extern void (*sim_uart_out)(uint8_t c, double t);   // USART2: a byte whose stop
 double simUartBaud();                               // USART2, as the program has set it
 #include "../../motor_pins.h"
 extern void (*sim_on_reset)(double t);              // the watchdog resets the processor, the timers are stopped; the run ends there
+#if SIM_STM32_CORE >= 3
+#include "Serial.h"
+#else
 #include "HardwareSerial.h"                         // the serial port of the core, under the name CoreSerial (Serial is the output of the test)
+#endif
 struct SimSerial : CoreSerial {
   using CoreSerial::CoreSerial;
   const char* newline() const override { return "\r\n"; }  // as the Print of the core
