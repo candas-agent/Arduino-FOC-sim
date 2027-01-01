@@ -8,8 +8,33 @@
 // Not simulated: counting up only or down only, synchronisation, captures, faults, carrier. Using one is an event mcu_unsupported.
 #include "soc/mcpwm_struct.h"
 #include "soc/mcpwm_periph.h"
+#ifdef SIM_ESP32C6  // one unit; the same registers with other names, and the divider of its clock outside
+#include "soc/pcr_struct.h"
+extern "C" { mcpwm_dev_t MCPWM0; pcr_dev_t PCR; }
+static mcpwm_dev_t* const g_units[] = {&MCPWM0};
+static int64_t unitTick(int) { return PCR.pwm_clk_conf.pwm_div_num + 1; }
+#define gen cmpr  // the value of a comparator
+#define carrier_en chopper_en
+#define dt_red db_red
+#define dt_fed db_fed
+#define dt_red_upmethod db_red_upmethod
+#define dt_fed_upmethod db_fed_upmethod
+#define dt_deb_mode db_deb_mode
+#define dt_a_outswap db_a_outswap
+#define dt_b_outswap db_b_outswap
+#define dt_red_insel db_red_insel
+#define dt_fed_insel db_fed_insel
+#define dt_red_outinvert db_red_outinvert
+#define dt_fed_outinvert db_fed_outinvert
+#define dt_a_outbypass db_a_outbypass
+#define dt_b_outbypass db_b_outbypass
+#define dt_clk_sel db_clk_sel
+#else
 extern "C" { mcpwm_dev_t MCPWM0, MCPWM1; }
-static mcpwm_dev_t* const g_units[2] = {&MCPWM0, &MCPWM1};
+static mcpwm_dev_t* const g_units[] = {&MCPWM0, &MCPWM1};
+static int64_t unitTick(int u) { return g_units[u]->clk_cfg.clk_prescale + 1; }
+#endif
+static const int UNITS = SOC_MCPWM_GROUPS;
 struct PwmTimer {
   bool on = false;
   int64_t zero = 0;     // the last time it was at 0 [ticks of HZ]
@@ -22,11 +47,11 @@ struct PwmOperator {
   int64_t rise = -1000000, fall = -1000000;  // the last edges of the inputs of the two delays
 };
 struct PwmUnit { PwmTimer t[3]; PwmOperator o[3]; };
-static PwmUnit g_unit[2];
+static PwmUnit g_unit[UNITS];
 
-static int64_t tick(int u, int t) { return (int64_t)(g_units[u]->clk_cfg.clk_prescale + 1) * (g_units[u]->timer[t].timer_cfg0.timer_prescale + 1); }
+static int64_t tick(int u, int t) { return unitTick(u) * (g_units[u]->timer[t].timer_cfg0.timer_prescale + 1); }
 static int timerOf(int u, int o) { return g_units[u]->operator_timersel.val >> 2 * o & 3; }
-static int64_t deadTick(int u, int o) { return g_units[u]->operators[o].dt_cfg.dt_clk_sel ? tick(u, timerOf(u, o)) : g_units[u]->clk_cfg.clk_prescale + 1; }
+static int64_t deadTick(int u, int o) { return g_units[u]->operators[o].dt_cfg.dt_clk_sel ? tick(u, timerOf(u, o)) : unitTick(u); }
 static void raise(int u, int bit) { g_units[u]->int_raw.val |= 1u << bit; g_units[u]->int_st.val = g_units[u]->int_raw.val & g_units[u]->int_ena.val; }
 // the levels after the forcing, and the edges that they make at the inputs of the delays
 static void outputs(int u, int o, int64_t h) {
@@ -99,14 +124,14 @@ static int64_t nextCount(int u, int t) {
 }
 static int64_t pwmNext() {
   int64_t n = INT64_MAX;
-  for (int u = 0; u < 2; u++) for (int t = 0; t < 3; t++) if (g_unit[u].t[t].on) n = std::min(n, g_unit[u].t[t].zero + nextCount(u, t) * tick(u, t));
+  for (int u = 0; u < UNITS; u++) for (int t = 0; t < 3; t++) if (g_unit[u].t[t].on) n = std::min(n, g_unit[u].t[t].zero + nextCount(u, t) * tick(u, t));
   return n;
 }
 static void pwmRun(int64_t now) {
   for (;;) {
     const int64_t n = pwmNext();
     if (n > now) return;
-    for (int u = 0; u < 2; u++)
+    for (int u = 0; u < UNITS; u++)
       for (int t = 0; t < 3; t++) {
         PwmTimer& T = g_unit[u].t[t];
         if (!T.on) continue;
@@ -133,7 +158,7 @@ static bool operatorLevel(int u, int o, int g, int64_t h) {
   return path[(g ? c.dt_b_outswap : c.dt_a_outswap) ? 1 - g : g];
 }
 static bool findSignal(int signal, int& u, int& o, int& g) {
-  for (u = 0; u < 2; u++) for (o = 0; o < 3; o++) for (g = 0; g < 2; g++)
+  for (u = 0; u < UNITS; u++) for (o = 0; o < 3; o++) for (g = 0; g < 2; g++)
     if ((int)mcpwm_periph_signals.groups[u].operators[o].generators[g].pwm_sig == signal) return true;
   return false;
 }
@@ -164,7 +189,7 @@ static bool pwmForcedLow(int signal) {  // this output is always low, by the for
 }
 static int64_t pwmNextEdge(int64_t h) {  // events of the timers, ends of the delays
   int64_t n = pwmNext();
-  for (int u = 0; u < 2; u++) for (int o = 0; o < 3; o++) {
+  for (int u = 0; u < UNITS; u++) for (int o = 0; o < 3; o++) {
     int64_t red, fed;
     delays(u, o, red, fed);
     for (int64_t x : {g_unit[u].o[o].rise + red, g_unit[u].o[o].fall + fed}) if (x > h) n = std::min(n, x);
@@ -178,18 +203,18 @@ static void pwmStatus(int u, int64_t h) {  // what the program reads
     const int64_t x = (h - T.zero) / tick(u, t);
     const bool down = x >= T.peak;
     uint32_t v = down ? 2 * T.peak - x : x;
-#ifdef SIM_ESP32S3
-    v = down ? v - 1 : v + 1 > T.peak ? 0 : v + 1;  // this chip gives the count to come: mcpwm_ll_timer_get_count_value() puts it right
+#if defined(SIM_ESP32S3) || defined(SIM_ESP32C6)
+    v = down ? v - 1 : v + 1 > T.peak ? 0 : v + 1;  // these chips give the count to come: mcpwm_ll_timer_get_count_value() puts it right
 #endif
     g_units[u]->timer[t].timer_status.timer_value = v;
     g_units[u]->timer[t].timer_status.timer_direction = down;
   }
 }
-static uint32_t g_ncif[2][3];
-static void pwmBefore() { for (int u = 0; u < 2; u++) pwmStatus(u, toH(simTime())); }
+static uint32_t g_ncif[UNITS][3];
+static void pwmBefore() { for (int u = 0; u < UNITS; u++) pwmStatus(u, toH(simTime())); }
 static void pwmAfter() {
   const int64_t h = toH(simTime());
-  for (int u = 0; u < 2; u++) {
+  for (int u = 0; u < UNITS; u++) {
     mcpwm_dev_t& r = *g_units[u];
     if (r.int_clr.val) { r.int_raw.val &= ~r.int_clr.val; r.int_clr.val = 0; }
     r.int_st.val = r.int_raw.val & r.int_ena.val;

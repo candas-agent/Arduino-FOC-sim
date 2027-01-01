@@ -15,7 +15,7 @@ from stm32core import NotFetched, _git
 
 REPO = "https://github.com/espressif/esp-idf"
 TAG, SHA = "v5.5.1", "9d5ecb2edeb901c879b131e2b6a57b97e6ea4665"  # the one of the Arduino core 3.3
-CHIPS = ("esp32", "esp32s3")
+CHIPS = {"esp32": ("mcpwm", "ledc"), "esp32s3": ("mcpwm",), "esp32c3": ("ledc",), "esp32c6": ("mcpwm",)}  # PWM peripherals simulated
 PATHS = ["/components/%s/" % x for x in (
     "esp_driver_mcpwm/include", "esp_driver_mcpwm/src", "esp_driver_ledc/include", "esp_driver_ledc/src", "esp_driver_gpio/include",
     "hal/include", "hal/platform_port/include", "soc/include", "esp_common/include", "esp_hw_support/include", "esp_rom/include")] + \
@@ -26,13 +26,20 @@ PATHS = ["/components/%s/" % x for x in (
 BOARDS = {
     "esp32": {"chip": "esp32", "defines": []},
     "esp32s3": {"chip": "esp32s3", "defines": []},
+    "esp32c3": {"chip": "esp32c3", "defines": []},  # no MCPWM: the library takes the LEDC by itself
+    "esp32c6": {"chip": "esp32c6", "defines": []},
     "esp32_ledc": {"chip": "esp32", "defines": ["SIMPLEFOC_ESP32_USELEDC"]},  # the driver of the chips without MCPWM
     "esp32_softdt": {"chip": "esp32", "defines": ["SIMPLEFOC_ESP32_HW_DEADTIME=false"]},  # 6PWM: dead time made by the duty cycles
 }
 
 
+def uses_ledc(board):
+    """The library makes the PWM with the LEDC: it is asked to, or the chip has no MCPWM."""
+    return "SIMPLEFOC_ESP32_USELEDC" in BOARDS[board]["defines"] or "mcpwm" not in CHIPS[BOARDS[board]["chip"]]
+
+
 def version():
-    return "%s-1" % SHA[:12]  # last number: version of _prepare
+    return "%s-2" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -80,9 +87,11 @@ def _touch(text, kind, name):
 
 def _prepare(root):
     j = lambda *x: os.path.join(root, "components", *x)
-    for c in CHIPS:
-        _edit(j("hal", c, "include", "hal", "mcpwm_ll.h"), lambda t: _touch(t, "mcpwm_dev_t", "mcpwm"))
-        _edit(j("hal", c, "include", "hal", "ledc_ll.h"), lambda t: _touch(t, "ledc_dev_t", "hw"))
+    for c, pwm in CHIPS.items():
+        if "mcpwm" in pwm:
+            _edit(j("hal", c, "include", "hal", "mcpwm_ll.h"), lambda t: _touch(t, "mcpwm_dev_t", "mcpwm"))
+        if "ledc" in pwm:
+            _edit(j("hal", c, "include", "hal", "ledc_ll.h"), lambda t: _touch(t, "ledc_dev_t", "hw"))
         _edit(j("soc", c, "include", "soc", "soc.h"), lambda t: t + '\n#include "sim_soc.h"\n')
 
 
@@ -95,13 +104,13 @@ def flags(core, board, sim):
            j("soc/include"), j("hal", c, "include"), j("hal/include"), j("hal/platform_port/include"), j("esp_common/include"),
            j("esp_hw_support/include"), j("esp_rom", c, "include"), j("esp_rom/include")]
     return [x for p in inc for x in ("-I", p)] + ["-D" + x for x in BOARDS[board]["defines"]] + [
-        "-DSIM_BOARD=\"%s\"" % board, "-DSIM_ESP32", "-DSIM_%s" % c.upper(), "-DARDUINO_ARCH_ESP32"]
+        "-DSIM_BOARD=\"%s\"" % board, "-DSIM_ESP32", "-DSIM_%s" % c.upper()] + (["-DSIM_LEDC"] if uses_ledc(board) else []) + ["-DARDUINO_ARCH_ESP32"]
 
 
 def sources(core, board):
     c = BOARDS[board]["chip"]
     j = lambda *x: os.path.join(core, "components", *x)
-    if "SIMPLEFOC_ESP32_USELEDC" in BOARDS[board]["defines"]:
+    if uses_ledc(board):
         return [j("esp_driver_ledc/src/ledc.c"), j("hal/ledc_hal.c"), j("hal/ledc_hal_iram.c"), j("soc", c, "ledc_periph.c"), j("soc", c, "gpio_periph.c")]
     return [j("esp_driver_mcpwm/src/mcpwm_%s.c" % x) for x in ("timer", "oper", "cmpr", "gen", "com")] + \
         [j("hal/mcpwm_hal.c"), j("soc", c, "mcpwm_periph.c"), j("soc", c, "gpio_periph.c")]

@@ -34,7 +34,7 @@
 // On a simulated STM32 or ESP32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board.
 #include <SimpleFOC.h>
 #if defined(SIM_BOARD) && defined(ARDUINO_ARCH_ESP32)
-#ifdef SIM_ESP32S3
+#if defined(SIM_ESP32S3)
 #define PIN_PWM_A 4
 #define PIN_PWM_B 5
 #define PIN_PWM_C 6
@@ -54,6 +54,46 @@
 #define DIR_PINS_A 38, 39
 #define DIR_PINS_B 40, 41
 #define SIX_PINS 4, 5, 6, 21, 7, 15
+#elif defined(SIM_ESP32C3)  // 15 pins in all; no 6PWM with its driver (docs/known-bugs.yaml)
+#define PIN_PWM_A 5
+#define PIN_PWM_B 6
+#define PIN_PWM_C 7
+#define PIN_EN_A 10
+#define PIN_EN_B 20
+#define PIN_EN_C 21
+#define PIN_CS_A 0
+#define PIN_CS_B 1
+#define PIN_CS_C 2
+#define PIN_IN_A 8
+#define PIN_IN_B 9
+#define PIN_IN_C 18
+#define PIN_SPI_CS 4
+#define PIN_MAG_PWM 8
+#define PIN_MAG_ANALOG 3
+#define COIL_PINS 5, 6, 7, 19
+#define DIR_PINS_A 7, 19
+#define DIR_PINS_B 18, 21
+#define SIX_PINS 5, 6, 7, 19, 10, 20
+#elif defined(SIM_ESP32C6)
+#define PIN_PWM_A 18
+#define PIN_PWM_B 19
+#define PIN_PWM_C 20
+#define PIN_EN_A 22
+#define PIN_EN_B 23
+#define PIN_EN_C 15
+#define PIN_CS_A 0
+#define PIN_CS_B 1
+#define PIN_CS_C 2
+#define PIN_IN_A 10
+#define PIN_IN_B 11
+#define PIN_IN_C 3
+#define PIN_SPI_CS 5
+#define PIN_MAG_PWM 10
+#define PIN_MAG_ANALOG 4
+#define COIL_PINS 18, 19, 20, 21
+#define DIR_PINS_A 6, 7
+#define DIR_PINS_B 12, 13
+#define SIX_PINS 18, 19, 20, 21, 22, 23
 #else
 #define PIN_PWM_A 16
 #define PIN_PWM_B 17

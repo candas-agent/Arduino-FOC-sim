@@ -46,7 +46,7 @@ BUILD = "computer"  # --build: "stm32" compiles the library as for a board (suit
 # (docs/stm32.md)
 BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
 M0 = ["f072", "g071"]  # Cortex-M0: the library has no low-side sense for them
-ESP32 = ["esp32", "esp32s3", "esp32_ledc", "esp32_softdt"]  # the library's own ESP32 code (docs/esp32.md)
+ESP32 = ["esp32", "esp32s3", "esp32c3", "esp32c6", "esp32_ledc", "esp32_softdt"]  # the library's own ESP32 code (docs/esp32.md)
 ESC1 = "esc1"  # B-G431B-ESC1: always 6PWM, low-side sense of the three phases through the op-amps of its STM32G431
 ESC1_MV_PER_A = 0.003 * 64 / 7 * 1000  # shunt x gain, resistors included (sketches/targeted_stm32_adc)
 ESC1_ZERO = 16 * 3.3 / 22 / (1 / 1.5 + 1 / 22 + 1 / 2.2)  # [V] at the ADC without current
@@ -305,16 +305,18 @@ def on_stm32(spec, cs, which, motors, variants):
             some = [c for c in three + coils + faults if not c["low_side"]] + [as_six(dict(c, low_side=False)) for c in runs("six_pwm")]
             out += [dict(c, board=b, group=b) for c in some]
         if b in ESP32:  # the same; LEDC: no low-side sense, and its 6PWM is not ready (docs/known-bugs.yaml)
-            ledc = b == "esp32_ledc"
+            ledc = b in ("esp32_ledc", "esp32c3")
             some = [c for c in three + coils + faults if not (c["low_side"] and ledc)] + ([] if ledc else six)
+            if b == "esp32c6":  # its low-side sense is wrong at 25 kHz (docs/known-bugs.yaml): the 6PWM driver with an in-line one
+                some = [c for c in some if "six" not in c] + [as_six(dict(c, low_side=False)) for c in runs("six_pwm")]
             out += [dict(c, board=b, group=b) for c in some]
-        if b == "espressif":  # lists named <board>[_low_side | _six_pwm]
+        if b == "espressif":  # lists named <board>[_low_side | _six_pwm | _six_pwm_inline]
             for name in chosen:
                 board = max((x for x in ESP32 if name.startswith(x)), key=len)
                 kind = name[len(board):]
                 for c in runs(name, chosen):
-                    c = dict(c, low_side=kind != "", board=board, group=board)
-                    out.append(as_six(c) if kind == "_six_pwm" else c)
+                    c = dict(c, low_side=kind in ("_low_side", "_six_pwm"), board=board, group=board)
+                    out.append(as_six(c) if kind.startswith("_six_pwm") else c)
         for board in own:
             if b in (board, "all", "shared"):
                 out += [dict(c, board=board, group=board) for c in own[board]]

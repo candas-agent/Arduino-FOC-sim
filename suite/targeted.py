@@ -91,7 +91,7 @@ MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4
 # sketches/targeted_esp32_pwm: number of each group of motors there; targeted_esp32_adc: of each current sense
 ESP32_PWM = ["1PWM", "2PWM", "3PWM", "4PWM", "6PWM", "two_3PWM", "two_3PWM_two_frequencies", "four_3PWM", "three_4PWM", "6PWM_and_two_3PWM", "two_6PWM"]
 ESP32_CURRENT = ["inline", "two_inline", "low_side_10_kHz", "low_side_25_kHz", "low_side_50_kHz", "low_side_6PWM", "two_low_side", "low_side_and_inline",
-                 "low_side_and_pin", "low_side_and_pin_adc2", "low_side_and_sensor", "low_side_and_encoder"]
+                 "low_side_and_pin", "low_side_and_pin_adc2", "low_side_and_sensor", "low_side_and_encoder", "low_side_10_kHz_and_pin", "inline_adc2", "low_side_10_kHz_and_encoder"]
 # sketches/targeted_driver_sensors: number of each sensor of Arduino-FOC-drivers there
 CHIPS = ["A1334", "AEAT8800Q24", "AS5047", "AS5047_fast", "AS5047U", "AS5048A", "AS5048A_precise", "AS5145", "AS5600", "KTH7812", "MA330", "MA730", "MA730_SSI",
          "MA735", "MA735_SSI", "MT6701_SSI", "MT6816", "MT6826S", "MT6835", "SC60228", "hysteresis", "hall_any"]

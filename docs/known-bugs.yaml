@@ -725,3 +725,34 @@ bugs:
     what: >-
       Ready, field too strong or too weak: the bits are read in the wrong half of their byte.
     tests: [targeted_driver_sensors]
+  - severity: severe
+    title: "ESP32-C6: wrong currents with a low-side current sense"
+    what: >-
+      Each current is read with `analogRead()`, about 30 us. At 25 kHz, the PWM frequency by default, the low side no longer conducts when the input is read, and the interrupts take
+      more than 80 % of the processor: the alignment of the current sense fails. Right at 10 kHz, and with an in-line sense.
+    tests: [targeted_esp32_current_c6]
+    seen: on the simulated ESP32-C6 only, with an estimated duration of analogRead() (30 us, as given by a user for the ESP32-C3)
+  - severity: medium
+    title: "ESP32-C6, low-side current sense: a wrong current now and then when the program calls analogRead()"
+    what: >-
+      The interrupt of the PWM can come between the end of the `analogRead()` of the program and the moment when the ADC is free again. Its own reading then gives 0, so a current that does
+      not exist (4 readings of 300, up to 37 A).
+    tests: [targeted_esp32_current_c6]
+    seen: on the simulated ESP32-C6 only, with an estimated duration of analogRead() (30 us, as given by a user for the ESP32-C3)
+  - severity: medium
+    title: "ESP32-C6: an encoder loses its position when the currents are measured"
+    what: The same as on the ESP32 (above), from a lower speed as a reading lasts longer. With 2048 pulses per turn, already wrong at 300 rpm.
+    tests: [targeted_esp32_current_c6]
+    seen: on the simulated ESP32-C6 only, with an estimated duration of analogRead() (30 us, as given by a user for the ESP32-C3)
+  - severity: medium
+    title: "ESP32-C3: a current read on GPIO5 is always wrong, without a message"
+    what: This pin is on the second ADC, which the driver of Espressif refuses on this chip. `analogRead()` gives 0 and the start of the current sense reports no error.
+    tests: [targeted_esp32_current_c3]
+  - severity: medium
+    title: "ESP32-C3: a 6PWM driver is refused"
+    what: The library counts the 6 channels of the chip from 1, so it finds none for the last output.
+    tests: [targeted_esp32_pwm_c3]
+  - severity: minor
+    title: "ESP32-C3: two motors cannot have two PWM frequencies"
+    what: The first motor takes the frequency of the second one, without a message.
+    tests: [targeted_esp32_pwm_c3]

@@ -131,7 +131,7 @@ columns:
     start: ["initFOC*", "current sense starts*"]
     motor: ["*asked*"]
   esp32_pwm:
-    start: ["starts*"]
+    start: ["starts*", "refused*"]
     frequency: ["frequency*"]
     duty cycle: ["duty cycle*"]
     same middle: ["same middle*"]
@@ -142,7 +142,7 @@ columns:
     zero: ["zero*"]
     currents: ["currents \\[*"]
     instant: ["one phase per period*", "instant*", "duration*"]
-    currents with analogRead: ["currents, another pin*", "currents, analog sensor*"]
+    currents with analogRead: ["currents, another pin*", "currents right after*", "currents, analog sensor*"]
     other pin: ["other pin*", "angle*"]
     encoder: ["encoder*"]
   utility_examples:
@@ -690,6 +690,20 @@ families:
     axes:
       mcu: [esp32_softdt]
       esp32_pwm: [6PWM, two_6PWM]
+  esp32_pwm_c3:
+    <<: *esp32_pwm
+    title: PWM of the ESP32-C3
+    about: the same on a chip without motor control PWM, with the 6 channels and the 4 timers of its LEDC
+    axes:
+      mcu: [esp32c3]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies]
+  esp32_pwm_c6:
+    <<: *esp32_pwm
+    title: PWM of the ESP32-C6
+    about: the same on a chip with a single MCPWM unit, 6 outputs and 3 timers
+    axes:
+      mcu: [esp32c6]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies]
   esp32_current: &esp32_current
     title: Current sense of the ESP32 and ESP32-S3
     columns: esp32_current
@@ -700,7 +714,7 @@ families:
     motors: [gimbal]
     axes:
       mcu: [esp32, esp32s3]
-      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_and_pin, low_side_and_pin_adc2, low_side_and_sensor, low_side_and_encoder]
+      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_and_pin, low_side_and_pin_adc2, low_side_and_sensor, low_side_and_encoder, low_side_10_kHz_and_pin]
   esp32_current_software:
     <<: *esp32_current
     title: Low-side current sense of the ESP32, 6PWM with the dead time made by the program
@@ -715,6 +729,20 @@ families:
     axes:
       mcu: [esp32_ledc]
       esp32_current: [inline, two_inline, low_side_25_kHz]
+  esp32_current_c3:
+    <<: *esp32_current
+    title: Current sense of the ESP32-C3
+    about: in-line only, read with analogRead(); the low-side current sense must be refused
+    axes:
+      mcu: [esp32c3]
+      esp32_current: [inline, inline_adc2, low_side_25_kHz]
+  esp32_current_c6:
+    <<: *esp32_current
+    title: Current sense of the ESP32-C6
+    about: both current senses, read with analogRead(), about 30 us for each current
+    axes:
+      mcu: [esp32c6]
+      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_10_kHz_and_pin, low_side_10_kHz_and_encoder]
   avr_numbers:
     title: Calculations on an Arduino Mega
     no_motor: true
@@ -1804,3 +1832,30 @@ known_bugs:
       the software interrupt of an Arduino Uno comes at both edges of a step: StepDirListener counts each step twice
     cases: [utility_examples/step_dir_software_interrupt]
     check: "value: *"
+  - about: >-
+      ESP32-C3, 6PWM: the library counts the channels of the LEDC from 1, so the sixth output finds none left, though the chip has 6: refused
+    cases: [esp32_pwm_c3/*_6PWM]
+    check: "starts*"
+  - about: >-
+      ESP32-C3: every motor uses the same timer: the PWM frequency of the second motor becomes that of the first one, without a message
+    cases: [esp32_pwm_c3/*_two_3PWM_two_frequencies]
+    check: "frequency*"
+  - about: >-
+      ESP32-C3, in-line current sense with a phase on GPIO5: this pin is on the second ADC, which the driver of Espressif refuses on this chip. analogRead() gives 0
+      and the library starts without a message: the current of this phase is always wrong
+    cases: [esp32_current_c3/*_inline_adc2]
+    check: "*"
+  - about: >-
+      ESP32-C6, low-side current sense: a current is read by analogRead() in the interrupt of the PWM, about 30 us. From 25 kHz, the frequency by default, the low side no
+      longer conducts when the ADC reads, and the interrupts take more than 80 % of the processor. Right at 10 kHz
+    cases: [esp32_current_c6/*_low_side_25_kHz, esp32_current_c6/*_low_side_50_kHz, esp32_current_c6/*_low_side_6PWM]
+    check: "*"
+  - about: >-
+      ESP32-C6, low-side current sense: the interrupt that waited for the end of an analogRead() of the program is served before the ADC is given back. Its own
+      analogRead() gives 0: one wrong current now and then
+    cases: [esp32_current_c6/*_low_side_10_kHz_and_pin]
+    check: "currents right after*"
+  - about: >-
+      ESP32-C6, encoder read with interrupts next to a low-side current sense: the same as on the ESP32, already at 300 rpm, as the pins wait 30 us
+    cases: [esp32_current_c6/*_low_side_10_kHz_and_encoder]
+    check: "encoder*"

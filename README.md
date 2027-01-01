@@ -65,7 +65,7 @@ It is **not** made for:
 - performance and timing (loop time, CPU load): the time taken by `loop()` is a setting of the simulator, not measured;
 - MCU-specific code of processors other than the STM32, the ESP32 and the Arduino Uno and Mega (RP2040, SAMD...): their part of `hardware_specific/` (timers, PWM and ADC registers,
   interrupts) is not compiled, the simulated board replaces it. That of the STM32 runs on simulated registers, in the targeted tests `stm32_*`
-  and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4 ([docs/stm32.md](docs/stm32.md)). That of the ESP32 and ESP32-S3
+  and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4 ([docs/stm32.md](docs/stm32.md)). That of the ESP32, S3, C3 and C6
   too ([docs/esp32.md](docs/esp32.md)), and that of the Uno and Mega in an emulator ([docs/chips.md](docs/chips.md));
 - the electrical side of gate drivers and sensors (signal quality on a bus, noise of a real encoder): only the registers and the frames of the chips
   of Arduino-FOC-drivers are played, as in their datasheets;
