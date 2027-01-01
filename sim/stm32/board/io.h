@@ -24,8 +24,8 @@ static const int PORTS = 11;
 static GPIO_TypeDef* gpio(uintptr_t a) {
   return a >= GPIOA_BASE && a < GPIOA_BASE + PORTS * 0x400u ? (GPIO_TypeDef*)(a & ~1023u) : nullptr;
 }
-struct PinMode { bool out, af, open, up; };
-static PinMode pinModeOf(const GPIO_TypeDef* g, int n) {
+struct PadMode { bool out, af, open, up; };
+static PadMode pinModeOf(const GPIO_TypeDef* g, int n) {
 #ifdef STM32F1xx
   const uint32_t c = (n < 8 ? raw(g->CRL) : raw(g->CRH)) >> 4 * (n & 7) & 15;
   const bool drives = c & 3;
@@ -37,7 +37,7 @@ static PinMode pinModeOf(const GPIO_TypeDef* g, int n) {
 }
 static bool pinLevel(const GPIO_TypeDef* g, int n) {
   const int key = (int)(((uintptr_t)g - GPIOA_BASE) / 0x400) << 4 | n;
-  const PinMode m = pinModeOf(g, n);
+  const PadMode m = pinModeOf(g, n);
   const auto e = g_ext.find(key);
   const bool odr = raw(g->ODR) >> n & 1;
   if (m.out && !m.open) return odr;
