@@ -67,12 +67,15 @@ CHOICES["top_speed_of"] = {
     "drone": dict(pp=7, R=0.060, L=15e-6, kv=1700, J=1e-5, tc=2e-4, B=1e-7, vbus=8, cs_gain=0.05, cs_noise=0.024, pwm=40000,
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 # sketches/targeted_stm32_adc: number of each wiring there
-MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first", "six_pwm_no_timer"]
+MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first", "six_pwm_no_timer",
+               "ADC3", "ADC4_TIM20", "ADC5_TIM20"]
 # sketches/targeted_stm32_inline: number of each use of analogRead() there
 ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular", "low_side_refused"]
 # sketches/targeted_stm32_sensors: number of each sensor there
 MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000",
                "hw_encoder_set_angle"]
+# sketches/targeted_gd32_motor: number of each use there
+GD32_USES = ["6pwm", "low_side", "low_side_and_analog_read", "analog_read", "inline", "3pwm", "emergency_stop"]
 # sketches/targeted_stm32_bus: number of each chip and situation there
 BUS_SENSORS = ["AS5047", "MA730", "AS5047_and_encoder", "AS5600", "AS5600_400_kHz_before_init", "AS5600_400_kHz", "AS5600_unplugged", "AS5600_bus_stuck"]
 # sketches/targeted_stm32_serial: number of each use there
@@ -168,6 +171,8 @@ def wiring(v):
         v["use"] = ANALOG_USES.index(v.pop("analog_use"))
     if "mcu_sensor" in v:  # sketches/targeted_stm32_sensors
         v["use"] = MCU_SENSORS.index(v.pop("mcu_sensor"))
+    if "gd32_use" in v:
+        v["use"] = GD32_USES.index(v.pop("gd32_use"))
     if "bus_sensor" in v:  # sketches/targeted_stm32_bus
         v["use"] = BUS_SENSORS.index(v.pop("bus_sensor"))
     if "serial_use" in v:  # sketches/targeted_stm32_serial
@@ -215,7 +220,7 @@ def expand(spec):
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": f.get("drivers", [])})
+                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": f.get("drivers", []), "needs": f.get("needs")})
     return cases
 
 
@@ -575,6 +580,12 @@ def main():
             return 2
     t0 = time.time()
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
+    missing = [c for c in cases if c["needs"] and not os.path.exists(os.path.join(lib["path"], c["needs"]))]
+    if missing:
+        print("%d cases left out, this version of the library has no %s" % (len(missing), missing[0]["needs"]))
+        cases = [c for c in cases if c not in missing]
+        if not cases:
+            return 2
     err = play(cases, lib, a.out, a)
     if err:
         return no_build(a.out, lib, err)

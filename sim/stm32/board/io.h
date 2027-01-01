@@ -12,9 +12,9 @@ struct SimEdge { PinName pin; bool high; };
 static std::multimap<double, SimEdge> g_edges;  // to come
 static std::map<int, bool> g_ext;               // pin -> level given from outside
 static int pinKey(PinName p) { return p & ~ALTX_MASK; }
-#if defined(STM32F1xx) || defined(STM32G4xx)
+#if defined(GPIO_F1) || defined(STM32G4xx)
 static const int PORTS = 7;  // other peripherals follow
-#elif defined(STM32F0xx) || defined(STM32G0xx)
+#elif defined(STM32F0xx) || defined(STM32G0xx) || defined(GD32F1x0)
 static const int PORTS = 6;
 #elif defined(STM32F4xx) || defined(STM32L4xx)
 static const int PORTS = 8;
@@ -26,7 +26,7 @@ static GPIO_TypeDef* gpio(uintptr_t a) {
 }
 struct PinMode { bool out, af, open, up; };
 static PinMode pinModeOf(const GPIO_TypeDef* g, int n) {
-#ifdef STM32F1xx
+#ifdef GPIO_F1
   const uint32_t c = (n < 8 ? raw(g->CRL) : raw(g->CRH)) >> 4 * (n & 7) & 15;
   const bool drives = c & 3;
   return {drives && !(c & 8), drives && (c & 8), drives && (c & 4), c == 8 && (raw(g->ODR) >> n & 1)};
@@ -61,13 +61,18 @@ static void gpioWrite(GPIO_TypeDef* g, uintptr_t a, uint32_t v) {
   else if (a == (uintptr_t)&g->BRR) odr &= ~v;
 #endif
   else if (a != (uintptr_t)&g->IDR) at(a) = v;
+#ifdef GD32F1x0
+  if (a == (uintptr_t)&g->MODER || a == (uintptr_t)&g->AFR[0] || a == (uintptr_t)&g->AFR[1])
+    for (int n = 0; n < 16; n++)
+      pinWired((PinName)((((uintptr_t)g - GPIOA_BASE) / 0x400) << 4 | n), pinModeOf(g, n).af, raw(g->AFR[n / 8]) >> 4 * (n % 8) & 15);
+#endif
   if (sim_pin_written && odr != before)
     for (int n = 0; n < 16; n++)
       if ((odr ^ before) >> n & 1 && pinModeOf(g, n).out) sim_pin_written((PinName)((((uintptr_t)g - GPIOA_BASE) / 0x400) << 4 | n), odr >> n & 1, simMcuTime());
 }
 
 // ---------------------------------------------------------------- interrupts of the pins
-#if defined(STM32F0xx) || defined(STM32F1xx) || defined(ADC_F47)
+#if defined(STM32F0xx) || defined(STM32F1xx) || defined(STM32F3xx) || defined(ADC_F47)
 #define EXTI_PENDING EXTI->PR
 #define EXTI_MASK EXTI->IMR
 #define EXTI_RISING EXTI->RTSR
@@ -110,7 +115,7 @@ static void extiEdge(int key, bool high) {
 static bool extiLevel(int irq) {
   const uint32_t p = (raw(EXTI_PENDING) | raw(EXTI_PENDING_DOWN)) & raw(EXTI_MASK);
   switch (irq) {
-#ifdef CORTEX_M0
+#ifdef EXTI_GROUPS
     case EXTI0_1_IRQn: return p & 3;
     case EXTI2_3_IRQn: return p & 12;
     case EXTI4_15_IRQn: return p & 0xfff0;
@@ -127,7 +132,7 @@ static bool extiLevel(int irq) {
   return false;
 }
 extern "C" {
-#ifdef CORTEX_M0
+#ifdef EXTI_GROUPS
 void EXTI0_1_IRQHandler(void); void EXTI2_3_IRQHandler(void); void EXTI4_15_IRQHandler(void);
 #else
 void EXTI0_IRQHandler(void); void EXTI1_IRQHandler(void); void EXTI2_IRQHandler(void); void EXTI3_IRQHandler(void);
@@ -136,7 +141,7 @@ void EXTI4_IRQHandler(void); void EXTI9_5_IRQHandler(void); void EXTI15_10_IRQHa
 }
 static bool extiHandler(int irq) {
   switch (irq) {
-#ifdef CORTEX_M0
+#ifdef EXTI_GROUPS
     case EXTI0_1_IRQn: EXTI0_1_IRQHandler(); return true;
     case EXTI2_3_IRQn: EXTI2_3_IRQHandler(); return true;
     case EXTI4_15_IRQn: EXTI4_15_IRQHandler(); return true;
@@ -221,6 +226,29 @@ bool simPinLevel(PinName pin) { return pinLevel((GPIO_TypeDef*)(GPIOA_BASE + STM
 // ---------------------------------------------------------------- the clock of the program
 static double g_tick0 = 0;            // instant of the last 1 ms interrupt that was due
 static bool g_tick_pending = false;   // a second one before the first is served is lost
+#ifdef GD32F1x0
+static void tickHandler() { g_tick_pending = false; SysTick_Handler(); }
+static uint32_t g_tick_load = 71999;
+uint32_t simSysTickRead(int what) {
+  // micros() of the core reads its count of milliseconds, then this counter, a few cycles later: a tick in between goes unseen
+  static const double soon = 3;
+  spend(what == 2 ? soon : ACCESS);
+  struct Rest { bool on; ~Rest() { if (on) spend(ACCESS - soon); } } rest{what == 2};
+  if (what == 0) return 7;
+  // the counter goes down from LOAD to 0 and the interrupt is asked for when it starts again
+  return what == 1 ? g_tick_load : g_tick_load - std::min(g_tick_load, (uint32_t)((simMcuTime() - g_tick0) * 1e3 * (g_tick_load + 1)));
+}
+void simNvic(int what, int irq, uint32_t v);
+uint32_t SysTick_Config(uint32_t ticks) {
+  if (std::fabs(ticks - g_fsys * 1e-3) > 0.5) unsupported("interrupt of SysTick other than every millisecond");
+  g_tick_load = ticks - 1;
+  simNvic(0, SysTick_IRQn, 15);
+  simNvic(1, SysTick_IRQn, 1);
+  return 0;
+}
+extern "C" uint32_t getCurrentMillis(void);
+extern "C" uint32_t getCurrentMicros(void);
+#else
 static uint32_t g_ticks = 0;          // uwTick of the HAL
 static void tickHandler() { g_tick_pending = false; spend(); g_ticks++; spend(); }
 extern "C" uint32_t HAL_GetTick(void) { spend(); return g_ticks; }
@@ -230,5 +258,6 @@ extern "C" uint32_t getCurrentMicros(void) {  // clock.c of the core, where the 
   const uint32_t m0 = HAL_GetTick(), u0 = inside(), m1 = HAL_GetTick(), u1 = inside();
   return m1 != m0 ? m1 * 1000 + u1 : m0 * 1000 + u0;
 }
+#endif
 unsigned long micros() { return getCurrentMicros(); }
 unsigned long millis() { return getCurrentMillis(); }

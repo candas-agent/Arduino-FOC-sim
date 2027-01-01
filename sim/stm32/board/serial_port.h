@@ -29,7 +29,7 @@ static bool uartClock() {
   return raw(RCC->APB1LENR) >> 17 & 1;
 #elif defined(STM32G0xx)
   return raw(RCC->APBENR1) >> 17 & 1;
-#elif defined(ADC_OLD) || defined(STM32F0xx)
+#elif defined(ADC_OLD) || defined(STM32F0xx) || defined(STM32F3xx)
   return raw(RCC->APB1ENR) >> 17 & 1;
 #else
   return raw(RCC->APB1ENR1) >> 17 & 1;

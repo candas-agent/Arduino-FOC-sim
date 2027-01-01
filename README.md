@@ -62,7 +62,8 @@ It is **not** made for:
 - performance and timing (loop time, CPU load): the time taken by `loop()` is a setting of the simulator, not measured;
 - MCU-specific code of processors other than the STM32, the ESP32 and the Arduino Uno and Mega (RP2040, SAMD...): their part of `hardware_specific/` (timers, PWM and ADC registers,
   interrupts) is not compiled, the simulated board replaces it. That of the STM32 runs on simulated registers, in the targeted tests `stm32_*`
-  and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4 ([docs/stm32.md](docs/stm32.md)). That of the ESP32 and ESP32-S3
+  and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4, without low-side sense F0, F3 and G0 ([docs/stm32.md](docs/stm32.md)). A GD32F130 is simulated the same way, for the versions of the library that have
+  GD32 code ([docs/gd32.md](docs/gd32.md)). That of the ESP32 and ESP32-S3
   too ([docs/esp32.md](docs/esp32.md)), and that of the Uno and Mega in an emulator ([docs/chips.md](docs/chips.md));
 - real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
   quality on a bus, noise of a real encoder);
@@ -169,6 +170,7 @@ The library, or a fork, can also call the simulator for each of its own pull req
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
+- [The simulated GD32F130](docs/gd32.md): the split hoverboard, what works with its Arduino core and what does not
 - [The simulated STM32](docs/stm32.md): what is simulated and what is not, the comparison with real chips, the end-to-end runs on it
 - [All the open pull requests](docs/pull-requests.md): one table of what they break and fix, on GitHub or on a computer
 - [Test each pull request of the library](docs/check-each-pr.md): one small file in its repository, a check and a summary in every pull request

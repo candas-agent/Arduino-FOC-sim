@@ -198,10 +198,12 @@ bugs:
       example for these sensors does it in this order.
     tests: [targeted_stm32_bus]
   - severity: medium
-    title: "STM32F0 and G0: the library does not compile"
+    title: "STM32F0, F3 and G0: the library does not compile"
     what: >-
-      The current sense code uses a function that ST does not give for their ADC (`LL_ADC_INJ_IsTriggerSourceSWStart`), since version 2.4.0.
+      The current sense code uses a function that ST does not give for the ADC of the F0 and G0 (`LL_ADC_INJ_IsTriggerSourceSWStart`), since version 2.4.0. The F3 has it, in a
+      file of ST that the library does not include.
     tests: [targeted_stm32_pwm_input]
+    seen: STM32F303, compiled for a Nucleo board with version 2.4.0
     issues: [539]
     prs: [585]
   - severity: medium

@@ -11,7 +11,9 @@
 #define SPI_NEW  // H7: registers TXDR and RXDR
 #endif
 uint8_t (*sim_spi)(const SimSpiByte&) = nullptr;
+#ifndef spi_getClkFreqInst
 extern "C" uint32_t spi_getClkFreqInst(SPI_TypeDef* spi_inst);  // spi_com.c of the core: clock of the peripheral, from the RCC
+#endif
 static struct SpiState {
   std::vector<uint8_t> tx, rx;
   bool busy = false;
@@ -120,7 +122,9 @@ static uint32_t spiRead(uintptr_t p) {
 static void spiWrite(uintptr_t p, uint32_t v, bool byte, int64_t now) {
   if (!spiClock()) { simEvent("mcu_no_clock", 0, "write to the SPI whose clock is off: lost"); return; }
   if (spiTx(p)) {
+#ifndef GD32F1x0  // no FIFO: a frame for each write, whatever its width
     if (!byte) unsupported("SPI data written by more than a byte");
+#endif
     if (g_spi.tx.size() < spiDepth()) g_spi.tx.push_back(v & 255);
     spiStart(now);
     return;
@@ -164,7 +168,7 @@ static bool i2cClock(int n) {
   return raw(RCC->APB1LENR) >> (n == 1 ? 21 : 22) & 1;
 #elif defined(STM32G0xx)
   return raw(RCC->APBENR1) >> (n == 1 ? 21 : 22) & 1;
-#elif defined(ADC_OLD) || defined(STM32F0xx)
+#elif defined(ADC_OLD) || defined(STM32F0xx) || defined(STM32F3xx)
   return raw(RCC->APB1ENR) >> (n == 1 ? 21 : 22) & 1;
 #else
   return raw(RCC->APB1ENR1) >> (n == 1 ? 21 : 22) & 1;
