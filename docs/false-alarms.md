@@ -16,7 +16,17 @@ python3 suite/run_suite.py --lib dev+harmless/start_later  # one, on the example
 
 or, on GitHub, the workflow *Upstream pull requests* with `harmless` as pull requests. Every failure is a false alarm.
 
-@@RESULTS@@
+Result on 2027-01-01, the changes played so far:
+
+| Tests | Played | Over a limit | Only a measure moved |
+|---|---|---|---|
+| examples, 4 changes | 3512 | 2, the same random sequence (corrected, see below) | 0 |
+| targeted, 2 changes | 2708 | 0 | 0 |
+| end-to-end, 1 run out of 12, 4 changes | 612 | 0 | 2 |
+| sensorless runs of the simulated B-G431B-ESC1, 4 changes | 12 | 0 | 2 |
+
+So no false alarm on a limit is left in what was played, and about one end-to-end run in 300 moves by chance: near 10 for the whole suites. This is where the 20 of the rule
+below comes from.
 
 ## Two kinds of failure
 
@@ -32,14 +42,14 @@ encoder, an observer takes over at another angle. So in the table of the pull re
 | What fails | How many runs | Result |
 |---|---|---|
 | a limit, in one run or more | any | ❌ breaks |
-| only measures compared with dev | more than 10 in all the suites | ❌ breaks: the change does act on the control |
-| only measures compared with dev | 1 to 10 | a remark in the report; the change is not said to break anything |
+| only measures compared with dev | more than 20 in all the suites | ❌ breaks: the change does act on the control |
+| only measures compared with dev | 1 to 20 | a remark in the report; the change is not said to break anything |
 
 Checked on 2027-01-01, before this rule was adopted:
 
 - of the 18 open pull requests that *broke* something, 16 still do. The other two were [604](https://github.com/simplefoc/Arduino-FOC/pull/604)
   (2 runs: it waits 10 ms more at the start) and [609](https://github.com/simplefoc/Arduino-FOC/pull/609) (1 run: an overshoot of 15.5 % for 10.8 %);
-- those whose effect is real only by comparison move 38 to 736 runs, far more than 10;
+- those whose effect is real only by comparison move 38 to 736 runs, more than 20;
 - the 10 bugs put on purpose in the library ([selftest/mutants.yaml](../selftest/mutants.yaml)) each exceed a limit in the short series already.
 
 What this rule can hide: a defect that only makes a measure a little worse, in a handful of runs. It is in the report, as a remark.
