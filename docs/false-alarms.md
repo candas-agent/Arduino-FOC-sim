@@ -21,7 +21,7 @@ Result on 2027-01-01, the changes played so far:
 | Tests | Played | Over a limit | Only a measure moved |
 |---|---|---|---|
 | examples, 4 changes | 3512 | 2, the same random sequence (corrected, see below) | 0 |
-| targeted, 2 changes | 2708 | 0 | 0 |
+| targeted, 8 changes, without those of a simulated processor | 7120 | 0 | 0 |
 | end-to-end, 1 run out of 12, 4 changes | 612 | 0 | 2 |
 | sensorless runs of the simulated B-G431B-ESC1, 4 changes | 12 | 0 | 2 |
 

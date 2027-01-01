@@ -41,4 +41,4 @@ harmless:
     about: the cosine from the C library instead of the table (error of the table about 0.0001)
     file: src/common/foc_utils.cpp
     old: "  float a_sin = a + _PI_2;\n  a_sin = a_sin > _2PI ? a_sin - _2PI : a_sin;\n  return _sin(a_sin);"
-    new: "  return cosf(a);"
+    new: "  if (isfinite(a)) return cosf(a);  // an infinite angle stays as before: cosf() would give NaN\n  float a_sin = a + _PI_2;\n  a_sin = a_sin > _2PI ? a_sin - _2PI : a_sin;\n  return _sin(a_sin);"
