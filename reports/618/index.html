@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/618">#618</a> Make characteriseMotor(voltage) virtual and guard tuneCurrentController/inductance cycles against NaN and uninit</h1>
-<p>By AdoHaha. Commit <code>d0a2341387</code>, tested on 2026-12-30.</p>
+<p>By AdoHaha. Commit <code>d0a2341387</code>, tested on 2027-01-01.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes</li>
@@ -29,25 +29,25 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c0c0fce9eb1472f1193cefb26f2405f42e8d0d11/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>2</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c0c0fce9eb1472f1193cefb26f2405f42e8d0d11/docs/targeted.md">targeted</a></td>
-<td>1189</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
+<td>1196</td>
 <td>0</td>
 <td>1</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c0c0fce9eb1472f1193cefb26f2405f42e8d0d11/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c0c0fce9eb1472f1193cefb26f2405f42e8d0d11/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
 <td>0</td>
 <td>0</td>
@@ -71,14 +71,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>examples</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c0c0fce9eb1472f1193cefb26f2405f42e8d0d11/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/commander_cs_encoder.md">commander_cs_encoder</a></td>
 <td>2</td>
 <td><code>commander_cs_encoder/tune_current_bad_bandwidth</code></td>
 <td>failed on dev</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/c0c0fce9eb1472f1193cefb26f2405f42e8d0d11/docs/tests/targeted_serial.md">Monitoring and commands</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_serial.md">Monitoring and commands</a></td>
 <td>1</td>
 <td><code>serial/measure</code></td>
 <td>Commander, <code>MFP</code> calls characteriseMotor() with the factor 1.5 of a BLDC motor for every motor: a stepper motor, whose own function uses 1, gets a resistance a third too low</td>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#623 More accurate _sqrtApprox, add _invSqrtApprox</title>
+<style>:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
+body{font:16px/1.5 system-ui,sans-serif;max-width:1100px;margin:auto;padding:16px;overflow-wrap:break-word}
+h1{font-size:24px;line-height:1.25}h2{font-size:19px;margin-top:28px}h3{font-size:17px;line-height:1.3;margin:24px 0 4px}h3~p{margin:4px 0}h3~ul{margin:4px 0;padding-left:20px}a{color:var(--link)}
+code{font-size:85%;background:var(--head);border-radius:4px;padding:1px 4px}
+.t{overflow-x:auto}table{border-collapse:collapse}th,td{border:1px solid var(--rule);padding:6px 10px;text-align:left;vertical-align:top;overflow-wrap:normal}
+th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-width:130px}.table td:last-child{min-width:170px}</style>
+</head>
+<body class="report">
+<h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/623">#623</a> More accurate _sqrtApprox, add _invSqrtApprox</h1>
+<p>By candas-agent, draft. Commit <code>61ce8a17bb</code>, tested on 2027-01-01.</p>
+<ul>
+<li>Merges into dev <code>ae7b3add93</code>: yes</li>
+<li>Compiles: yes</li>
+</ul>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Played</th>
+<th>Breaks</th>
+<th>Fixes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/README.md">examples</a></td>
+<td>878</td>
+<td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
+<td>1196</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/phased.md">end-to-end</a></td>
+<td>1837</td>
+<td>102</td>
+<td>6</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/low_side.md">low-side</a></td>
+<td>773</td>
+<td>15</td>
+<td>4</td>
+</tr>
+</tbody>
+</table></div>
+<p>53 of the 3488 tests were not played: their program is the same as with dev, byte for byte, so their result is too.</p>
+<p>842 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<p>14 of the 15 low-side runs that break do not break with the inline sense of the end-to-end suite.</p>
+<h2>What passes on dev and fails with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Failed tests</th>
+<th>Failing test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>examples</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/fuzz.md">fuzz</a></td>
+<td>1</td>
+<td><code>fuzz/edge_hub_hall/36</code></td>
+<td>overcurrent (peak 8.49292)</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_torque.md">torque (magnetic)</a></td>
+<td>56</td>
+<td><code>phased/nema17-magnetic-4pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
+<td>p2 P2 dc_current 0.3 iq overshoot_pct 1.26 (dev 0)</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_torque.md">torque (encoder)</a></td>
+<td>44</td>
+<td><code>phased/hub-encoder-3pwm_cs-dc_current-cascade_ff-svpwm-sense_errors-none</code></td>
+<td>p2 P2 dc_current 1 iq abs_mean_error 0.03303 (dev 0.01087) +1 more</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td>1</td>
+<td><code>phased/gimbal_light-hall_smooth-3pwm_cs_ac-dc_current-cascade_ff-sine-perfect-none</code></td>
+<td>p11 P4 move -6.2832 angle: never settled within 0.238 of -5.102</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_torque.md">torque (magnetic_pwm)</a></td>
+<td>1</td>
+<td><code>phased/nema17_load-magnetic_pwm-4pwm_cs-dc_current-nocascade-sine-motor_values-none</code></td>
+<td>p2 P2 dc_current 0.3 iq overshoot_pct 2.151 (dev 0) +1 more</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_angle.md">angle (hall_smooth)</a></td>
+<td>7</td>
+<td><code>phased/gimbal-hall_smooth-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
+<td>p10 P4 move 6.2832 angle ripple_pp 0.01221 (dev 0)</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_velocity.md">velocity (encoder)</a></td>
+<td>3</td>
+<td><code>phased/hub-encoder-3pwm_cs-dc_current-cascade-svpwm-perfect-none</code></td>
+<td>p5 P3 v 3 speed settling_time 0.2404 (dev 0.2164)</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_ff.md">ff (magnetic)</a></td>
+<td>2</td>
+<td><code>phased/gimbal_light-magnetic-3pwm_cs-dc_current-cascade_ff-sine-perfect-none</code></td>
+<td>p12 P5 before angle ripple_pp 0.01332 (dev 0)</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_angle.md">angle (hall)</a></td>
+<td>1</td>
+<td><code>phased/gimbal_load-hall-3pwm_cs-dc_current-cascade-svpwm-cogging-none</code></td>
+<td>p11 P4 move -6.2832 angle ripple_pp 0.05185 (dev 0.01593) +1 more</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_torque.md">torque (encoder)</a></td>
+<td>1</td>
+<td><code>phased/hub-encoder-3pwm_cs-dc_current-cascade_ff-svpwm-sense_errors-none</code></td>
+<td>p2 P2 dc_current 1 iq abs_mean_error 0.03477 (dev 0.01266) +1 more</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_velocity.md">velocity (magnetic)</a></td>
+<td>1</td>
+<td><code>phased/gimbal-magnetic-3pwm_cs-dc_current-cascade_ff-svpwm-motor_values-none</code></td>
+<td>p7 P3 v 2 speed settling_time 0.188 (dev 0.08299)</td>
+</tr>
+</tbody>
+</table></div>
+<h2>What fails on dev and passes with this change</h2>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/sensor_encoder.md">encoder</a></td>
+<td>4</td>
+<td><code>phased/nema17-encoder-hybrid_cs_bc-dc_current-cascade-sine-perfect-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>2</td>
+<td><code>phased/drone-hall_smooth-3pwm_cs-dc_current-cascade_ff-svpwm-hall_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/sensor_hall_smooth.md">hall_smooth</a></td>
+<td>3</td>
+<td><code>phased/gimbal_light-hall_smooth-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
+<td>failed on dev</td>
+</tr>
+<tr>
+<td>low-side</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/sensor_hall.md">hall</a></td>
+<td>1</td>
+<td><code>phased/gimbal-hall-3pwm_cs-dc_current-cascade_ff-sine-sense_errors-none</code></td>
+<td>failed on dev</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Files changed</h2>
+<ul>
+<li><code>src/common/foc_utils.cpp</code></li>
+<li><code>src/common/foc_utils.h</code></li>
+</ul>
+<p>Played again on a computer: <code>python3 suite/upstream_prs.py --prs 623 --phased</code></p>
+<p><a href="../../">All the pull requests</a></p>
+</body>
+</html>

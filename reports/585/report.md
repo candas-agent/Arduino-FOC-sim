@@ -1,13 +1,14 @@
 # [#585](https://github.com/simplefoc/Arduino-FOC/pull/585) stm32: fix ADC build for STM32G0
 
-By wentx333. Commit `6108f509dd`, tested on 2026-12-30.
+By wentx333. Commit `6108f509dd`, tested on 2027-01-01.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: yes; boards: pass
 
 | Suite | Played | Breaks | Fixes |
 |---|---|---|---|
-| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md) | 404 | 0 | 0 |
+| [targeted](https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md) | 418 | 0 | 0 |
+| [STM32 end-to-end](https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/stm32_end_to_end.md) | 111 | 0 | 0 |
 
 ## What passes on dev and fails with this change
 

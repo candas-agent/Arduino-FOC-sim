@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/602">#602</a> stm32 findtimer: allow inverted channel usage</h1>
-<p>By Moddingear. Commit <code>d1258c6121</code>, tested on 2026-12-30.</p>
+<p>By Moddingear. Commit <code>d1258c6121</code>, tested on 2027-01-01.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,9 +29,15 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
-<td>404</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
+<td>418</td>
 <td>1</td>
+<td>0</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/stm32_end_to_end.md">STM32 end-to-end</a></td>
+<td>111</td>
+<td>3</td>
 <td>0</td>
 </tr>
 </tbody>
@@ -55,10 +61,24 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_six_pwm.md">6PWM on STM32 timers</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_six_pwm.md">6PWM on STM32 timers</a></td>
 <td>1</td>
 <td><code>stm32_six_pwm/timer_choice</code></td>
 <td>F103, pairs on TIM1 and TIM8: expected: hardware 6PWM; got: crash in the driver init (invalid memory access)</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_sensor.md">start-up, init (encoder)</a></td>
+<td>2</td>
+<td><code>f103/drone-encoder-6pwm_sw_cs-dc_current-nocascade-svpwm-perfect-none</code></td>
+<td>run: the simulator stopped without a result (exit code -11): the sketch or the library crashed, see /home/runner/work/Arduino-FOC-sim/Arduino-FOC-sim/out/phased/lib/runs/f103__drone-encoder-6pwm_sw_cs</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_sensor.md">start-up, init (hall)</a></td>
+<td>1</td>
+<td><code>f103/gimbal-hall-6pwm_sw_cs-foc_current-cascade-sine-perfect-none</code></td>
+<td>run: the simulator stopped without a result (exit code -11): the sketch or the library crashed, see /home/runner/work/Arduino-FOC-sim/Arduino-FOC-sim/out/phased/lib/runs/f103__gimbal-hall-6pwm_sw_cs-f</td>
 </tr>
 </tbody>
 </table></div>
@@ -78,7 +98,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_six_pwm.md">6PWM on STM32 timers</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_current_sense_six_pwm.md">Low-side current sense on STM32, 6PWM without a timer for the ADC</a></td>
+<td>2</td>
+<td><code>stm32_current_sense_six_pwm/f103_six_pwm_no_timer</code></td>
+<td>run: ended early, exit code -11 (dev: 6PWM, no timer for the ADC: starts [F103])</td>
+</tr>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_six_pwm.md">6PWM on STM32 timers</a></td>
 <td>1</td>
 <td><code>stm32_six_pwm/timer_outputs</code></td>
 <td>hardware, F103, TIM1 pairs: all off after init: high/low sides on: A 0.000/1.000, B 0.000/1.000, C 0.000/1.000 of the period (dev: hardware, F103, TIM1 pairs: all off after init, hardware, F103, TIM8</td>

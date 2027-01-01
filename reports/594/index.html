@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/594">#594</a> STM32F1: re-enable the injected ADC interrupt after each conversion</h1>
-<p>By Candas1. Commit <code>3fe8bfef41</code>, tested on 2026-12-30.</p>
+<p>By Candas1. Commit <code>3fe8bfef41</code>, tested on 2027-01-01.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,10 +29,16 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/targeted.md">targeted</a></td>
-<td>416</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
+<td>418</td>
 <td>0</td>
 <td>18</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/stm32_end_to_end.md">STM32 end-to-end</a></td>
+<td>98</td>
+<td>0</td>
+<td>0</td>
 </tr>
 </tbody>
 </table></div>
@@ -52,14 +58,14 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
 <td>12</td>
 <td><code>stm32_two_motors/f103_TIM1_TIM4</code></td>
 <td>a part of it: TIM1 and TIM4: currents, motor 2 [F103], TIM1 and TIM4: age, motor 2 [F103], TIM1 and TIM4: closed loop, motor 2 [F103]</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/235449c8c73872fdf6a9bd3091731585c08f62a1/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
 <td>6</td>
 <td><code>stm32_current_sense/f103_TIM2</code></td>
 <td>a part of it: TIM2: currents [F103], TIM2: age [F103], TIM2: currents, other pins read [F103]</td>

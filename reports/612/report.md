@@ -1,6 +1,6 @@
 # [#612](https://github.com/simplefoc/Arduino-FOC/pull/612) Reject RP2040 PWM pins that share a slice/channel
 
-By KY-google. Commit `fcf5632068`, tested on 2026-12-30.
+By KY-google. Commit `fcf5632068`, tested on 2027-01-01.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: not compiled in the simulator

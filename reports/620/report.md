@@ -1,6 +1,6 @@
 # [#620](https://github.com/simplefoc/Arduino-FOC/pull/620) Fix ESP32 inline ADC on Arduino-ESP32 3.x, reject unsafe ISR low-side path, and fix params leak
 
-By AdoHaha. Commit `a308ded63f`, tested on 2026-12-30.
+By AdoHaha. Commit `a308ded63f`, tested on 2027-01-01.
 
 - Merges into dev `ae7b3add93`: yes
 - Compiles: not compiled in the simulator

@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/400">#400</a> [WIP] Esp32 I2S-based current sense (adc) driver</h1>
-<p>By mcells. Commit <code>ffcd9670d6</code>, tested on 2026-12-30.</p>
+<p>By mcells. Commit <code>ffcd9670d6</code>, tested on 2027-01-01.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes, except files the simulator does not compile (src/current_sense/hardware_specific/esp32/esp32_mcu.cpp)</li>
 <li>Compiles: <strong>no</strong></li>
@@ -29,31 +29,38 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>252</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
-<td>1177</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
+<td>1196</td>
 <td>570</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>1402</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
 <td>0</td>
 <td>0</td>
 </tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/stm32_end_to_end.md">STM32 end-to-end</a></td>
+<td>111</td>
+<td>29</td>
+<td>0</td>
+</tr>
 </tbody>
 </table></div>
+<p>1832 of the 3599 tests were not played: their program is the same as with dev, byte for byte, so their result is too.</p>
 <h2>Does not compile</h2>
 <ul>
 <li><code>link error: undefined reference to _startADC3PinConversionInline()</code></li>
@@ -96,6 +103,13 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <td><code>phased/drone-encoder-3pwm_cs-dc_current-cascade-sine-perfect-none</code></td>
 <td></td>
 </tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td>does not compile</td>
+<td>29</td>
+<td><code>f103/drone-encoder-6pwm_sw_cs-dc_current-nocascade-svpwm-perfect-none</code></td>
+<td></td>
+</tr>
 </tbody>
 </table></div>
 <h2>What fails on dev and passes with this change</h2>
@@ -115,7 +129,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tr>
 <td>targeted</td>
 <td>does not compile</td>
-<td>148</td>
+<td>153</td>
 <td><code>current_sense_3/gimbal/BAC_+++</code></td>
 <td>compiles: link error: undefined reference to _startADC3PinConversionInline() (dev: current of phase A, voltage on A)</td>
 </tr>
@@ -124,6 +138,13 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <td>does not compile</td>
 <td>2</td>
 <td><code>phased/nema17-encoder-hybrid_cs_bc-dc_current-nocascade-svpwm-sense_errors-none</code></td>
+<td></td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td>does not compile</td>
+<td>1</td>
+<td><code>f446/nema17_load-magnetic-hybrid_cs_bc-foc_current-cascade_ff-sine-perfect-none</code></td>
 <td></td>
 </tr>
 </tbody>

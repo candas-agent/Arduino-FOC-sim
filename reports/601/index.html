@@ -13,7 +13,7 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </head>
 <body class="report">
 <h1><a href="https://github.com/simplefoc/Arduino-FOC/pull/601">#601</a> Preliminary port to HALv2</h1>
-<p>By Moddingear. Commit <code>34484b7234</code>, tested on 2026-12-30.</p>
+<p>By Moddingear. Commit <code>34484b7234</code>, tested on 2027-01-01.</p>
 <ul>
 <li>Merges into dev <code>ae7b3add93</code>: yes</li>
 <li>Compiles: yes; boards: 2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)</li>
@@ -29,9 +29,15 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/targeted.md">targeted</a></td>
-<td>404</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
+<td>418</td>
 <td>190</td>
+<td>2</td>
+</tr>
+<tr>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/stm32_end_to_end.md">STM32 end-to-end</a></td>
+<td>111</td>
+<td>54</td>
 <td>0</td>
 </tr>
 </tbody>
@@ -54,36 +60,132 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
 <td>96</td>
 <td><code>stm32_two_motors/f103_TIM1_TIM8</code></td>
 <td>TIM1 and TIM8: starts, motor 1 [F103]: current_sense.init() failed</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
 <td>70</td>
 <td><code>stm32_current_sense/f103_TIM1</code></td>
 <td>TIM1: starts [F103]: current_sense.init() failed</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_analog_read.md">In-line current sense and analogRead() on STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_analog_read.md">In-line current sense and analogRead() on STM32</a></td>
 <td>18</td>
 <td><code>stm32_analog_read/f103_low_side_and_pin</code></td>
 <td>starts [F103]: low-side current sense of motor 1: driver.init() right, current_sense.init() failed</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/fad7abc35ca20ea73c84e4b0e5f53c6990d529c7/docs/tests/targeted_stm32_sensors.md">Position sensors with interrupts on STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_sensors.md">Position sensors with interrupts on STM32</a></td>
 <td>6</td>
 <td><code>stm32_sensors/f103_irq_encoder_and_low_side</code></td>
 <td>starts [F103]: driver.init() right, current_sense.init() failed</td>
 </tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (encoder)</a></td>
+<td>14</td>
+<td><code>f103/drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-bemf_harmonics-none</code></td>
+<td>p0 P1 iq step iq: never settled within 0.278 of 1</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (hall)</a></td>
+<td>9</td>
+<td><code>f103/hub-hall-3pwm_cs-foc_current-cascade-sine-cs_a_inverted-none</code></td>
+<td>p0 P1 iq step iq mean 0 (dev 0.9862) +1 more</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (hall_smooth)</a></td>
+<td>7</td>
+<td><code>f103/hub-hall_smooth-6pwm_cs-foc_current-nocascade-svpwm-perfect-none</code></td>
+<td>p0 P1 iq step iq mean 0 (dev 1.018) +1 more</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (magnetic)</a></td>
+<td>7</td>
+<td><code>f446/drone-magnetic-3pwm_cs-foc_current-nocascade-svpwm-perfect-none</code></td>
+<td>p0 P1 iq step iq: never settled within 0.278 of 1</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_velocity.md">velocity (openloop)</a></td>
+<td>7</td>
+<td><code>f746/gimbal-openloop-3pwm_cs-foc_current-cascade-svpwm-perfect-none</code></td>
+<td>3 velocity mean speed 2 -2 (limit 0.05) +1 more</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_sensor.md">start-up, init (observer)</a></td>
+<td>4</td>
+<td><code>f103/hub-observer-3pwm_cs-foc_current-cascade-sine-sense_errors-none</code></td>
+<td>run: the simulator stopped without a result (exit code -11): the sketch or the library crashed, see /home/runner/work/Arduino-FOC-sim/Arduino-FOC-sim/out/phased/lib/runs/f103__hub-observer-3pwm_cs-foc</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (observer)</a></td>
+<td>2</td>
+<td><code>f103/gimbal-observer-3pwm_cs-estimated_current-cascade-svpwm-perfect-none</code></td>
+<td>1 tune gains: gains not printed</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_torque.md">torque (magnetic)</a></td>
+<td>1</td>
+<td><code>f103/drone-magnetic-3pwm_cs-foc_current-cascade_ff-sine-sense_errors-none</code></td>
+<td>p2 P2 foc_current 1 iq: never settled within 0.308 of 1 +1 more</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (magnetic_i2c)</a></td>
+<td>1</td>
+<td><code>f103/hub-magnetic_i2c-3pwm_cs-foc_current-cascade-svpwm-perfect-none</code></td>
+<td>p0 P1 iq step iq: never settled within 0.201 of 1</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (magnetic_pwm)</a></td>
+<td>1</td>
+<td><code>l476/gimbal-magnetic_pwm-3pwm_cs-foc_current-cascade-svpwm-perfect-none</code></td>
+<td>p0 P1 iq step iq: never settled within 0.0319 of 0.2</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_velocity.md">velocity (hall)</a></td>
+<td>1</td>
+<td><code>f446/drone-hall-3pwm_cs-foc_current-cascade-sine-perfect-load_step</code></td>
+<td>3 velocity mean speed 30 -30 (limit 0.6) +2 more</td>
+</tr>
 </tbody>
 </table></div>
 <h2>What fails on dev and passes with this change</h2>
-<p>Nothing.</p>
+<div class="t"><table>
+<thead>
+<tr>
+<th>Suite</th>
+<th>Tests</th>
+<th>Fixed tests</th>
+<th>Fixed test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>targeted</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_current_sense_six_pwm.md">Low-side current sense on STM32, 6PWM without a timer for the ADC</a></td>
+<td>2</td>
+<td><code>stm32_current_sense_six_pwm/f103_six_pwm_no_timer</code></td>
+<td>STM32, low-side current sense with a 6PWM driver whose timers cannot start the ADC: the search of a timer tests the end of the list after reading beyond it (timers_handle[tim_num] != NP &amp;&amp; tim_num &lt; 6), and the compiler then drops this test, also at -Os for a Cortex-M3. What follows the six timers is read as timers; with two timers the program can stop there. A 3PWM driver is refused as it must be</td>
+</tr>
+</tbody>
+</table></div>
 <h2>Files changed</h2>
 <ul>
 <li><code>src/current_sense/hardware_specific/stm32/stm32_adc_hal.h</code></li>
