@@ -86,7 +86,7 @@ FIXES = "candas-agent/Arduino-FOC"  # where the branches "fix" of known-bugs.yam
 def fix_link(ref):
     """Link to a correction that is not in a pull request: fix/name, or drivers#fix/name."""
     name, _, branch = ref.rpartition("#")
-    return "[`%s`](https://github.com/%s%s/compare/dev...%s)" % (branch, FIXES, "-" + name if name else "", branch)
+    return "[%s](https://github.com/%s%s/compare/dev...%s)" % ("`%s`" % branch if branch.startswith("fix/") else "branch", FIXES, "-" + name if name else "", branch)
 
 
 def table(data, repo):
@@ -94,11 +94,11 @@ def table(data, repo):
     L = []
     for s, (name, _) in SEVERITY.items():
         rows = [b for b in data["bugs"] if b["severity"] == s]
-        L += ["### %s (%d)" % (name, len(rows)), "", "| Bug | Correction |", "|---|---|"]
+        L += ["### %s (%d)" % (name, len(rows)), "", "| Bug | Correction | Tried in the simulator |", "|---|---|---|"]
         for b in rows:
             fixes = ["PR [%s](https://redirect.github.com/%s/pull/%d)" % (str(n).replace("#", " "), *numbered(n, repo)) for n in b.get("prs", [])]
-            fixes += ["branch " + fix_link(b["fix"])] if b.get("fix") else []
-            L.append("| %s | %s |" % (b["title"].replace("|", "\\|"), ", ".join(fixes) + (" (in part)" if fixes and b.get("part") else "") or "none"))
+            fixes += [fix_link(b["fix"])] if b.get("fix") else []
+            L.append("| %s | %s | %s |" % (b["title"].replace("|", "\\|"), ", ".join(fixes) + (" (in part)" if fixes and b.get("part") else "") or "none", b.get("tried") or ("not tried" if fixes else "")))
         L.append("")
     return "\n".join(L)
 
@@ -131,6 +131,8 @@ def bugs_text(data, repo, opened):
             L.append("Correction written, tried here, not proposed yet: " + fix_link(b["fix"]))
         if part:
             L.append("But: " + part)
+        if b.get("tried") and not fixed:
+            L.append("The correction in the simulator: " + b["tried"])
         if not fixed:
             count["pull" if live else "issue" if issues or prs else "new"] += 1
         tests = ["[%s](%s)" % (t, up.page("docs/tests/%s.md" % t)) for t in b.get("tests", [])]
