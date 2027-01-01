@@ -1081,8 +1081,7 @@ def main():
         for sid, n in count_often(scen, {s["id"]: undecided(refd[s["id"]]) for s in scen if not s.get("known_bug")}, again).items():
             refd[sid]["_often"] = n
         for sid, n in count_often(scen, {s["id"]: [CHANCE] for s in scen if s["id"].startswith(CHANCE_IN)}, again).items():
-            if n[CHANCE]:  # never in so many runs: one is enough to count
-                refd[sid]["_chance"] = n[CHANCE]
+            refd[sid]["_chance"] = n[CHANCE]  # 0 too: a sequence that dev passes 20 times can still have a start that fails
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
             "scenarios": refd})

@@ -85,8 +85,9 @@ nobody else to compare with.
 - A test that fails only by a measure is played three more times, with an inertia and a start that differ by next to nothing. It
   passes if one of them passes; over a limit, two of them must pass ([suite/spread.py](../suite/spread.py)).
 - The sequences of random commands (`fuzz`) can be chaotic: the current of a hub motor runs away, or not, depending on the exact
-  start, with dev as well: dev has this overcurrent in 1 to 6 starts out of 20 in 4 of these 40 sequences, never in the others.
-  When one of the 4 fails by an overcurrent alone, it is played 20 times and counts if it fails clearly more often than dev.
+  start, with dev as well: dev has this overcurrent in 1 to 4 starts out of 20 in 7 of these 40 sequences. And a sequence that dev
+  passes 20 times out of 20 (16) fails when the last digit of the PID moves, then passes 20 other starts. So a sequence that fails by
+  an overcurrent alone is played 20 times, and counts if it fails clearly more often than dev: 9 times at least when dev never does.
 - A crash, a stopped run and an overcurrent anywhere else are never forgiven.
 
 Found a false alarm? Open an issue with the number of the pull request and the name of the test.

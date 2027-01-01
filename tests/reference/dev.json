@@ -8122,12 +8122,15 @@
    }
   },
   "fuzz/edge_hub_hall/1": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/10": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/11": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/12": {
@@ -8135,18 +8138,23 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/13": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/14": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/15": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/16": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/17": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/18": {
@@ -8154,39 +8162,51 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/19": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/2": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/20": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/21": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/22": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/23": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/24": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/25": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/26": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/27": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/28": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/29": {
+   "_chance": 0,
    "_failed": [
     "monitor overcurrent"
    ],
@@ -8196,24 +8216,31 @@
    }
   },
   "fuzz/edge_hub_hall/3": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/30": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/31": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/32": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/33": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/34": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/35": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/36": {
@@ -8227,9 +8254,11 @@
    }
   },
   "fuzz/edge_hub_hall/37": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/38": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/39": {
@@ -8241,9 +8270,11 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/40": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/5": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/6": {
@@ -8251,6 +8282,7 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/7": {
+   "_chance": 0,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/8": {
@@ -8258,6 +8290,7 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/9": {
+   "_chance": 0,
    "_failed": [
     "monitor overcurrent"
    ],
