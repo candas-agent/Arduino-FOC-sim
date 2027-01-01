@@ -70,8 +70,8 @@ Same table, same reports, at <https://candas-agent.github.io/Arduino-FOC-sim/dri
 - Each pull request is merged into `dev` of the drivers library. The main library is the version of `dev` that made the stored
   references, the same for all.
 - Only the tests that compile a changed folder are played. The folders are read in the files of the tests (`drivers:`); the page lists them. For
-  the end-to-end suite: the SmoothingSensor and the MXLEMMING observer. A change of any other folder (SPI sensors, communication,
-  settings...) is *not testable here*.
+  the end-to-end suite: the SmoothingSensor and the MXLEMMING observer. A change of any other folder (CAN bus, boards,
+  processors other than the STM32...) is *not testable here*.
 - The targeted tests are compared with `dev` of the drivers library, played in the same run (`--against-drivers`). If this
   `dev` is newer than the one of the references, it is also played in the other suites.
 - In [pr-causes.yaml](pr-causes.yaml), the number is written `drivers#110`.

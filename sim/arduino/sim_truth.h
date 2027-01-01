@@ -21,5 +21,6 @@ void sim_clock_skip(double s);                 // the clock of the board (micros
 void sim_magnet(double turns, double turns_per_s);  // the magnet of the angle sensors turns so, whatever the motor does
 double sim_magnet_turns();                     // its true angle now [turns], not wrapped
 void sim_pin(int pin, int level);                // a signal that comes from outside the board: the level of the pin, with its interrupt
+int sim_pin_mode(int pin);                      // the last pinMode() of the pin, -1: never set
 bool sim_magnetic_fault(const char* key, double v);  // a fault of sim/magnetic.h now (i2c_lost, pwm_lost...)
 void sim_end();                               // ends the run now (files written)

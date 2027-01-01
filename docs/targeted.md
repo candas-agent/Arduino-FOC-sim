@@ -71,10 +71,15 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
 | `linear_hall` | 9 | position and speed computed by `LinearHall`: sensors 60, 90 or 120° apart, 1, 7 or 15 pole pairs; no motor |
 | `user_functions` | 3 groups | `StepDirListener` (steps and direction), `GenericSensor` and `GenericCurrentSense` (functions of the user); no motor |
+| `driver_sensors` | 22 | the other angle sensors of Arduino-FOC-drivers: 20 drivers of chips, each against the chip of its datasheet (A1334, AEAT-8800, AS5047, AS5047U, AS5048A, AS5145, AS5600, KTH7812, MA330, MA730, MA735, MT6701, MT6816, MT6826S, MT6835, SC60228), `HysteresisSensor`, `HallSensorAny`; no motor |
+| `gate_drivers` | 9 | the gate driver chips of Arduino-FOC-drivers: DRV8316, DRV832x, DRV8376, TMC6200 with 3 and 6 PWM inputs, against the registers of their datasheets; `SimpleFOCNanoDriver`; no motor |
+| `driver_comms` | 5 | every register through `PacketCommander` in text and in binary and through I2C, the three telemetries, the settings kept in an I2C memory (Arduino-FOC-drivers); no motor |
+| `driver_utilities` | 3 | `PreciseAngle`, `TrapezoidalPlanner`, `GenericVoltageSense` (Arduino-FOC-drivers); no motor |
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: the ADC and PWM code of processors other than STM32, ESP32 and the Arduino Uno and Mega.
+Not covered yet: the ADC and PWM code of processors other than STM32, ESP32 and the Arduino Uno and Mega. In Arduino-FOC-drivers: the CAN bus, the
+TLE5012B, the low power encoder, the CORDIC, the settings in the flash of a processor, the STSPIN32G4, the encoder of the ESP32, and everything for the RP2040 and the SAMD.
 
 ## How a case is judged
 
@@ -715,6 +720,66 @@ the grain of the ADC and the time between the two readings, the mean speed withi
 | <a name="linear_hall-vibration"></a>vibration | the shaft trembles at 64 places, some on the limit between two electrical turns: no turn may be counted |
 | <a name="linear_hall-high-speed"></a>high speed | 144 electrical degrees between two readings (the limit is 180), or 0.15 turn |
 | <a name="linear_hall-many-turns"></a>many turns | 100 turns both ways |
+
+<a name="driver_sensors"></a>
+### Angle sensors of the drivers library (`driver_sensors`)
+
+Each chip is written from its datasheet, not from the driver ([chips.h](../sketches/targeted_driver_sensors/chips.h)): SPI mode, frames, parity, CRC, registers, time of a write.
+It gives the angle of a magnet moved by the test. The driver is used as its README says, with one reading per ms. The bits themselves are right: the electrical side
+of the bus, its speed and the time of each byte on SPI are not simulated.
+
+| column | what the test does |
+|---|---|
+| <a name="driver_sensors-usual"></a>usual | `init()` starts the SPI bus and prepares the chip select, unless the README leaves it to the sketch; 64 places of the turn, within one step of the chip, the angle in the turn between 0 and 2π; the chip refuses no frame. `HallSensorAny`: 12 starts for each kind of halls, the kind must be found and one turn counted |
+| <a name="driver_sensors-several-turns"></a>several turns | 6 turns at 3 turns/s: position and mean speed |
+| <a name="driver_sensors-negative-turns"></a>negative turns | 12 turns the other way, down to a negative position |
+| <a name="driver_sensors-high-speed"></a>high speed | 50 turns/s |
+| <a name="driver_sensors-slow"></a>slow | 0.02 turn/s |
+| <a name="driver_sensors-settings"></a>settings | each setting, compared with the register in the chip, then read back; the flags |
+| <a name="driver_sensors-lost-reading"></a>lost reading | one reading not answered, or damaged when the driver checks it, at 16 places: the position must not jump |
+| <a name="driver_sensors-vibration"></a>vibration | `HysteresisSensor`: a trembling smaller than the hysteresis must not be seen |
+
+<a name="gate_drivers"></a>
+### Gate driver chips (`gate_drivers`)
+
+Only the registers and the pins: the transistors are not simulated.
+
+| column | what the test does |
+|---|---|
+| <a name="gate_drivers-usual"></a>usual | `init()` and `enable()` as in a sketch: bus started, SPI mode of the chip, PWM mode in the chip |
+| <a name="gate_drivers-enable-pin"></a>enable pin | the same with the enable pin wired: the chip must drive the motor after `enable()` and not after `disable()`. The DRV832x sleeps and loses its registers when this pin is low |
+| <a name="gate_drivers-settings"></a>settings | every value of every setting: it must arrive in its own bits of the register, leave the others alone, and be read back; lock, flags, `clearFault()` |
+| <a name="gate_drivers-fault"></a>fault | SimpleFOCNano: fault pin, its interrupt, `clearFault()` |
+
+<a name="driver_comms"></a>
+### Registers, telemetry and settings (`driver_comms`)
+
+| column | what the test does |
+|---|---|
+| <a name="driver_comms-usual"></a>usual | every register of [REGISTERS.md](https://github.com/simplefoc/Arduino-FOC-drivers/blob/dev/src/comms/REGISTERS.md) written, read, and compared with the variable of the motor and with the size announced; two motors; an error, then a good message. Telemetry: text, header, number of sendings. Settings: saved, erased, loaded, in a CAT24C64 with pages of 32 bytes |
+| <a name="driver_comms-no-sensor"></a>no sensor | the same with a motor without a sensor |
+| <a name="driver_comms-several-turns"></a>several turns | `REG_POSITION` after 2 turns |
+| <a name="driver_comms-negative-turns"></a>negative turns | `REG_POSITION` below 0 |
+| <a name="driver_comms-115200-bauds"></a>115200 bauds | the bytes come one by one, slower than the loop: a register written, the motor stopped |
+| <a name="driver_comms-0"></a>0 | the number 0 in text |
+| <a name="driver_comms-small"></a>small | `.5` |
+| <a name="driver_comms-negative"></a>negative | negative numbers in text |
+| <a name="driver_comms-large"></a>large | a million in text; one telemetry more than the table can hold |
+| <a name="driver_comms-many-digits"></a>many digits | `0.30000000000000004`, as Python writes 0.1 + 0.2 |
+| <a name="driver_comms-lost-reading"></a>lost reading | I2C: the other board does not answer |
+
+<a name="driver_utilities"></a>
+### Small classes of the drivers library (`driver_utilities`)
+
+| column | what the test does |
+|---|---|
+| <a name="driver_utilities-usual"></a>usual | `PreciseAngle`: conversions, sums, turns counted. `TrapezoidalPlanner`: arrives, within its speed and accelerations; a target changed on the way. `GenericVoltageSense`: gain, offset, filter |
+| <a name="driver_utilities-negative"></a>negative | the same with negative angles and movements |
+| <a name="driver_utilities-high-speed"></a>high speed | nearly a fifth of a turn between two calls |
+| <a name="driver_utilities-high-speed-negative"></a>high speed, negative | the same backward |
+| <a name="driver_utilities-small"></a>small | a movement too short to reach the top speed |
+| <a name="driver_utilities-large"></a>large | far from 0: one step after 10 000 turns, a movement that starts at 500 rad |
+| <a name="driver_utilities-0"></a>0 | already at the target |
 
 <a name="user_functions"></a>
 ### Steps and direction, functions of the user (`user_functions`)

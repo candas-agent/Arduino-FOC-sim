@@ -45,6 +45,13 @@ class __FlashStringHelper;
 #define A3 17
 #define A4 18
 #define A5 19
+#ifndef SIM_BOARD  // the files of a real processor have these names
+#define A6 20
+#define A7 21
+#define MOSI 11
+#define MISO 12
+#define SCK 13
+#endif
 
 struct StringSumHelper;
 struct String {
@@ -66,6 +73,8 @@ struct StringSumHelper : String {  // the result of a sum, as in the Arduino cor
 };
 inline StringSumHelper operator+(const String& a, const String& b) { return StringSumHelper(a.s + b.s); }
 
+void delay(unsigned long ms);
+unsigned long millis();
 void sim_out(const char* x);  // hal.cpp: serial output (stdout and the test's log)
 
 class Print {
@@ -103,6 +112,16 @@ class Stream : public Print {
   virtual int available() { return (int)in.size(); }
   virtual int read() { if (in.empty()) return -1; int c = (unsigned char)in.front(); in.pop_front(); return c; }
   virtual int peek() { return in.empty() ? -1 : (unsigned char)in.front(); }
+  size_t readBytes(uint8_t* x, size_t n) {  // what has not come after the timeout (1 s) is missing
+    size_t k = 0;
+    for (const unsigned long start = millis(); k < n;) {
+      if (available() > 0) x[k++] = (uint8_t)read();
+      else if (millis() - start >= 1000) break;
+      else delay(1);
+    }
+    return k;
+  }
+  size_t readBytes(char* x, size_t n) { return readBytes(reinterpret_cast<uint8_t*>(x), n); }
   void begin(unsigned long, int = 0) {}
   void end() {}
   void flush() {}

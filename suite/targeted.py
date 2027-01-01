@@ -91,6 +91,12 @@ MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4
 ESP32_PWM = ["1PWM", "2PWM", "3PWM", "4PWM", "6PWM", "two_3PWM", "two_3PWM_two_frequencies", "four_3PWM", "three_4PWM", "6PWM_and_two_3PWM", "two_6PWM"]
 ESP32_CURRENT = ["inline", "two_inline", "low_side_10_kHz", "low_side_25_kHz", "low_side_50_kHz", "low_side_6PWM", "two_low_side", "low_side_and_inline",
                  "low_side_and_pin", "low_side_and_pin_adc2", "low_side_and_sensor", "low_side_and_encoder"]
+# sketches/targeted_driver_sensors: number of each sensor of Arduino-FOC-drivers there
+CHIPS = ["A1334", "AEAT8800Q24", "AS5047", "AS5047_fast", "AS5047U", "AS5048A", "AS5048A_precise", "AS5145", "AS5600", "KTH7812", "MA330", "MA730", "MA730_SSI",
+         "MA735", "MA735_SSI", "MT6701_SSI", "MT6816", "MT6826S", "MT6835", "SC60228", "hysteresis", "hall_any"]
+GATE_DRIVERS = ["DRV8316", "DRV832x", "DRV8376", "TMC6200", "SimpleFOCNano"]  # sketches/targeted_gate_drivers
+DRIVER_COMMS = ["packets_text", "packets_binary", "i2c", "telemetry", "settings"]  # sketches/targeted_driver_comms
+SMALL_CLASSES = ["PreciseAngle", "TrapezoidalPlanner", "GenericVoltageSense"]  # sketches/targeted_driver_utilities
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -184,6 +190,15 @@ def wiring(v):
         pwm = (9, 10, 11) if "timer0" not in use else (9, 4, 13) if mega else (9, 5, 6)
         cfg.update(zip(("pwm_a", "pwm_b", "pwm_c"), pwm), use=CHIP_USES.index(use), inline=int("current" in use))
         cfg.update({"hall_a": 2, "hall_b": 3, "hall_c": 18} if "halls" in use else {"enc_a": 2, "enc_b": 3, "ppr": 500})
+    if "chip_sensor" in v:
+        v["use"] = CHIPS.index(v.pop("chip_sensor"))
+    if "gate_driver" in v:  # DRV8316_6PWM
+        chip, _, pwm = v.pop("gate_driver").partition("_")
+        v.update(use=GATE_DRIVERS.index(chip), six=int(pwm == "6PWM"), **(SIX_PWM_PINS if pwm == "6PWM" else {}))
+    if "registers_by" in v:
+        v["use"] = DRIVER_COMMS.index(v.pop("registers_by"))
+    if "small_class" in v:
+        v["use"] = SMALL_CLASSES.index(v.pop("small_class"))
     if "esp32_pwm" in v:
         v["use"] = ESP32_PWM.index(v.pop("esp32_pwm"))
     if "esp32_current" in v:

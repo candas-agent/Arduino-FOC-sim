@@ -84,6 +84,10 @@ void sim_i2c_clock(uint32_t hz) { g_i2c.hz = hz; }
 void sim_i2c_begin(uint8_t address) { g_i2c.to = address; g_i2c.tx.clear(); }
 void sim_i2c_write(uint8_t x) { g_i2c.tx.push_back(x); }
 uint8_t sim_i2c_end(bool stop) {
+  if (sim_i2c_device) {
+    i2cClocks(1 + 9 * (1 + (int)g_i2c.tx.size()) + stop);
+    return sim_i2c_device->write(g_i2c.to, g_i2c.tx.data(), (int)g_i2c.tx.size(), stop) ? 0 : 2;
+  }
   if (i2cBlocked()) return 4;
   if (g_i2c.losing) { g_i2c.losing = false; if (g_i2c.lost > 0) g_i2c.lost--; }  // the last one was given up
   if (!i2cAnswers(g_i2c.to)) { g_i2c.losing = g_i2c.lost > 0; i2cClocks(11); return 2; }
@@ -104,6 +108,13 @@ static uint8_t i2cRegister(uint8_t r, long angle12, long angle14) {
 }
 uint8_t sim_i2c_request(uint8_t address, uint8_t n, bool stop) {
   g_i2c.rx.clear();
+  if (sim_i2c_device) {
+    uint8_t data[256];
+    const int given = sim_i2c_device->read(address, data, n);
+    g_i2c.rx.assign(data, data + given);
+    i2cClocks(1 + 9 * (1 + given) + stop);
+    return (uint8_t)given;
+  }
   if (i2cBlocked()) return 0;
   if (!i2cAnswers(address)) {
     if (g_i2c.lost > 0) g_i2c.lost--;

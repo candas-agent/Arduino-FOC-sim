@@ -135,6 +135,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Position and speed of the sensors](targeted_sensors.md)
 - [Linear halls, position and speed](targeted_linear_hall.md)
 - [Steps and direction, functions of the user](targeted_user_functions.md)
+- [Angle sensors of the drivers library](targeted_driver_sensors.md)
 - [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)
@@ -143,6 +144,12 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [PWM sensor](targeted_read_pwm.md)
 - [PWM sensor, faults](targeted_read_pwm_faults.md)
 - [PWM sensor, clock overflow](targeted_read_pwm_clock.md)
+
+### Drivers library, without a motor
+
+- [Gate driver chips of the drivers library](targeted_gate_drivers.md)
+- [Registers, telemetry and settings of the drivers library](targeted_driver_comms.md)
+- [Small classes of the drivers library](targeted_driver_utilities.md)
 
 ## From start-up to the limits
 

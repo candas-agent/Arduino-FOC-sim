@@ -67,8 +67,8 @@ It is **not** made for:
   interrupts) is not compiled, the simulated board replaces it. That of the STM32 runs on simulated registers, in the targeted tests `stm32_*`
   and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4 ([docs/stm32.md](docs/stm32.md)). That of the ESP32 and ESP32-S3
   too ([docs/esp32.md](docs/esp32.md)), and that of the Uno and Mega in an emulator ([docs/chips.md](docs/chips.md));
-- real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
-  quality on a bus, noise of a real encoder);
+- the electrical side of gate drivers and sensors (signal quality on a bus, noise of a real encoder): only the registers and the frames of the chips
+  of Arduino-FOC-drivers are played, as in their datasheets;
 - compiling for each board and architecture: the workflows of the main library already build its examples for
   every supported platform, so this repository does not do it again;
 - absolute numbers: the motors are estimated, so an overshoot of 20 % says little about a real motor. The suite
@@ -113,6 +113,8 @@ It is **not** made for:
 - **Sensors of Arduino-FOC-drivers at speed**, targeted tests: the sensorless MXLEMMING observer and the `SmoothingSensor` on hall
   sensors, from the start to the top speed of a wheel, an outrunner and a drone motor, both ways, and 20 minutes of turning:
   [docs/targeted.md](docs/targeted.md)
+- **The drivers library, chip by chip**, targeted tests: 20 drivers of angle sensors and 4 of gate driver chips, each against the chip of its datasheet, the registers
+  through serial port and I2C, telemetry, settings kept in a memory: [docs/targeted.md](docs/targeted.md#driver_sensors)
 - **Battery, brake resistor and MOSFET temperatures**, an optional part of the model, off by default: a bus capacitor, a battery with
   its protection board, a brake resistor, the losses and the temperature of each MOSFET, for a scenario of your own:
   [docs/power.md](docs/power.md)
