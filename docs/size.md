@@ -1,7 +1,7 @@
 # Size of the programs
 
 `suite/program_size.py` says how much flash and RAM a version of the library takes on a board, compared with `dev`. Small programs
-([sketches/size](../sketches/size)) are compiled as the Arduino IDE does, with the real Arduino core and compiler of the board. Nothing is
+([sketches/size](../sketches/size)) are compiled with the real Arduino core and compiler of the board. Nothing is
 simulated here, and nothing runs: these are the bytes that would be written in the board.
 
 ```
@@ -29,7 +29,10 @@ comment of [the check of each pull request](check-each-pr.md). It never makes a 
 | hybrid stepper on a 3PWM driver, SPI sensor | yes | yes |
 
 - **F103**: generic STM32F103RC, STM32 Arduino core 2.7.1 and its compiler (GCC 12.2).
-- **Uno**: ATmega328P, Arduino AVR core 1.8.6, GCC 7.3.
+  Linked as PlatformIO does: the `Wire` and `SPI` libraries are in the program only if something refers to them. The Arduino IDE always
+  links them on this core. Both give the same size with `dev`, which refers to them in every program; a change that no longer does gains up to 4.8 kB with
+  PlatformIO only.
+- **Uno**: ATmega328P, Arduino AVR core 1.8.6, GCC 7.3. Linked as the Arduino IDE does.
 
 ## Reading it
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""How much flash and RAM the library takes on a board (docs/size.md): the small programs of sketches/size are compiled as the
-Arduino IDE does, for an STM32F103 and an Arduino Uno, with the real Arduino core and compiler of each. Nothing is run. Two
-versions are compared: the same code gives the same size, to the byte.
+"""How much flash and RAM the library takes on a board (docs/size.md): the small programs of sketches/size are
+compiled for an STM32F103 and an Arduino Uno, with the real Arduino core and compiler of each. Nothing is run. Two versions are
+compared: the same code gives the same size, to the byte.
 
     python3 suite/program_size.py                        # simplefoc/Arduino-FOC@dev
     python3 suite/program_size.py --lib dev+pull/123     # a pull request merged into dev, compared with dev
@@ -42,10 +42,10 @@ PROGRAMS = {"open_loop": "open loop", "encoder": "encoder, speed", "commander": 
 # flash, ram: bytes a program can use on the board. without: programs the library has no code for there
 BOARDS = {
     "f103": {"title": "F103", "about": "STM32F103RC, STM32 Arduino core " + stm32core.TAG, "flash": 262144, "ram": 49152, "without": [],
-             "pins": {"PWM_A": "PA8", "PWM_B": "PA9", "PWM_C": "PA10", "PWM_D": "PA11", "ENABLE": "PB12", "ENC_A": "PB6", "ENC_B": "PB7",
+             "pins": {"PWM_A": "PA8", "PWM_B": "PA9", "PWM_C": "PA10", "PWM_D": "PA11", "ENABLE_PIN": "PB12", "ENC_A": "PB6", "ENC_B": "PB7",
                       "HALL_A": "PB6", "HALL_B": "PB7", "HALL_C": "PB8", "CURRENT_A": "PA0", "CURRENT_B": "PA1", "SENSOR_CS": "PA4"}},
     "uno": {"title": "Uno", "about": "Arduino Uno (ATmega328P)", "flash": 32256, "ram": 2048, "without": ["low_side"],
-            "pins": {"PWM_A": 9, "PWM_B": 10, "PWM_C": 11, "PWM_D": 3, "ENABLE": 8, "ENC_A": 2, "ENC_B": 3,
+            "pins": {"PWM_A": 9, "PWM_B": 10, "PWM_C": 11, "PWM_D": 3, "ENABLE_PIN": 8, "ENC_A": 2, "ENC_B": 3,
                      "HALL_A": 2, "HALL_B": 3, "HALL_C": 4, "CURRENT_A": "A0", "CURRENT_B": "A1", "SENSOR_CS": 7}},
 }
 
@@ -123,8 +123,9 @@ def board_f103():
     tool = os.path.join(bin_dir, "arm-none-eabi-")
     return {"gcc": with_ccache(tool + "gcc"), "g++": with_ccache(tool + "g++"), "tool": tool, "ar": tool + "gcc-ar", "flags": flags, "c": ["-std=gnu17"],
             "c++": ["-std=gnu++17", "-fno-threadsafe-statics", "-fno-rtti", "-fno-exceptions", "-fno-use-cxa-atexit"],
-            "core": avr._sources(os.path.join(core, "cores", "arduino")),
-            "libraries": avr._sources(variant) + [f for x in ("SPI", "Wire", "SrcWrapper") for f in avr._sources(os.path.join(core, "libraries", x, "src"))],
+            # SPI and Wire in the archive, as PlatformIO: they are in the program only if the library refers to them. The Arduino IDE always links them (docs/size.md)
+            "core": [f for x in ("cores/arduino", "libraries/SPI/src", "libraries/Wire/src") for f in avr._sources(os.path.join(core, x))],
+            "libraries": avr._sources(variant) + avr._sources(os.path.join(core, "libraries", "SrcWrapper", "src")),
             "link": [tool + "gcc"] + target + ["-Os", "--specs=nano.specs", "-Wl,--defsym=LD_FLASH_OFFSET=0x0", "-Wl,--defsym=LD_MAX_SIZE=%d" % BOARDS["f103"]["flash"],
                                                "-Wl,--defsym=LD_MAX_DATA_SIZE=%d" % BOARDS["f103"]["ram"], "-Wl,--gc-sections", "-Wl,--entry=Reset_Handler", "-Wl,--warn-common",
                                                "-Wl,--default-script=" + os.path.join(variant, "ldscript.ld"), "-Wl,--script=" + os.path.join(core, "system", "ldscript.ld"), "-Wl,--no-warn-rwx-segments"],
@@ -177,7 +178,7 @@ def compile_all(kit, sources, out, pool, cwd, more=()):
 
 
 def core_of(board, kit, pool):
-    """(archive of the core, object files of its libraries), compiled the first time: as the IDE, which links the core as an archive."""
+    """(archive of the core, object files always linked), compiled the first time."""
     key = hashlib.sha1(repr([kit[k] for k in ("flags", "c", "c++", "core", "libraries", "tool")]).encode()).hexdigest()[:12]
     dest = os.path.join(CACHE, "size-core-%s-%s" % (board, key))
     if not os.path.isdir(dest):
