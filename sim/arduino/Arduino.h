@@ -45,12 +45,21 @@ class __FlashStringHelper;
 #define A3 17
 #define A4 18
 #define A5 19
+#ifndef SIM_BOARD  // the files of a real processor have these names
+#define A6 20
+#define A7 21
+#define MOSI 11
+#define MISO 12
+#define SCK 13
+#endif
+#define LED_BUILTIN 13
 
 struct StringSumHelper;
 struct String {
   std::string s;
   String(const char* c = "") : s(c) {}
   String(const std::string& x) : s(x) {}
+  explicit String(char c) : s(1, c) {}
   String(int v) : s(std::to_string(v)) {}
   String(long v) : s(std::to_string(v)) {}
   String(unsigned long v) : s(std::to_string(v)) {}
@@ -58,7 +67,10 @@ struct String {
   String(double v, int d = 2) { char b[64]; snprintf(b, 64, "%.*f", d, v); s = b; }
   const char* c_str() const { return s.c_str(); }
   unsigned length() const { return (unsigned)s.size(); }
+  float toFloat() const { return strtof(s.c_str(), nullptr); }
+  long toInt() const { return strtol(s.c_str(), nullptr, 10); }
   String& operator+=(const String& o) { s += o.s; return *this; }
+  String& operator+=(char c) { s += c; return *this; }
 };
 struct StringSumHelper : String {  // the result of a sum, as in the Arduino cores
   using String::String;
@@ -66,7 +78,10 @@ struct StringSumHelper : String {  // the result of a sum, as in the Arduino cor
 };
 inline StringSumHelper operator+(const String& a, const String& b) { return StringSumHelper(a.s + b.s); }
 
+void delay(unsigned long ms);
+unsigned long millis();
 void sim_out(const char* x);  // hal.cpp: serial output (stdout and the test's log)
+void sim_serial_poll();       // hal.cpp: commands that arrive while setup() waits for them
 
 class Print {
  public:
@@ -100,9 +115,19 @@ class Print {
 class Stream : public Print {
  public:
   std::deque<char> in;  // filled by the test scenario (hal.cpp)
-  virtual int available() { return (int)in.size(); }
+  virtual int available() { sim_serial_poll(); return (int)in.size(); }
   virtual int read() { if (in.empty()) return -1; int c = (unsigned char)in.front(); in.pop_front(); return c; }
   virtual int peek() { return in.empty() ? -1 : (unsigned char)in.front(); }
+  size_t readBytes(uint8_t* x, size_t n) {  // what has not come after the timeout (1 s) is missing
+    size_t k = 0;
+    for (const unsigned long start = millis(); k < n;) {
+      if (available() > 0) x[k++] = (uint8_t)read();
+      else if (millis() - start >= 1000) break;
+      else delay(1);
+    }
+    return k;
+  }
+  size_t readBytes(char* x, size_t n) { return readBytes(reinterpret_cast<uint8_t*>(x), n); }
   void begin(unsigned long, int = 0) {}
   void end() {}
   void flush() {}

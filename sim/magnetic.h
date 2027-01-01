@@ -20,8 +20,8 @@ static double magTurns() {
   const double sign = C("sensor_rev", 0) != 0 ? -1 : 1;
   return sign * (th + C("mag_ecc", 0) * std::sin(th + C("mag_ecc_ph", 0))) / (2 * M_PI) + C("mag_offset", 0.1);
 }
-static long magCount(long cpr) {  // position 0 .. cpr - 1
-  return ((long)std::floor(magTurns() * cpr) % cpr + cpr) % cpr;
+static long magCount(long cpr, double at = 0) {  // position 0 .. cpr - 1, of a magnet turned by `at` more [turns]
+  return ((long)std::floor((magTurns() + at) * cpr) % cpr + cpr) % cpr;
 }
 void sim_magnet(double turns, double turns_per_s) {
   g_magnet.on = true;
@@ -36,7 +36,8 @@ double sim_magnet_turns() { return magTurns(); }
 // frame, bits 13..0, bit 15 = even parity, bit 14 = error flag (0). Other registers read 0.
 static uint16_t g_spi_out = 0;
 static uint16_t evenParity(uint16_t v) { int n = 0; for (int i = 0; i < 15; i++) n += v >> i & 1; return (uint16_t)(n & 1); }
-uint16_t sim_spi_transfer16(uint16_t cmd) {
+uint16_t sim_spi_transfer16(uint16_t cmd, int bus) {
+  if (bus != (int)C("spi_bus", 0)) return 0;  // no chip on this bus
   const uint16_t out = g_spi_out;
   g_spi_out = 0;
   if (g_m && (cmd & 0x3FFF) == 0x3FFF && (cmd & 0x4000)) {
@@ -57,6 +58,8 @@ uint16_t sim_spi_transfer16(uint16_t cmd) {
 // (i2c_stuck, or i2c_sda_low): each transfer fails after i2c_timeout [s] (error 4; 0.1 s, as the STM32 core).
 static struct {
   double hz = 0;                 // set by setClock()
+  int bus = 0;                   // 0: Wire, 1: a second one, with its own chip and clock
+  double other_hz = 0;           // clock of the bus not in use
   uint8_t to = 0, pointer = 0;   // address being written, register pointer of the chip
   std::vector<uint8_t> tx;
   std::deque<uint8_t> rx;
@@ -80,10 +83,19 @@ static bool i2cAnswers(uint8_t address) {
   const int chip = (int)C("i2c_chip", 0);
   return g_i2c.lost == 0 && chip >= 1 && chip <= 3 && address == at[chip];
 }
+void sim_i2c_bus(int bus) {
+  if (bus == g_i2c.bus) return;
+  g_i2c.bus = bus;
+  std::swap(g_i2c.hz, g_i2c.other_hz);
+}
 void sim_i2c_clock(uint32_t hz) { g_i2c.hz = hz; }
 void sim_i2c_begin(uint8_t address) { g_i2c.to = address; g_i2c.tx.clear(); }
 void sim_i2c_write(uint8_t x) { g_i2c.tx.push_back(x); }
 uint8_t sim_i2c_end(bool stop) {
+  if (sim_i2c_device) {
+    i2cClocks(1 + 9 * (1 + (int)g_i2c.tx.size()) + stop);
+    return sim_i2c_device->write(g_i2c.to, g_i2c.tx.data(), (int)g_i2c.tx.size(), stop) ? 0 : 2;
+  }
   if (i2cBlocked()) return 4;
   if (g_i2c.losing) { g_i2c.losing = false; if (g_i2c.lost > 0) g_i2c.lost--; }  // the last one was given up
   if (!i2cAnswers(g_i2c.to)) { g_i2c.losing = g_i2c.lost > 0; i2cClocks(11); return 2; }
@@ -104,6 +116,13 @@ static uint8_t i2cRegister(uint8_t r, long angle12, long angle14) {
 }
 uint8_t sim_i2c_request(uint8_t address, uint8_t n, bool stop) {
   g_i2c.rx.clear();
+  if (sim_i2c_device) {
+    uint8_t data[256];
+    const int given = sim_i2c_device->read(address, data, n);
+    g_i2c.rx.assign(data, data + given);
+    i2cClocks(1 + 9 * (1 + given) + stop);
+    return (uint8_t)given;
+  }
   if (i2cBlocked()) return 0;
   if (!i2cAnswers(address)) {
     if (g_i2c.lost > 0) g_i2c.lost--;
@@ -112,7 +131,8 @@ uint8_t sim_i2c_request(uint8_t address, uint8_t n, bool stop) {
     return 0;
   }
   i2cClocks(1 + 9);
-  const long angle12 = magCount(1L << 12), angle14 = magCount(1L << 14);
+  const double at = g_i2c.bus ? C("mag_offset_2", 0.35) - C("mag_offset", 0.1) : 0;  // the chip of the second bus
+  const long angle12 = magCount(1L << 12, at), angle14 = magCount(1L << 14, at);
   for (int k = 0; k < n; k++) g_i2c.rx.push_back(i2cRegister(g_i2c.pointer++, angle12, angle14));
   i2cClocks(9 * n + stop);
   return n;

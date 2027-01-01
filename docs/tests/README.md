@@ -98,20 +98,25 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [6PWM driver, motor running](targeted_six_pwm_motor.md)
 - [6PWM driver, current sense](targeted_six_pwm_current.md)
 - [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
-- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md), [Low-side current sense on STM32, 6PWM without a timer for the ADC](targeted_stm32_current_sense_six_pwm.md)
-- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md), [In-line current sense on STM32F0 and G0](targeted_stm32_analog_read_m0.md)
-- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [Position sensors with interrupts on STM32F0 and G0](targeted_stm32_sensors_m0.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
-- [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
+- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md), [Low-side current sense on STM32, 6PWM without a timer for the ADC](targeted_stm32_current_sense_six_pwm.md), [Low-side current sense on the STM32F103C8 and F405](targeted_stm32_current_sense_more.md), [Low-side current sense on the STM32F411](targeted_stm32_current_sense_f411.md), [Low-side current sense on the STM32G474](targeted_stm32_current_sense_g474.md)
+- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md), [In-line current sense on STM32F0 and G0](targeted_stm32_analog_read_m0.md), [In-line current sense on the STM32F103C8, F405, F411 and G474](targeted_stm32_analog_read_more.md), [In-line current sense on an STM32F303](targeted_stm32_analog_read_f303.md)
+- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [Position sensors with interrupts on STM32F0 and G0](targeted_stm32_sensors_m0.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md), [Position sensors with interrupts on the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_sensors_more.md), [PWM sensors measured by a timer of the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_pwm_input_more.md)
+- [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md), [Magnetic sensors on the SPI and I2C of the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_bus_more.md)
 - [Serial port of an STM32](targeted_stm32_serial.md)
-- [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md)
-- [Two motors on one STM32](targeted_stm32_two_motors.md)
+- [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md), [Emergency stop input on the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_break_more.md)
+- [Two motors on one STM32](targeted_stm32_two_motors.md), [Two motors on an STM32F405 and an STM32G474](targeted_stm32_two_motors_more.md), [Two motors on an STM32F103C8](targeted_stm32_two_motors_f103c8.md)
 - [Current sense, low side](targeted_current_sense_low_side.md)
 - [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
 
+### GD32
+
+- [PWM and low-side current sense of a GD32F130](targeted_gd32_motor.md), [analogRead() and analogWrite() of a GD32F130](targeted_gd32_analog.md), [Emergency stop input of a GD32F130](targeted_gd32_stop.md)
+- [Position sensors with interrupts on a GD32F130](targeted_gd32_sensors.md), [Magnetic sensors on the SPI and I2C of a GD32F130](targeted_gd32_bus.md)
+
 ### Arduino Uno and Mega
 
-- [PWM of the ESP32 and ESP32-S3](targeted_esp32_pwm.md), [PWM of the ESP32 made by the LEDC peripheral](targeted_esp32_pwm_ledc.md), [6PWM of the ESP32, dead time made by the program](targeted_esp32_pwm_software.md)
-- [Current sense of the ESP32 and ESP32-S3](targeted_esp32_current.md), [Low-side current sense of the ESP32, 6PWM with the dead time made by the program](targeted_esp32_current_software.md), [Current sense of the ESP32 with the LEDC peripheral](targeted_esp32_current_ledc.md)
+- [PWM of the ESP32 and ESP32-S3](targeted_esp32_pwm.md), [PWM of the ESP32 made by the LEDC peripheral](targeted_esp32_pwm_ledc.md), [6PWM of the ESP32, dead time made by the program](targeted_esp32_pwm_software.md), [PWM of the ESP32-C3](targeted_esp32_pwm_c3.md), [PWM of the ESP32-C6](targeted_esp32_pwm_c6.md)
+- [Current sense of the ESP32 and ESP32-S3](targeted_esp32_current.md), [Low-side current sense of the ESP32, 6PWM with the dead time made by the program](targeted_esp32_current_software.md), [Current sense of the ESP32 with the LEDC peripheral](targeted_esp32_current_ledc.md), [Current sense of the ESP32-C3](targeted_esp32_current_c3.md), [Current sense of the ESP32-C6](targeted_esp32_current_c6.md)
 - [Calculations on an Arduino Mega](targeted_avr_numbers.md), [Clock of an Arduino Uno and Mega](targeted_avr_clock.md)
 - [Motor on an Arduino Uno and Mega](targeted_avr_motor.md), [Hall sensors on an Arduino Mega](targeted_avr_halls.md), [Current sense on an Arduino Uno and Mega](targeted_avr_current.md)
 
@@ -135,6 +140,8 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Position and speed of the sensors](targeted_sensors.md)
 - [Linear halls, position and speed](targeted_linear_hall.md)
 - [Steps and direction, functions of the user](targeted_user_functions.md)
+- [Angle sensors of the drivers library](targeted_driver_sensors.md)
+- [Utility examples of the library](targeted_utility_examples.md)
 - [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)
@@ -143,6 +150,12 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [PWM sensor](targeted_read_pwm.md)
 - [PWM sensor, faults](targeted_read_pwm_faults.md)
 - [PWM sensor, clock overflow](targeted_read_pwm_clock.md)
+
+### Drivers library, without a motor
+
+- [Gate driver chips of the drivers library](targeted_gate_drivers.md)
+- [Registers, telemetry and settings of the drivers library](targeted_driver_comms.md)
+- [Small classes of the drivers library](targeted_driver_utilities.md)
 
 ## From start-up to the limits
 

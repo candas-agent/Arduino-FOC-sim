@@ -8,8 +8,11 @@
     dev+pull/123                         the second reference merged into the first one, as GitHub would do it: tests an
                                          old pull request against today's dev, without the changes made since it was opened
 
+    dev+harmless/clock_read_more         dev with one of the changes of selftest/harmless.yaml, which must fail no test
+
 Remote references are fetched with git (depth 1) into the cache directory, one folder per resolved commit.
 """
+import hashlib
 import os
 import re
 import shutil
@@ -102,6 +105,32 @@ def _extract(git_dir, tree, dest):
         shutil.rmtree(part, ignore_errors=True)
 
 
+def harmless():
+    """{name: change} of selftest/harmless.yaml."""
+    import yaml
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "selftest", "harmless.yaml"), encoding="utf-8") as f:
+        return {c["name"]: c for c in yaml.safe_load(f)["harmless"]}
+
+
+def _with_harmless(spec, base, name, cache_dir):
+    """The library `base` (see resolve) with the harmless change `name`."""
+    c = harmless().get(name) or sys.exit("no harmless change %r in selftest/harmless.yaml" % name)
+    lib = resolve(base, cache_dir)
+    with open(os.path.join(lib["path"], c["file"]), encoding="utf-8", newline="") as f:
+        text = f.read()
+    if text.count(c["old"]) != 1:
+        sys.exit("harmless change %s: its text is not found once in %s (library changed?)" % (name, c["file"]))
+    text = text.replace(c["old"], c["new"])
+    dest = os.path.join(cache_dir, "%s-%s-%s" % (os.path.basename(lib["path"]), name, hashlib.sha1(text.encode()).hexdigest()[:8]))
+    if not os.path.isdir(dest):
+        part = "%s.%d.part" % (dest, os.getpid())
+        shutil.copytree(lib["path"], part)
+        with open(os.path.join(part, c["file"]), "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+        os.rename(part, dest)
+    return dict(lib, path=dest, label=spec, ref=lib["ref"] + "+harmless/" + name, sha=lib["sha"] + "+harmless/" + name)
+
+
 def resolve(spec, cache_dir):
     """Returns dict(path, label, repo, ref, sha). Fetches remote references into cache_dir."""
     if os.path.isdir(spec):
@@ -122,6 +151,9 @@ def resolve(spec, cache_dir):
         repo, ref = DEFAULT_REPO, spec
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) or not re.fullmatch(r"[\w./-]+(\+[\w./-]+)?", ref):
         raise SystemExit("library spec not understood: %r (expected owner/repo@ref or a local path)" % spec)
+    if "+harmless/" in ref:
+        base, name = ref.split("+harmless/")
+        return _with_harmless(spec, "%s@%s" % (repo, base), name, cache_dir)
     if "+" in ref:
         m = merge(repo, *ref.split("+"), cache_dir, ignore=not_compiled)
         dest = os.path.join(cache_dir, "%s-merge-%s" % (repo.replace("/", "_"), m["tree"][:12]))

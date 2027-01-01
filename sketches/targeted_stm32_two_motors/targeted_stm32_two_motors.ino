@@ -22,6 +22,7 @@
 #else
 #define BOARD "G431"
 #endif
+#include "other_chips.h"
 #ifdef SIMPLEFOC_STM32_ADC_INTERRUPT
 #define MODE ", ADC interrupt"
 #else
@@ -39,6 +40,11 @@ struct Wiring { const char* name; Wires w[2]; bool not_tim3, drivers_first; };
 #define TIM1_6PWM {PA8, PA9, PA10}, {PB13, PB14, PB15}
 #define TIM8_6PWM {PA15, PB8, PB9}, {PB3, PB4, PB5}
 #define TIM3_OR_8 {PB4, PB5, PB0}, NONE3  // TIM3 only: this package has no PC7 and PC8
+#elif defined(STM32F103xB)  // no TIM8
+#define TIM8_3PWM NONE3, NONE3
+#define TIM1_6PWM {PA8, PA9, PA10}, {PB13, PB14, PB15}
+#define TIM8_6PWM NONE3, NONE3
+#define TIM3_OR_8 {PB4, PB5, PB0}, NONE3
 #else
 #define TIM8_3PWM {PC6, PC7, PC8}, NONE3
 #define TIM1_6PWM {PA8, PA9, PA10}, {PB13, PB14, PB15}
@@ -48,7 +54,10 @@ struct Wiring { const char* name; Wires w[2]; bool not_tim3, drivers_first; };
 #define TWO_TIMERS {PB4, PB5, PB6}, NONE3
 #define TIM2_3PWM {PA15, PB3, PB10}, NONE3
 #define TIM4_3PWM {PB6, PB7, PB8}, NONE3
-#if defined(STM32G4xx)
+#if defined(STM32F103xB)
+#define SENSE1 {PA1, PA2, PA3}
+#define SENSE2 {PA5, PA6, PA7}
+#elif defined(STM32G4xx)
 #define SENSE1 {PA0, PA1, PA2}
 #define SENSE2 {PA4, PA5, PA6}
 #elif defined(STM32H7xx)

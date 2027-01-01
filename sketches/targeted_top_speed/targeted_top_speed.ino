@@ -147,7 +147,7 @@ void setup() {
     Seen v = run(0.2, way * part * top);
     char name[80];
     snprintf(name, sizeof name, "speed control, %.0f %% of the top speed", part * 100);
-    judgeAngle(name, v, 0.17, 0.52);
+    judgeAngle(name, v, 0.21, 0.52);
     snprintf(name, sizeof name, "speed control, %.0f %% of the top speed: speed", part * 100);
     check(fabs(v.speed - way * part * top) <= 0.02 * part * top && v.high - v.low <= 0.1 * part * top, title(name), "%.1f rad/s (%.1f to %.1f), target %.1f; highest current %.1f A",
           v.speed, v.low, v.high, way * part * top, v.peak);

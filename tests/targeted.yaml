@@ -22,7 +22,8 @@
 # known_bugs: cases that fail on dev for a known reason: shown, they do not fail the suite. A listed case that passes
 #   is reported as fixed, unless "passing: some" says that only some of them fail. check: the check that fails; another
 #   failed check in the same case is a failure. chance: checks that pass or fail with the instant of the start, on dev too: a
-#   change is neither blamed nor praised for them. processor: arm: only where the program runs as ARM code. Patterns as in the shell.
+#   change is neither blamed nor praised for them. processor: arm: only where the program runs as ARM code.
+#   core: 3: only with this major version of the STM32 Arduino core (STM32_CORE). Patterns as in the shell.
 settings:
   # pwm, model_div, sim_h: coarser steps than the scenarios, 3 to 4 times faster, same verdicts
   model: {pwm: 10000, model_div: 12, sim_h: 0.0001, setup_max: 12, rec_dt: 0.002, mon_i_t: 0.002, cs_zero_a: 0.03, cs_zero_b: -0.05, cs_zero_c: 0.08}
@@ -69,7 +70,12 @@ labels:   # names of the axes in the report
   protection: what stops the outputs
   watchdog_use: what the program does
   mcu_motors: timers of the two motors
+  example: example
   chip_use: what the program uses
+  chip_sensor: sensor
+  gate_driver: chip
+  registers_by: what is used
+  small_class: class
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -111,6 +117,13 @@ columns:
     currents with analogRead: ["currents after analogRead()*", "currents with MagneticSensorAnalog*", "currents, low-side and in-line*", "currents, other pin*"]
     12 bits: ["currents after analogReadResolution*"]
     other pin: ["other pin*", "angle*"]
+  gd32_motor:
+    start: ["starts*", "zero*"]
+    PWM: ["duty*", "both sides*", "dead time*", "frequency*"]
+    phase states: ["phase states*", "all off*"]
+    currents: ["currents \\[*", "currents, *", "instant*", "age*"]
+    other pin: ["other pin*", "angle*"]
+    currents with analogRead: ["currents after*", "currents with*"]
   stm32_sensors:
     start: ["starts*"]
     speed: ["speed*"]
@@ -126,7 +139,7 @@ columns:
     start: ["initFOC*", "current sense starts*"]
     motor: ["*asked*"]
   esp32_pwm:
-    start: ["starts*"]
+    start: ["starts*", "refused*"]
     frequency: ["frequency*"]
     duty cycle: ["duty cycle*"]
     same middle: ["same middle*"]
@@ -137,9 +150,15 @@ columns:
     zero: ["zero*"]
     currents: ["currents \\[*"]
     instant: ["one phase per period*", "instant*", "duration*"]
-    currents with analogRead: ["currents, another pin*", "currents, analog sensor*"]
+    currents with analogRead: ["currents, another pin*", "currents right after*", "currents, analog sensor*"]
     other pin: ["other pin*", "angle*"]
     encoder: ["encoder*"]
+  utility_examples:
+    runs: ["run*"]
+    angle: ["angle*"]
+    speed: ["speed*"]
+    values: ["value*"]
+    commands: ["command*"]
   stm32_break:
     start: ["starts*"]
     stop: ["stop*"]
@@ -279,6 +298,45 @@ families:
     axes:
       lin_deg: [60, 90, 120]
       lin_pp: [1, 7, 15]
+  driver_sensors:
+    title: Angle sensors of the drivers library
+    about: each sensor chip of Arduino-FOC-drivers against the chip of its datasheet, hysteresis, halls of any spacing
+    sketch: targeted_driver_sensors
+    drivers: [encoders/a1334, encoders/aeat8800q24, encoders/as5047, encoders/as5047u, encoders/as5048a, encoders/as5145, encoders/as5600, encoders/kth78xx,
+              encoders/ma330, encoders/ma730, encoders/ma735, encoders/mt6701, encoders/mt6816, encoders/mt6826s, encoders/mt6835, encoders/sc60228,
+              encoders/hysteresis, encoders/hall_any, utilities]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      chip_sensor: [A1334, AEAT8800Q24, AS5047, AS5047_fast, AS5047U, AS5048A, AS5048A_precise, AS5145, AS5600, KTH7812, MA330, MA730, MA730_SSI, MA735,
+                    MA735_SSI, MT6701_SSI, MT6816, MT6826S, MT6835, SC60228, hysteresis, hall_any]
+  gate_drivers:
+    title: Gate driver chips of the drivers library
+    about: DRV8316, DRV832x, DRV8376, TMC6200 against the registers of their datasheets, SimpleFOCNano shield
+    sketch: targeted_gate_drivers
+    drivers: [drivers/drv8316, drivers/drv832x, drivers/drv8376, drivers/tmc6200, drivers/simplefocnano]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1, pin_mag_analog: 14}
+    axes:
+      gate_driver: [DRV8316_3PWM, DRV8316_6PWM, DRV832x_3PWM, DRV832x_6PWM, DRV8376_3PWM, DRV8376_6PWM, TMC6200_3PWM, TMC6200_6PWM, SimpleFOCNano]
+  driver_comms:
+    title: Registers, telemetry and settings of the drivers library
+    about: every register through PacketCommander (text, binary) and I2CCommander, the telemetries, the settings kept in an I2C memory
+    sketch: targeted_driver_comms
+    drivers: [comms, comms/streams, comms/telemetry, comms/i2c, settings, settings/i2c]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      registers_by: [packets_text, packets_binary, i2c, telemetry, settings]
+  driver_utilities:
+    title: Small classes of the drivers library
+    about: PreciseAngle, TrapezoidalPlanner, GenericVoltageSense
+    sketch: targeted_driver_utilities
+    drivers: [utilities, utilities/trapezoids, voltage]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1, pin_mag_analog: 14}
+    axes:
+      small_class: [PreciseAngle, TrapezoidalPlanner, GenericVoltageSense]
   calibrate_again:
     title: Calibration again (MFR)
     columns: calibrate_again
@@ -314,6 +372,13 @@ families:
     set: {micros_us: 0, setup_max: 100}
     axes:
       group: [step_dir, generic_sensor, generic_current_sense]
+  utility_examples:
+    title: Utility examples of the library
+    columns: utility_examples
+    no_motor: true
+    about: the sketches of examples/utils, compiled as they are, each with what it needs around it (tests/utility_examples.yaml)
+    examples: utility_examples.yaml
+    axes: {example: []}
   motor_wires_hall:
     title: Hall and motor wires
     columns: position
@@ -416,7 +481,8 @@ families:
     sketch: targeted_top_speed
     drivers: [encoders/smoothing, encoders/MXLEMMING_observer]
     motors: [hub]
-    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    # clock_free: a few us more in a loop move the angle of the observer by several degrees at this speed (docs/false-alarms.md)
+    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, clock_free: 1}
     axes:
       top_speed_of: [wheel, outrunner, drone]
       group: [smoothing_top_speed, observer_top_speed]
@@ -545,6 +611,28 @@ families:
     axes:
       mcu: [h743]
       mcu_wiring: [TIM1]
+  # other processors of the same families, with fewer or more timers and ADCs
+  stm32_current_sense_more:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32F103C8 and F405
+    about: the same on an STM32F103C8 (Blue Pill, no PC0 to PC3) and an STM32F405
+    axes:
+      mcu: [f103c8, f103c8_irq, f405, f405_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors, read_first]
+  stm32_current_sense_f411:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32F411
+    about: the same on an STM32F411, which has one ADC (one motor at most)
+    axes:
+      mcu: [f411, f411_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, read_first]
+  stm32_current_sense_g474:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32G474
+    about: the same on an STM32G474, with the ADCs (ADC3, ADC4, ADC5) and the timer (TIM20) that the smaller G4 do not have
+    axes:
+      mcu: [g474, g474_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors, read_first, ADC3, ADC4_TIM20, ADC5_TIM20]
   stm32_current_sense_six_pwm:
     <<: *stm32_adc
     title: Low-side current sense on STM32, 6PWM without a timer for the ADC
@@ -571,6 +659,19 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
+  stm32_analog_read_more:
+    <<: *stm32_analog_read
+    title: In-line current sense on the STM32F103C8, F405, F411 and G474
+    axes:
+      mcu: [f103c8, f405, f411, g474]
+      analog_use: [inline, low_side_and_pin]
+  stm32_analog_read_f303:
+    <<: *stm32_analog_read
+    title: In-line current sense on an STM32F303
+    about: the in-line current sense on an STM32F303, for which the library has no low-side one
+    axes:
+      mcu: [f303]
+      analog_use: [inline, inline_two_motors, low_side_refused]
   stm32_analog_read_m0:
     <<: *stm32_analog_read
     title: In-line current sense on STM32F0 and G0
@@ -590,13 +691,28 @@ families:
     axes:
       mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
       mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
+  stm32_sensors_more:
+    <<: *stm32_sensors
+    title: Position sensors with interrupts on the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      mcu_sensor: [encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder]
   stm32_sensors_m0:
     <<: *stm32_sensors
     title: Position sensors with interrupts on STM32F0 and G0
     axes:
       mcu: [f072, g071]
       mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
-  stm32_pwm_input:
+  gd32_sensors:
+    <<: *stm32_sensors
+    title: Position sensors with interrupts on a GD32F130
+    about: >-
+      encoder, hall and PWM sensors read with the interrupts of the pins and pulseIn() of the GD32 Arduino core
+    drivers: []
+    axes:
+      mcu: [gd32f130]
+      mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts]
+  stm32_pwm_input: &stm32_pwm_input
     title: PWM sensors measured by a timer of an STM32
     columns: stm32_pwm_input
     no_motor: true
@@ -608,6 +724,12 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
+  stm32_pwm_input_more:
+    <<: *stm32_pwm_input
+    title: PWM sensors measured by a timer of the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      pwm_signal: [1_kHz, speed_and_direction]
   esp32_pwm: &esp32_pwm
     title: PWM of the ESP32 and ESP32-S3
     columns: esp32_pwm
@@ -633,6 +755,20 @@ families:
     axes:
       mcu: [esp32_softdt]
       esp32_pwm: [6PWM, two_6PWM]
+  esp32_pwm_c3:
+    <<: *esp32_pwm
+    title: PWM of the ESP32-C3
+    about: the same on a chip without motor control PWM, with the 6 channels and the 4 timers of its LEDC
+    axes:
+      mcu: [esp32c3]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies]
+  esp32_pwm_c6:
+    <<: *esp32_pwm
+    title: PWM of the ESP32-C6
+    about: the same on a chip with a single MCPWM unit, 6 outputs and 3 timers
+    axes:
+      mcu: [esp32c6]
+      esp32_pwm: [1PWM, 2PWM, 3PWM, 4PWM, 6PWM, two_3PWM, two_3PWM_two_frequencies]
   esp32_current: &esp32_current
     title: Current sense of the ESP32 and ESP32-S3
     columns: esp32_current
@@ -643,7 +779,7 @@ families:
     motors: [gimbal]
     axes:
       mcu: [esp32, esp32s3]
-      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_and_pin, low_side_and_pin_adc2, low_side_and_sensor, low_side_and_encoder]
+      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_and_pin, low_side_and_pin_adc2, low_side_and_sensor, low_side_and_encoder, low_side_10_kHz_and_pin]
   esp32_current_software:
     <<: *esp32_current
     title: Low-side current sense of the ESP32, 6PWM with the dead time made by the program
@@ -658,6 +794,20 @@ families:
     axes:
       mcu: [esp32_ledc]
       esp32_current: [inline, two_inline, low_side_25_kHz]
+  esp32_current_c3:
+    <<: *esp32_current
+    title: Current sense of the ESP32-C3
+    about: in-line only, read with analogRead(); the low-side current sense must be refused
+    axes:
+      mcu: [esp32c3]
+      esp32_current: [inline, inline_adc2, low_side_25_kHz]
+  esp32_current_c6:
+    <<: *esp32_current
+    title: Current sense of the ESP32-C6
+    about: both current senses, read with analogRead(), about 30 us for each current
+    axes:
+      mcu: [esp32c6]
+      esp32_current: [inline, two_inline, low_side_10_kHz, low_side_25_kHz, low_side_50_kHz, low_side_6PWM, two_low_side, low_side_and_inline, low_side_10_kHz_and_pin, low_side_10_kHz_and_encoder]
   avr_numbers:
     title: Calculations on an Arduino Mega
     no_motor: true
@@ -706,7 +856,7 @@ families:
     axes:
       mcu: [uno_inline, mega]
       chip_use: [current, current_timer0]
-  stm32_break:
+  stm32_break: &stm32_break
     title: Emergency stop input of an STM32 timer
     columns: stm32_break
     no_motor: true
@@ -717,6 +867,12 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       protection: [pin, pin_before_init]
+  stm32_break_more:
+    <<: *stm32_break
+    title: Emergency stop input on the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      protection: [pin]
   stm32_comparator:
     title: Emergency stop by the comparators of an STM32G4
     columns: stm32_break
@@ -739,7 +895,7 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       watchdog_use: [loop, loop_stops]
-  stm32_serial:
+  stm32_serial: &stm32_serial
     title: Serial port of an STM32
     columns: stm32_serial
     no_motor: true
@@ -750,7 +906,7 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       serial_use: [sending, receiving, 100_commands_per_s, no_pause_no_answer, no_pause, no_pause_LF, monitor]
-  stm32_bus:
+  stm32_bus: &stm32_bus
     title: Magnetic sensors on the SPI and I2C of an STM32
     columns: stm32_bus
     no_motor: true
@@ -761,7 +917,49 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600, AS5600_400_kHz_before_init, AS5600_400_kHz, AS5600_unplugged, AS5600_bus_stuck]
-  stm32_two_motors:
+  stm32_bus_more:
+    <<: *stm32_bus
+    title: Magnetic sensors on the SPI and I2C of the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      bus_sensor: [AS5047, MA730, AS5600, AS5600_400_kHz]
+  gd32_motor: &gd32_motor
+    title: PWM and low-side current sense of a GD32F130
+    columns: gd32_motor
+    no_motor: true
+    about: >-
+      the GD32 code of the library (a version that has it), the GD32 Arduino core and the code of GigaDevice
+      on simulated registers: six outputs, currents, other pins read in between
+    needs: src/drivers/hardware_specific/gd32
+    sketch: targeted_gd32_motor
+    motors: [gimbal]
+    axes:
+      mcu: [gd32f130, gd32f130_irq]
+      gd32_use: [6pwm, low_side, low_side_and_analog_read]
+  gd32_stop:
+    <<: *gd32_motor
+    title: Emergency stop input of a GD32F130
+    columns: stm32_break
+    about: the emergency stop pin that the GD32 code of the library sets when it is built with TIMER_BLDC_EMERGENCY_SHUTDOWN_PIN
+    axes:
+      mcu: [gd32f130_stop]
+      gd32_use: [emergency_stop]
+  gd32_analog:
+    <<: *gd32_motor
+    title: analogRead() and analogWrite() of a GD32F130
+    about: what the library does through the GD32 Arduino core alone, analog sensor, in-line current sense and 3PWM driver
+    needs: ""
+    axes:
+      mcu: [gd32f130]
+      gd32_use: [analog_read, inline, 3pwm]
+  gd32_bus:
+    <<: *stm32_bus
+    title: Magnetic sensors on the SPI and I2C of a GD32F130
+    about: magnetic sensors read with the SPI and Wire libraries of the GD32 Arduino core
+    axes:
+      mcu: [gd32f130]
+      bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600]
+  stm32_two_motors: &stm32_two_motors
     title: Two motors on one STM32
     columns: stm32_two_motors
     no_motor: true
@@ -774,6 +972,18 @@ families:
     axes:
       mcu: [f103, f103_irq, f446, f446_irq, f746, f746_irq, g431, g431_irq, h723, h723_irq, l476, l476_irq]
       mcu_motors: [TIM1_TIM8, TIM8_TIM1, TIM1_TIM8_6PWM, TIM1_PC6, TIM1_TIM4, TIM4_TIM1, TIM2_TIM4, TIM1_TIM3+4]
+  stm32_two_motors_more:
+    <<: *stm32_two_motors
+    title: Two motors on an STM32F405 and an STM32G474
+    axes:
+      mcu: [f405, g474]
+      mcu_motors: [TIM1_TIM8, TIM1_TIM8_6PWM, TIM1_TIM4, TIM2_TIM4]
+  stm32_two_motors_f103c8:
+    <<: *stm32_two_motors
+    title: Two motors on an STM32F103C8
+    axes:
+      mcu: [f103c8]
+      mcu_motors: [TIM1_TIM4, TIM4_TIM1, TIM2_TIM4]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -858,6 +1068,12 @@ families:
       group: [pwm_clock]
 
 known_bugs:
+  - about: >-
+      STM32HWEncoder does not compile with the STM32 Arduino core 3 (enableTimerClock() takes another argument there), so no
+      program that includes its file does (Arduino-FOC-drivers)
+    core: 3
+    cases: ["stm32_sensors*/*_hw_encoder*"]
+    check: "compiles"
   - about: >-
       pins of phases A and B exchanged by the alignment ("Switch A-B"), but not the two readings the sign of phase A
       is then judged on: phase A inverted by mistake, or not inverted when it should be (simplefoc/Arduino-FOC#556)
@@ -1040,7 +1256,7 @@ known_bugs:
     cases: ["stm32_current_sense/f746*_TIM[12]", stm32_current_sense/f746*_two_*, stm32_current_sense/f746*_read_first,
             "stm32_current_sense/h723*_TIM?", stm32_current_sense/h723*_two_*, stm32_current_sense/h723*_read_first]
     check: "*: ADC clock [[]*"
-  - about: >-
+  - about: &kb_analog_read >-
       STM32, low-side current sense and an analogRead() on the same ADC: analogRead() of the STM32 core sets the ADC up again for itself (F1, F4,
       F7: reset, clock off; G4, H7, L4: 10 bits), and the currents are wrong until the next init(). The documentation warns about it
       (docs.simplefoc.com/regular_adc_read) and gives _readRegularADCVoltage() instead
@@ -1072,7 +1288,7 @@ known_bugs:
       in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
     cases: ["stm32_analog_read/[hl]*_low_side_and_inline"]
     check: "zero*"
-  - about: >-
+  - about: &kb_12_bits >-
       STM32, in-line current sense: the library counts 1024 steps for 3.3 V but never sets the resolution. After analogReadResolution(12) in the
       program (GenericVoltageSense::init(12) of Arduino-FOC-drivers does it), the currents are read 4 times too large
     cases: ["stm32_analog_read/*[0-9]_inline", stm32_analog_read_m0/*_inline]
@@ -1102,7 +1318,7 @@ known_bugs:
       one: an angle of hundreds of thousands of radians
     cases: [stm32_pwm_input/*_short_pulse]
     check: "short pulse*"
-  - about: >-
+  - about: &kb_speed_dir >-
       STM32SpeedDirInput (Arduino-FOC-drivers): the constructor passes on its own member _pwm_freq, not set yet, in place of the frequency
       given (0 for a global object). The timer overflows when the signal is slow
     cases: [stm32_pwm_input/*_speed_and_direction]
@@ -1159,13 +1375,13 @@ known_bugs:
       Cortex-M3. What follows the six timers is read as timers; with two timers the program can stop there. A 3PWM driver is refused as it must be
     cases: [stm32_current_sense_six_pwm/*]
     check: "*: starts [[]*"
-  - about: >-
+  - about: &kb_zero >-
       low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
       0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
     cases: ["stm32_current_sense/f*_TIM[12]", stm32_current_sense/f*_two_*, stm32_current_sense/f*_read_first, "stm32_current_sense/[gh]*",
             "stm32_current_sense/l476*_TIM?", stm32_current_sense/l476*_channel_0, stm32_current_sense/l476*_two_motors, stm32_current_sense_esc1/*]
     check: "*: zero [[]*"
-  - about: >-
+  - about: &kb_f1_irq >-
       STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
       TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
     cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
@@ -1177,7 +1393,7 @@ known_bugs:
     cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
             stm32_current_sense/f103_irq_two_*, stm32_current_sense/f103_irq_read_first]
     check: "*: age [[]*"
-  - about: >-
+  - about: &kb_udis >-
       STM32, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): such a timer starts the ADC twice per PWM period,
       and the library keeps one result out of two. Writing the duty cycles holds back the update of the timer (UDIS): when it falls in
       that moment, one start is lost, and the library then keeps the other half, read while the low sides are off, until the next loss
@@ -1192,7 +1408,7 @@ known_bugs:
     check: "*: [ac][gu]*"  # age, currents
     passing: some
     chance: ["*: currents [[]*", "*: currents, other pins read [[]*", "*: age [[]*"]
-  - about: >-
+  - about: &kb_irq_sort >-
       STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
       results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
     cases: ["stm32_current_sense/f[47]46_irq_TIM2", "stm32_current_sense/f[47]46_irq_two_motors", "stm32_current_sense/[ghl]*_irq_TIM[23]",
@@ -1203,13 +1419,13 @@ known_bugs:
       results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
     cases: [stm32_current_sense/l476_irq_two_motors, stm32_current_sense/g431_irq_two_motors]
     check: "*: age [[]*"
-  - about: >-
+  - about: &kb_channel_0 >-
       STM32F1, F4 and F7, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library
       takes for "not found" (_getADCChannelFromPinMap). init() never returns
     cases: [stm32_current_sense/f*_channel_0]
     check: "*: starts [[]*"
   # two motors on one STM32: first the two defects that only show there, then those above, which reach one motor or the other
-  - about: >-
+  - about: &kb_tim8 >-
       STM32F1 and F4, low-side current sense of a motor on TIM8 (or TIM3): init() fails, the library has no start of the ADC for this
       timer. The processor has one, by the channel 4 of the timer
     cases: ["stm32_two_motors/f103*_TIM1_TIM8*", "stm32_two_motors/f103*_TIM1_PC6", "stm32_two_motors/f446*_TIM1_TIM8*", "stm32_two_motors/f446*_TIM1_PC6"]
@@ -1279,6 +1495,92 @@ known_bugs:
     check: "*, motor 2 [[]*"
     passing: some
     chance: ["*: currents, motor *", "*: age, *", "*: closed loop, *", "*: other motor off and on, *"]
+  # the other STM32 (docs/stm32.md): the same defects as above
+  - about: *kb_channel_0
+    cases: ["stm32_current_sense_more/*_channel_0", "stm32_current_sense_f411/*_channel_0"]
+    check: "*: starts [[]*"
+  - about: *kb_zero
+    cases: ["stm32_current_sense_more/*_TIM[12]", "stm32_current_sense_more/*_two_*", "stm32_current_sense_more/*_read_first", "stm32_current_sense_f411/*_TIM[12]", "stm32_current_sense_f411/*_two_*", "stm32_current_sense_f411/*_read_first", "stm32_current_sense_g474/*"]
+    check: "*: zero [[]*"
+  - about: *kb_f1_irq
+    cases: ["stm32_current_sense_more/f103c8_TIM2", "stm32_current_sense_more/f103c8_two_motors", "stm32_current_sense_more/f103c8_irq_TIM[12]", "stm32_current_sense_more/f103c8_irq_two_*", "stm32_current_sense_more/f103c8_irq_read_first"]
+    check: "*: currents*"
+  - about: *kb_f1_irq
+    cases: ["stm32_current_sense_more/f103c8_TIM2", "stm32_current_sense_more/f103c8_two_motors", "stm32_current_sense_more/f103c8_irq_TIM[12]", "stm32_current_sense_more/f103c8_irq_two_*", "stm32_current_sense_more/f103c8_irq_read_first"]
+    check: "*: age [[]*"
+  - about: *kb_udis
+    cases: ["stm32_current_sense_more/f405_TIM2", "stm32_current_sense_more/f405_two_motors", "stm32_current_sense_f411/f411_TIM2", "stm32_current_sense_g474/g474_TIM[23]", "stm32_current_sense_g474/g474_two_motors"]
+    check: "*: currents, duty changes [[]*"
+  - about: *kb_udis
+    cases: ["stm32_current_sense_more/f405_TIM2", "stm32_current_sense_more/f405_two_motors", "stm32_current_sense_f411/f411_TIM2", "stm32_current_sense_g474/g474_TIM[23]", "stm32_current_sense_g474/g474_two_motors"]
+    check: "*: [ac][gu]*"
+    passing: some
+    chance: ["*: currents [[]*", "*: currents, other pins read [[]*", "*: age [[]*"]
+  - about: *kb_irq_sort
+    cases: ["stm32_current_sense_more/f405_irq_TIM2", "stm32_current_sense_more/f405_irq_two_motors", "stm32_current_sense_f411/f411_irq_TIM2", "stm32_current_sense_g474/g474_irq_TIM[23]", "stm32_current_sense_g474/g474_irq_two_motors"]
+    check: "*: currents*"
+  - about: *kb_irq_sort
+    cases: ["stm32_current_sense_more/f405_irq_TIM2", "stm32_current_sense_more/f405_irq_two_motors", "stm32_current_sense_f411/f411_irq_TIM2", "stm32_current_sense_g474/g474_irq_TIM[23]", "stm32_current_sense_g474/g474_irq_two_motors"]
+    check: "*: age [[]*"
+    passing: some
+  - about: *kb_analog_read
+    cases: ["stm32_analog_read_more/*_low_side_and_pin"]
+    check: "currents after analogRead()*"
+  - about: *kb_analog_read
+    cases: ["stm32_analog_read_more/*_low_side_and_pin"]
+    check: "other pin [[]*"
+    passing: some
+  - about: *kb_12_bits
+    cases: ["stm32_analog_read_more/*_inline", "stm32_analog_read_f303/*_inline"]
+    check: "currents after analogReadResolution*"
+  - about: *kb_speed_dir
+    cases: ["stm32_pwm_input_more/*_speed_and_direction"]
+    check: "speed and direction*"
+  - about: *kb_tim8
+    cases: ["stm32_two_motors_more/f405_TIM1_TIM8*"]
+    check: "*: starts, motor 2 [[]*"
+  - about: *kb_zero
+    cases: ["stm32_two_motors_more/*", "stm32_two_motors_f103c8/*"]
+    check: "*: zero, *"
+  - about: *kb_f1_irq
+    cases: ["stm32_two_motors_f103c8/f103c8_TIM[24]_*"]
+    check: "*, motor 1 [[]*"
+  - about: *kb_f1_irq
+    cases: ["stm32_two_motors_f103c8/f103c8_TIM[12]_TIM4"]
+    check: "*, motor 2 [[]*"
+  - about: *kb_udis
+    cases: ["stm32_two_motors_more/*_TIM2_TIM4"]
+    check: "*, motor 1 [[]*"
+    passing: some
+    chance: ["*: currents, motor *", "*: age, *", "*: closed loop, *", "*: other motor off and on, *"]
+  - about: *kb_udis
+    cases: ["stm32_two_motors_more/*_TIM[12]_TIM4"]
+    check: "*, motor 2 [[]*"
+    passing: some
+    chance: ["*: currents, motor *", "*: age, *", "*: closed loop, *", "*: other motor off and on, *"]
+  # GD32F130 (docs/gd32.md): its Arduino core, or the library without code for it
+  - about: >-
+      GD32 Arduino core: pulseIn() is declared in C++ and defined in C, a program with MagneticSensorPWM does not link
+    cases: [gd32_sensors/*_pwm_*]
+    check: "starts*"
+  - about: >-
+      GD32 Arduino core: micros() goes back by up to 1 ms now and then, and pulseIn() then returns 0
+    cases: [gd32_sensors/*_pwm_pulse_in]
+    check: "position*"
+  - about: >-
+      GD32 Arduino core: after endTransmission(false), Wire waits for the bus to be free while it holds it itself. The reading fails after
+      about 0.2 s, an I2C sensor is never read
+    cases: [gd32_bus/*_AS5600]
+  - about: >-
+      no GD32 code in the library for the in-line current sense: 5 V and 1024 steps, as on an Arduino Uno. The currents are 1.52 times too large
+    cases: [gd32_analog/*_inline]
+  - about: >-
+      no GD32 code in the library for BLDCDriver3PWM: analogWrite() of the GD32 Arduino core, 1 kHz, with a number of alternate function read beyond
+      the end of its table
+    cases: [gd32_analog/*_3pwm]
+  - about: *kb_zero
+    cases: [gd32_motor/*_low_side*]
+    check: "zero*"
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min
@@ -1444,4 +1746,334 @@ known_bugs:
       ESP32, encoder read with interrupts next to a current sense: the pins wait during the 11 us of the conversion of a current. When both have changed meanwhile, the
       driver of Espressif serves them in the order of their numbers, not of their edges; Encoder::handleA() and handleB() then count two steps the wrong way
     cases: [esp32_current/*_low_side_and_encoder]
+    check: "encoder*"
+  - about: >-
+      driver of the AEAT8800Q24: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for
+      it, unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/AEAT8800Q24]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA330: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA330]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA730: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA730]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA730 SSI: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA730_SSI]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA735: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA735]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA735 SSI: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA735_SSI]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the DRV8376: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8376_*]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the TMC6200: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the AEAT-8800-Q24: the chip select pin is never set as an output, the registers cannot be read or
+      written (Arduino-FOC-drivers)
+    cases: [driver_sensors/AEAT8800Q24]
+    check: "*: init() prepares the chip select pin [[]usual]"
+  - about: >-
+      driver of the AEAT-8800-Q24: the bits of state (ready, field, parity) come first in their byte and are read in
+      its other half, always 0 (Arduino-FOC-drivers)
+    cases: [driver_sensors/AEAT8800Q24]
+    check: "*: state [[]usual]"
+  - about: >-
+      driver of the AS5047U: the CRC sent with each write is wrong (calcCRC compares bit 7 of the sum with bit 15 of
+      the data), the chip refuses every setting (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: zero [[]settings]"
+  - about: >-
+      driver of the AS5047U: enableABI() and enableUVW() do nothing, the CRC of the write is wrong and the bits of
+      AS5047UDisableSettings are in the reverse order (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: ??? output off [[]settings]"
+  - about: >-
+      driver of the AS5047U: the bits of AS5047UDisableSettings, AS5047UDiagnostics and AS5047UError are in the
+      reverse order of the datasheet (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: abi_off in AS5047UDisableSettings [[]settings]"
+  - about: >-
+      driver of the AS5047U: the bits of AS5047UDisableSettings, AS5047UDiagnostics and AS5047UError are in the
+      reverse order of the datasheet (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: diagnostics [[]settings]"
+  - about: >-
+      driver of the AS5047U: AS5047UError is a struct, not a union: the flags are never filled, and their order is the
+      reverse of the datasheet (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: error register [[]settings]"
+  - about: >-
+      PreciseMagneticSensorAS5048A gives the angle with its turns where Sensor expects the angle in one turn: negative
+      below 0, it is then taken for a failed reading and the position stops (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: position [[]*"
+  - about: >-
+      PreciseMagneticSensorAS5048A gives the angle with its turns where Sensor expects the angle in one turn: negative
+      below 0, it is then taken for a failed reading and the position stops (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: speed [[]*"
+  - about: >-
+      PreciseMagneticSensorAS5048A gives the angle with its turns where Sensor expects the angle in one turn: negative
+      below 0, it is then taken for a failed reading and the position stops (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: getMechanicalAngle() within one turn [[]usual]"
+  - about: >-
+      PreciseMagneticSensorAS5048A: init() does not call the one of Sensor: started at more than 0.8 turn, the
+      position begins one turn too low (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: position after init() [[]usual]"
+  - about: >-
+      driver of the AS5145: the level of the line before the first bit is kept as bit 12 of the angle: every angle is
+      one turn too high (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5145]
+    check: "*: position after init() [[]usual]"
+  - about: >-
+      driver of the AS5145: the level of the line before the first bit is kept as bit 12 of the angle: every angle is
+      one turn too high (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5145]
+    check: "*: getMechanicalAngle() within one turn [[]usual]"
+  - about: >-
+      driver of the AS5600: a reading that is not answered gives 65535 for an angle of 12 bits: the position jumps by
+      up to 16 turns (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5600]
+    check: "*: no answer [[]lost reading]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: zero, read [[]settings]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: zero, written [[]settings]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: direction [[]settings]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: reading a register changes nothing [[]settings]"
+  - about: >-
+      driver of the MT6816: a reading with a wrong parity gives the angle 0 in place of an error, the position jumps
+      (Arduino-FOC-drivers)
+    cases: [driver_sensors/MT6816]
+    check: "*: * [[]lost reading]"
+  - about: >-
+      driver of the MT6826S: the CRC is calculated as if the angle had 21 bits (MT6835), it has 15: with checkcrc
+      every reading is refused, the angle never moves (Arduino-FOC-drivers)
+    cases: [driver_sensors/MT6826S]
+    check: "*: angle, checkcrc = true [[]usual]"
+  - about: >-
+      driver of the MT6826S: the pulses per turn are cut in 6 low bits (MT6835) where this chip has 4: another number
+      is set (Arduino-FOC-drivers)
+    cases: [driver_sensors/MT6826S]
+    check: "*: pulses per turn [[]settings]"
+  - about: >-
+      HysteresisSensor: after init() the position is 0 wherever the shaft is, until it moves by more than the
+      hysteresis (Arduino-FOC-drivers)
+    cases: [driver_sensors/hysteresis]
+    check: "*: position after init() [[]usual]"
+  - about: >-
+      HallSensorAny, halls 60 degrees apart: previous_states is unsigned and compared with -1, a start on the state
+      000 or 111 finds the wrong kind of halls and the turns are wrong (Arduino-FOC-drivers)
+    cases: [driver_sensors/hall_any]
+    check: "HallSensorAny: 60 degrees, *"
+  - about: >-
+      driver of the DRV8316: the argument currentLimit is never used, the modes with the current limit are not chosen
+      (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8316_*]
+    check: "*: PWM mode, currentLimit = true [[]usual]"
+  - about: >-
+      driver of the DRV832x with an enable pin: taken as active low (copied from the DRV8316), it is active high:
+      enable() puts the chip to sleep, disable() wakes it (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV832x_*]
+    check: "*: ??????? by *able() [[]enable pin]"
+  - about: >-
+      driver of the DRV832x with an enable pin: taken as active low (copied from the DRV8316), it is active high:
+      enable() puts the chip to sleep, disable() wakes it. init() also writes the PWM mode while the chip sleeps, it
+      is lost (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV832x_3PWM]
+    check: "*: PWM mode after init() and enable() [[]enable pin]"
+  - about: >-
+      driver of the DRV8376: SPI mode 3, the chip takes the bits at the falling edge (mode 1, as its own comment
+      says): no register can be read or written (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8376_*]
+    check: "*: edge of the clock [[]usual]"
+  - about: >-
+      driver of the DRV8376: SPI mode 3, the chip takes the bits at the falling edge (mode 1, as its own comment
+      says): no register can be read or written (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8376_3PWM]
+    check: "*: PWM mode after init() and enable() [[]*"
+  - about: >-
+      driver of the TMC6200: the last four fields of SHORT_CONF are one bit too high: setting the retries or the
+      protections against short circuits changes the wrong ones (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: short retries [[]settings]"
+  - about: >-
+      driver of the TMC6200: the last four fields of SHORT_CONF are one bit too high: setting the retries or the
+      protections against short circuits changes the wrong ones (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: short, all bridges off [[]settings]"
+  - about: >-
+      driver of the TMC6200: the last four fields of SHORT_CONF are one bit too high: setting the retries or the
+      protections against short circuits changes the wrong ones (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: short to * detection [[]settings]"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, *: answer to a read [[]*"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, text: number of values [[]*"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled, the pole pairs and motion_downsample have 1 byte where REGISTERS.md says 4
+      (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_binary]
+    check: "PacketCommander, binary: size of the values [[]*"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled, the pole pairs and motion_downsample have 1 byte where REGISTERS.md says 4
+      (Arduino-FOC-drivers)
+    cases: [driver_comms/i2c]
+    check: "I2CCommander: size of the values [[]usual]"
+  - about: >-
+      REG_POSITION without a sensor sends the number of turns as a float, with its decimals, where a whole number is
+      expected (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, *: position [[]no sensor]"
+  - about: >-
+      REG_POSITION in text: negative turns are sent as an unsigned number, -2 becomes 4294967294 (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_text]
+    check: "PacketCommander, text: position [[]negative turns]"
+  - about: >-
+      PacketCommander answers to a read of the status (REG_STATUS) without a value; in binary the length announced is
+      wrong (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, *: status [[]usual]"
+  - about: >-
+      BinaryIO keeps the answers until its buffer of 58 bytes is full: END_PACKET does not send them (Arduino-FOC-
+      drivers)
+    cases: [driver_comms/packets_binary]
+    check: "*: answer sent at once [[]usual]"
+  - about: >-
+      BinaryIO reads a value of one byte without waiting for it: when the loop is faster than the serial port it reads
+      255. enable = 0 enables the motor in place of stopping it (see also Arduino-FOC-drivers PR 76) (Arduino-FOC-
+      drivers)
+    cases: [driver_comms/packets_binary]
+    check: "*: motor stopped by enable = 0 [[]115200 bauds]"
+  - about: >-
+      TextIO: more than 9 digits after the point overflow, the number read is wrong (what Python prints for 0.1 + 0.2
+      is read as 0) (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_text]
+    check: "*: number 0.30000000000000004 [[]many digits]"
+  - about: >-
+      I2CCommander: the number of registers of the report is never kept, the report is always empty (Arduino-FOC-
+      drivers)
+    cases: [driver_comms/i2c]
+    check: "I2CCommander: report of chosen registers [[]usual]"
+  - about: >-
+      Telemetry: sent every downsample + 1 loops, with 1 only every second loop (Arduino-FOC-drivers)
+    cases: [driver_comms/telemetry]
+    check: "Telemetry: sent every downsample loops, * [[]usual]"
+  - about: >-
+      Telemetry: one instance too many is counted although it has no place in the table, its number then leads past
+      the end of the table (Arduino-FOC-drivers)
+    cases: [driver_comms/telemetry]
+    check: "Telemetry: one more than TELEMETRY_MAX_TELEMETRIES [[]large]"
+  - about: >-
+      CAT24I2CFlashSettingsStorage: the address by default, 0xA0, is the one on 8 bits; Arduino expects 7 bits, 0x50:
+      the memory never answers, and saveSettings() returns a success (Arduino-FOC-drivers)
+    cases: [driver_comms/settings]
+    check: "*: saved and loaded, address by default [[]usual]"
+  - about: >-
+      CAT24I2CFlashSettingsStorage: a value that crosses a limit of 32 bytes is written round the start of the page:
+      settings destroyed once about 30 bytes are saved, without an error (Arduino-FOC-drivers)
+    cases: [driver_comms/settings]
+    check: "*: saved and loaded, 14 registers of two motors [[]usual]"
+  - about: >-
+      SettingsStorage without setRegisters(): the README says that the calibration is saved, nothing is, and both
+      functions return a success (Arduino-FOC-drivers)
+    cases: [driver_comms/settings]
+    check: "*: saved and loaded, registers by default [[]usual]"
+  - about: >-
+      PreciseAngle from a negative angle: the negative rest of the division goes into an unsigned number, the angle is
+      wrong (by 4 turns here, a board with an FPU gives 0) (Arduino-FOC-drivers)
+    cases: [driver_utilities/PreciseAngle]
+    check: "PreciseAngle: from radians [[]negative]"
+  - about: >-
+      TrapezoidalPlanner: a target changed during a move starts again from the lowest speed: the speed asked falls at
+      once from full speed (Arduino-FOC-drivers)
+    cases: [driver_utilities/TrapezoidalPlanner]
+    check: "TrapezoidalPlanner: target changed on the way [[]usual]"
+  - about: >-
+      three examples of the library turn the motor in open loop with motor.move() alone, in setup(): since the voltage is set by loopFOC(), the motor does not
+      move. find_pole_pairs_number prints -2147483648 pole pairs on a computer and refuses, 2147483647 on an STM32 and goes on;
+      alignment_and_cogging_test prints a mean error of 3960 degrees.
+      With v2.3.5 the motor turns, but the backward part of alignment_and_cogging_test is wrong too: a mean error of -80 degrees on a perfect motor, because
+      the angle is taken before the open loop is back from the two turns forward
+    cases: [utility_examples/pole_pairs_*, utility_examples/alignment_and_cogging*]
+    check: "[vsa]*"
+  - about: >-
+      characteriseMotor() measures a wrong resistance and inductance (simplefoc/Arduino-FOC#572)
+    cases: [utility_examples/resistance_and_inductance]
+    check: "value: [ri]*"
+  - about: >-
+      the software interrupt of an Arduino Uno comes at both edges of a step: StepDirListener counts each step twice
+    cases: [utility_examples/step_dir_software_interrupt]
+    check: "value: *"
+  - about: >-
+      ESP32-C3, 6PWM: the library counts the channels of the LEDC from 1, so the sixth output finds none left, though the chip has 6: refused
+    cases: [esp32_pwm_c3/*_6PWM]
+    check: "starts*"
+  - about: >-
+      ESP32-C3: every motor uses the same timer: the PWM frequency of the second motor becomes that of the first one, without a message
+    cases: [esp32_pwm_c3/*_two_3PWM_two_frequencies]
+    check: "frequency*"
+  - about: >-
+      ESP32-C3, in-line current sense with a phase on GPIO5: this pin is on the second ADC, which the driver of Espressif refuses on this chip. analogRead() gives 0
+      and the library starts without a message: the current of this phase is always wrong
+    cases: [esp32_current_c3/*_inline_adc2]
+    check: "*"
+  - about: >-
+      ESP32-C6, low-side current sense: a current is read by analogRead() in the interrupt of the PWM, about 30 us. From 25 kHz, the frequency by default, the low side no
+      longer conducts when the ADC reads, and the interrupts take more than 80 % of the processor. Right at 10 kHz
+    cases: [esp32_current_c6/*_low_side_25_kHz, esp32_current_c6/*_low_side_50_kHz, esp32_current_c6/*_low_side_6PWM]
+    check: "*"
+  - about: >-
+      ESP32-C6, low-side current sense: the interrupt that waited for the end of an analogRead() of the program is served before the ADC is given back. Its own
+      analogRead() gives 0: one wrong current now and then
+    cases: [esp32_current_c6/*_low_side_10_kHz_and_pin]
+    check: "currents right after*"
+  - about: >-
+      ESP32-C6, encoder read with interrupts next to a low-side current sense: the same as on the ESP32, already at 300 rpm, as the pins wait 30 us
+    cases: [esp32_current_c6/*_low_side_10_kHz_and_encoder]
     check: "encoder*"

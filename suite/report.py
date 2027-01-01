@@ -109,6 +109,13 @@ def short_reason(v):
     return txt + (" +%d more" % (len(bad) - 1) if len(bad) > 1 else "")
 
 
+def only_measures(v):
+    """Everything that failed is a measure further from the one of dev than its margin: every limit of its own is held,
+    nothing stopped, no monitor."""
+    bad = [c for c in v["checks"] if not c["ok"]]
+    return bool(bad) and not v.get("no_build") and all(c.get("kind") == "reference" and "value" in c for c in bad)
+
+
 def build_count(lib, verdicts):
     """" (9 of them not compiled)" for the totals; a broken library file that no test uses is counted too."""
     n = sum(bool(v.get("no_build")) and v["status"] == "fail" for v in verdicts)

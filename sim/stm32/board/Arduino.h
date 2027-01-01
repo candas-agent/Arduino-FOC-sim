@@ -15,7 +15,11 @@
 #define attachInterrupt sim_attachInterrupt
 #define detachInterrupt sim_detachInterrupt
 #define pulseIn sim_pulseIn
+#if SIM_STM32_CORE >= 3
+#define PinStatus sim_PinStatus
+#endif
 #include_next <Arduino.h>
+#undef PinStatus
 #undef pulseIn
 #undef detachInterrupt
 #undef attachInterrupt
@@ -53,6 +57,16 @@
 #undef sq
 #define F(s) (reinterpret_cast<const __FlashStringHelper*>(s))
 #include "stm32_def.h"
+#if SIM_STM32_CORE >= 3
+#include "api/Common.h"
+#include "api/Compat.h"  // digitalWrite() and pinMode() with an integer
+using namespace arduino;
+#include "analog.h"
+#include "digital_io.h"
+#include "interrupt.h"
+#undef digitalPinToInterrupt
+#include "wiring.h"
+#else
 #include "wiring_constants.h"
 #include "wiring_analog.h"
 #include "analog.h"
@@ -62,6 +76,7 @@
 #undef digitalPinToInterrupt
 #include "WInterrupts.h"
 #include "wiring_pulse.h"
+#endif
 #include "pins_arduino.h"
 #include "PeripheralPins.h"
 #include "timer.h"

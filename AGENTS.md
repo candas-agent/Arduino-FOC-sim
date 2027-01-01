@@ -12,7 +12,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   `sketches/targeted_stm32`), STM32 processor with its timers, ADC, DMA and interrupts (`stm32/board/`, only for
   `sketches/targeted_stm32_adc`, `_inline`, `_sensors`, `_pwm_input`, `_bus`, `_serial`, `_protect` and `_two_motors`, and for the end-to-end runs `phased.py --board` / `--stm32`, with the code of ST that `suite/stm32core.py` downloads: [docs/stm32.md](docs/stm32.md))
 - `sim/chips/`, `suite/avr.py`: Arduino Uno and Mega in the emulator simavr, for the targeted tests `avr_*` ([docs/chips.md](docs/chips.md)); ESP32 calculations: `.github/workflows/esp32.yml`
-- `sim/esp32/`, `suite/esp32core.py`: a simulated ESP32 and ESP32-S3 for the library's own ESP32 code and the PWM drivers of Espressif ([docs/esp32.md](docs/esp32.md)); shared with the STM32: `sim/motor_pins.h`, `sim/duty_time.h`
+- `sim/esp32/`, `suite/esp32core.py`: a simulated ESP32, S3, C3 and C6 for the library's own ESP32 code and the PWM drivers of Espressif ([docs/esp32.md](docs/esp32.md)); shared with the STM32: `sim/motor_pins.h`, `sim/duty_time.h`
+- `sim/gd32/`, `suite/gd32core.py`: a simulated GD32F130 with the GD32 Arduino core, on the peripherals of `sim/stm32/board` ([docs/gd32.md](docs/gd32.md))
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
   `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:
@@ -47,6 +48,10 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 ## Adding things
 
+- A new test, or code of the library that becomes played: its line in `docs/coverage.yaml`, then `python3 suite/coverage.py --write`
+  ([docs/coverage.md](docs/coverage.md)); the self-tests fail when a test is in no entry
+- A new example or family of targeted tests: its name in `tests/stable.yaml` too. Nothing of [docs/stable.md](docs/stable.md) goes away without the owner's
+  decision (`python3 selftest/test_stable.py`)
 - Scenario, reply checks (`expect`, `expect_range`), injected faults (`sim:` steps), `compare`, long runs:
   [docs/scenarios.md](docs/scenarios.md)
 - Another sketch or your own code (wiring, `defines`, Arduino-FOC-drivers folders):
@@ -70,6 +75,7 @@ python3 selftest/test_program_size.py            # tests of the size of the prog
 python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
 python3 suite/replays.py 123                     # page that replays what this pull request changes (docs/replays.md)
 python3 selftest/test_replays.py                 # tests of the replays
+python3 suite/coverage.py --lib dev              # the list of what is covered is complete
 python3 selftest/test_docs.py                    # links of the documentation, a page for each test
 ```
 
@@ -93,3 +99,6 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 
 Run `python3 selftest/run_selftests.py`, `python3 suite/targeted.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
 changed, and say so in the pull request.
+- GitHub minutes: open a pull request as a draft and push as often as needed, it only gets the short tests. Mark it ready when it is finished: the long self-tests and
+  the special runs are played then. A new push cancels the runs of the one before, and a merge does not test again what its pull request has tested
+  (`.github/actions/tested`). Several changes that need new references go in one branch, with one rebuild.

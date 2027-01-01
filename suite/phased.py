@@ -31,6 +31,7 @@ import run_suite as rs  # noqa: E402
 import split  # noqa: E402
 import spread  # noqa: E402
 import unchanged  # noqa: E402
+import verdicts  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -45,8 +46,10 @@ BUILD = "computer"  # --build: "stm32" compiles the library as for a board (suit
 # --board, --stm32: a combination with a "board" plays the library with its own STM32 code, on this simulated processor
 # (docs/stm32.md)
 BOARDS = ["f103", "f446", "f746", "g431", "h723", "l476"]
+MORE = ["f103c8", "f405", "f411", "g474", "f303"]  # other chips of the families of BOARDS, and the F3: by name only, no reference
 M0 = ["f072", "g071"]  # Cortex-M0: the library has no low-side sense for them
-ESP32 = ["esp32", "esp32s3", "esp32_ledc", "esp32_softdt"]  # the library's own ESP32 code (docs/esp32.md)
+GD32 = ["gd32f130"]  # a library version with GD32 code (docs/gd32.md): 6PWM and low-side sense only
+ESP32 = ["esp32", "esp32s3", "esp32c3", "esp32c6", "esp32_ledc", "esp32_softdt"]  # the library's own ESP32 code (docs/esp32.md)
 ESC1 = "esc1"  # B-G431B-ESC1: always 6PWM, low-side sense of the three phases through the op-amps of its STM32G431
 ESC1_MV_PER_A = 0.003 * 64 / 7 * 1000  # shunt x gain, resistors included (sketches/targeted_stm32_adc)
 ESC1_ZERO = 16 * 3.3 / 22 / (1 / 1.5 + 1 / 22 + 1 / 2.2)  # [V] at the ADC without current
@@ -295,26 +298,34 @@ def on_stm32(spec, cs, which, motors, variants):
            "f103": [as_six(dict(c, low_side=False), "software") for c in runs("six_pwm_software")]}
     out = []
     for b in which.split(","):
-        if b not in BOARDS + M0 + ESP32 + [ESC1, "all", "shared", "espressif"]:
-            raise SystemExit("--stm32: %s is none of all, shared, espressif, %s" % (b, ", ".join(BOARDS + M0 + ESP32 + [ESC1])))
+        if b not in BOARDS + MORE + M0 + GD32 + ESP32 + [ESC1, "all", "shared", "espressif"]:
+            raise SystemExit("--stm32: %s is none of all, shared, espressif, %s" % (b, ", ".join(BOARDS + MORE + M0 + GD32 + ESP32 + [ESC1])))
         for some in (three, six, coils, faults):
             for k, c in enumerate(some):  # shared: every board gets some of each
                 for board in BOARDS if b == "all" else [BOARDS[k % len(BOARDS)]] if b == "shared" else [b] if b in BOARDS else []:
                     out.append(dict(c, board=board, group=board))
+        if b in MORE:  # by its name only, no reference. The library has no low-side sense for the F3
+            out += [dict(c, board=b, group=b) for c in three + six + coils + faults if b != "f303" or not c["low_side"]]
+            out += [dict(as_six(dict(c, low_side=False)), board=b, group=b) for c in runs("six_pwm") if b == "f303"]
         if b in M0:  # by its name only, no reference: everything but the low-side sense, the 6PWM driver with an in-line one
             some = [c for c in three + coils + faults if not c["low_side"]] + [as_six(dict(c, low_side=False)) for c in runs("six_pwm")]
             out += [dict(c, board=b, group=b) for c in some]
+        if b in GD32:  # by its name only too. The PWM and I2C sensors do not work with its Arduino core
+            some = six + faults + [as_six(dict(c, low_side=True)) for c in three if on_six(c, motors, b)]
+            out += [dict(c, board=b, group=b) for c in some if "six" in c and c["sensor"] not in ("magnetic_i2c", "magnetic_pwm")]
         if b in ESP32:  # the same; LEDC: no low-side sense, and its 6PWM is not ready (docs/known-bugs.yaml)
-            ledc = b == "esp32_ledc"
+            ledc = b in ("esp32_ledc", "esp32c3")
             some = [c for c in three + coils + faults if not (c["low_side"] and ledc)] + ([] if ledc else six)
+            if b == "esp32c6":  # its low-side sense is wrong at 25 kHz (docs/known-bugs.yaml): the 6PWM driver with an in-line one
+                some = [c for c in some if "six" not in c] + [as_six(dict(c, low_side=False)) for c in runs("six_pwm")]
             out += [dict(c, board=b, group=b) for c in some]
-        if b == "espressif":  # lists named <board>[_low_side | _six_pwm]
+        if b == "espressif":  # lists named <board>[_low_side | _six_pwm | _six_pwm_inline]
             for name in chosen:
                 board = max((x for x in ESP32 if name.startswith(x)), key=len)
                 kind = name[len(board):]
                 for c in runs(name, chosen):
-                    c = dict(c, low_side=kind != "", board=board, group=board)
-                    out.append(as_six(c) if kind == "_six_pwm" else c)
+                    c = dict(c, low_side=kind in ("_low_side", "_six_pwm"), board=board, group=board)
+                    out.append(as_six(c) if kind.startswith("_six_pwm") else c)
         for board in own:
             if b in (board, "all", "shared"):
                 out += [dict(c, board=board, group=board) for c in own[board]]
@@ -823,7 +834,9 @@ def make(c, cfgs, motors, variants, spec, start_phase=0, drive="code", phase0=Fa
     if stepper:
         cfg.setdefault("th0", 0)  # the stepper model's own default (the sensor truth defaults to 20 deg otherwise)
     cfg.update(wiring)
-    cfg.update({"loop_us": s["loop_us"], "calc_us": round(s["loop_us"] * s["calc_part"], 1), "pwm": mp.get("pwm", s["pwm"]), "rec_dt": s["rec_dt"],
+    cfg.update({"loop_us": s["loop_us"], "calc_us": round(s["loop_us"] * s["calc_part"], 1), "pwm": mp.get("pwm", s["pwm"]),
+                # at 16 kHz, 1 ms is a whole number of PWM periods: the trace would always show the same instant of the ripple of the current
+                "rec_dt": s["rec_dt"] * (1.01 if c.get("board") in GD32 else 1),
                 "mon_i_max": s["monitors"]["i_max"], "mon_i_t": s["monitors"]["i_t"],
                 "mon_w_max": s["monitors"]["w_max"], "mon_i_max_setup": s["monitors"]["i_max_setup"]})
     if low_side(c):  # without margin the readings are wrong at the highest duty cycles: not an error by itself
@@ -1308,7 +1321,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 2)
     ap.add_argument("--timeout", type=int, default=600)
     ap.add_argument("--build", choices=list(build.BUILDS), default="computer", help=build.BUILD_HELP)
-    ap.add_argument("--board", choices=BOARDS + M0 + ESP32 + [ESC1],
+    ap.add_argument("--board", choices=BOARDS + MORE + M0 + GD32 + ESP32 + [ESC1],
                     help="the library with its own STM32 code on this simulated processor (docs/stm32.md)")
     ap.add_argument("--tim2", action="store_true", help="--board: the PWM on TIM2, a timer without repetition counter")
     ap.add_argument("--six-pwm", nargs="?", const="hardware", choices=["hardware", "software"],
@@ -1412,6 +1425,9 @@ def main():
     scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     if args.only:
         scen = [s for s in scen if split.unit(s) in args.only.split(",")]
+    if not scen and not args.plan:
+        print("no run matches %r (--list shows them)" % args.filter)
+        return 2
     whole = scen
     if args.no_reference or args.save_reference:
         args.same = None  # no result to take
@@ -1431,6 +1447,7 @@ def main():
         print("%d runs (%d combinations)" % (len(scen), len(cs)))
         return 0
     os.makedirs(args.out, exist_ok=True)
+    verdicts.clear(args.out)
     if args.merge:
         lib, ref_label, allscen, results = split.load_parts(args.merge, scen, args.lib)
         if kept:
@@ -1817,10 +1834,13 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by"),
                       "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1]),
+                      "only_measures": report.only_measures(results[s["id"]][1]),
                       "repaired": results[s["id"]][1].get("repaired", []),  # phases that fail on dev and pass now
                       "same": bool(results[s["id"]][1].get("same")), "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
+    # a continuation is the same run, played further
+    verdicts.write(out, "end-to-end", lib, BUILD, {i: (v["status"], v["why"]) for i, v in summ.items() if "~from" not in i})
 
 
 def why(v):
@@ -1835,4 +1855,4 @@ def rs_describe(c):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    verdicts.run(main)

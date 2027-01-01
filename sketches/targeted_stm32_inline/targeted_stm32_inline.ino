@@ -5,12 +5,12 @@
 // while the low side conducts.
 //   use: 0 in-line, 1 in-line on two motors, 2 low-side and a pin read with analogRead(), 3 low-side and MagneticSensorAnalog,
 //        4 low-side on a motor and in-line on another, 5 in-line and _readRegularADCVoltage(),
-//        6 low-side on a processor for which the library has none (F0, G0): init() must refuse
+//        6 low-side on a processor for which the library has none (F0, G0, F3): init() must refuse
 // Every check runs:  CHECK <ok|FAIL> <name> [<board>] | <detail>
 #include <SimpleFOC.h>
 #include <stdarg.h>
 #include "sim_truth.h"
-#if !defined(STM32F0xx) && !defined(STM32G0xx)
+#if !defined(STM32F0xx) && !defined(STM32G0xx) && !defined(STM32F3xx)
 #include "current_sense/hardware_specific/stm32/stm32_adc_utils.h"
 #endif
 #ifdef STM32F0xx
@@ -32,10 +32,13 @@
 #else
 #define BOARD "G431"
 #endif
+#include "other_chips.h"
 
 static const int PWM_PINS[2][3] = {{PA8, PA9, PA10}, {PB6, PB7, PB8}};  // TIM1, TIM4
 #if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
 static const int SENSE[2][3] = {{PA0, PA1, PA2}, {PA4, PA5, PA6}}, OTHER = PA3;
+#elif defined(STM32F103xB)
+static const int SENSE[2][3] = {{PA1, PA2, PA3}, {PA5, PA6, PA7}}, OTHER = PA4;
 #elif defined(STM32H7xx)
 static const int SENSE[2][3] = {{PC0, PC1, PA3}, {PA4, PA5, PA7}}, OTHER = PC4;
 #else
@@ -127,7 +130,7 @@ static void readOther() {
   if (fabs(g_seen - other) > 2 * LSB10) g_wrong++;
 }
 static void readRegular() {
-#if !defined(STM32F0xx) && !defined(STM32G0xx)
+#if !defined(STM32F0xx) && !defined(STM32G0xx) && !defined(STM32F3xx)
   g_seen = _readRegularADCVoltage(OTHER);
 #endif
   if (fabs(g_seen - other) > 2 * LSB10) g_wrong++;

@@ -30,6 +30,8 @@ import library  # noqa: E402
 import report as rep  # noqa: E402
 import run_suite  # noqa: E402
 import stm32core  # noqa: E402
+import utility_examples  # noqa: E402
+import verdicts  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
@@ -67,12 +69,15 @@ CHOICES["top_speed_of"] = {
     "drone": dict(pp=7, R=0.060, L=15e-6, kv=1700, J=1e-5, tc=2e-4, B=1e-7, vbus=8, cs_gain=0.05, cs_noise=0.024, pwm=40000,
                   cur_p=0.06, cur_i=240, torque_a=5, loop_us=50, run_s=1, vel_p=0.03, vel_i=0.3, mon_i_max=100)}
 # sketches/targeted_stm32_adc: number of each wiring there
-MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first", "six_pwm_no_timer"]
+MCU_WIRINGS = ["TIM1", "TIM2", "TIM3", "two_sensors", "channel_0", "two_motors", "read_first", "six_pwm_no_timer",
+               "ADC3", "ADC4_TIM20", "ADC5_TIM20"]
 # sketches/targeted_stm32_inline: number of each use of analogRead() there
 ANALOG_USES = ["inline", "inline_two_motors", "low_side_and_pin", "low_side_and_sensor", "low_side_and_inline", "inline_and_regular", "low_side_refused"]
 # sketches/targeted_stm32_sensors: number of each sensor there
 MCU_SENSORS = ["encoder", "encoder_index", "encoder_and_low_side", "hall", "pwm_pulse_in", "pwm_interrupts", "hw_encoder", "hw_encoder_80000",
                "hw_encoder_set_angle"]
+# sketches/targeted_gd32_motor: number of each use there
+GD32_USES = ["6pwm", "low_side", "low_side_and_analog_read", "analog_read", "inline", "3pwm", "emergency_stop"]
 # sketches/targeted_stm32_bus: number of each chip and situation there
 BUS_SENSORS = ["AS5047", "MA730", "AS5047_and_encoder", "AS5600", "AS5600_400_kHz_before_init", "AS5600_400_kHz", "AS5600_unplugged", "AS5600_bus_stuck"]
 # sketches/targeted_stm32_serial: number of each use there
@@ -90,7 +95,13 @@ MCU_MOTORS = ["TIM1_TIM8", "TIM8_TIM1", "TIM1_TIM8_6PWM", "TIM1_PC6", "TIM1_TIM4
 # sketches/targeted_esp32_pwm: number of each group of motors there; targeted_esp32_adc: of each current sense
 ESP32_PWM = ["1PWM", "2PWM", "3PWM", "4PWM", "6PWM", "two_3PWM", "two_3PWM_two_frequencies", "four_3PWM", "three_4PWM", "6PWM_and_two_3PWM", "two_6PWM"]
 ESP32_CURRENT = ["inline", "two_inline", "low_side_10_kHz", "low_side_25_kHz", "low_side_50_kHz", "low_side_6PWM", "two_low_side", "low_side_and_inline",
-                 "low_side_and_pin", "low_side_and_pin_adc2", "low_side_and_sensor", "low_side_and_encoder"]
+                 "low_side_and_pin", "low_side_and_pin_adc2", "low_side_and_sensor", "low_side_and_encoder", "low_side_10_kHz_and_pin", "inline_adc2", "low_side_10_kHz_and_encoder"]
+# sketches/targeted_driver_sensors: number of each sensor of Arduino-FOC-drivers there
+CHIPS = ["A1334", "AEAT8800Q24", "AS5047", "AS5047_fast", "AS5047U", "AS5048A", "AS5048A_precise", "AS5145", "AS5600", "KTH7812", "MA330", "MA730", "MA730_SSI",
+         "MA735", "MA735_SSI", "MT6701_SSI", "MT6816", "MT6826S", "MT6835", "SC60228", "hysteresis", "hall_any"]
+GATE_DRIVERS = ["DRV8316", "DRV832x", "DRV8376", "TMC6200", "SimpleFOCNano"]  # sketches/targeted_gate_drivers
+DRIVER_COMMS = ["packets_text", "packets_binary", "i2c", "telemetry", "settings"]  # sketches/targeted_driver_comms
+SMALL_CLASSES = ["PreciseAngle", "TrapezoidalPlanner", "GenericVoltageSense"]  # sketches/targeted_driver_utilities
 CS_PINS = (14, 15, 16)    # pins given to InlineCurrentSense, in its order
 HALL_PINS = (2, 3, 4)     # pins given to HallSensor, in its order
 
@@ -168,6 +179,8 @@ def wiring(v):
         v["use"] = ANALOG_USES.index(v.pop("analog_use"))
     if "mcu_sensor" in v:  # sketches/targeted_stm32_sensors
         v["use"] = MCU_SENSORS.index(v.pop("mcu_sensor"))
+    if "gd32_use" in v:
+        v["use"] = GD32_USES.index(v.pop("gd32_use"))
     if "bus_sensor" in v:  # sketches/targeted_stm32_bus
         v["use"] = BUS_SENSORS.index(v.pop("bus_sensor"))
     if "serial_use" in v:  # sketches/targeted_stm32_serial
@@ -184,6 +197,15 @@ def wiring(v):
         pwm = (9, 10, 11) if "timer0" not in use else (9, 4, 13) if mega else (9, 5, 6)
         cfg.update(zip(("pwm_a", "pwm_b", "pwm_c"), pwm), use=CHIP_USES.index(use), inline=int("current" in use))
         cfg.update({"hall_a": 2, "hall_b": 3, "hall_c": 18} if "halls" in use else {"enc_a": 2, "enc_b": 3, "ppr": 500})
+    if "chip_sensor" in v:
+        v["use"] = CHIPS.index(v.pop("chip_sensor"))
+    if "gate_driver" in v:  # DRV8316_6PWM
+        chip, _, pwm = v.pop("gate_driver").partition("_")
+        v.update(use=GATE_DRIVERS.index(chip), six=int(pwm == "6PWM"), **(SIX_PWM_PINS if pwm == "6PWM" else {}))
+    if "registers_by" in v:
+        v["use"] = DRIVER_COMMS.index(v.pop("registers_by"))
+    if "small_class" in v:
+        v["use"] = SMALL_CLASSES.index(v.pop("small_class"))
     if "esp32_pwm" in v:
         v["use"] = ESP32_PWM.index(v.pop("esp32_pwm"))
     if "esp32_current" in v:
@@ -198,10 +220,21 @@ def wiring(v):
     return cfg
 
 
+def drivers_of(f, settings):
+    """Folders of Arduino-FOC-drivers compiled with the sketch. STM32HWEncoder does not compile with the STM32 Arduino core 3 (docs/known-bugs.yaml): left
+    out of the program of the other sensors."""
+    if stm32core.MAJOR >= 3 and not settings.get("mcu_sensor", "hw_encoder").startswith("hw_encoder"):
+        return []
+    return f.get("drivers", [])
+
+
 def expand(spec):
     motors = load("motors.yaml")["motors"]
     cases = []
     for fam, f in spec["families"].items():
+        if f.get("examples"):  # sketches of the library itself
+            cases += utility_examples.cases(fam, load(f["examples"]), motors, dict(spec["settings"]["model"], **f.get("set") or {}))
+            continue
         for motor in f["motors"]:
             m = spec["motors"][motor]
             for values in itertools.product(*f["axes"].values()):
@@ -215,7 +248,7 @@ def expand(spec):
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": f.get("drivers", [])})
+                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": drivers_of(f, settings), "needs": f.get("needs")})
     return cases
 
 
@@ -231,6 +264,7 @@ def run_case(case, exe, out, timeout):
         f.write("# case %s (generated by suite/targeted.py)\n" % case["id"])
         for k, v in sorted(case["cfg"].items()):
             f.write("%s=%r\n" % (k, float(v)))
+        f.write("".join(x + "\n" for x in case.get("lines", [])))
     checks, code = [], None
     if not os.path.exists(exe):
         with open(exe + ".error") as f:
@@ -238,12 +272,16 @@ def run_case(case, exe, out, timeout):
         case.update(checks=[(False, "compiles", error)], status="fail", serial="", dir=d, messages=[])
         return case
     try:
-        code = subprocess.run([exe, cfg, d], capture_output=True, timeout=timeout).returncode
+        code = subprocess.run([exe, cfg, d], capture_output=True, timeout=timeout,
+                              env=dict(os.environ, SIM_TIMED_SERIAL="1") if "example" in case else None).returncode
     except subprocess.TimeoutExpired:
         checks.append((False, "run", "stopped after %g s of computing (endless loop?)" % timeout))
     log = ""
     if os.path.exists(os.path.join(d, "serial.log")):
         log = open(os.path.join(d, "serial.log"), errors="replace").read()
+    if "example" in case and code is not None:
+        checks += utility_examples.judge(case, d, code)
+        code = None
     checks += [(m[0] == "ok", m[1], m[2]) for m in re.findall(r"^CHECK (ok|FAIL) (.*?) \| (.*)$", log, re.M)]
     if os.path.exists(os.path.join(d, "events.csv")):
         with open(os.path.join(d, "events.csv")) as f:
@@ -500,22 +538,28 @@ def no_build(out, lib, err):
     with open(os.path.join(out, "report.md"), "w") as f:
         f.write("# Targeted tests\n\nLibrary %s (`%s`)\n\n**Does not compile: no case was run.**\n\n```\n%s\n```\n" % (
             lib["label"], lib["sha"], err[:3000]))
-    return 2
+    return 1
 
 
 def play(cases, lib, out, a, drivers=None):
     """Builds the library and plays the cases with it. Returns the compiler error, None when they ran."""
     exes, errors, objs = {}, {}, {}
-    folders = {c["sketch"]: c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
-    drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
-    for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
-        key = sk, arch
-        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.OWN_CODE or arch in avr.BOARDS or arch == "stm32-nofpu" else ""))
+    own = {c["sketch"]: c["example"] for c in cases if "example" in c}  # sketches of the library
+    program = lambda c: (c["sketch"], c["arch"], tuple(c["drivers"]))  # drivers: folders of Arduino-FOC-drivers, for the sketches that use them
+    drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(c["drivers"] for c in cases) else None
+    programs = sorted({program(c) for c in cases})
+    for key in programs:
+        sk, arch, folders = key
+        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.OWN_CODE or arch in avr.BOARDS or arch == "stm32-nofpu" else "") +
+                                  ("-no-drivers" if not folders and any(p[:2] == key[:2] and p[2] for p in programs) else ""))
         for f in (exes[key], exes[key] + ".error"):
             if os.path.exists(f):
                 os.remove(f)
         try:
-            ino, cache = os.path.join(ROOT, "sketches", sk, sk + ".ino"), os.path.join(ROOT, ".cache", "build-targeted")
+            ino, defines = os.path.join(ROOT, "sketches", sk, sk + ".ino"), None
+            if sk in own:
+                ino, defines = utility_examples.prepare(lib["path"], own[sk], exes[key]), own[sk].get("defines")
+            cache = os.path.join(ROOT, ".cache", "build-targeted")
             if arch in avr.BOARDS:
                 if arch not in objs:
                     objs[arch] = avr.build_library(lib["path"], cache, a.jobs, lib["repo"] != "local", arch)
@@ -523,13 +567,15 @@ def play(cases, lib, out, a, drivers=None):
             else:
                 if arch not in objs:
                     objs[arch] = build.build_library(lib["path"], cache, a.jobs, reuse=lib["repo"] != "local", arch=arch)
-                err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders[sk] else None, folders[sk])
+                err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders else None, folders, defines)
+        except utility_examples.Missing as e:
+            err = str(e)
         except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST or of Espressif fail
             objs.setdefault(arch, ([], {}))
             err = str(e)
         if err:
             # a library file that does not compile is left out: its error is the cause, the link error only follows
-            errors[key] = "\n".join(e["text"] for e in objs[arch][1].values()) or "sketches/%s: %s" % (sk, err)
+            errors[key] = "\n".join(e["text"] for e in objs[arch][1].values()) or "%s: %s" % (own[sk]["path"] if sk in own else "sketches/" + sk, err)
             os.makedirs(os.path.dirname(exes[key]), exist_ok=True)
             with open(exes[key] + ".error", "w") as f:
                 f.write(build.build_error(errors[key], lib["path"])["line"])
@@ -537,7 +583,7 @@ def play(cases, lib, out, a, drivers=None):
         return next(iter(errors.values()))
     # one sketch or one STM32 alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     with ThreadPoolExecutor(a.jobs) as ex:
-        list(ex.map(lambda c: run_case(c, exes[c["sketch"], c["arch"]], out, a.timeout), cases))
+        list(ex.map(lambda c: run_case(c, exes[program(c)], out, a.timeout), cases))
     return None
 
 
@@ -574,12 +620,21 @@ def main():
         if not cases:
             return 2
     t0 = time.time()
+    os.makedirs(a.out, exist_ok=True)
+    verdicts.clear(a.out)
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
+    missing = [c for c in cases if c.get("needs") and not os.path.exists(os.path.join(lib["path"], c["needs"]))]
+    if missing:
+        print("%d cases left out, this version of the library has no %s" % (len(missing), missing[0]["needs"]))
+        cases = [c for c in cases if c not in missing]
+        if not cases:
+            return 2
     err = play(cases, lib, a.out, a)
     if err:
+        verdicts.write(a.out, "targeted", lib, a.build, {c["id"]: ("fail", "does not compile") for c in cases})
         return no_build(a.out, lib, err)
     for c in cases:
-        judge_known(c, [k for k in spec.get("known_bugs") or [] if k.get("processor") != "arm" or build.on_arm(a.build)])
+        judge_known(c, [k for k in spec.get("known_bugs") or [] if (k.get("processor") != "arm" or build.on_arm(a.build)) and k.get("core", 0) in (0, stm32core.MAJOR)])
     ref = None if a.against in ("", "none") else library.resolve(a.against, os.path.join(ROOT, ".cache"))
     if ref and ref["path"] == lib["path"] and a.against_drivers in (None, a.drivers):  # one folder per commit; the sha of a local copy may be that of another repository
         ref = None
@@ -600,6 +655,8 @@ def main():
                                                   dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok],
                                                   **changed_checks(c, spec["families"][c["family"]]))
                                              for c in cases]}, f, indent=1)
+    verdicts.write(a.out, "targeted", lib, a.build, {c["id"]: (c["status"], c.get("known") if c["status"] != "fail" else first_failure(c))
+                                                     for c in cases})
     for c in cases:
         if a.v:
             print("%s  %s" % (c["status"], c["id"]))
@@ -615,4 +672,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    verdicts.run(main)

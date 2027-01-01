@@ -55,8 +55,10 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`, `stm32_current_sense_six_pwm` | 89 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
 | `stm32_analog_read_m0`, `stm32_sensors_m0` | 20 cases | the current sense with `analogRead()` and the position sensors on an STM32F072 (Cortex-M0) and an STM32G071 (Cortex-M0+); the library has no low-side sense for them, and must say so |
-| `esp32_pwm`, `esp32_pwm_ledc`, `esp32_pwm_software` | 33 cases | the PWM pins of one to four motors on a simulated ESP32 and ESP32-S3, with the library's own code and the drivers of Espressif ([esp32.md](esp32.md)) |
-| `esp32_current`, `esp32_current_software`, `esp32_current_ledc` | 28 cases | the in-line and low-side current senses on the same processors, one or two motors, next to other analog pins or an encoder |
+| `stm32_*_more`, `stm32_*_f411`, `stm32_*_g474`, `stm32_*_f303`, `stm32_*_f103c8` | 142 cases | a part of the tests above and below on an STM32F103C8 (Blue Pill), F405, F411, G474 and F303 ([stm32.md](stm32.md)) |
+| `gd32_motor`, `gd32_stop`, `gd32_analog`, `gd32_sensors`, `gd32_bus` | 19 cases | a simulated GD32F130 with its Arduino core ([gd32.md](gd32.md)). `gd32_motor` and `gd32_stop` only with a version of the library that has GD32 code |
+| `esp32_pwm`, `esp32_pwm_ledc`, `esp32_pwm_software`, `esp32_pwm_c3`, `esp32_pwm_c6` | 47 cases | the PWM pins of one to four motors on a simulated ESP32, ESP32-S3, ESP32-C3 and ESP32-C6, with the library's own code and the drivers of Espressif ([esp32.md](esp32.md)) |
+| `esp32_current`, `esp32_current_software`, `esp32_current_ledc`, `esp32_current_c3`, `esp32_current_c6` | 43 cases | the in-line and low-side current senses on the same processors, one or two motors, next to other analog pins or an encoder |
 | `avr_numbers`, `avr_clock`, `avr_motor`, `avr_halls`, `avr_current` | 31 cases | the program of an Arduino Uno or Mega in an emulator, with the simulated motor ([docs/chips.md](chips.md)) |
 | `stm32_two_motors` | 96 cases | two drivers and two low-side current senses on one simulated STM32, then both motors in closed loop: six processors, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, eight pairs of timers |
 | `math` | 5 groups | Clarke (and the two coil currents of a hybrid stepper), Park, modulation, PID, low-pass filter; no motor |
@@ -71,10 +73,16 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_i2c`, `read_i2c_faults`, `read_i2c_bus` | 8 | what `MagneticSensorI2C` reads from an AS5600, AS5048B, MT6701; a reading not answered, a bus held low, `checkBus()`; no motor |
 | `linear_hall` | 9 | position and speed computed by `LinearHall`: sensors 60, 90 or 120° apart, 1, 7 or 15 pole pairs; no motor |
 | `user_functions` | 3 groups | `StepDirListener` (steps and direction), `GenericSensor` and `GenericCurrentSense` (functions of the user); no motor |
+| `driver_sensors` | 22 | the other angle sensors of Arduino-FOC-drivers: 20 drivers of chips, each against the chip of its datasheet (A1334, AEAT-8800, AS5047, AS5047U, AS5048A, AS5145, AS5600, KTH7812, MA330, MA730, MA735, MT6701, MT6816, MT6826S, MT6835, SC60228), `HysteresisSensor`, `HallSensorAny`; no motor |
+| `gate_drivers` | 9 | the gate driver chips of Arduino-FOC-drivers: DRV8316, DRV832x, DRV8376, TMC6200 with 3 and 6 PWM inputs, against the registers of their datasheets; `SimpleFOCNanoDriver`; no motor |
+| `driver_comms` | 5 | every register through `PacketCommander` in text and in binary and through I2C, the three telemetries, the settings kept in an I2C memory (Arduino-FOC-drivers); no motor |
+| `driver_utilities` | 3 | `PreciseAngle`, `TrapezoidalPlanner`, `GenericVoltageSense` (Arduino-FOC-drivers); no motor |
+| `utility_examples` | 42 cases | the 39 sketches of `examples/utils`, compiled as they are, each with what it needs around it (`tests/utility_examples.yaml`) |
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: the ADC and PWM code of processors other than STM32, ESP32 and the Arduino Uno and Mega.
+Not covered yet: the ADC and PWM code of processors other than STM32, GD32F130, ESP32 and the Arduino Uno and Mega. In Arduino-FOC-drivers: the CAN bus, the
+TLE5012B, the low power encoder, the CORDIC, the settings in the flash of a processor, the STSPIN32G4, the encoder of the ESP32, and everything for the RP2040 and the SAMD.
 
 ## How a case is judged
 
@@ -190,9 +198,10 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-reversed"></a>reversed | 1: sensor mounted the other way round, its angle decreases when the motor turns forward |
 | <a name="case-index-at-turn"></a>index at [turn] | place of the encoder index on the turn |
 | <a name="case-rotor-at-deg"></a>rotor at [deg] | electrical angle of the rotor at power-up |
-| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, `f072`, `g071`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT`. `uno`, `mega`: Arduino Uno and Mega ([chips.md](chips.md)), `uno_inline` the Uno with the current sense. `esp32`, `esp32s3`, `esp32_ledc`, `esp32_softdt`: ESP32 ([esp32.md](esp32.md)) |
+| <a name="case-gd32-use"></a>gd32_use | what the program uses on the GD32F130: the outputs of a 6PWM driver, the low-side current sense, the same with `analogRead()` of another pin, an analog sensor, the in-line current sense, a 3PWM driver, the emergency stop pin |
+| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, `f072`, `g071`, `f103c8`, `f405`, `f411`, `g474`, `f303`, `gd32f130` ([gd32.md](gd32.md); `_stop`: with its emergency stop pin), or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT`. `uno`, `mega`: Arduino Uno and Mega ([chips.md](chips.md)), `uno_inline` the Uno with the current sense. `esp32`, `esp32s3`, `esp32_ledc`, `esp32_softdt`: ESP32 ([esp32.md](esp32.md)) |
 | <a name="case-esp32-pwm"></a>esp32_pwm | motors that the program starts one after the other, by their number of PWM outputs. 25 kHz; `two_3PWM_two_frequencies`: 25 and 20 kHz |
-| <a name="case-esp32-current"></a>esp32_current | current senses that the program starts: in-line or low-side, one or two motors, frequency of the PWM (25 kHz otherwise); `and_pin`, `and_pin_adc2`: another pin read with `analogRead()`, on the ADC of the currents or on the other one; `and_sensor`: a `MagneticSensorAnalog`; `and_encoder`: an encoder |
+| <a name="case-esp32-current"></a>esp32_current | current senses that the program starts: in-line or low-side, one or two motors, frequency of the PWM (25 kHz otherwise); `and_pin`, `and_pin_adc2`: another pin read with `analogRead()`, on the ADC of the currents or on the other one; `and_sensor`: a `MagneticSensorAnalog`; `and_encoder`: an encoder; `inline_adc2`: ESP32-C3, phase C on GPIO5, a pin of its second ADC |
 | <a name="case-magnet"></a>magnet | what the two linear hall sensors see: `rotor` the magnets of the motor (waves of 180 and 220 counts, 10 bit ADC), `shaft` one magnet on the shaft (1440 and 1760 counts, 12 bit ADC) |
 | <a name="case-sensors-apart-deg"></a>sensors apart [deg] | distance between the two linear hall sensors, in electrical degrees |
 | <a name="case-way"></a>way | 1: the motor turns forward, -1: backward |
@@ -203,6 +212,7 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, `short_pulse`, a pulse a little shorter than the one of the angle 0, or `speed_and_direction`, 200 Hz read by `STM32SpeedDirInput` |
 | <a name="case-what-the-port-does"></a>what the port does | text on the serial port: `sending`, `receiving`, `100_commands_per_s`, commands without a pause (`no_pause` with the default answers and `\r\n`, `no_pause_LF` with `\n`, `no_pause_no_answer`), or `monitor` |
 | <a name="case-what-stops-the-outputs"></a>what stops the outputs | emergency stop of the timer: `pin` its input BKIN, set after `driver.init()`, `pin_before_init` set before, `comparator_A` to `comparator_C` the comparator on the shunt of that phase |
+| <a name="case-example"></a>example | sketch of `examples/utils`, with what is connected to it: [tests/utility_examples.yaml](../tests/utility_examples.yaml) |
 | <a name="case-what-the-program-does"></a>what the program does | with the watchdog: `loop` the loop of a motor goes on, `loop_stops` the program stops |
 | <a name="case-what-the-program-uses"></a>what the program uses | Arduino Uno and Mega: `clock` the time only, `clock_restarts` when the 32 bits of `micros()` are full, `voltage` and `angle` with an encoder, `open_loop`, `halls`, `current` the in-line current sense; `_timer0`: PWM on the timer of `micros()` |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
@@ -420,6 +430,21 @@ The timer of the motor has an input that switches its outputs off without the pr
 
 After such a stop, only the program can start the outputs again: `driver.enable()` does not, and the library gives no sign that they are off.
 
+<a name="gd32_motor"></a>
+
+### GD32F130: `gd32_motor`, `gd32_analog`
+
+PWM, currents and other analog pins of a simulated GD32F130 ([gd32.md](gd32.md)). `gd32_sensors`, `gd32_bus` and `gd32_stop` have the columns of the same tests on STM32.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="gd32_motor-start"></a>start | `driver.init()`, `current_sense.init()`, and the zeros found by the calibration | both must work; the voltage of the amplifiers without current | one fails, or a zero is off by one step of the ADC or more |
+| <a name="gd32_motor-pwm"></a>PWM | sets of duty cycles, each edge of the pins timed | the duty cycles, the dead time and the frequency asked | a pulse or the dead time is wrong, both sides of a phase are on at once |
+| <a name="gd32_motor-phase-states"></a>phase states | each phase switched off, or one side only, and all off | the outputs that must be on | another output is on |
+| <a name="gd32_motor-currents"></a>currents | sets of currents, duty cycles that change, the instant of each reading | the current given to each phase, the time during which its low side conducts | a current is wrong, or is read at the wrong time |
+| <a name="gd32_motor-other-pin"></a>other pin | another analog pin, or an analog sensor, read in between | its voltage, its angle | off by more than a few steps |
+| <a name="gd32_motor-currents-with-analogread"></a>currents with analogRead | the currents after an `analogRead()` of another pin | the current given | a current is wrong |
+
 <a name="stm32_watchdog"></a>
 ### Watchdog of an STM32 (`stm32_watchdog`)
 
@@ -466,13 +491,13 @@ the compare registers of the timers.
 
 <a name="math"></a>
 <a name="esp32_pwm"></a>
-### PWM of the ESP32 (`esp32_pwm`, `esp32_pwm_ledc`, `esp32_pwm_software`)
+### PWM of the ESP32 (`esp32_pwm`, `esp32_pwm_ledc`, `esp32_pwm_software`, `esp32_pwm_c3`, `esp32_pwm_c6`)
 
 Every edge of the pins during whole periods, for five sets of duty cycles, 0 and 100 % included. After the start of each motor, the motors before it are checked again.
 
 | column | what the test does | what must come out | fails when |
 |---|---|---|---|
-| <a name="esp32_pwm-start"></a>start | `_configure...PWM()` of each motor | accepted: the chip has enough outputs | refused |
+| <a name="esp32_pwm-start"></a>start | `_configure...PWM()` of each motor | accepted: the chip has enough outputs. ESP32-C6, two frequencies: refused, its timers share one clock divider | the contrary |
 | <a name="esp32_pwm-frequency"></a>frequency | time between the pulses | the frequency asked for this motor | off by more than 0.1 % |
 | <a name="esp32_pwm-duty-cycle"></a>duty cycle | part of the time when the pin is high; 6PWM: mean of the two sides | the duty cycle asked | off by two steps of 10 bits (0.2 %) or more |
 | <a name="esp32_pwm-same-middle"></a>same middle | middle of the pulses of the phases, or of the two outputs of a coil | the same instant, as the low-side current sense needs | 0.2 % of the period apart or more |
@@ -480,17 +505,17 @@ Every edge of the pins during whole periods, for five sets of duty cycles, 0 and
 | <a name="esp32_pwm-phase-states"></a>phase states | 6PWM: phase B off, high side only, low side only, on again | the sides asked, the other phases unchanged | off by more than 3 % of the time |
 
 <a name="esp32_current"></a>
-### Current sense of the ESP32 (`esp32_current`, `esp32_current_software`, `esp32_current_ledc`)
+### Current sense of the ESP32 (`esp32_current`, `esp32_current_software`, `esp32_current_ledc`, `esp32_current_c3`, `esp32_current_c6`)
 
 The currents are given (no motor). A low-side amplifier shows its current only while the low side conducts. One step of the ADC is 16 mA.
 
 | column | what the test does | compared with | fails when |
 |---|---|---|---|
-| <a name="esp32_current-start"></a>start | `driver.init()`, `current_sense.init()` of each motor | both must work; low-side with LEDC: the library has none, it must refuse | one of them fails, or does not refuse |
+| <a name="esp32_current-start"></a>start | `driver.init()`, `current_sense.init()` of each motor | both must work; low-side with LEDC: the library has none, it must refuse; ESP32-C6: one low-side sense, the second motor must be refused; `inline_adc2`: may be refused | one of them fails, or does not refuse |
 | <a name="esp32_current-zero"></a>zero | the zeros found by the calibration of the library | the voltage of the amplifiers without current | off by 1.5 steps or more |
 | <a name="esp32_current-currents"></a>currents | four sets of currents, each phase read five times by `getPhaseCurrents()` | the current given to this phase | off by more than 2.5 steps |
 | <a name="esp32_current-instant"></a>instant | low-side: the conversions of 60 periods. The instant and the part of the time taken by the interrupts are noted, they rest on [estimates](esp32.md#what-is-not) | one phase in each period, in turn | a phase read less than 19 times |
-| <a name="esp32_current-currents-with-analogread"></a>currents with analogRead | the same currents with another pin or an analog sensor read in between | the same | the same |
+| <a name="esp32_current-currents-with-analogread"></a>currents with analogRead | the same currents with another pin or an analog sensor read in between; at 10 kHz, also read 300 times right after that pin, at every moment of the PWM period | the same | the same |
 | <a name="esp32_current-other-pin"></a>other pin | that other pin, or the angle of the sensor | its voltage, the angle | off by more than 2 steps, or 0.01 rad |
 | <a name="esp32_current-encoder"></a>encoder | an encoder of 2048 pulses turns at 300 then at 720 rpm for 50 ms, next to the low-side sense | the angle turned | off by more than 0.01 rad |
 
@@ -602,7 +627,7 @@ motor are given to the observer. The steps:
 - *speeding up*, constant current up to 85 % of the speed without load. **Fails** when the electrical angle the control uses is off by more than 10° on average or
   30° at worst, when less than 95 % of the current of the motor is on the q axis, or when it is below 70 % of the target;
 - *top speed*, the same for 0.3 s more: 20° on average, 45° at worst, because the voltage runs out; 90 % of the speed without load must be reached;
-- *speed control*, 70 % then 40 % of the top speed: same limits as speeding up; mean speed within 2 %, lowest and highest within 10 % of each other.
+- *speed control*, 70 % then 40 % of the top speed: same limits as speeding up, but 12° on average; mean speed within 2 %, lowest and highest within 10 % of each other.
 
 | column | what the test does |
 |---|---|
@@ -716,6 +741,66 @@ the grain of the ADC and the time between the two readings, the mean speed withi
 | <a name="linear_hall-high-speed"></a>high speed | 144 electrical degrees between two readings (the limit is 180), or 0.15 turn |
 | <a name="linear_hall-many-turns"></a>many turns | 100 turns both ways |
 
+<a name="driver_sensors"></a>
+### Angle sensors of the drivers library (`driver_sensors`)
+
+Each chip is written from its datasheet, not from the driver ([chips.h](../sketches/targeted_driver_sensors/chips.h)): SPI mode, frames, parity, CRC, registers, time of a write.
+It gives the angle of a magnet moved by the test. The driver is used as its README says, with one reading per ms. The bits themselves are right: the electrical side
+of the bus, its speed and the time of each byte on SPI are not simulated.
+
+| column | what the test does |
+|---|---|
+| <a name="driver_sensors-usual"></a>usual | `init()` starts the SPI bus and prepares the chip select, unless the README leaves it to the sketch; 64 places of the turn, within one step of the chip, the angle in the turn between 0 and 2π; the chip refuses no frame. `HallSensorAny`: 12 starts for each kind of halls, the kind must be found and one turn counted |
+| <a name="driver_sensors-several-turns"></a>several turns | 6 turns at 3 turns/s: position and mean speed |
+| <a name="driver_sensors-negative-turns"></a>negative turns | 12 turns the other way, down to a negative position |
+| <a name="driver_sensors-high-speed"></a>high speed | 50 turns/s |
+| <a name="driver_sensors-slow"></a>slow | 0.02 turn/s |
+| <a name="driver_sensors-settings"></a>settings | each setting, compared with the register in the chip, then read back; the flags |
+| <a name="driver_sensors-lost-reading"></a>lost reading | one reading not answered, or damaged when the driver checks it, at 16 places: the position must not jump |
+| <a name="driver_sensors-vibration"></a>vibration | `HysteresisSensor`: a trembling smaller than the hysteresis must not be seen |
+
+<a name="gate_drivers"></a>
+### Gate driver chips (`gate_drivers`)
+
+Only the registers and the pins: the transistors are not simulated.
+
+| column | what the test does |
+|---|---|
+| <a name="gate_drivers-usual"></a>usual | `init()` and `enable()` as in a sketch: bus started, SPI mode of the chip, PWM mode in the chip |
+| <a name="gate_drivers-enable-pin"></a>enable pin | the same with the enable pin wired: the chip must drive the motor after `enable()` and not after `disable()`. The DRV832x sleeps and loses its registers when this pin is low |
+| <a name="gate_drivers-settings"></a>settings | every value of every setting: it must arrive in its own bits of the register, leave the others alone, and be read back; lock, flags, `clearFault()` |
+| <a name="gate_drivers-fault"></a>fault | SimpleFOCNano: fault pin, its interrupt, `clearFault()` |
+
+<a name="driver_comms"></a>
+### Registers, telemetry and settings (`driver_comms`)
+
+| column | what the test does |
+|---|---|
+| <a name="driver_comms-usual"></a>usual | every register of [REGISTERS.md](https://github.com/simplefoc/Arduino-FOC-drivers/blob/dev/src/comms/REGISTERS.md) written, read, and compared with the variable of the motor and with the size announced; two motors; an error, then a good message. Telemetry: text, header, number of sendings. Settings: saved, erased, loaded, in a CAT24C64 with pages of 32 bytes |
+| <a name="driver_comms-no-sensor"></a>no sensor | the same with a motor without a sensor |
+| <a name="driver_comms-several-turns"></a>several turns | `REG_POSITION` after 2 turns |
+| <a name="driver_comms-negative-turns"></a>negative turns | `REG_POSITION` below 0 |
+| <a name="driver_comms-115200-bauds"></a>115200 bauds | the bytes come one by one, slower than the loop: a register written, the motor stopped |
+| <a name="driver_comms-0"></a>0 | the number 0 in text |
+| <a name="driver_comms-small"></a>small | `.5` |
+| <a name="driver_comms-negative"></a>negative | negative numbers in text |
+| <a name="driver_comms-large"></a>large | a million in text; one telemetry more than the table can hold |
+| <a name="driver_comms-many-digits"></a>many digits | `0.30000000000000004`, as Python writes 0.1 + 0.2 |
+| <a name="driver_comms-lost-reading"></a>lost reading | I2C: the other board does not answer |
+
+<a name="driver_utilities"></a>
+### Small classes of the drivers library (`driver_utilities`)
+
+| column | what the test does |
+|---|---|
+| <a name="driver_utilities-usual"></a>usual | `PreciseAngle`: conversions, sums, turns counted. `TrapezoidalPlanner`: arrives, within its speed and accelerations; a target changed on the way. `GenericVoltageSense`: gain, offset, filter |
+| <a name="driver_utilities-negative"></a>negative | the same with negative angles and movements |
+| <a name="driver_utilities-high-speed"></a>high speed | nearly a fifth of a turn between two calls |
+| <a name="driver_utilities-high-speed-negative"></a>high speed, negative | the same backward |
+| <a name="driver_utilities-small"></a>small | a movement too short to reach the top speed |
+| <a name="driver_utilities-large"></a>large | far from 0: one step after 10 000 turns, a movement that starts at 500 rad |
+| <a name="driver_utilities-0"></a>0 | already at the target |
+
 <a name="user_functions"></a>
 ### Steps and direction, functions of the user (`user_functions`)
 
@@ -727,6 +812,21 @@ the grain of the ADC and the time between the two readings, the mean speed withi
 | <a name="user_functions-large"></a>large | from how many steps one more is not seen in the value, a `float` (noted) |
 | <a name="user_functions-reversal"></a>reversal | 100 changes of direction |
 | <a name="user_functions-reading-failed-at-power-up"></a>reading failed at power-up | the first one to six readings of the sensor fail (a negative angle), the shaft does not move: position right and speed 0 as soon as it works |
+
+<a name="utility_examples"></a>
+### Utility examples of the library (`utility_examples`)
+
+The sketches of `examples/utils` are compiled as they are, with the function declarations the Arduino IDE adds. [tests/utility_examples.yaml](../tests/utility_examples.yaml)
+says what each one is connected to and what happens to it: the shaft turned by hand, steps, currents, lines typed on the serial port. The examples for the second bus
+of an STM32 or an ESP32 are played on the generic board, with two sensors on two simulated buses: the sketch is tested, not the bus driver of the processor.
+
+| column | what the test does |
+|---|---|
+| <a name="utility_examples-runs"></a>runs | the sketch compiles, starts, and runs to the end (or stops where it says so) |
+| <a name="utility_examples-angle"></a>angle | the angle printed must follow the shaft, turned by hand both ways; the motor must go where the sketch or the steps send it |
+| <a name="utility_examples-speed"></a>speed | the speed printed, or that of the motor, must be the true one |
+| <a name="utility_examples-values"></a>values | what the sketch measures or sets: range of a sensor, duty cycles, currents, KV, pole pairs, zero and direction of the sensor, cogging, resistance and inductance, against those of the simulated motor |
+| <a name="utility_examples-commands"></a>commands | the answer to each line typed |
 
 <a name="reading"></a>
 ### Reading of a magnetic sensor

@@ -54,14 +54,14 @@ static bool breakActive() {
 #endif
   if (pin) {
     const auto e = g_ext.find(pinKey(PB_12));
-    const PinMode m = pinModeOf(GPIOB, 12);
-#ifdef STM32F1xx
+    const PadMode m = pinModeOf(GPIOB, 12);
+#ifdef GPIO_F1
     const bool wired = !m.out;  // the pin as an input
 #else
     const bool wired = m.af && (raw(GPIOB->AFR[1]) >> 16 & 15) ==
-#ifdef STM32G4xx
+#if defined(STM32G4xx) || defined(STM32F3xx)
         6;
-#elif defined(CORTEX_M0)
+#elif defined(CORTEX_M0) || defined(GD32F1x0)
         2;
 #else
         1;

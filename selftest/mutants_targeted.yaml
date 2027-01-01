@@ -418,6 +418,12 @@ mutants:
     old: "count--;"
     new: "count++;"
     filter: "user_functions/step_dir"
+  - name: example_kv_factor
+    about: the example that measures the KV forgets the square root of 3
+    file: examples/utils/calibration/find_kv_rating/encoder/find_kv_rating/find_kv_rating.ino
+    old: "motor.shaft_velocity/motor.target/_SQRT3*30.0f/_PI"
+    new: "motor.shaft_velocity/motor.target*30.0f/_PI"
+    filter: "utility_examples/kv_encoder"
   - name: generic_cs_offset_forgotten
     about: GenericCurrentSense does not take off the offset of phase B
     file: src/current_sense/GenericCurrentSense.cpp
@@ -448,3 +454,38 @@ mutants:
     old: "if(edata->direction != MCPWM_TIMER_DIRECTION_UP){"
     new: "if(edata->direction == MCPWM_TIMER_DIRECTION_UP){"
     filter: "esp32_current/esp32_low_side_25_kHz"
+  - name: sensor_chip_parity
+    about: AS5047, the parity of the request is wrong
+    library: drivers
+    file: src/encoders/as5047/AS5047.cpp
+    old: "AS5047_ANGLEUNC_REG | AS5047_RW;"
+    new: "AS5047_ANGLEUNC_REG | AS5047_PARITY | AS5047_RW;"
+    filter: "driver_sensors/AS5047"
+  - name: sensor_chip_crc
+    about: MT6835, the check code starts from a wrong number, every reading is refused
+    library: drivers
+    file: src/encoders/mt6835/MT6835.cpp
+    old: "uint8_t crc = 0x00;"
+    new: "uint8_t crc = 0x01;"
+    filter: "driver_sensors/MT6835*"
+  - name: gate_driver_parity
+    about: DRV8316, the parity of each frame is the opposite one
+    library: drivers
+    file: src/drivers/drv8316/drv8316.cpp
+    old: "return (par&0x01)==0x01;"
+    new: "return (par&0x01)==0x00;"
+    filter: "gate_drivers/DRV8316*"
+  - name: register_in_the_wrong_variable
+    about: the register of the gain P of the speed writes the gain I
+    library: drivers
+    file: src/comms/SimpleFOCRegisters.cpp
+    old: "comms >> (motor->PID_velocity.P);"
+    new: "comms >> (motor->PID_velocity.I);"
+    filter: "driver_comms/packets_*"
+  - name: planner_brakes_too_late
+    about: TrapezoidalPlanner counts on twice its deceleration
+    library: drivers
+    file: src/utilities/trapezoids/TrapezoidalPlanner.cpp
+    old: "sqrt(2.0f * decel * fabs(d))"
+    new: "sqrt(4.0f * decel * fabs(d))"
+    filter: "driver_utilities/*"

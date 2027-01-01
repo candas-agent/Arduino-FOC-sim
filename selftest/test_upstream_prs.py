@@ -50,6 +50,8 @@ def main():
           "ESP32 current sense: its targeted tests, and end-to-end on simulated ESP32")
     atmega = ["src/drivers/hardware_specific/atmega/atmega328_mcu.cpp"]
     check(up.suites_for(atmega, True) == ["targeted"] and up.filter_of({"files": atmega}, "targeted") == "avr_*", "driver of the Arduino Uno: its targeted tests")
+    utils = ["examples/utils/calibration/find_kv_rating/encoder/find_kv_rating/find_kv_rating.ino"]
+    check(up.suites_for(utils, True) == ["targeted"] and up.filter_of({"files": utils}, "targeted") == "utility_examples/*", "utility example: its targeted tests")
 
     check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
           "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")
@@ -110,6 +112,22 @@ def main():
     check((r11["same"], r11["breaks"], r11["fixes"], r11["changed"]) == (3, {}, {}, 0) and "3 of the 3 tests were not played" in up.overview(
         pr(11, ["src/BLDCMotor.cpp"]), "a" * 40, {"examples": r11}), "examples: those with the program of dev are not played, and said so")
     check(list(r7["fixes"]) == [arm] and r7["compared"] == 1, "examples: a bug that only shows on ARM is seen as fixed")
+    moved = {"status": "fail", "checks": [{"name": "p1 iq ripple_pp", "kind": "reference", "value": 2.0, "ref": 1.0, "limit": 1.1, "ok": False}]}
+    both = dict(moved, checks=moved["checks"] + [{"name": "p1 iq mean", "kind": "limit", "value": 2.0, "limit": 1.0, "ok": False}])
+    names = [i for i, v in ref["dev"].items() if v["_status"] == "pass"][:up.FEW + 2]
+
+    def aside(n, d=os.path.join(d, "pr-12")):
+        """n examples with a measure alone further from dev, and one over a limit."""
+        up.write(os.path.join(d, "examples", "results.json"), {
+            "meta": {"library": {}}, "verdicts": {i: moved if k < n else both for k, i in enumerate(names[:n + 1])},
+            "results": {i: {"measures": {}} for i in names[:n + 1]}})
+        return up.set_aside({"examples": up.result_examples(d)})["examples"]
+    few, many = aside(up.FEW), aside(up.FEW + 1)
+    check(len(few["remarks"]) == up.FEW and list(few["breaks"]) == [names[up.FEW]], "examples: a few measures that move are remarks, a limit is not")
+    check("remarks" not in many and len(many["breaks"]) == up.FEW + 2, "examples: many measures that move are a real effect")
+    few["breaks"] = {}
+    check(up.verdict(pr(12, ["src/BLDCMotor.cpp"]), {"examples": few}) != "breaks" and up.REMARKS in up.overview(
+        pr(12, ["src/BLDCMotor.cpp"]), "a" * 40, {"examples": few}), "a pull request with remarks only breaks nothing, and the report lists them")
     runs = [i for i, v in ref["phased"].items() if v["_status"] == "pass"][:2]
     up.write(os.path.join(d, "pr-1", "phased", "summary.json"), {
         runs[0]: {"status": "fail", "phases": {}, "stopped_by": "prologue", "first_fail": "prologue", "init": {"index": "fail"}},
@@ -252,7 +270,7 @@ def main():
 
     # the drivers library: its own tests, table and reports
     f = up.driver_filters
-    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*,stm32_sensors_m0/*"}, "drivers: the tests of the changed folder only")
+    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*,stm32_sensors_more/*,stm32_sensors_m0/*"}, "drivers: the tests of the changed folder only")
     check(list(f(["src/encoders/smoothing/SmoothingSensor.h"], True)) == ["examples", "targeted", "phased", "low_side"] and
           list(f(["src/encoders/smoothing/SmoothingSensor.h"], False)) == ["examples", "targeted"], "drivers: SmoothingSensor, the four suites")
     check(not f(["src/encoders/tle5012b/STM32TLE5012B.cpp", "src/encoders/smoothing/README.md"], True), "drivers: no test, or documentation only")

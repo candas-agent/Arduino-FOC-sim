@@ -1,0 +1,24 @@
+name: Already tested
+description: After a merge, was the same content already tested in its pull request by the same workflow? Then it is not tested again.
+inputs:
+  workflow: {description: "File name of the workflow", required: true}
+outputs:
+  yes: {description: "true: nothing to play", value: "${{ steps.look.outputs.yes }}"}
+runs:
+  using: composite
+  steps:
+    - id: look
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        FILE: ${{ inputs.workflow }}
+        TREE: ${{ github.event.head_commit.tree_id }}   # only a push has one
+      run: |
+        [ -n "$TREE" ] || exit 0
+        # a run of a draft is a short one: it does not count (run-name of the workflow)
+        run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$FILE/runs?event=pull_request&status=success&per_page=100" |
+              jq -r --arg t "$TREE" 'first(.workflow_runs[] | select(.head_commit.tree_id == $t and (.display_title | contains("(draft") | not)) | .html_url) // empty') || exit 0
+        if [ -n "$run" ]; then
+          echo "yes=true" >> "$GITHUB_OUTPUT"
+          echo "The same files passed in the pull request: $run" >> "$GITHUB_STEP_SUMMARY"
+        fi

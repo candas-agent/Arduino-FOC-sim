@@ -40,11 +40,11 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    RP2040 driver...) the version of the pull request is taken. One suite can do the same: `--lib dev+pull/123`.
 2. **Choice of the tests.** [tests/paths.yaml](../tests/paths.yaml) says which files the suites compile. A change of
    `src/` goes through the three suites; if it is about the current (`current` in the same file: measurement, control, voltage sent to
-   the motor), the end-to-end runs that measure the current are played again with a [low-side sense](tests/low_side.md); of the library's examples only, the examples suite; of the STM32 code only, the
+   the motor), the end-to-end runs that measure the current are played again with a [low-side sense](tests/low_side.md); of the library's examples only, the examples suite, or the targeted tests `utility_examples` for those of `examples/utils`; of the STM32 code only, the
    targeted tests `stm32_*` and 76 [end-to-end runs on simulated STM32](tests/stm32_end_to_end.md), on the families that change (`stm32_boards`), or shared between
-   the processors for the code they have in common; of the ESP32 code only, the targeted tests `esp32_*` and 24 end-to-end runs on the [simulated ESP32](esp32.md); of anything else, none (*not testable here*). The same when
+   the processors for the code they have in common; of the ESP32 code only, the targeted tests `esp32_*` and 33 end-to-end runs on the [simulated ESP32](esp32.md); of anything else, none (*not testable here*). The same when
    the sketch of those tests does not compile with the change: that says nothing about the change.
-   The classes of the current sense, of the 3PWM, 6PWM and stepper drivers and of the I2C, analog and PWM sensors, which call the code of the processor (`stm32_shared`), also play these shared runs, and the 24 of the ESP32.
+   The classes of the current sense, of the 3PWM, 6PWM and stepper drivers and of the I2C, analog and PWM sensors, which call the code of the processor (`stm32_shared`), also play these shared runs, and the 33 of the ESP32.
    The low-side sense has enough time to measure there (`driver.voltage_limit`), so a wrong reading is due to the change and not
    to a setting. The targeted tests `low_side_*` also show what happens without this margin.
 3. **Only what can change.** Every program of the examples and end-to-end suites is compiled with `dev` and with the pull request.
@@ -70,8 +70,8 @@ Same table, same reports, at <https://candas-agent.github.io/Arduino-FOC-sim/dri
 - Each pull request is merged into `dev` of the drivers library. The main library is the version of `dev` that made the stored
   references, the same for all.
 - Only the tests that compile a changed folder are played. The folders are read in the files of the tests (`drivers:`); the page lists them. For
-  the end-to-end suite: the SmoothingSensor and the MXLEMMING observer. A change of any other folder (SPI sensors, communication,
-  settings...) is *not testable here*.
+  the end-to-end suite: the SmoothingSensor and the MXLEMMING observer. A change of any other folder (CAN bus, boards,
+  processors other than the STM32...) is *not testable here*.
 - The targeted tests are compared with `dev` of the drivers library, played in the same run (`--against-drivers`). If this
   `dev` is newer than the one of the references, it is also played in the other suites.
 - In [pr-causes.yaml](pr-causes.yaml), the number is written `drivers#110`.

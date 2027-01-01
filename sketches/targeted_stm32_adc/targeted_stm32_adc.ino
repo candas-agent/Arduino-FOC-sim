@@ -35,6 +35,7 @@
 #define BOARD "G431"
 #define CLOCK_MAX 60
 #endif
+#include "other_chips.h"
 #ifdef SIMPLEFOC_STM32_ADC_INTERRUPT
 #define MODE ", ADC interrupt"
 #else
@@ -51,7 +52,15 @@ static const double DEAD = 0;
 struct Wires { int pwm[3], sense[3]; };
 struct Wiring { const char* name; int motors; Wires w[2]; int regular[2]; };
 static const Wiring WIRINGS[] = {
-#ifdef STM32F1xx
+#ifdef STM32F103xB
+    {"TIM1", 1, {{{PA8, PA9, PA10}, {PA1, PA2, PA3}}}, {PA4, PA5}},
+    {"TIM2", 1, {{{PA15, PB3, PB10}, {PA1, PA2, PA3}}}, {PA4, PA5}},
+    {"TIM3", 1, {{{PA6, PA7, PB0}, {PA1, PA2, PA3}}}, {PA4, PA5}},
+    {"two sensors, phases B and C", 1, {{{PA8, PA9, PA10}, {NO_PIN, PA2, PA3}}}, {PA4, PA5}},
+    {"first pin PA0", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PA4, PA5}},
+    {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PA1, PA2, PA3}}, {{PB6, PB7, PB8}, {PA5, PA6, PA7}}}, {PA4, PB0}},
+    {"other pin read first", 1, {{{PA8, PA9, PA10}, {PA1, PA2, PA3}}}, {PA4, PA5}},
+#elif defined(STM32F1xx)
     {"TIM1", 1, {{{PA8, PA9, PA10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
     {"TIM2", 1, {{{PA15, PB3, PB10}, {PC0, PC1, PC2}}}, {PC3, PC4}},
     {"TIM3", 1, {{{PA6, PA7, PB0}, {PC0, PC1, PC2}}}, {PC3, PC4}},
@@ -87,6 +96,12 @@ static const Wiring WIRINGS[] = {
     {"first pin PA3", 1, {{{PA8, PA9, PA10}, {PA3, PA1, PA2}}}, {PA0, PB0}},
     {"two motors, TIM1 and TIM4", 2, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}, {{PB6, PB7, PB8}, {PA4, PA5, PA6}}}, {PA3, PB0}},
     {"other pin read first", 1, {{{PA8, PA9, PA10}, {PA0, PA1, PA2}}}, {PA3, PB0}},
+#ifdef TIM20  // ADCs that the small G4 do not have
+    {"", 0, {}, {}},
+    {"pins of ADC3", 1, {{{PA8, PA9, PA10}, {PB13, PB0, PB1}}}, {PA3, PA4}},
+    {"TIM20, pins of ADC4", 1, {{{PB2, PC2, PC8}, {PB12, PB14, PB15}}}, {PA3, PA4}},
+    {"TIM20, two pins of ADC5", 1, {{{PB2, PC2, PC8}, {NO_PIN, PA8, PA9}}}, {PA3, PA4}},
+#endif
 #endif
 };
 static const Wiring* W;
@@ -171,7 +186,7 @@ static bool start(int m) {
 }
 
 static const double SETS[4][3] = {{4, -9, 5}, {-12, 3, 9}, {7.5, 7.5, -15}, {0.5, -20, 19.5}};
-#if defined(STM32F1xx) || defined(STM32F4xx) || defined(STM32F7xx)
+#if (defined(STM32F1xx) && !defined(STM32F103xB)) || defined(STM32F4xx) || defined(STM32F7xx)
 // six outputs of TIM1 and TIM8: TIM1 starts TIM8, and TIM8 cannot start the ADC (RM0008, RM0390, RM0385). To be refused
 static sigjmp_buf crash_point;
 static void onCrash(int) { siglongjmp(crash_point, 1); }
@@ -235,7 +250,9 @@ void setup() {
   sim_on_error = onError;
   W = &WIRINGS[(int)sim_cfg("wiring", 0)];
 #if defined(STM32F1xx) || defined(STM32F4xx) || defined(STM32F7xx)
+#ifndef STM32F103xB
   if (!strcmp(W->name, "6PWM, no timer for the ADC")) { noTimerLeft(); return; }
+#endif
   if (!strcmp(W->name, "TIM3")) {  // RM0008, RM0390, RM0385, external triggers of the injected channels: none from the TRGO of TIM3
     refused = true;
     const bool ok = start(0);
@@ -252,8 +269,13 @@ void setup() {
   for (int m = 0; m < W->motors; m++) if (!start(m)) return;
   check(true, "starts", "%s", W->motors > 1 ? "both motors" : "the motor");
 #ifdef CLOCK_MAX
+#ifdef STM32H7xx
   if (!strstr(W->name, "ADC3"))  // its limit is another one
-    check(simAdcClock(1) <= CLOCK_MAX * 1.0001e6, "ADC clock", "%.1f MHz, at most %d MHz in the datasheet", simAdcClock(1) / 1e6, CLOCK_MAX);
+#endif
+  {
+    const double f = simAdcClock(strstr(W->name, "ADC") ? 3 : 1);
+    check(f <= CLOCK_MAX * 1.0001e6, "ADC clock", "%.1f MHz, at most %d MHz in the datasheet", f / 1e6, CLOCK_MAX);
+  }
 #endif
 
   // zero: the voltage of the amplifiers without current, as the ADC gives it (a whole number of steps)

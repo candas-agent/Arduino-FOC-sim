@@ -20,6 +20,7 @@ import markdown
 import yaml
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import library  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 CSS = """:root{color-scheme:light dark;--rule:light-dark(#d0d7de,#3d444d);--link:light-dark(#0969da,#4493f8);--head:light-dark(#f6f8fa,#151b23)}
@@ -79,6 +80,29 @@ def state_of(ref, repo, opened):
     return "merged" if p.get("merged_at") else p["state"]
 
 
+FIXES = "candas-agent/Arduino-FOC"  # where the branches "fix" of known-bugs.yaml are
+
+
+def fix_link(ref):
+    """Link to a correction that is not in a pull request: fix/name, or drivers#fix/name."""
+    name, _, branch = ref.rpartition("#")
+    return "[`%s`](https://github.com/%s%s/compare/dev...%s)" % (branch, FIXES, "-" + name if name else "", branch)
+
+
+def table(data, repo):
+    """One line per bug with its correction, for the notes of a release (--table)."""
+    L = []
+    for s, (name, _) in SEVERITY.items():
+        rows = [b for b in data["bugs"] if b["severity"] == s]
+        L += ["### %s (%d)" % (name, len(rows)), "", "| Bug | Correction |", "|---|---|"]
+        for b in rows:
+            fixes = ["PR [%s](https://redirect.github.com/%s/pull/%d)" % (str(n).replace("#", " "), *numbered(n, repo)) for n in b.get("prs", [])]
+            fixes += ["branch " + fix_link(b["fix"])] if b.get("fix") else []
+            L.append("| %s | %s |" % (b["title"].replace("|", "\\|"), ", ".join(fixes) + (" (in part)" if fixes and b.get("part") else "") or "none"))
+        L.append("")
+    return "\n".join(L)
+
+
 def bugs_text(data, repo, opened):
     """The page of the known bugs. opened: the pull requests of the tables that have a report here (573, drivers#109)."""
     def link(ref, kind):
@@ -100,9 +124,11 @@ def bugs_text(data, repo, opened):
                          ", [what it changes on the simulator](../%sreports/%d/)" % (
                              "drivers/" if of_other(n) else "", numbered(n, repo)[1]) if s == "open" and n in opened else ""))
         if issues:
-            L.append("Reported: " + ", ".join(link(n, "issues") for n in issues) + ("" if prs else ". No fix proposed"))
+            L.append("Reported: " + ", ".join(link(n, "issues") for n in issues) + ("" if prs or b.get("fix") else ". No fix proposed"))
         if not prs and not issues:
-            L.append("**Not reported**, no fix proposed")
+            L.append("**Not reported**" + ("" if b.get("fix") else ", no fix proposed"))
+        if b.get("fix") and not fixed:
+            L.append("Correction written, tried here, not proposed yet: " + fix_link(b["fix"]))
         if part:
             L.append("But: " + part)
         if not fixed:
@@ -179,9 +205,15 @@ def pages(site, links):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--table", action="store_true", help="print the list of the bugs with their corrections, for the notes of a release, and stop")
     ap.add_argument("--from", dest="src", default=os.path.join(up.ROOT, "out", "prs"))
-    ap.add_argument("--site", required=True, help="a checkout of the branch replays")
+    ap.add_argument("--site", help="a checkout of the branch replays")
     args = ap.parse_args()
+    if args.table:
+        print(table(bugs(), library.DEFAULT_REPO))
+        return
+    if not args.site:
+        ap.error("--site is missing")
     there = os.path.join(args.site, "pr")
     links = {int(n): "%s/pr/%s/" % (up.SITE, n) for n in (os.listdir(there) if os.path.isdir(there) else []) if n.isdigit()}
     data = update(args.src, args.site, links)

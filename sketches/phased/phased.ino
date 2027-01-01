@@ -34,7 +34,7 @@
 // On a simulated STM32 or ESP32 (SIM_BOARD, suite/phased.py --board): the same sketch on the pins of that board.
 #include <SimpleFOC.h>
 #if defined(SIM_BOARD) && defined(ARDUINO_ARCH_ESP32)
-#ifdef SIM_ESP32S3
+#if defined(SIM_ESP32S3)
 #define PIN_PWM_A 4
 #define PIN_PWM_B 5
 #define PIN_PWM_C 6
@@ -54,6 +54,46 @@
 #define DIR_PINS_A 38, 39
 #define DIR_PINS_B 40, 41
 #define SIX_PINS 4, 5, 6, 21, 7, 15
+#elif defined(SIM_ESP32C3)  // 15 pins in all; no 6PWM with its driver (docs/known-bugs.yaml)
+#define PIN_PWM_A 5
+#define PIN_PWM_B 6
+#define PIN_PWM_C 7
+#define PIN_EN_A 10
+#define PIN_EN_B 20
+#define PIN_EN_C 21
+#define PIN_CS_A 0
+#define PIN_CS_B 1
+#define PIN_CS_C 2
+#define PIN_IN_A 8
+#define PIN_IN_B 9
+#define PIN_IN_C 18
+#define PIN_SPI_CS 4
+#define PIN_MAG_PWM 8
+#define PIN_MAG_ANALOG 3
+#define COIL_PINS 5, 6, 7, 19
+#define DIR_PINS_A 7, 19
+#define DIR_PINS_B 18, 21
+#define SIX_PINS 5, 6, 7, 19, 10, 20
+#elif defined(SIM_ESP32C6)
+#define PIN_PWM_A 18
+#define PIN_PWM_B 19
+#define PIN_PWM_C 20
+#define PIN_EN_A 22
+#define PIN_EN_B 23
+#define PIN_EN_C 15
+#define PIN_CS_A 0
+#define PIN_CS_B 1
+#define PIN_CS_C 2
+#define PIN_IN_A 10
+#define PIN_IN_B 11
+#define PIN_IN_C 3
+#define PIN_SPI_CS 5
+#define PIN_MAG_PWM 10
+#define PIN_MAG_ANALOG 4
+#define COIL_PINS 18, 19, 20, 21
+#define DIR_PINS_A 6, 7
+#define DIR_PINS_B 12, 13
+#define SIX_PINS 18, 19, 20, 21, 22, 23
 #else
 #define PIN_PWM_A 16
 #define PIN_PWM_B 17
@@ -92,6 +132,14 @@
 #define PIN_CS_A PA0
 #define PIN_CS_B PA1
 #define PIN_CS_C PA2
+#elif defined(STM32F103xB)  // no PC0 to PC5 on its 48 pins; not PA0, channel 0 (docs/known-bugs.yaml)
+#define PIN_CS_A PA1
+#define PIN_CS_B PA2
+#define PIN_CS_C PA3
+#elif defined(GD32F1x0)  // the split hoverboard
+#define PIN_CS_A PB1
+#define PIN_CS_B PB0
+#define PIN_CS_C PA0
 #else
 #define PIN_CS_A PC0
 #define PIN_CS_B PC1
@@ -106,8 +154,10 @@
 #define PIN_IN_C PB8
 #define PIN_SPI_CS PA4
 #define PIN_MAG_PWM PB6
-#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
+#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx) || defined(GD32F1x0)
 #define PIN_MAG_ANALOG PA3
+#elif defined(STM32F103xB)
+#define PIN_MAG_ANALOG PA5
 #elif defined(STM32H7xx)
 #define PIN_MAG_ANALOG PC4
 #else
@@ -363,6 +413,11 @@ void setup() {
   Serial.begin(115200);
   SimpleFOCDebug::enable(&Serial);
 #ifndef SENSOR_NONE
+#if defined(STM32F411xE) && defined(SENSOR_MAGNETIC)  // the generic board of its core has SPI4 by default, not simulated
+  SPI.setMOSI(PA7);
+  SPI.setMISO(PA6);
+  SPI.setSCLK(PA5);
+#endif
   sensor.init();
 #endif
 #if defined(SENSOR_ENCODER) && defined(SIM_BOARD)

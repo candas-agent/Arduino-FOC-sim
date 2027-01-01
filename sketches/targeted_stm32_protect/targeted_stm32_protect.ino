@@ -51,7 +51,7 @@ static void breakPin() {
   g.Mode = GPIO_MODE_INPUT;
 #else
   g.Mode = GPIO_MODE_AF_PP;
-#ifdef STM32G4xx
+#if defined(STM32G4xx) || defined(STM32F3xx)
   g.Alternate = GPIO_AF6_TIM1;
 #elif defined(STM32G0xx) || defined(STM32F0xx)
   g.Alternate = GPIO_AF2_TIM1;

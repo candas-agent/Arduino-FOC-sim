@@ -11,6 +11,6 @@
 **What must happen.** After a fault the current must not run away. The measured values must be those of the motor. The speed must hold
 until the end. And the motor must do as well as with the `dev` version.
 
-These tests are played every week, and by hand.
+These tests are played by hand, and for the changes of this repository that can move them.
 
 [All the tests](README.md)

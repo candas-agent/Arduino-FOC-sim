@@ -8,8 +8,11 @@ simulated driver, current sense, sensors and motor. Every scenario sends serial 
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
 whether a branch, a commit or a pull request still behaves like `dev`: about 880 scenarios in about 8 minutes on 4 cores.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
-test timing or performance, or real drivers. MCU-specific code is tested for the STM32 only, on a [simulated processor](docs/stm32.md): a pass
+test timing or performance, or real drivers. The code of each processor is tested for some of them only, on simulated ones: a pass
 here is not a proof that a version works on a board.
+
+**New here?** [Test a pull request](docs/getting-started.md), in a browser or on your computer. What is played and what is not: [coverage](docs/coverage.md).
+When a test fails, is it true? [False alarms](docs/false-alarms.md).
 
 Three suites, each run on its own:
 
@@ -62,10 +65,11 @@ It is **not** made for:
 - performance and timing (loop time, CPU load): the time taken by `loop()` is a setting of the simulator, not measured;
 - MCU-specific code of processors other than the STM32, the ESP32 and the Arduino Uno and Mega (RP2040, SAMD...): their part of `hardware_specific/` (timers, PWM and ADC registers,
   interrupts) is not compiled, the simulated board replaces it. That of the STM32 runs on simulated registers, in the targeted tests `stm32_*`
-  and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4 ([docs/stm32.md](docs/stm32.md)). That of the ESP32 and ESP32-S3
+  and in end-to-end runs with a motor, for the families F1, F4, F7, G4, H7 and L4, without low-side sense F0, F3 and G0 ([docs/stm32.md](docs/stm32.md)). A GD32F130 is simulated the same way, for the versions of the library that have
+  GD32 code ([docs/gd32.md](docs/gd32.md)). That of the ESP32, S3, C3 and C6
   too ([docs/esp32.md](docs/esp32.md)), and that of the Uno and Mega in an emulator ([docs/chips.md](docs/chips.md));
-- real drivers (gate drivers, DRV83xx SPI configuration) and the electrical side of sensors (signal
-  quality on a bus, noise of a real encoder);
+- the electrical side of gate drivers and sensors (signal quality on a bus, noise of a real encoder): only the registers and the frames of the chips
+  of Arduino-FOC-drivers are played, as in their datasheets;
 - compiling for each board and architecture: the workflows of the main library already build its examples for
   every supported platform, so this repository does not do it again;
 - absolute numbers: the motors are estimated, so an overshoot of 20 % says little about a real motor. The suite
@@ -102,7 +106,7 @@ It is **not** made for:
 - **Targeted tests** (`python3 suite/targeted.py`, a few minutes): about 1200 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
   every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
-  computed by the sensors, `monitor()` and the Commander's lines, feed-forward; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
+  computed by the sensors, `monitor()` and the Commander's lines, feed-forward, the library's utility examples (`examples/utils`); a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
 - **Low-side current sense** on three phase motors (`LowsideCurrentSense`): the simulated ADC samples in the middle of the PWM
   period and needs the low side to be on long enough; targeted tests of the alignment, of a measuring window that is too short, of the
   first reading after `enable()` and of the top speed, and the end-to-end runs that measure the current played again with it
@@ -110,6 +114,8 @@ It is **not** made for:
 - **Sensors of Arduino-FOC-drivers at speed**, targeted tests: the sensorless MXLEMMING observer and the `SmoothingSensor` on hall
   sensors, from the start to the top speed of a wheel, an outrunner and a drone motor, both ways, and 20 minutes of turning:
   [docs/targeted.md](docs/targeted.md)
+- **The drivers library, chip by chip**, targeted tests: 20 drivers of angle sensors and 4 of gate driver chips, each against the chip of its datasheet, the registers
+  through serial port and I2C, telemetry, settings kept in a memory: [docs/targeted.md](docs/targeted.md#driver_sensors)
 - **Battery, brake resistor and MOSFET temperatures**, an optional part of the model, off by default: a bus capacitor, a battery with
   its protection board, a brake resistor, the losses and the temperature of each MOSFET, for a scenario of your own:
   [docs/power.md](docs/power.md)
@@ -162,6 +168,11 @@ The library, or a fork, can also call the simulator for each of its own pull req
 
 ## Documentation
 
+- [Test a pull request](docs/getting-started.md): start here
+- [What is covered, and what is not](docs/coverage.md): motors, sensors, processors
+- [False alarms](docs/false-alarms.md): how often a change that does nothing fails a test
+- [When SimpleFOC publishes a release](docs/simplefoc-releases.md): what to check and adapt
+- [The Arduino cores](docs/frameworks.md): the versions the simulated processors use, what to do with a new one
 - [What each test does](docs/tests/README.md): every test in simple words
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
@@ -169,17 +180,19 @@ The library, or a fork, can also call the simulator for each of its own pull req
 - [Writing a scenario](docs/scenarios.md): YAML scenarios, reply checks, injected faults, long runs, random campaign
 - [Phased suite](docs/phased.md): the combinations, the phases of a run and what each one must reach
 - [Targeted tests](docs/targeted.md): short cases on the calibrations and the calculations, run on their own
+- [The simulated GD32F130](docs/gd32.md): the split hoverboard, what works with its Arduino core and what does not
 - [The simulated STM32](docs/stm32.md): what is simulated and what is not, the comparison with real chips, the end-to-end runs on it
 - [All the open pull requests](docs/pull-requests.md): one table of what they break and fix, on GitHub or on a computer
 - [Test each pull request of the library](docs/check-each-pr.md): one small file in its repository, a check and a summary in every pull request
 - [Known bugs of the library](https://candas-agent.github.io/Arduino-FOC-sim/bugs/), by severity: reported or not, fixed or not ([docs/known-bugs.yaml](docs/known-bugs.yaml))
 - [Replay of a pull request](docs/replays.md): a web page that shows the tests it changes, dev beside the change
+- [What does not change from one version to the next](docs/stable.md): options, exit codes, `verdicts.json`, names of the tests
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
 
 ## Testing the tool
 
-`python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
+`python3 selftest/run_selftests.py` (workflow on every push to a pull request, without the long parts while it is a draft): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
 hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
 The same workflow compares the motor model with other models (`python3 selftest/independent/check.py`, needs ngspice, numpy
@@ -212,8 +225,7 @@ docs/             documentation
 
 ## Possible next steps
 
-The code of processors other than the STM32, the computing time, the loss of a sensor while the motor turns, a low-side sense on a stepper with a
-simulated STM32. Contributions welcome: an issue or a
+What is marked *not played* in the [coverage](docs/coverage.md), and the comparison with real boards. Contributions welcome: an issue or a
 pull request with a scenario.
 
 ## License

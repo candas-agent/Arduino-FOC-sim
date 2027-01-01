@@ -80,6 +80,7 @@ static void turnMagnet(Sensor& s, int steps, double gap) {
     double e = s.getMechanicalAngle() - magnet;
     e -= _2PI * std::round(e / _2PI);
     if (fabs(e) > fabs(g_worst)) g_worst = e;
+    if (g_took > 0.05) break;  // the bus does not answer: no need to wait for each reading
     if (gap > 0) delayMicroseconds((unsigned)(gap * 1e6));
   }
 }
@@ -91,6 +92,11 @@ void setup() {
   SimpleFOCDebug::enable(&Serial);
   sim_on_error = onError;
   const int use = (int)sim_cfg("use", 0);
+#ifdef STM32F411xE  // the generic board of its core has SPI4 by default, not simulated
+  SPI.setMOSI(PA7);
+  SPI.setMISO(PA6);
+  SPI.setSCLK(PA5);
+#endif
   if (use <= 2) {
     g_ma = use == 1;
     sim_spi = spiByte;

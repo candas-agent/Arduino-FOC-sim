@@ -1,11 +1,11 @@
-// A simulated ESP32 or ESP32-S3: the library is compiled as for the board, its ESP32 files included, with the drivers of
+// A simulated ESP32, ESP32-S3, ESP32-C3 or ESP32-C6: the library is compiled as for the board, its ESP32 files included, with the drivers of
 // Espressif for the PWM peripherals (suite/esp32core.py), on the registers simulated here. docs/esp32.md says what is
 // simulated and what is not.
 //
 //   time     the program runs at no cost, but for: the accesses to the registers, the readings of the clock, the entry and the
 //            exit of an interrupt, the conversions of the ADC, the SPI. sim/hal.cpp moves the motor meanwhile
 //   MCPWM    mcpwm.h, LEDC: ledc.h: what the registers written by the driver of Espressif make the pins do, instant by instant
-//   ADC      the registers that the library drives itself (SENS_*), and analogRead()
+//   ADC      the registers that the library drives itself (SENS_*), and analogRead(), the only way on the ESP32-C3 and C6
 //   pins     levels, interrupts on edges
 //   interrupts  one core, one priority: an interrupt waits for the end of the one before, and of a critical section
 #include <Arduino.h>
@@ -16,12 +16,15 @@
 #include <cmath>
 #include <map>
 #include <set>
+#if SOC_ADC_RTC_CTRL_SUPPORTED
 #include "soc/sens_reg.h"
+#endif
 #include "soc/gpio_struct.h"
 #include "soc/soc.h"
 #include "esp_clk_tree.h"
 #include "sim_registers.h"
-#ifdef SIM_ESP32S3
+#include "sim_truth.h"
+#if defined(SIM_ESP32S3) || defined(SIM_ESP32C3)
 #include "soc/system_struct.h"
 system_dev_t SYSTEM;
 #endif
@@ -72,7 +75,7 @@ extern "C" void simCritical(bool enter) {
   if (!g_critical) serve();
 }
 unsigned long micros() {
-  work(CLOCK_READ);
+  if (g_in_isr || !simClockFree()) work(CLOCK_READ);  // in loop(), it takes no time
   settle();
   return (unsigned long)(uint64_t)(simTime() * 1e6 + 1e-6);
 }
@@ -100,6 +103,7 @@ extern "C" void __assert_func(const char* file, int line, const char* function, 
   sim_end();
   abort();
 }
+extern "C" void _esp_error_check_failed(esp_err_t, const char* file, int line, const char* function, const char* what) { __assert_func(file, line, function, what); }
 
 // ---------------------------------------------------------------- pins
 struct Route { int signal; bool invert; };
@@ -165,7 +169,7 @@ static void serve() {
 }
 
 // ---------------------------------------------------------------- PWM peripherals
-#ifdef SIMPLEFOC_ESP32_USELEDC
+#ifdef SIM_LEDC
 #include "ledc.h"
 #else
 #include "mcpwm.h"
@@ -184,10 +188,12 @@ double simPinNext() { const int64_t n = pwmNextEdge(toH(simTime())); return n ==
 extern "C" esp_err_t esp_clk_tree_enable_src(soc_module_clk_t, bool) { return ESP_OK; }
 extern "C" esp_err_t esp_clk_tree_src_get_freq_hz(soc_module_clk_t clock, esp_clk_tree_src_freq_precision_t, uint32_t* hz) {
   switch ((int)clock) {
+#ifndef SIM_ESP32C6
     case SOC_MOD_CLK_APB: *hz = 80000000; break;
+#endif
     case SOC_MOD_CLK_PLL_F160M: *hz = 160000000; break;
     case SOC_MOD_CLK_XTAL: *hz = 40000000; break;
-#ifndef SIM_ESP32S3
+#if SOC_LEDC_SUPPORT_REF_TICK
     case SOC_MOD_CLK_REF_TICK: *hz = 1000000; break;
 #endif
     default: unsupported("clock that is not simulated"); return ESP_ERR_INVALID_ARG;
@@ -232,6 +238,7 @@ void detachInterrupt(uint8_t pin) { g_pin_isr.erase(pin); g_pin_pending.erase(pi
 // One conversion started by the program in the registers of the "RTC controller": 9 us as the library says it measured (12 us with
 // analogRead()). The input is sampled first (SENS_SAR1_SAMPLE_CYCLE), then the 12 bits are found one after the other: here the
 // voltage is that of 5.5 us after the start. Straight line from 0 to 3.3 V: the real one is bent, and stops near 3.1 V
+#if SOC_ADC_RTC_CTRL_SUPPORTED
 static const double ADC_TIME = 9e-6, ADC_SAMPLE = 5.5e-6, ANALOG_READ = 12e-6;
 #ifdef SIM_ESP32S3
 #define ADC1_START SENS_SAR_MEAS1_CTRL2_REG
@@ -248,10 +255,20 @@ static const int8_t ADC_PINS[20] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1
 static const bool ADC_INVERTED = true;  // the bits come out inverted, unless SENS_SAR1_DATA_INV
 static const int8_t ADC_PINS[20] = {36, 37, 38, 39, 32, 33, 34, 35, -1, -1, 4, 0, 2, 15, 13, 12, 14, 27, 25, 26};
 #endif
+#else
+// ESP32-C3, C6: the library calls analogRead(), which goes through the "digital controller". About 30 us for a call, measured on an ESP32-C3 by
+// users of the library (community.simplefoc.com/t/7577); nobody gives it for the C6, whose driver does the same steps: taken equal. The
+// calibration is written again first, the conversion comes last: 5 us for the 12 bits with its clock of 5 MHz
+static const double ADC_LAST = 5e-6;
+static double analogReadTime() { static const double s = sim_cfg("analog_read_us", 30) * 1e-6; return s; }  // not before main(): the scenario is not read yet
+#ifdef SIM_ESP32C3
+static const int8_t ADC_PINS[] = {0, 1, 2, 3, 4, 5};  // the last one on the ADC2
+#else
+static const int8_t ADC_PINS[] = {0, 1, 2, 3, 4, 5, 6};
+#endif
+#endif
 std::vector<SimSample> sim_samples;
 double (*sim_analog)(int, double) = nullptr;
-static std::map<uint32_t, uint32_t> g_regs;
-static struct { bool on = false; double start = 0; } g_adc[2];
 static uint32_t sample(int pin, double t0, double t1) {
   waitUntil(t1);
   const double v = sim_analog && pin >= 0 ? sim_analog(pin, simTime()) : 0;
@@ -259,6 +276,9 @@ static uint32_t sample(int pin, double t0, double t1) {
   sim_samples.push_back({pin, t0, simTime(), v, g_in_isr});
   return (uint32_t)std::max(0.0, std::min(4095.0, std::floor(v / 3.3 * 4095 + 0.5)));
 }
+static std::map<uint32_t, uint32_t> g_regs;
+#if SOC_ADC_RTC_CTRL_SUPPORTED
+static struct { bool on = false; double start = 0; } g_adc[2];
 extern "C" uint32_t simRegRead(uint32_t a) {
   work(ACCESS);
   const int n = a == ADC1_START ? 0 : a == ADC2_START ? 1 : -1;
@@ -289,12 +309,42 @@ extern "C" void simRegWrite(uint32_t a, uint32_t v) {
     g_adc[n].start = simTime();
   }
 }
+#else
+extern "C" uint32_t simRegRead(uint32_t a) { work(ACCESS); return g_regs[a]; }
+extern "C" void simRegWrite(uint32_t a, uint32_t v) { work(ACCESS); g_regs[a] = v; }
+#endif
 static int g_adc_bits = 12;
+static uint16_t toBits(uint32_t x) { return g_adc_bits >= 12 ? x << (g_adc_bits - 12) : x >> (12 - g_adc_bits); }
 extern "C" {
 int8_t digitalPinToAnalogChannel(uint8_t pin) {
-  for (int k = 0; k < 20; k++) if (ADC_PINS[k] == (int)pin) return k;
+  for (int k = 0; k < (int)sizeof ADC_PINS; k++) if (ADC_PINS[k] == (int)pin) return k;
   return -1;
 }
+#if !SOC_ADC_RTC_CTRL_SUPPORTED
+// As __analogRead() of the Arduino core and adc_oneshot_read() of Espressif: when the ADC is taken, or is not one that the driver accepts,
+// it gives up and the program gets 0
+uint16_t analogRead(uint8_t pin) {
+  static bool taken = false;  // adc_lock_try_acquire()
+  settle();
+  const int channel = digitalPinToAnalogChannel(pin);
+  if (channel < 0) return 0;
+  if (channel >= SOC_ADC_CHANNEL_NUM(0)) {
+    static bool said = false;
+    if (!said) simLog("adc_oneshot", "adc_oneshot_new_unit(90): adc unit not supported");
+    said = true;
+    return 0;
+  }
+  if (taken) return 0;
+  taken = true;
+  const double t0 = simTime();
+  simCritical(true);
+  const uint32_t x = sample(pin, t0, t0 + analogReadTime() - ADC_LAST);
+  waitUntil(t0 + analogReadTime());
+  simCritical(false);  // the interrupts that waited are served here, before the ADC is given back
+  taken = false;
+  return toBits(x);
+}
+#else
 uint16_t analogRead(uint8_t pin) {
   settle();
   const int channel = digitalPinToAnalogChannel(pin);
@@ -307,8 +357,9 @@ uint16_t analogRead(uint8_t pin) {
   const uint32_t x = sample(pin, t0, t0 + ADC_SAMPLE + 2e-6);
   waitUntil(t0 + ANALOG_READ);
   simCritical(false);
-  return g_adc_bits >= 12 ? x << (g_adc_bits - 12) : x >> (12 - g_adc_bits);
+  return toBits(x);
 }
+#endif
 uint32_t analogReadMilliVolts(uint8_t pin) { return (uint32_t)(analogRead(pin) * 3300.0 / ((1 << g_adc_bits) - 1) + 0.5); }
 void analogReadResolution(uint8_t bits) { g_adc_bits = bits; }
 void analogSetAttenuation(adc_attenuation_t x) { if (x != ADC_11db) unsupported("ADC attenuation other than 11 dB"); }
@@ -325,9 +376,10 @@ unsigned long pulseIn(uint8_t pin, uint8_t state, unsigned long timeout) {
 }
 
 // ---------------------------------------------------------------- SPI
-uint16_t sim_spi_transfer16(uint16_t command);
+uint16_t sim_spi_transfer16(uint16_t x, int bus = 0);
 SPIClass SPI;
 TwoWire Wire;  // its functions: sim/magnetic.h
+SimI2cDevice* sim_i2c_device = nullptr;  // sim/arduino/Wire.h
 uint16_t SPIClass::transfer16(uint16_t x) {
   settle();
   waitUntil(simTime() + 2e-6 + 16.0 / now.clock);  // the driver of the Arduino core around the 16 bits

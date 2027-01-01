@@ -43,6 +43,7 @@ import path_filter  # noqa: E402
 import program_size  # noqa: E402
 import report  # noqa: E402
 import unchanged  # noqa: E402
+import verdicts  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
@@ -55,8 +56,10 @@ DRIVERS = "simplefoc/Arduino-FOC-drivers"
 DRIVER_SENSORS = {"observer": "encoders/MXLEMMING_observer", "hall_smooth": "encoders/smoothing"}  # of the end-to-end suite (phased.py)
 CODE = (".h", ".hpp", ".c", ".cpp")
 DRIVERS_SHARES_MAX = 4  # the same for one of the drivers library: a few of the runs only
+FEW = 20  # runs of a pull request that differ from dev by a measure only: remarks up to there, a real effect above (set_aside)
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 PRESENT = ("suite/program_size.py", "suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
+HARMLESS = 900001  # number of the first change of selftest/harmless.yaml, played as if it were a pull request
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
@@ -114,7 +117,8 @@ def suites_for(files, phased):
         return ["examples", "targeted"] + (["phased"] + (["low_side"] if path_filter.current(files) else []) if phased else []) + \
             (["stm32"] if boards_for(files) else [])
     # only examples of the library: the other suites have their own sketches
-    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) + path_filter.avr(files) + path_filter.esp32(files) else []) + (["stm32"] if boards_for(files) else [])
+    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) + path_filter.avr(files) + path_filter.esp32(files) + path_filter.utils(files) else []) + \
+        (["stm32"] if boards_for(files) else [])
 
 
 def boards_for(files):
@@ -249,19 +253,35 @@ def examine(repo, pr, dev, phased, checks=True, main_lib=None):
     return p
 
 
+def harmless(args, dev):
+    """The changes of selftest/harmless.yaml as pull requests: a test that one of them fails is a false alarm. --prs harmless: all of
+    them; harmless/<name>,harmless/<name>: these."""
+    wanted, out = re.findall(r"harmless/(\w+)", args.prs), []
+    for k, (name, c) in enumerate(library.harmless().items()):
+        if wanted and name not in wanted:
+            continue
+        files = [c["file"]]
+        out.append({"pr": HARMLESS + k, "title": "%s: %s" % (name, c["about"]), "author": "the simulator", "draft": False, "head": dev,
+                    "url": "https://github.com/%s/blob/dev/selftest/harmless.yaml" % REPLAYS, "conflicts": [], "checks": None, "merge": "clean",
+                    "files": files, "lib": "%s@%s+harmless/%s" % (args.repo, dev, name), "suites": suites_for(files, args.phased),
+                    "boards": boards_for(files)})
+    return out
+
+
 def plan(args):
     """Writes plan.json: every pull request, and what each machine has to play."""
     dev = library.resolve("%s@dev" % args.repo, CACHE)["sha"]
-    prs = sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"])
-    if args.prs != "open":
+    fake = harmless(args, dev) if args.prs.startswith("harmless") else []
+    prs = [] if fake else sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"])
+    if args.prs != "open" and not fake:
         wanted = {int(x) for x in re.findall(r"\d+", args.prs)}
         missing = wanted - {p["number"] for p in prs}
         prs = [p for p in prs if p["number"] in wanted] + [api("repos/%s/pulls/%d" % (args.repo, n)) for n in sorted(missing)]
     state, tests = read(args.state, {}), tests_id()
     main_lib = "%s@%s" % (library.DEFAULT_REPO, reference("dev.json")["library"]["sha"]) if of_drivers(args.repo) else None
     todo = []
-    for pr in prs:
-        p = examine(args.repo, pr, dev, args.phased, not args.no_checks, main_lib)
+    for pr in fake or prs:
+        p = pr if fake else examine(args.repo, pr, dev, args.phased, not args.no_checks, main_lib)
         p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"] + p.get("drivers", ""), tests, p["suites"])).encode()).hexdigest()
         old = state.get(str(known_as(p)))
         if old and old["key"] == p["key"] and not args.again:
@@ -380,7 +400,7 @@ def filter_of(p, suite):
     if any(f.startswith("src/") for f in path_filter.relevant(p["files"])):
         return "*"
     return ",".join((["stm32_*"] if path_filter.stm32(p["files"]) else []) + (["avr_*"] if path_filter.avr(p["files"]) else []) +
-                    (["esp32_*"] if path_filter.esp32(p["files"]) else []))
+                    (["esp32_*"] if path_filter.esp32(p["files"]) else []) + (["utility_examples/*"] if path_filter.utils(p["files"]) else []))
 
 
 def test(args, p):
@@ -435,7 +455,7 @@ def result_examples(d, dev=None):
             group = NO_BUILD
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
-            r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
+            r["breaks"][sid] = {"group": group, "why": report.short_reason(v), **({"measure": True} if report.only_measures(v) else {})}
         elif v.get("better"):  # dev fails it now and then, this change clearly less often
             r["fixes"][sid] = {"group": group, "why": v["note"]}
         elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" and not by_chance(was)
@@ -500,7 +520,8 @@ def result_phased(d, dev=None, suite="phased"):
             before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
             kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
             r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD,
-                          "why": (v.get("why") or "fails in: " + at)[:200] if built else ""}
+                          "why": (v.get("why") or "fails in: " + at)[:200] if built else "",
+                          **({"measure": True} if v.get("only_measures") else {})}
         elif v["status"] == "fixed" or v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
         elif v["status"] in ("known bug", "dev fails too") and v.get("repaired"):  # another phase still fails
@@ -516,6 +537,16 @@ def without_dev(res, base):
     """Removes what dev itself breaks or fixes (only when dev is newer than the stored reference)."""
     for kind in [k for k in ("breaks", "differs", "fixes") if k in res]:
         res[kind] = {i: x for i, x in res[kind].items() if i not in (base or {}).get(kind, {})}
+    return res
+
+
+def set_aside(res):
+    """A few runs whose measures alone moved away from those of dev, each limit of their own held, are remarks: they do not
+    break anything. A change of a few microseconds does that. More than FEW in all the suites together: the change does
+    act on the control, they stay with what breaks (docs/false-alarms.md)."""
+    moved = [(s, i) for s, r in res.items() if r for i, x in r["breaks"].items() if x.get("measure")]
+    for s, i in moved if len(moved) <= FEW else ():
+        res[s].setdefault("remarks", {})[i] = res[s]["breaks"].pop(i)
     return res
 
 
@@ -628,15 +659,18 @@ def overview(p, dev, res):
         L += ["%d of the %d low-side runs that break do not break with the inline sense of the end-to-end suite." % (
             len(set(low) - set(inline)), len(low)), ""]
     for kind, title in () if not res else (("breaks", BREAKS[3:]), ("fixes", "What fails on dev and passes with this change"),
-                        ("differs", "What fails on dev too, in another way")):
+                        ("differs", "What fails on dev too, in another way"), ("remarks", REMARKS)):
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
-        if not rows and kind == "differs":
+        if not rows and kind in ("differs", "remarks"):
             continue
         L += ["## " + title, ""]
+        if kind == "remarks":
+            L += ["Not counted as broken: in these few runs a measure moved away from the one of dev, and every limit is held. A "
+                  "change of a few microseconds is enough for that ([false alarms](%s))." % page("docs/false-alarms.md"), ""]
         if not rows:
             L += ["Nothing.", ""]
             continue
-        L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
+        L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Runs | First one" if kind == "remarks" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
         L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], tests_link(s, g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
     if p.get("size"):
         z = p["size"]
@@ -651,6 +685,7 @@ def overview(p, dev, res):
     return "\n".join(L + [""])
 
 
+REMARKS = "Remarks: what differs a little from dev"
 BREAKS = "## What passes on dev and fails with this change"
 
 
@@ -703,6 +738,7 @@ def make_report(args, p, dev):
     res = {s: RESULTS[s](d, dev_dir) for s in p["suites"]} if p["merge"] != "conflict" else {}
     if base:
         res = {s: without_dev(r, RESULTS[s](dev_dir) if s in base["suites"] else None) if r else r for s, r in res.items()}
+    res = set_aside(res)
     text = overview(p, dev, res)
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)
@@ -802,7 +838,7 @@ def make_table(args, the_plan):
                    "errors": sorted({e for r in res.values() if r for e in r["errors"]}),
                    "report": links.get(n) or ("pr-%d/overview.md" % n if os.path.exists(os.path.join(folder(args, n), "overview.md")) else None),
                    "played": [s for s in p["suites"] if res.get(s)]}
-            if n and row["verdict"] != "error":  # without a result: played again next time
+            if 0 < n < HARMLESS and row["verdict"] != "error":  # without a result: played again next time
                 state[str(known_as(p))] = row
         # measured each time: not kept with the result
         rows.append((p, dict({k: x for k, x in row.items() if k != "size"}, **({"size": p["size"]["verdict"]} if p.get("size") else {}))))
@@ -819,7 +855,8 @@ def make_table(args, the_plan):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=library.DEFAULT_REPO)
-    ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456")
+    ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456; harmless: the "
+                    "changes of selftest/harmless.yaml, that must break nothing (docs/false-alarms.md)")
     ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores), and "
                     "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
     ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
@@ -858,4 +895,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    verdicts.run(main)

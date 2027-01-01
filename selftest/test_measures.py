@@ -447,6 +447,17 @@ class CurrentStep(unittest.TestCase):
         self.assertEqual([status(0.0023), status(0.005)], ["pass", "fail"])  # 10 % and two loops of 100 us
         self.assertEqual([status(0.005, [0.002, 0.004]), status(0.0065, [0.002, 0.004])], ["pass", "fail"])
 
+    def test_margin_at_zero_current(self):
+        """A few mA more at a target of 0 are not a failure, at another target they are."""
+        s = {"limits": {"overshoot_pct": 150, "settling_time": 1.5}, "loop_us": 100,
+             "reference": rs.load_yaml("scenarios.yaml")["defaults"]["reference"]}
+        key = "p1 P1 iq 0 iq"
+
+        def status(target, value):
+            ref = {"_status": "pass", key: {"ripple_pp": 0.004}}
+            return rs.judge(s, {"health": [], "measures": {key: {"quantity": "iq", "target": target, "values": {"ripple_pp": value}}}}, ref)["status"]
+        self.assertEqual([status(0.0, 0.009), status(1.0, 0.009), status(0.0, 0.012)], ["pass", "fail", "fail"])
+
     def test_margin_of_a_settling_time(self):
         """Speed: 10 % and two samples of the trace, or 10 % and what dev covers."""
         s = {"limits": {"overshoot_pct": 150, "settling_time": 1.5}, "loop_us": 100, "rec_dt": 0.001,
@@ -556,6 +567,19 @@ class Spread(unittest.TestCase):
             v = {"a": {"status": "pass", "checks": []}}
             rs.judge_often([s], ref, v, play)
             self.assertEqual((v["a"]["status"], v["a"]["better"]), (status, better))
+
+    def test_random_commands(self):
+        """An overcurrent of a random sequence counts when it comes clearly more often than on dev, and only alone."""
+        n, name, sid = len(spread.MANY), rs.CHANCE, rs.CHANCE_IN + "1"
+        s = dict(self.S, id=sid, cfg={"J": 1.0})
+        for dev, bad, more, status in ((2, 3, [], "pass"), (0, 1, [], "pass"), (2, n, [], "fail"), (None, 0, [], "fail"), (2, 3, ["run"], "fail")):
+            runs = iter([True] * bad + [False] * (n - bad))
+
+            def play(batch, sub):
+                return {x["id"]: {"health": [{"name": name, "ok": not next(runs)}], "measures": {}} for x in batch}
+            v = {sid: {"status": "fail", "checks": [{"name": c, "ok": False, "detail": ""} for c in [name] + more]}}
+            rs.judge_chance([s], {sid: {} if dev is None else {"_chance": dev}}, v, play)
+            self.assertEqual(v[sid]["status"], status)
 
     def test_later_start_with_a_pwm_sensor(self):
         for k in range(len(spread.CONFIRM)):

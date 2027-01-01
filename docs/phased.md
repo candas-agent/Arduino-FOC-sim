@@ -156,7 +156,7 @@ is named after its group: `faults/hub-hall-...`.
 
 19 of these faults are also played on each [simulated STM32](stm32.md). Not covered: the loss of a sensor other than a hall sensor.
 
-On GitHub, `.github/workflows/special.yml` plays them every week on the library's `dev` (a scheduled run is started from the `main` branch), and for the pull requests of this
+On GitHub, `.github/workflows/special.yml` plays them by hand on the library's `dev`, and for the pull requests of this
 repository that change what they use. By hand, on any version: *Simulation suite*, *Run workflow*, `suite: special`.
 Their reference, `tests/reference/special.json`, is to be made again whenever `phased.json` is: `--special --no-reference
 --save-reference tests/reference/special.json`.
@@ -223,5 +223,5 @@ tests/reference/low_side.json`. `no-margin` has none: judged on the fixed limits
 
 `--stm32 f103,g431`: 97 combinations (`stm32` in `tests/phased.yaml`: 34 with a low-side sense, 16 with the inline one or none, 9 with a 6PWM driver, 10 with a stepper, 9 with an I2C, analog or PWM sensor, 19 with a fault; a few of them are not among the ones above) with the STM32 code of the
 library, on the simulated processors named: `f103` (and 4 with the software 6PWM), `f446`, `f746`, `g431`, `h723`, `l476`, `esc1` (the B-G431B-ESC1, 16 of its own), or `all`. `shared` plays each one on one processor only. The runs are
-named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. `espressif` plays 24 runs on the [simulated ESP32](esp32.md). Their reference, `tests/reference/stm32.json`, has the 602 runs of `all` and these 24, and is to be made
+named after the processor: `g431/hub-hall-...`. Played for the pull requests that change the STM32 code. `espressif` plays 33 runs on the [simulated ESP32](esp32.md). Their reference, `tests/reference/stm32.json`, has the 602 runs of `all` and these 33, and is to be made
 again whenever `phased.json` is (its runs also cover a zero of the current read one step of the ADC away from the one of `dev`): `--stm32 all,espressif --no-reference --save-reference tests/reference/stm32.json`.

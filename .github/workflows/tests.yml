@@ -34,15 +34,32 @@ on:
     branches: [main, dev]
     paths-ignore: ["docs/**", "README.md", "AGENTS.md", "LICENSE"]   # documentation only: no run
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]   # not for a draft
     paths-ignore: ["docs/**", "README.md", "AGENTS.md", "LICENSE"]   # documentation only: no run
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:   # a new push to a pull request replaces the runs of the one before
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
+  tested:   # a merge of what its pull request has already tested: not again
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-24.04
+    outputs: {yes: "${{ steps.t.outputs.yes }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        uses: ./.github/actions/tested
+        with: {workflow: tests.yml}
+
   # short cases, one calibration or calculation each (docs/targeted.md), on an ARM machine, the library compiled as for an STM32
   targeted:
-    if: github.event_name != 'workflow_dispatch' || inputs.suite == 'targeted'
+    needs: tested
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.tested.outputs.yes != 'true' && (github.event_name != 'workflow_dispatch' || inputs.suite == 'targeted') }}
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: >-
@@ -51,7 +68,8 @@ jobs:
 
   # examples of the library and features (run_tests.sh), the same way
   suite:
-    if: inputs.suite != 'targeted' && inputs.suite != 'phased' && inputs.suite != 'special'
+    needs: tested
+    if: ${{ !cancelled() && !github.event.pull_request.draft && needs.tested.outputs.yes != 'true' && inputs.suite != 'targeted' && inputs.suite != 'phased' && inputs.suite != 'special' }}
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: >-
