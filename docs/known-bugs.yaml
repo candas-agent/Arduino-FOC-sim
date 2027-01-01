@@ -416,7 +416,7 @@ bugs:
     title: "Three examples of `examples/utils` no longer turn the motor"
     what: >-
       `find_pole_pairs_number` (encoder and magnetic sensor) and `alignment_and_cogging_test` only call `motor.move()`. The voltage of the open
-      loop is now set by `loopFOC()`, which they do not call: the motor stays still, and they print -2147483648 pole pairs or an error of 3960°.
+      loop is now set by `loopFOC()`, which they do not call: the motor stays still, and they print 2147483647 pole pairs or an error of 3960°.
       They worked with v2.3.5, except the backward part of the second one (an error of about -80° on a perfect motor).
     tests: [targeted_utility_examples]
   # ---- minor

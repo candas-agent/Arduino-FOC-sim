@@ -2036,10 +2036,11 @@ known_bugs:
     check: "TrapezoidalPlanner: target changed on the way [[]usual]"
   - about: >-
       three examples of the library turn the motor in open loop with motor.move() alone, in setup(): since the voltage is set by loopFOC(), the motor does not
-      move. find_pole_pairs_number prints -2147483648 pole pairs (or "PP number cannot be negative"), alignment_and_cogging_test a mean error of 3960 degrees.
+      move. find_pole_pairs_number prints -2147483648 pole pairs on a computer and refuses, 2147483647 on an STM32 and goes on;
+      alignment_and_cogging_test prints a mean error of 3960 degrees.
       With v2.3.5 the motor turns, but the backward part of alignment_and_cogging_test is wrong too: a mean error of -80 degrees on a perfect motor, because
       the angle is taken before the open loop is back from the two turns forward
-    cases: [utility_examples/pole_pairs_encoder, utility_examples/pole_pairs_magnetic, utility_examples/alignment_and_cogging*]
+    cases: [utility_examples/pole_pairs_*, utility_examples/alignment_and_cogging*]
     check: "[vsa]*"
   - about: >-
       characteriseMotor() measures a wrong resistance and inductance (simplefoc/Arduino-FOC#572)

@@ -255,7 +255,7 @@ examples:
     set: {pin_en: 8, pin_enc_a: 2, pin_enc_b: 3, ppr: 2048}
     steps: []
     check: printed
-    with: {refused: ["PP number cannot be negative"]}
+    with: {refused: ["^Estimated PP : -11$", "PP number cannot be negative"]}
   pole_pairs_magnetic:
     <<: *pole_pairs
     path: calibration/find_pole_pair_number/magnetic_sensor/find_pole_pairs_number/find_pole_pairs_number.ino
