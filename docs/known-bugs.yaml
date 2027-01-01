@@ -305,7 +305,7 @@ bugs:
   - severity: medium
     title: "`characteriseMotor()` measures a wrong resistance and inductance"
     what: On a perfect simulated motor, the resistance reads about a third too high and the inductance about a fifth too low.
-    tests: [characterise_hub, commander_cs_encoder]
+    tests: [characterise_hub, commander_cs_encoder, targeted_utility_examples]
     seen: in the calculations of real boards (STM32G431, GD32F103), the motor is simulated
     issues: [572]
     part: the issue is about the inductance, not the resistance
@@ -401,7 +401,7 @@ bugs:
     what: >-
       The software interrupt of an Arduino Uno calls the sketch when the signal rises and when it falls. `StepDirListener` counts both. The
       example `step_dir_listener_software_interrupt` turns twice too far.
-    tests: [targeted_user_functions]
+    tests: [targeted_user_functions, targeted_utility_examples]
     seen: on real boards (STM32G431, GD32F103), with an interrupt at both edges as on an Arduino Uno
   - severity: medium
     title: "Commander: `MST` can stop the program when the motor has no sensor"
@@ -409,6 +409,13 @@ bugs:
       This command reads or sets the shortest time of the speed calculation, which is in the sensor. In open loop without a sensor, the
       program uses an address that does not exist. On two boards (STM32G431, GD32F103) it does not stop: the answer is 0 and the value is lost.
     tests: [targeted_serial]
+  - severity: medium
+    title: "Three examples of `examples/utils` no longer turn the motor"
+    what: >-
+      `find_pole_pairs_number` (encoder and magnetic sensor) and `alignment_and_cogging_test` only call `motor.move()`. The voltage of the open
+      loop is now set by `loopFOC()`, which they do not call: the motor stays still, and they print -2147483648 pole pairs or an error of 3960°.
+      They worked with v2.3.5, except the backward part of the second one (an error of about -80° on a perfect motor).
+    tests: [targeted_utility_examples]
   # ---- minor
   - severity: minor
     title: "Commander: a jolt after a second calibration"

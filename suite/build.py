@@ -282,6 +282,25 @@ def driver_sources(drivers, dirs):
 WRAP = "-Wl,--wrap=_Z19_writeDutyCycle2PWMffPv,--wrap=_Z19_writeDutyCycle4PWMffffPv,--wrap=_Z19_writeDutyCycle3PWMfffPv,--wrap=_Z19_writeDutyCycle6PWMfffP10PhaseStatePv"  # sim/duty_time.h
 
 
+def prototypes(ino, dst):
+    """Copy of a sketch with what the Arduino IDE adds: the declarations of its functions, before the first one, so that a
+    function can be called above its definition. Same line numbers in the messages of the compiler."""
+    with open(ino) as f:
+        text = f.read()
+    # comments, strings and characters blanked, same length
+    bare = re.sub(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', lambda m: re.sub(r"[^\n]", " ", m.group()), text, flags=re.S)
+    found = [m for m in re.finditer(r"^((?:[A-Za-z_]\w*[ \t*&]+)+)([A-Za-z_]\w*)[ \t]*\(([^(){};=]*)\)\s*\{", bare, re.M)
+             if m.group(1).split()[0] not in ("else", "return", "struct", "class", "enum", "template")]
+    with open(dst, "w") as f:
+        if not found:
+            f.write('#line 1 "%s"\n%s' % (ino, text))
+            return
+        at = found[0].start()
+        f.write('#line 1 "%s"\n%s' % (ino, text[:at]))
+        f.write("".join("%s%s(%s);\n" % (m.group(1), m.group(2), " ".join(m.group(3).split())) for m in found))
+        f.write('#line %d "%s"\n%s' % (text.count("\n", 0, at) + 1, ino, text[at:]))
+
+
 def build_example(lib, ino, objs, out, arch="64", drivers=None, driver_dirs=(), defines=None):
     """Compiles one sketch unmodified and links it with the library (and, for sketches that use them, the given
     folders of the Arduino-FOC-drivers library). Returns None or the compiler error."""

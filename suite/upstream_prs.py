@@ -113,7 +113,8 @@ def suites_for(files, phased):
         return ["examples", "targeted"] + (["phased"] + (["low_side"] if path_filter.current(files) else []) if phased else []) + \
             (["stm32"] if boards_for(files) else [])
     # only examples of the library: the other suites have their own sketches
-    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) + path_filter.avr(files) + path_filter.esp32(files) else []) + (["stm32"] if boards_for(files) else [])
+    return (["examples"] if rel else []) + (["targeted"] if path_filter.stm32(files) + path_filter.avr(files) + path_filter.esp32(files) + path_filter.utils(files) else []) + \
+        (["stm32"] if boards_for(files) else [])
 
 
 def boards_for(files):
@@ -366,7 +367,7 @@ def filter_of(p, suite):
     if any(f.startswith("src/") for f in path_filter.relevant(p["files"])):
         return "*"
     return ",".join((["stm32_*"] if path_filter.stm32(p["files"]) else []) + (["avr_*"] if path_filter.avr(p["files"]) else []) +
-                    (["esp32_*"] if path_filter.esp32(p["files"]) else []))
+                    (["esp32_*"] if path_filter.esp32(p["files"]) else []) + (["utility_examples/*"] if path_filter.utils(p["files"]) else []))
 
 
 def test(args, p):

@@ -69,6 +69,7 @@ labels:   # names of the axes in the report
   protection: what stops the outputs
   watchdog_use: what the program does
   mcu_motors: timers of the two motors
+  example: example
   chip_use: what the program uses
 columns:
   current:
@@ -140,6 +141,12 @@ columns:
     currents with analogRead: ["currents, another pin*", "currents, analog sensor*"]
     other pin: ["other pin*", "angle*"]
     encoder: ["encoder*"]
+  utility_examples:
+    runs: ["run*"]
+    angle: ["angle*"]
+    speed: ["speed*"]
+    values: ["value*"]
+    commands: ["command*"]
   stm32_break:
     start: ["starts*"]
     stop: ["stop*"]
@@ -314,6 +321,13 @@ families:
     set: {micros_us: 0, setup_max: 100}
     axes:
       group: [step_dir, generic_sensor, generic_current_sense]
+  utility_examples:
+    title: Utility examples of the library
+    columns: utility_examples
+    no_motor: true
+    about: the sketches of examples/utils, compiled as they are, each with what it needs around it (tests/utility_examples.yaml)
+    examples: utility_examples.yaml
+    axes: {example: []}
   motor_wires_hall:
     title: Hall and motor wires
     columns: position
@@ -1445,3 +1459,18 @@ known_bugs:
       driver of Espressif serves them in the order of their numbers, not of their edges; Encoder::handleA() and handleB() then count two steps the wrong way
     cases: [esp32_current/*_low_side_and_encoder]
     check: "encoder*"
+  - about: >-
+      three examples of the library turn the motor in open loop with motor.move() alone, in setup(): since the voltage is set by loopFOC(), the motor does not
+      move. find_pole_pairs_number prints -2147483648 pole pairs (or "PP number cannot be negative"), alignment_and_cogging_test a mean error of 3960 degrees.
+      With v2.3.5 the motor turns, but the backward part of alignment_and_cogging_test is wrong too: a mean error of -80 degrees on a perfect motor, because
+      the angle is taken before the open loop is back from the two turns forward
+    cases: [utility_examples/pole_pairs_encoder, utility_examples/pole_pairs_magnetic, utility_examples/alignment_and_cogging*]
+    check: "[vsa]*"
+  - about: >-
+      characteriseMotor() measures a wrong resistance and inductance (simplefoc/Arduino-FOC#572)
+    cases: [utility_examples/resistance_and_inductance]
+    check: "value: [ri]*"
+  - about: >-
+      the software interrupt of an Arduino Uno comes at both edges of a step: StepDirListener counts each step twice
+    cases: [utility_examples/step_dir_software_interrupt]
+    check: "value: *"

@@ -102,7 +102,7 @@ It is **not** made for:
 - **Targeted tests** (`python3 suite/targeted.py`, a few minutes): about 1200 short independent cases, one calibration or
   calculation each: current sense wired in every order and sign with two and three sensors, motor and hall wires in
   every order, encoder index, start angle, Clarke / Park, modulation, PID, filter, extreme values, position and speed
-  computed by the sensors, `monitor()` and the Commander's lines, feed-forward; a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
+  computed by the sensors, `monitor()` and the Commander's lines, feed-forward, the library's utility examples (`examples/utils`); a case stops as soon as the calibration is wrong: [docs/targeted.md](docs/targeted.md)
 - **Low-side current sense** on three phase motors (`LowsideCurrentSense`): the simulated ADC samples in the middle of the PWM
   period and needs the low side to be on long enough; targeted tests of the alignment, of a measuring window that is too short, of the
   first reading after `enable()` and of the top speed, and the end-to-end runs that measure the current played again with it

@@ -418,6 +418,12 @@ mutants:
     old: "count--;"
     new: "count++;"
     filter: "user_functions/step_dir"
+  - name: example_kv_factor
+    about: the example that measures the KV forgets the square root of 3
+    file: examples/utils/calibration/find_kv_rating/encoder/find_kv_rating/find_kv_rating.ino
+    old: "motor.shaft_velocity/motor.target/_SQRT3*30.0f/_PI"
+    new: "motor.shaft_velocity/motor.target*30.0f/_PI"
+    filter: "utility_examples/kv_encoder"
   - name: generic_cs_offset_forgotten
     about: GenericCurrentSense does not take off the offset of phase B
     file: src/current_sense/GenericCurrentSense.cpp

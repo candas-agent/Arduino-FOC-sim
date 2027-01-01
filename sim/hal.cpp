@@ -9,7 +9,7 @@
 //   <binary> <scenario.cfg> <output dir>
 //
 // Scenario file: "key=value" lines (wiring, model, monitors, run length) and "@<s> <line>" lines (serial input sent
-// <s> seconds after setup() returned). Outputs in <output dir>:
+// <s> seconds after setup() returned; "$<s> <line>": <s> seconds after power-up, for a setup() that waits for it). Outputs in <output dir>:
 //   trace.csv   true model state every rec_dt seconds (time counted from power-up)
 //   fine.csv    current iq every fine_dt seconds during fine_t seconds after each command (only with fine_dt)
 //   power.csv   battery, bus and MOSFET temperatures every rec_dt seconds (only with cbus or heat, docs/power.md)
@@ -176,6 +176,7 @@ static double g_t_loop = -1;   // start of the running loop() call [s], -1 outsi
 static double g_loop_max = 30; // longest loop() call allowed [simulated s]
 static volatile sig_atomic_t g_stop = 0;  // SIGTERM received
 
+static std::vector<std::pair<double, std::string>> g_early;  // "$" lines: sent during setup()
 void sim_out(const char* x) {
   if (g_serial) fputs(x, g_serial);
   static bool line_start = true;
@@ -275,6 +276,11 @@ static bool g_six = false;  // the driver is a 6PWM one (_configure6PWM)
 static void sixGates();
 void digitalWrite(int pin, int v) {
   i2cPinWrite(pin, g_out[pin], v);
+  if (pin == P("pin_led") && g_out[pin] != v) {  // a light that the sketch switches: shown where it prints
+    char s[32];
+    snprintf(s, sizeof s, "[led] %s\n", v ? "on" : "off");
+    sim_out(s);
+  }
   g_out[pin] = v;
   if (g_six) { if (pin == P("pin_en")) sixGates(); return; }
   if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
@@ -325,14 +331,21 @@ static double lowSideRead(int x) {
   return g_plant->adc_last[m];
 }
 static double senseVolts(int pin, double i);
+static bool g_amps_given = false;  // the currents of the legs come from outside ("!amps", a sketch without a motor driver)
+static double g_amps[3] = {0, 0, 0};
 [[maybe_unused]] static int adcCounts(int pin, bool lowside) {
   if (!g_m) return 0;
   double a, b, c;
   g_m->currents(a, b, c);
   double i;
   const int leg = pin == P("pin_cs_a") ? 0 : pin == P("pin_cs_b") ? 1 : pin == P("pin_cs_c") ? 2 : -1;
-  if (leg < 0) return 0;
-  i = lowside && g_lowside ? lowSideRead(leg) : leg == 0 ? a : leg == 1 ? b : c;
+  if (leg < 0) {  // another voltage on this pin: adc_<pin> [counts]
+    Setting* x = findSetting(("adc_" + std::to_string(pin)).c_str());
+    if (x) x->read = true;
+    return x ? (int)x->value : 0;
+  }
+  if (g_amps_given) i = g_amps[leg];
+  else i = lowside && g_lowside ? lowSideRead(leg) : leg == 0 ? a : leg == 1 ? b : c;
   if (lowside && g_stepper && !g_hybrid) i = std::fabs(i);
   const double full = std::pow(2.0, C("cs_bits", 12)), v = senseVolts(pin, i);
   return (int)std::max(0.0, std::min(full - 1, std::floor(v / C("cs_vref", 5) * full + 0.5)));
@@ -436,6 +449,16 @@ static void hallEdge(int k) {
     pinEdge(j == 0 ? P("pin_hall_a") : j == 1 ? P("pin_hall_b") : P("pin_hall_c"));
   }
 }
+// What is connected from outside: step and direction pulses (pin_step, pin_dir), step_hz of them per second [Hz], high for half
+// of the time. The direction is set before the first one.
+static struct { long left = 0; bool high = false; double next = 1e30; } g_steps;
+static void stepEvent() {
+  if (g_m->time() < g_steps.next - 1e-12) return;
+  g_steps.high = !g_steps.high;
+  if (!g_steps.high) g_steps.left--;
+  g_steps.next = g_steps.left > 0 ? g_steps.next + 0.5 / C("step_hz", 1000) : 1e30;
+  sim_pin(P("pin_step"), g_steps.high);
+}
 // "!key=value" scenario lines: faults and supply changes applied by the simulator at their time
 //   hall_drop=n        the next n hall edges raise no interrupt (lost interrupts)
 //   hall_swap=ab|bc|ca swap two hall wires (applied to the current wiring); hall_swap=none restores it
@@ -445,6 +468,9 @@ static void hallEdge(int k) {
 //   load=Nm            braking load torque from now on
 //   battery_open=1|0   the battery is unplugged / plugged back (needs the bus capacitor cbus)
 //   i2c_lost, i2c_stuck, pwm_lost, pwm_late  magnetic sensors (magnetic.h)
+//   hand=w             a hand turns the shaft at w [rad/s] from now on (0: holds it), whatever the motor does
+//   steps=n            n pulses on the step pin, backwards if n < 0
+//   amps=a,b,c         currents given to the current sensors [A]
 //   coil_open=a|b|none stepper motor: unplug coil A or B (its current decays to zero and stays there); none plugs back
 static void finish(int code);
 static void applyFault(const std::string& line) {
@@ -462,6 +488,19 @@ static void applyFault(const std::string& line) {
   else if (k == "loop_pause") g_loop_pause = atof(v.c_str());
   else if (k == "vbus") g_m->setVbus(atof(v.c_str()));
   else if (k == "load") g_m->setLoad(atof(v.c_str()));  // braking load torque [Nm]
+  else if (k == "hand" && g_plant) {
+    const double w = atof(v.c_str());
+    g_plant->energy.in += g_plant->P.J * (w * w - g_plant->w * g_plant->w) / 2;  // the hand gives it
+    g_plant->P.locked = true;
+    g_plant->w = w;
+  }
+  else if (k == "steps" && P("pin_step") > -1000) {
+    const long n = atol(v.c_str());
+    g_out[P("pin_dir")] = n > 0;
+    g_steps.left = std::labs(n);
+    g_steps.next = g_m->time() + 0.5 / C("step_hz", 1000);
+  }
+  else if (k == "amps" && sscanf(v.c_str(), "%lf,%lf,%lf", &g_amps[0], &g_amps[1], &g_amps[2]) == 3) g_amps_given = true;
   else if (k == "battery_open" && g_plant && g_plant->P.cbus > 0) g_plant->P.supply_open = atof(v.c_str()) != 0;
   else if (k == "coil_open" && g_stepper && (v == "a" || v == "b" || v == "none")) {
     g_coil_open = v == "a" ? 1 : v == "b" ? 2 : 0;
@@ -801,7 +840,7 @@ static void advance(double s) {
   const double end = g_m->time() + s;
   g_in_advance = true;
   while (g_m->time() < end - 1e-12) {
-    double dt = std::min(std::min(h, end - g_m->time()), std::max(1e-12, magNext() - g_m->time()));
+    double dt = std::min(std::min(h, end - g_m->time()), std::max(1e-12, std::min(magNext(), g_steps.next) - g_m->time()));
 #ifdef SIM_MCU
     dt = std::min(dt, std::max(1e-12, simMcuNext() - g_m->time()));
     if (simMotorLinked()) dt = std::min(dt, std::max(1e-12, linkLegs() - g_m->time()));
@@ -811,6 +850,7 @@ static void advance(double s) {
     if (simMcuNext() <= g_m->time() + 1e-12) simMcuRun();
 #endif
     while (g_m->time() >= magNext() - 1e-12) magEvent();
+    stepEvent();
     monitor();
     while (g_m->time() >= g_next_rec) { record(); g_next_rec += rec_dt; }
     if (g_m->time() < g_fine_end && g_m->time() >= g_fine_next - 1e-12) {
@@ -825,6 +865,16 @@ static void advance(double s) {
     if (g_stop) finish(6);
   }
   g_in_advance = false;
+}
+
+// A setup() that waits for a command: each look at the port takes 10 us, and the "$" lines come at their time
+void sim_serial_poll() {
+  if (g_early.empty() || g_t_setup >= 0 || g_in_advance) return;
+  advance(10e-6);
+  if (g_m->time() < g_early.front().first) return;
+  for (char c : g_early.front().second + "\n") Serial.in.push_back(c);
+  fprintf(g_serial, "\n[sim] > %s\n", g_early.front().second.c_str());
+  g_early.erase(g_early.begin());
 }
 
 static std::chrono::steady_clock::time_point g_wall0;
@@ -911,6 +961,11 @@ static bool readScenario(const char* path, const char* dir, std::map<std::string
       continue;
     }
     const size_t eq = ln.find('=');
+    if (ln[0] == '$') {
+      const size_t sp = ln.find(' ');
+      if (sp != std::string::npos) g_early.push_back({atof(ln.c_str() + 1), ln.substr(sp + 1)});
+      continue;
+    }
     if (eq != std::string::npos) settings[ln.substr(0, eq)].value = atof(ln.c_str() + eq + 1);
   }
   s.tsim = settings.count("tsim") ? settings["tsim"].value : 5;
