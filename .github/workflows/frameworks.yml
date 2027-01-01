@@ -1,0 +1,30 @@
+name: Arduino cores
+# docs/frameworks.md: is there a new release of an Arduino core, and do the tests of the STM32 pass with the newest one known here?
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cores:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-multilib
+      - name: New releases
+        id: new
+        continue-on-error: true
+        run: set -o pipefail; python3 suite/frameworks.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tests of the STM32 with its core 3
+        env:
+          STM32_CORE: "3.1.0"
+        run: python3 suite/targeted.py --filter 'stm32_*' --against none --out out
+      - name: A release to look at
+        if: steps.new.outcome == 'failure'
+        run: echo "::error::a new release of an Arduino core, see docs/frameworks.md" && exit 1

@@ -172,6 +172,7 @@ The library, or a fork, can also call the simulator for each of its own pull req
 - [What is covered, and what is not](docs/coverage.md): motors, sensors, processors
 - [False alarms](docs/false-alarms.md): how often a change that does nothing fails a test
 - [When SimpleFOC publishes a release](docs/simplefoc-releases.md): what to check and adapt
+- [The Arduino cores](docs/frameworks.md): the versions the simulated processors use, what to do with a new one
 - [What each test does](docs/tests/README.md): every test in simple words
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element

@@ -99,7 +99,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-22" % SHA[:12]  # last number: version of _prepare
+    return "%s-23" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):
@@ -172,6 +172,8 @@ def _prepare(root):
             new = re.sub(r"__IO uint16_t (RDR|TDR|RQR|GTPR);([^\n]*)\n\s*uint16_t\s+RESERVED\w*;", r"SimReg \1;\2\n", new)
             if f == "uart.c":  # for the low-power serial port, not simulated
                 new = '#include "clock.h"\n' + new
+                if MAJOR >= 3:  # G0, G4, H7: the core does not find the clock (its `#if defined(UART_CLOCKSOURCE_PCLK1)` tests a value of an enum), and a division by 0
+                    new = new.replace("uint32_t freq = uart_get_clock_source_freq(huart);", "uint32_t freq = uart_get_clock_source_freq(huart);\n  if (!freq) return prescaler;")
             if "_spi." in f:  # data written by the byte
                 new = re.sub(r"\b__IO uint8_t(\s*)\*", r"SimReg8\1*", new)
                 new = re.sub(r"\b__IO const uint8_t(\s*)\*", r"SimReg8\1*", new)

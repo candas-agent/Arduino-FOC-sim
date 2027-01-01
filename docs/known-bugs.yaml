@@ -590,6 +590,13 @@ bugs:
     title: "ESP32 with LEDC: a second motor with 4 PWM outputs is refused"
     what: The first of the 8 outputs of each group is not used, except with 3 PWM outputs. There is no room left for the last one.
     tests: [targeted_esp32_pwm_ledc]
+  - severity: medium
+    title: "STM32 Arduino core 3, `STM32HWEncoder` (drivers library): does not compile"
+    what: >-
+      `enableTimerClock()` takes another argument since version 3 of the STM32 Arduino core. The Arduino IDE compiles every file of a library: any
+      program that includes `SimpleFOCDrivers.h` stops there.
+    tests: [targeted_stm32_sensors]
+    prs: ["drivers#104"]
   # ---- drivers library, chip by chip (issues and pull requests searched on 2027-01-01)
   - severity: severe
     title: "`BinaryIO` (drivers library): the order to stop the motor can enable it"

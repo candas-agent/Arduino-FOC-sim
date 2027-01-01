@@ -189,6 +189,15 @@ def main():
         print("   FAIL: two runs gave different results: %s" % ", ".join(different_files(a, b)[:5]))
     else:
         print("   PASS: identical files")
+    # the clock is free in loop() (docs/false-alarms.md): one reading more must not move a single number
+    if "@" not in args.lib and not os.path.isdir(args.lib):
+        c = os.path.join(args.out, "clock")
+        suite(library.resolve(args.lib + "+harmless/clock_read_more", os.path.join(ROOT, ".cache", "lib"))["path"], c, ["--no-reference"])
+        if measures_of(a) != measures_of(c) or different_files(a, c):
+            failures.append("one more reading of the clock changes the results")
+            print("   FAIL: one more reading of the clock changes %s" % ", ".join(different_files(a, c)[:5]))
+        else:
+            print("   PASS: identical files with one more reading of the clock in each loop")
     if subprocess.run([sys.executable, os.path.join(ROOT, "suite", "idle.py"), a]).returncode:
         failures.append("a test that tests nothing")
 

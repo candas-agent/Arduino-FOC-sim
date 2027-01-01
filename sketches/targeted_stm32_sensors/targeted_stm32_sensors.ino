@@ -6,7 +6,8 @@
 //        8 STM32HWEncoder, setCurrentAngle()
 // Every check runs:  CHECK <ok|FAIL> <name> [<board>] | <detail>
 #include <SimpleFOC.h>
-#ifndef GD32F1x0
+#if !defined(GD32F1x0) && __has_include("encoders/stm32hwencoder/STM32HWEncoder.h")
+#define HW_ENCODER
 #include "encoders/stm32hwencoder/STM32HWEncoder.h"
 #endif
 #include "signals.h"
@@ -142,7 +143,7 @@ void setup() {
       waitUntil(end - 0.0005);
     }
     check(fabs(worst) < 0.005 * _2PI, "position", "largest error %.4f rad (%.1f us), pulse of %.0f us", worst, worst / _2PI * 1000, at_duty * 1000);
-#ifndef GD32F1x0  // the drivers library has no such code for it
+#ifdef HW_ENCODER  // GD32: the drivers library has no such code for it
   } else if (use == 6) {
     simPin(digitalPinToPinName(A), a4(0)); simPin(digitalPinToPinName(B), b4(0));
     static STM32HWEncoder hw(1024, A, B);

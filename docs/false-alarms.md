@@ -28,6 +28,27 @@ Result on 2027-01-01, the changes played so far:
 So no false alarm on a limit is left in what was played, and about one end-to-end run in 300 moves by chance: near 10 for the whole suites. This is where the 20 of the rule
 below comes from.
 
+## The time does not depend on the number of readings of the clock
+
+Until version 0.7 each `micros()` took 1 µs of simulated time. One reading more or less, or a start a few milliseconds later, then moved
+all the instants inside the loops that follow: the PWM and the sensors were seen at other instants, and every number of every run
+changed a little. Since 0.8:
+
+- in `loop()`, reading the clock takes no time. The duration of `loop()` was already a setting (`loop_us`). Only the first 50 readings at the
+  same instant are free, so that a loop that waits on the clock still sees it advance;
+- `loop()` starts on a whole multiple of 0.1 s, whatever the duration of `setup()`.
+
+Three ways to get fewer false alarms were compared on 83 examples with 6 harmless changes, without playing anything again, and with the
+10 bugs put on purpose:
+
+| | False alarms, of 498 | Bugs seen |
+|---|---|---|
+| before | 14 | 10 of 10 |
+| fixed time | 6 | 10 of 10 |
+| margin measured on 7 slightly different runs of dev (already used) | 3 | 10 of 10 |
+| the sensitive tests taken away | 0 | 9 of 10, and 35 tests of 83 lost |
+| fixed time and measured margin, what is used now | 0 | 10 of 10 |
+
 ## Two kinds of failure
 
 - **A limit**: overcurrent, a motor that does not reach its target or turns at the wrong speed, a wrong current, a wrong reply, a

@@ -8,7 +8,7 @@ and sensors: it is an STM32, at the level of its registers. What runs on it is w
 
 - a sketch: driver, `LowsideCurrentSense`, `InlineCurrentSense`, `getPhaseCurrents()`;
 - the library, with its files of `hardware_specific/stm32`;
-- the drivers of ST (HAL and LL), the pin tables, the timers and the `analogRead()`, `digitalRead()`, `attachInterrupt()`, `pulseIn()`, `SPI`, `Wire` and `HardwareSerial` of the STM32 Arduino core, version 2.7.1, downloaded the first time
+- the drivers of ST (HAL and LL), the pin tables, the timers and the `analogRead()`, `digitalRead()`, `attachInterrupt()`, `pulseIn()`, `SPI`, `Wire` and `HardwareSerial` of the STM32 Arduino core, version 2.7.1 or 3.1.0 ([frameworks.md](frameworks.md)), downloaded the first time
   into `.cache/` ([suite/stm32core.py](../suite/stm32core.py), about 200 MB). In this copy each register becomes an object that tells the
   simulator when it is read or written; nothing else changes, except `Wire.setClock()` (below), the waiting loops of the serial port, and its name (`CoreSerial`, for `Serial` is the output of the tests).
 

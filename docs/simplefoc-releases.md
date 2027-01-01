@@ -12,7 +12,7 @@ or of Arduino-FOC-drivers is followed by these checks, and by a minor version of
    It says whether the file is played, not whether each new function has a test: read the changes of the played files too.
 2. **New or changed behaviour**: a test for each new function; a test whose expected result changed on purpose is adapted, with the reason.
    What is left out is written in `docs/coverage.yaml`.
-3. **Around the library**: the versions of the Arduino cores the release supports, compared with those the simulated boards use ([stm32.md](stm32.md)).
+3. **Around the library**: the versions of the Arduino cores the release supports, compared with those the simulated boards use ([frameworks.md](frameworks.md)).
 4. **The release itself**: the three suites with `--lib` and the tag of the release, compared with the previous one. A test that passed on the previous release and fails
    on the new one is a regression.
 5. **The references** are made again if the release differs from the `dev` they were made on, and the [list of bugs](known-bugs.yaml) says which ones the release fixes.

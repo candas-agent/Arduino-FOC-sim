@@ -220,6 +220,14 @@ def wiring(v):
     return cfg
 
 
+def drivers_of(f, settings):
+    """Folders of Arduino-FOC-drivers compiled with the sketch. STM32HWEncoder does not compile with the STM32 Arduino core 3 (docs/known-bugs.yaml): left
+    out of the program of the other sensors."""
+    if stm32core.MAJOR >= 3 and not settings.get("mcu_sensor", "hw_encoder").startswith("hw_encoder"):
+        return []
+    return f.get("drivers", [])
+
+
 def expand(spec):
     motors = load("motors.yaml")["motors"]
     cases = []
@@ -240,7 +248,7 @@ def expand(spec):
                 tag = "_".join(str(x) if isinstance(x, str) else "%s%g" % (k, x) for k, x in axes.items())
                 cid = "%s/%s" % (fam, tag) if f.get("sketch") else "%s/%s/%s" % (fam, motor, tag)
                 cases.append({"id": cid, "family": fam, "motor": motor, "axes": axes, "cfg": wiring(settings),
-                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": f.get("drivers", []), "needs": f.get("needs")})
+                              "sketch": f.get("sketch", "targeted"), "arch": board or f.get("arch", "64"), "drivers": drivers_of(f, settings), "needs": f.get("needs")})
     return cases
 
 
@@ -537,11 +545,13 @@ def play(cases, lib, out, a, drivers=None):
     """Builds the library and plays the cases with it. Returns the compiler error, None when they ran."""
     exes, errors, objs = {}, {}, {}
     own = {c["sketch"]: c["example"] for c in cases if "example" in c}  # sketches of the library
-    folders = {(c["sketch"], c["arch"]): c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
-    drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
-    for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
-        key = sk, arch
-        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.OWN_CODE or arch in avr.BOARDS or arch == "stm32-nofpu" else ""))
+    program = lambda c: (c["sketch"], c["arch"], tuple(c["drivers"]))  # drivers: folders of Arduino-FOC-drivers, for the sketches that use them
+    drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(c["drivers"] for c in cases) else None
+    programs = sorted({program(c) for c in cases})
+    for key in programs:
+        sk, arch, folders = key
+        exes[key] = os.path.join(out, "bin", sk + ("-" + arch if arch in build.OWN_CODE or arch in avr.BOARDS or arch == "stm32-nofpu" else "") +
+                                  ("-no-drivers" if not folders and any(p[:2] == key[:2] and p[2] for p in programs) else ""))
         for f in (exes[key], exes[key] + ".error"):
             if os.path.exists(f):
                 os.remove(f)
@@ -557,7 +567,7 @@ def play(cases, lib, out, a, drivers=None):
             else:
                 if arch not in objs:
                     objs[arch] = build.build_library(lib["path"], cache, a.jobs, reuse=lib["repo"] != "local", arch=arch)
-                err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders[key] else None, folders[key], defines)
+                err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders else None, folders, defines)
         except utility_examples.Missing as e:
             err = str(e)
         except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST or of Espressif fail
@@ -573,7 +583,7 @@ def play(cases, lib, out, a, drivers=None):
         return next(iter(errors.values()))
     # one sketch or one STM32 alone that does not compile, or no 32 bit compiler on this computer: its cases fail, the others run
     with ThreadPoolExecutor(a.jobs) as ex:
-        list(ex.map(lambda c: run_case(c, exes[c["sketch"], c["arch"]], out, a.timeout), cases))
+        list(ex.map(lambda c: run_case(c, exes[program(c)], out, a.timeout), cases))
     return None
 
 
@@ -613,7 +623,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     verdicts.clear(a.out)
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
-    missing = [c for c in cases if c["needs"] and not os.path.exists(os.path.join(lib["path"], c["needs"]))]
+    missing = [c for c in cases if c.get("needs") and not os.path.exists(os.path.join(lib["path"], c["needs"]))]
     if missing:
         print("%d cases left out, this version of the library has no %s" % (len(missing), missing[0]["needs"]))
         cases = [c for c in cases if c not in missing]
@@ -624,7 +634,7 @@ def main():
         verdicts.write(a.out, "targeted", lib, a.build, {c["id"]: ("fail", "does not compile") for c in cases})
         return no_build(a.out, lib, err)
     for c in cases:
-        judge_known(c, [k for k in spec.get("known_bugs") or [] if k.get("processor") != "arm" or build.on_arm(a.build)])
+        judge_known(c, [k for k in spec.get("known_bugs") or [] if (k.get("processor") != "arm" or build.on_arm(a.build)) and k.get("core", 0) in (0, stm32core.MAJOR)])
     ref = None if a.against in ("", "none") else library.resolve(a.against, os.path.join(ROOT, ".cache"))
     if ref and ref["path"] == lib["path"] and a.against_drivers in (None, a.drivers):  # one folder per commit; the sha of a local copy may be that of another repository
         ref = None

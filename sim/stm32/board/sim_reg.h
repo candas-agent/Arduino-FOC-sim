@@ -37,6 +37,8 @@ struct SimReg {
   uint32_t operator^=(uint32_t x) { x ^= get(); set(x); return x; }
   uint32_t operator+=(uint32_t x) { x += get(); set(x); return x; }
   uint32_t operator-=(uint32_t x) { x = get() - x; set(x); return x; }
+  uint32_t operator>>=(uint32_t n) { const uint32_t x = get() >> n; set(x); return x; }
+  uint32_t operator<<=(uint32_t n) { const uint32_t x = get() << n; set(x); return x; }
   uint32_t operator++() { return *this += 1; }
   uint32_t operator--() { if (!peripheral()) simWaitTurn(); return *this -= 1; }
   uint32_t operator++(int) { const uint32_t x = get(); set(x + 1); return x; }
