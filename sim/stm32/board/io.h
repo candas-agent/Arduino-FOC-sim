@@ -259,5 +259,8 @@ extern "C" uint32_t getCurrentMicros(void) {  // clock.c of the core, where the 
   return m1 != m0 ? m1 * 1000 + u1 : m0 * 1000 + u0;
 }
 #endif
-unsigned long micros() { return getCurrentMicros(); }
+unsigned long micros() {
+  if (g_in_irq || simInAdvance() || !simClockFree()) return getCurrentMicros();
+  return g_ticks * 1000 + (uint32_t)std::min(999.0, (simMcuTime() - g_tick0) * 1e6);  // in loop(): without the time it takes
+}
 unsigned long millis() { return getCurrentMillis(); }

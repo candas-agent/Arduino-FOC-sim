@@ -68,6 +68,7 @@
 double simTime();  // sim/hal.cpp
 void simAdvance(double s);
 bool simInAdvance();
+bool simClockFree();  // in loop(), reading the clock takes no time
 void simEvent(const char* kind, double value, const char* detail);
 void sim_end();
 
