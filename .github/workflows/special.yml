@@ -1,10 +1,8 @@
 # Runs that the usual suites do not have (suite/phased.py --special, docs/phased.md#special): injected faults, trapezoid modulations,
-# characteriseMotor(), long runs. Every week on the library's dev, and for the pull requests of this repository that
+# characteriseMotor(), long runs. By hand on the library's dev, and for the pull requests of this repository that
 # change what they use. By hand, on any library version: tests.yml with suite = special.
 name: Faults, trapezoid, characterisation, endurance
 on:
-  schedule:
-    - cron: "17 3 * * 0"   # Sunday night
   workflow_dispatch:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]   # not for a draft

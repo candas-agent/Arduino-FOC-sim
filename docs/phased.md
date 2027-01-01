@@ -156,7 +156,7 @@ is named after its group: `faults/hub-hall-...`.
 
 19 of these faults are also played on each [simulated STM32](stm32.md). Not covered: the loss of a sensor other than a hall sensor.
 
-On GitHub, `.github/workflows/special.yml` plays them every week on the library's `dev` (a scheduled run is started from the `main` branch), and for the pull requests of this
+On GitHub, `.github/workflows/special.yml` plays them by hand on the library's `dev`, and for the pull requests of this
 repository that change what they use. By hand, on any version: *Simulation suite*, *Run workflow*, `suite: special`.
 Their reference, `tests/reference/special.json`, is to be made again whenever `phased.json` is: `--special --no-reference
 --save-reference tests/reference/special.json`.

@@ -23,7 +23,7 @@ python3 suite/frameworks.py
 ```
 
 lists the last release of each core next to the last one looked at, and ends with code 1 if one is new. The workflow *Arduino cores* does it every Monday,
-and plays the tests of the STM32 with the newest version known here. Then:
+and, when started by hand, plays the tests of the STM32 with the newest version known here. Then:
 
 1. read what changed in the files used here;
 2. add the version (`CORES` in [suite/stm32core.py](../suite/stm32core.py)) and play the tests with it: a test that passes with the old version and fails with the new
