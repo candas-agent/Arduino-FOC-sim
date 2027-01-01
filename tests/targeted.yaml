@@ -481,7 +481,8 @@ families:
     sketch: targeted_top_speed
     drivers: [encoders/smoothing, encoders/MXLEMMING_observer]
     motors: [hub]
-    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4}
+    # clock_free: a few us more in a loop move the angle of the observer by several degrees at this speed (docs/false-alarms.md)
+    set: {sensor: 0, cs: 1, cs_order: ABC, cs_sign: "+++", pwm: 20000, sim_h: 0.00001, model_div: 24, pin_hall_a: 2, pin_hall_b: 3, pin_hall_c: 4, clock_free: 1}
     axes:
       top_speed_of: [wheel, outrunner, drone]
       group: [smoothing_top_speed, observer_top_speed]

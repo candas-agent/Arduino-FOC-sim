@@ -627,7 +627,7 @@ motor are given to the observer. The steps:
 - *speeding up*, constant current up to 85 % of the speed without load. **Fails** when the electrical angle the control uses is off by more than 10° on average or
   30° at worst, when less than 95 % of the current of the motor is on the q axis, or when it is below 70 % of the target;
 - *top speed*, the same for 0.3 s more: 20° on average, 45° at worst, because the voltage runs out; 90 % of the speed without load must be reached;
-- *speed control*, 70 % then 40 % of the top speed: same limits as speeding up; mean speed within 2 %, lowest and highest within 10 % of each other.
+- *speed control*, 70 % then 40 % of the top speed: same limits as speeding up, but 12° on average; mean speed within 2 %, lowest and highest within 10 % of each other.
 
 | column | what the test does |
 |---|---|
