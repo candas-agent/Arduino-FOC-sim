@@ -29,38 +29,38 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/README.md">examples</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/README.md">examples</a></td>
 <td>878</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/targeted.md">targeted</a></td>
-<td>1196</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/targeted.md">targeted</a></td>
+<td>1354</td>
 <td>0</td>
 <td>162</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/phased.md">end-to-end</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/phased.md">end-to-end</a></td>
 <td>1837</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/low_side.md">low-side</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/low_side.md">low-side</a></td>
 <td>773</td>
 <td>0</td>
 <td>0</td>
 </tr>
 <tr>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/stm32_end_to_end.md">STM32 end-to-end</a></td>
-<td>111</td>
-<td>1</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/stm32_end_to_end.md">STM32 end-to-end</a></td>
+<td>141</td>
+<td>2</td>
 <td>1</td>
 </tr>
 </tbody>
 </table></div>
-<p>2714 of the 3599 tests were not played: their program is the same as with dev, byte for byte, so their result is too.</p>
+<p>2714 of the 3629 tests were not played: their program is the same as with dev, byte for byte, so their result is too.</p>
 <p>847 of the 847 simulations of the examples compared give the same numbers as dev.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
@@ -76,10 +76,17 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>STM32 end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/step_tune.md">tune (encoder)</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/step_fault.md">fault (observer)</a></td>
 <td>1</td>
-<td><code>esc1/drone-encoder-6pwm_cs_abc-foc_current-nocascade-svpwm-cs_a_inverted-none</code></td>
-<td>p0 P1 iq step iq settling_time 0.0012 (dev 0.0006) +1 more</td>
+<td><code>esc1/gimbal-observer-6pwm_cs_abc-voltage-cascade-svpwm-perfect-loop_pause</code></td>
+<td>p5 P7 before fault speed ripple_pp 0.2664 (dev 0.1748) +1 more</td>
+</tr>
+<tr>
+<td>STM32 end-to-end</td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/step_sensor.md">start-up, spin-up (observer)</a></td>
+<td>1</td>
+<td><code>esc1/drone-observer-6pwm_cs_abc-foc_current-cascade-svpwm-perfect-none</code></td>
+<td>p0 prologue loop closed speed ripple_pp 0.2862 (dev 0.1056) +1 more</td>
 </tr>
 </tbody>
 </table></div>
@@ -97,28 +104,28 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 <tbody>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/targeted_stm32_two_motors.md">Two motors on one STM32</a></td>
 <td>95</td>
 <td><code>stm32_two_motors/f103_TIM1_TIM8</code></td>
 <td>a part of it: TIM1 and TIM8: zero, motor 1 [F103]</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/targeted_stm32_current_sense.md">Low-side current sense on STM32</a></td>
 <td>65</td>
 <td><code>stm32_current_sense/f103_TIM1</code></td>
 <td>low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is 0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)</td>
 </tr>
 <tr>
 <td>targeted</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/targeted_stm32_current_sense_esc1.md">Low-side current sense on the B-G431B-ESC1</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/targeted_stm32_current_sense_esc1.md">Low-side current sense on the B-G431B-ESC1</a></td>
 <td>2</td>
 <td><code>stm32_current_sense_esc1/esc1_TIM1</code></td>
 <td>low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is 0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)</td>
 </tr>
 <tr>
 <td>STM32 end-to-end</td>
-<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/3df6a6fcaae81c3c52e3f7fa2363dfd008c76883/docs/tests/sensor_encoder.md">encoder</a></td>
+<td><a href="https://github.com/candas-agent/Arduino-FOC-sim/blob/238691d44e2d661f18174efddf2bf41693479c56/docs/tests/sensor_encoder.md">encoder</a></td>
 <td>1</td>
 <td><code>f103/drone-encoder-3pwm_cs-dc_current-nocascade-svpwm-cogging-loop_pause</code></td>
 <td>failed on dev</td>

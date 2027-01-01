@@ -158,7 +158,7 @@
   },
   {
    "author": "Candas1",
-   "breaks": "1 STM32 end-to-end",
+   "breaks": "2 STM32 end-to-end",
    "checks": "2 fail, but not only here: Test compiling (esp32:esp32:esp32doit-devkit-v1), Test compiling (esp32:esp32:esp32s3)",
    "conflicts": [],
    "date": "2027-01-01",
@@ -170,7 +170,7 @@
    ],
    "fixes": "162 targeted<br>1 STM32 end-to-end",
    "head": "ddd124ac1c860a7ed7875e25ed1bf2e044f98c26",
-   "key": "644f17d1f9abb5bdfc6c668d9af6d108bfb9e7e0",
+   "key": "dbf9e5364c041a87c7498874e02b5c7e773f29c7",
    "merge": "clean",
    "played": [
     "examples",
@@ -180,7 +180,7 @@
     "stm32"
    ],
    "pr": 604,
-   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/53002360082#summary-164389281310",
+   "report": "https://github.com/candas-agent/Arduino-FOC-sim/actions/runs/53103373006#summary-164455739987",
    "test_only": false,
    "title": "LowsideCurrentSense: wait for the first ADC conversion before calibrating the offsets",
    "url": "https://github.com/simplefoc/Arduino-FOC/pull/604",
