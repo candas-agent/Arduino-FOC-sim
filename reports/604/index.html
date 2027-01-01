@@ -62,6 +62,11 @@ th{background:var(--head)}td code{overflow-wrap:anywhere}td:first-child{min-widt
 </table></div>
 <p>2714 of the 3629 tests were not played: their program is the same as with dev, byte for byte, so their result is too.</p>
 <p>847 of the 847 simulations of the examples compared give the same numbers as dev.</p>
+<h2>Likely cause</h2>
+<p><em>Written by an AI (Claude) after reading the code. Not a result of the simulator.</em></p>
+<p>The change waits 10 ms before it measures the zero of the current, so the motor starts its open loop with other timings. In these two sensorless runs on the B-G431B-ESC1, the open loop hunts, and what is left after the change to the observer depends on small differences of timing.</p>
+<p><code>drone-observer...</code>: the ripple of the speed is 0.29 rad/s peak to peak at 90 rad/s, for 0.11 on dev. <code>gimbal-observer...loop_pause</code>: 0.27 rad/s at 15 rad/s for 0.17, and the speed settles in 0.21 s for 0.05 s after a pause of the loop.</p>
+<p>Checked: dev with only the wait added, its zero still wrong, fails the same two runs with about the same values. dev with only the right zero, without the wait, passes both.</p>
 <h2>What passes on dev and fails with this change</h2>
 <div class="t"><table>
 <thead>
