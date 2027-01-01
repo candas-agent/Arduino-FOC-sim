@@ -5,6 +5,7 @@
 #   title, what: what happens, in simple words
 #   tests: pages of docs/tests, without .md, of the tests that show it; seen: anything else that showed it
 #   issues, prs: numbers in simplefoc/Arduino-FOC, or drivers#N for Arduino-FOC-drivers. None: not reported.
+#   fix: branch with a correction that is not in a pull request yet, in the fork FIXES of suite/pr_site.py; drivers#branch for Arduino-FOC-drivers
 #   part: what the issue or the pull request leaves out. The state of a pull request is read when the page is made.
 checked: 2026-12-24   # day the issues and pull requests of SimpleFOC were last searched
 bugs:

@@ -36,6 +36,7 @@ changed a little. Since 0.8:
 
 - in `loop()`, reading the clock takes no time. The duration of `loop()` was already a setting (`loop_us`). Only the first 50 readings at the
   same instant are free, so that a loop that waits on the clock still sees it advance;
+- the [targeted tests](targeted.md) turn the motor in their own loop, called from `setup()`: the clock is free there too, in the same way;
 - `loop()` starts on a whole multiple of 0.1 s, whatever the duration of `setup()`.
 
 Three ways to get fewer false alarms were compared on 83 examples with 6 harmless changes, without playing anything again, and with the

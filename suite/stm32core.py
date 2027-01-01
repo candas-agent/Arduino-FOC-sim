@@ -33,7 +33,7 @@ F1C8 = "variants/STM32F1xx/F103C8T_F103CB(T-U)"
 F3 = "variants/STM32F3xx/F303R(D-E)T"
 F405 = "variants/STM32F4xx/F405RGT_F415RGT"
 F411 = "variants/STM32F4xx/F411R(C-E)T"
-G474 = "variants/STM32G4xx/G473R(B-C-E)T_G474R(B-C-E)T_G483RET_G484RET"
+G474 = "variants/STM32G4xx/" + ("G473R(B-C-E)T_G474R(B-C-E)T_G483RET_G484RET" if MAJOR < 3 else "G473R(B-C)T_G473RETx(Z)_G474R(B-C-E)T_G483RET_G484RET")
 H72 = "variants/STM32H7xx/H723Z(E-G)T_H730ZBT_H733ZGT"
 for _f in ("F0", "F1", "F3", "F4", "F7", "G0", "G4", "H7", "L4"):
     PATHS += ["/system/Drivers/STM32%sxx_HAL_Driver/Inc/" % _f, "/system/Drivers/STM32%sxx_HAL_Driver/Src/" % _f,
@@ -99,7 +99,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-23" % SHA[:12]  # last number: version of _prepare
+    return "%s-24" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):

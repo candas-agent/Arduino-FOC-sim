@@ -233,7 +233,7 @@ static void monitor() {
 // The simulated MCU is not infinitely fast: each micros() call costs micros_us of simulated time (default 1 us), so
 // that busy loops of the library that wait on the clock (index search, alignment) see time pass. ISRs and the model
 // step itself read the clock for free. loop() is padded to loop_us in total (main()).
-// In loop() the clock is free (simClockFree): its duration is a setting, and one reading more or less in the library would only move
+// In loop(), and everywhere with clock_free=1 (the targeted tests), the clock is free (simClockFree): its duration is a setting, and one reading more or less in the library would only move
 // all its instants by 1 us, enough to change the numbers of every run (docs/false-alarms.md). Only the first readings at the same
 // instant: a loop that waits on the clock, in a calibration asked while running, still sees the time pass.
 static void advance(double s);
@@ -246,7 +246,7 @@ static const int FREE_READINGS = 50;  // at one instant; loopFOC() and move() do
 bool simClockFree() {
   static double at = -1;
   static int n = 0;
-  if (g_t_loop < 0) return false;
+  if (g_t_loop < 0 && !C("clock_free", 0)) return false;
   if (g_m->time() != at) { at = g_m->time(); n = 0; }
   return ++n <= FREE_READINGS;
 }
