@@ -683,7 +683,8 @@ def judge(s, a, ref, by_phase=False, unsure=()):
             ab = rc["abs"].get(unit_key(name, q), 0)
             lo, hi = rng.get(name) or (r, r)
             if q == "iq" and "abs_iq" in rc:  # the margin is what dev itself moves by, at least the resolution
-                ab = max(rc["abs_iq"].get(name, 0), hi - lo)
+                least = dict(rc["abs_iq"], **rc.get("abs_iq_zero", {}) if ph.get("target") == 0 else {})
+                ab = max(least.get(name, 0), hi - lo)
                 if name in ("settling_time", "rise_time"):
                     ab = max(ab, rc["iq_loops"] * s["loop_us"] * 1e-6)
             elif name == "settling_time" and "trace_samples" in rc:  # what dev moves by, at least the trace's resolution

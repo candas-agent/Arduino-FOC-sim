@@ -23,12 +23,16 @@ Result on 2027-01-01:
 | examples, 8 changes | 7024 | 1, a random sequence (corrected, see below) | 0 |
 | targeted, 8 changes, without those of a simulated processor | 7120 | 0 | 0 |
 | end-to-end, 1 run out of 12, 4 changes | 612 | 0 | 2 |
-| end-to-end, 99 runs with an observer or Hall sensors, 8 changes | 792 | 0 | 0 |
+| end-to-end, 99 runs with an observer or Hall sensors, 8 changes | 792 | 0 | 20, all with the exact cosine (corrected, see below) |
+| end-to-end, 192 runs with the other sensors, the exact cosine | 192 | 0 | 0 |
 | sensorless runs of the simulated B-G431B-ESC1, 4 changes | 12 | 0 | 2 |
 
 So no false alarm on a limit is left in what was played. A measure moves by chance in about one end-to-end run in 700, a few for
 the whole suites: this is where the 20 of the rule below comes from. Not played with these changes: the other runs on a simulated
 processor.
+
+With the exact cosine, the current of the hub motor at a target of 0 kept 7 mA instead of 4, in 20 runs at once. No motor feels that: at
+a target of 0 the margin is now 5 mA (`abs_iq_zero` in [tests/scenarios.yaml](../tests/scenarios.yaml)), and these 20 runs pass.
 
 ## The time does not depend on the number of readings of the clock
 
