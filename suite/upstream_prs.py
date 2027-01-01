@@ -40,6 +40,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build  # noqa: E402
 import library  # noqa: E402
 import path_filter  # noqa: E402
+import program_size  # noqa: E402
 import report  # noqa: E402
 import unchanged  # noqa: E402
 
@@ -55,7 +56,7 @@ DRIVER_SENSORS = {"observer": "encoders/MXLEMMING_observer", "hall_smooth": "enc
 CODE = (".h", ".hpp", ".c", ".cpp")
 DRIVERS_SHARES_MAX = 4  # the same for one of the drivers library: a few of the runs only
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
-PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
+PRESENT = ("suite/program_size.py", "suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
@@ -224,7 +225,7 @@ def tests_id():
     """Identifies the tests: a new version of them makes the old results useless. The files that only present
     them do not count."""
     r = subprocess.run(["git", "ls-tree", "-r", "HEAD", "suite", "sim", "sketches", "tests"], cwd=ROOT, capture_output=True, text=True)
-    return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith(PRESENT)).encode()).hexdigest()
+    return hashlib.sha1("\n".join(x for x in r.stdout.splitlines() if not x.endswith(PRESENT) and "\tsketches/size/" not in x).encode()).hexdigest()
 
 
 def examine(repo, pr, dev, phased, checks=True, main_lib=None):
@@ -293,6 +294,8 @@ def plan(args):
         play.insert(0, p)
     if not main_lib and not args.play_same:
         same_programs(args, dev, [p for p in play if p["pr"]])
+    if not main_lib and not args.no_size:
+        measure_sizes(args, dev, [p for p in todo if p["pr"] and p["merge"] != "conflict" and any(f.startswith("src/") for f in p["files"])])
     long = {}
     for s in LONG:
         todo_long, machines, long[s] = [p for p in play if s in p["suites"]], {}, []
@@ -336,6 +339,17 @@ def same_programs(args, dev, prs):
         write(os.path.join(args.out, "same-%d.json" % p["pr"]), p["same"])
         print("#%d, programs that are the same as with dev: %s" % (p["pr"], ", ".join(
             "%s %d of %d" % (SUITES[s], len(x), len(base[s])) for s, x in p["same"].items()) or "unknown"), flush=True)
+
+
+def measure_sizes(args, dev, prs):
+    """The size of a few programs with each pull request, against dev (suite/program_size.py): p["size"]. The kept ones too: it takes seconds."""
+    def measured(spec):
+        return program_size.measure(library.resolve(spec, CACHE)["path"])
+    old = measured("%s@%s" % (args.repo, dev)) if prs else None
+    for p in prs:
+        new = measured(p["lib"])
+        p["size"] = {"new": new, "old": old, "verdict": program_size.verdict(new, old)}
+        print("#%d, size of the programs: %s" % (p["pr"], "; ".join(program_size.say(p["size"]["verdict"]))), flush=True)
 
 
 def same_file(args, p, suite):
@@ -624,6 +638,10 @@ def overview(p, dev, res):
             continue
         L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
         L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], tests_link(s, g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
+    if p.get("size"):
+        z = p["size"]
+        L += ["## Size of the programs", "", "Flash compared with dev: **%s**. [What is compiled](%s)." % ("; ".join(program_size.say(z["verdict"])), page("docs/size.md")), ""]
+        L += program_size.table(z["new"], z["old"]) + ["", program_size.note(), ""]
     L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
     if len(p["files"]) > 40:
         L.append("- ... %d more" % (len(p["files"]) - 40))
@@ -657,8 +675,8 @@ def home(p):
 
 def short(p, res):
     """The result in a few numbers, for the comment in the pull request (pr_result.py): {"verdict", "suites": {suite: {"n",
-    "breaks" and "fixes": {group: number of tests}}}, "errors": number of compiler errors}."""
-    return {"verdict": verdict(p, res), "errors": len({e for r in res.values() if r for e in r["errors"]}), "suites": {
+    "breaks" and "fixes": {group: number of tests}}}, "errors": number of compiler errors, "size": program_size.verdict or None}."""
+    return {"verdict": verdict(p, res), "size": (p.get("size") or {}).get("verdict"), "errors": len({e for r in res.values() if r for e in r["errors"]}), "suites": {
         s: {"n": r["n"], **{k: {g[0]: g[1] for g in grouped(r[k])} for k in ("breaks", "fixes")}} for s, r in res.items() if r}}
 
 
@@ -749,7 +767,10 @@ def table_text(repo, dev, rows, links=None):
     if of_drivers(repo):
         L += ["The simulator has tests for these folders only: %s. A change elsewhere is *not testable here*." % ", ".join(
             "`%s`" % d for d in sorted({d for folders in driver_tests().values() for d in folders})), ""]
-    L += ["| Pull request | Result | Breaks | Fixes | Likely cause (written by an AI) |", "|---|---|---|---|---|"]
+    sized = any(r.get("size") for p, r in rows)
+    if sized:
+        L += ["[*Flash*](%s): bytes that a few small programs gain or lose, the smallest and the largest change." % page("docs/size.md"), ""]
+    L += ["| Pull request | Result | Breaks | Fixes |%s Likely cause (written by an AI) |" % (" Flash |" if sized else ""), "|---|---|---|---|---|" + "---|" * sized]
     keys = {"example": "examples", **{v: k for k, v in SUITES.items()}}
     for p, r in rows:
         name = RESULT[r["verdict"]]
@@ -758,9 +779,10 @@ def table_text(repo, dev, rows, links=None):
         if r["errors"] and not r.get("test_only"):
             broken = "**does not compile**" + ("<br>" + broken if broken else "")
         replay = "<br>[▶ replay](%s)" % links[p["pr"]] if p["pr"] in (links or {}) else ""
-        L.append("| [%s](%s) %s%s | %s | %s | %s | %s |" % (
+        size = " %s |" % "<br>".join(program_size.say(r["size"]) if r.get("size") else []) if sized else ""
+        L.append("| [%s](%s) %s%s | %s | %s | %s |%s %s |" % (
             "#%d" % p["pr"] if p["pr"] else "dev", p["url"], narrow(cell(p["title"])), " (draft)" if p["draft"] else "",
-            ("[%s](%s)" % (name, r["report"]) if r["report"] else name) + replay, broken, fixed, (cause(p) or {}).get("short", "")))
+            ("[%s](%s)" % (name, r["report"]) if r["report"] else name) + replay, broken, fixed, size, (cause(p) or {}).get("short", "")))
     return "\n".join(L + [""])
 
 
@@ -782,7 +804,8 @@ def make_table(args, the_plan):
                    "played": [s for s in p["suites"] if res.get(s)]}
             if n and row["verdict"] != "error":  # without a result: played again next time
                 state[str(known_as(p))] = row
-        rows.append((p, row))
+        # measured each time: not kept with the result
+        rows.append((p, dict({k: x for k, x in row.items() if k != "size"}, **({"size": p["size"]["verdict"]} if p.get("size") else {}))))
     write(args.state, state)
     rows.sort(key=lambda x: position(dict(x[1], pr=x[0]["pr"])))
     count = [r["verdict"] for p, r in rows if p["pr"]]
@@ -800,6 +823,7 @@ def main():
     ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores), and "
                     "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
     ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
+    ap.add_argument("--no-size", action="store_true", help="do not measure the size of the programs on an F103 and an Uno (suite/program_size.py)")
     ap.add_argument("--again", action="store_true", help="test again what did not change since the last time")
     ap.add_argument("--play-same", action="store_true", help="play also the tests whose program is the same as with dev "
                     "(suite/unchanged.py): slower, a check that the result does not depend on it")

@@ -58,6 +58,9 @@ The table is `out/prs/summary.md`, the reports are in `out/prs/pr-123/`.
    or passes depending on a few microseconds and passes with the change. If `dev` moved since the references of [tests/reference](../tests/reference) were stored, `dev` is
    played too (first line of the table) and its own differences are not counted against the pull requests.
 
+5. **Size of the programs.** For a change of `src/`: the flash and the RAM of a few small programs on an F103 and an Arduino Uno, with the change and with
+   `dev` ([size.md](size.md)). It has its own column and does not enter in *breaks*. `--no-size`: not measured.
+
 A pull request already tested keeps its result until its commit, `dev` or the tests change.
 
 ## The drivers library

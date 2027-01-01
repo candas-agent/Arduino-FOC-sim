@@ -45,6 +45,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      # size of the programs on an Arduino Uno (suite/program_size.py); ccache: only what a pull request changes is compiled
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-avr avr-libc arduino-core-avr ccache
       - name: Merge the pull request into dev, choose the tests
         id: plan
         env:

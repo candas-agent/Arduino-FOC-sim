@@ -15,6 +15,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import program_size  # noqa: E402
 import upstream_prs as up  # noqa: E402
 
 MARK = "<!-- arduino-foc-sim: result -->"  # finds the comment again: it is updated, not written twice
@@ -29,6 +30,17 @@ def count(x):
     return x if type(x) is int and 0 <= x < 100000 else 0
 
 
+def size_of(x):
+    """The size verdict (program_size.verdict) with numbers only, None if it is not complete."""
+    def number(n):
+        return n if type(n) is int and abs(n) < 1000000 else None
+    if not isinstance(x, dict) or not all(isinstance(x.get(b), dict) for b in program_size.BOARDS):
+        return None
+    out = {b: {"broken": count(x[b].get("broken")), "too_big": count(x[b].get("too_big")), "least": number(x[b].get("least")), "most": number(x[b].get("most"))}
+           for b in program_size.BOARDS}
+    return out if all((v["least"] is None) == (v["most"] is None) for v in out.values()) else None
+
+
 def load(path):
     """The file with only what is expected in it."""
     with open(path, encoding="utf-8") as f:
@@ -37,6 +49,7 @@ def load(path):
     r = {"verdict": raw.get("verdict"), "errors": count(raw.get("errors")), "suites": {}}
     if not isinstance(r["verdict"], str) or r["verdict"] not in SAY:
         r["verdict"] = "error"
+    r["size"] = size_of(raw.get("size"))
     suites = raw.get("suites") if isinstance(raw.get("suites"), dict) else {}
     for s in up.SUITES:
         x = suites.get(s)
@@ -89,6 +102,8 @@ def comment(r, run, commit):
             L.append("**%s:** %s%s" % (title, ", ".join("%s (%d)" % x for x in rows[:ROWS]),
                                        ", and %d more groups" % (len(rows) - ROWS) if len(rows) > ROWS else ""))
             L.append("")
+    if r["size"]:
+        L += ["**[Flash](%s):** %s" % (up.page("docs/size.md"), "no change" if program_size.same(r["size"]) else "; ".join(program_size.say(r["size"])) + " (bytes)"), ""]
     L += ["[Full report](%s) of commit %s, merged into dev. A difference with dev on a simulated board and motor, not a "
           "judgement: a change can move a result on purpose." % (run, commit[:10])]
     return "\n".join(L + [""])

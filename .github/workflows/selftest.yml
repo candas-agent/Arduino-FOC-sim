@@ -47,6 +47,11 @@ jobs:
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 selftest/test_targeted.py --lib "$LIB"
+      - name: Self-tests of the size of the programs
+        if: always()
+        env:
+          LIB: ${{ inputs.library || 'dev' }}
+        run: python3 selftest/test_program_size.py --lib "$LIB"
 
   # the motor model against an ngspice circuit and scipy, neither written here (selftest/independent/)
   independent:
