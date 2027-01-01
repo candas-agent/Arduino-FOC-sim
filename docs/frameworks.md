@@ -32,9 +32,11 @@ and plays the tests of the STM32 with the newest version known here. Then:
    appears there;
 4. write the release in `FRAMEWORKS` of [suite/frameworks.py](../suite/frameworks.py).
 
-## What was found with the version 3 of the STM32 core
+## What was found with the last releases
 
-- `STM32HWEncoder` of Arduino-FOC-drivers does not compile with it ([pull request 104](https://github.com/simplefoc/Arduino-FOC-drivers/pull/104) corrects that).
-- In the core itself, without effect: for the G0, G4 and H7, `uart_get_clock_source_freq()` always gives 0, as `#if defined(UART_CLOCKSOURCE_PCLK1)` tests a value of an
+- STM32: `STM32HWEncoder` of Arduino-FOC-drivers does not compile with the core 3 ([pull request 104](https://github.com/simplefoc/Arduino-FOC-drivers/pull/104) corrects that).
+- STM32, in the core itself, without effect: for the G0, G4 and H7, `uart_get_clock_source_freq()` always gives 0, as `#if defined(UART_CLOCKSOURCE_PCLK1)` tests a value of an
   enumeration. The division by 0 that follows gives 0 on these processors, and the right divider is kept.
+- ESP32: the core 4.0.0 stands on ESP-IDF 6.1, where the constants `SOC_MCPWM_...` used by the library no longer exist: its MCPWM driver cannot compile, on the ESP32, S3 and
+  C6. Its copy of the private structures of ESP-IDF (`mcpwm_private.h`) is out of date too. So the tests stay with the core 3.3.
 - The AVR core 1.8.7 and 1.8.8 only change the class `String`.

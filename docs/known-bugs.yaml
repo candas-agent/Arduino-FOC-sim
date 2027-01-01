@@ -598,6 +598,13 @@ bugs:
       program that includes `SimpleFOCDrivers.h` stops there.
     tests: [targeted_stm32_sensors]
     prs: ["drivers#104"]
+  - severity: medium
+    title: "ESP32 Arduino core 4: the usual PWM driver (MCPWM) does not compile"
+    what: >-
+      The constants `SOC_MCPWM_GROUPS`, `SOC_MCPWM_TIMERS_PER_GROUP` and others do not exist any more in ESP-IDF 6, on which this core stands. With these replaced, the
+      low-side current sense would still be wrong: the library has a copy of a private structure of ESP-IDF (`mcpwm_timer_t`), and a field was added in its middle.
+      With the core 3.3, all is right. `SIMPLEFOC_ESP32_USELEDC` takes the other driver.
+    seen: in the code only, compared with that of ESP-IDF 6.1
   # ---- drivers library, chip by chip (issues and pull requests searched on 2027-01-01)
   - severity: severe
     title: "`BinaryIO` (drivers library): the order to stop the motor can enable it"

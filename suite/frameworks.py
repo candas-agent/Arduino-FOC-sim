@@ -14,7 +14,7 @@ import stm32core
 # name, repository, versions played, last release looked at, what is done with it
 FRAMEWORKS = [
     ("STM32", stm32core.REPO, ", ".join(stm32core.CORES), "3.1.0", "its code runs on the simulated STM32"),
-    ("ESP32", "https://github.com/espressif/arduino-esp32", "3.3 (ESP-IDF %s)" % esp32core.TAG, "3.3.13", "the PWM drivers of ESP-IDF run on the simulated ESP32"),
+    ("ESP32", "https://github.com/espressif/arduino-esp32", "3.3 (ESP-IDF %s)" % esp32core.TAG, "4.0.0", "the PWM drivers of ESP-IDF run on the simulated ESP32"),
     ("AVR (Uno, Mega)", "https://github.com/arduino/ArduinoCore-avr", "1.8.6", "1.8.8", "the whole program runs in an emulator"),
     ("GD32", gd32core.REPO, gd32core.SHA[:12], None, "its code runs on the simulated GD32F130; it has no release"),
 ]
