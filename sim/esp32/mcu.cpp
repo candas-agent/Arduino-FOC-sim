@@ -72,7 +72,7 @@ extern "C" void simCritical(bool enter) {
   if (!g_critical) serve();
 }
 unsigned long micros() {
-  work(CLOCK_READ);
+  if (g_in_isr || !simClockFree()) work(CLOCK_READ);  // in loop(), it takes no time
   settle();
   return (unsigned long)(uint64_t)(simTime() * 1e6 + 1e-6);
 }

@@ -230,18 +230,29 @@ static void monitor() {
 // The simulated MCU is not infinitely fast: each micros() call costs micros_us of simulated time (default 1 us), so
 // that busy loops of the library that wait on the clock (index search, alignment) see time pass. ISRs and the model
 // step itself read the clock for free. loop() is padded to loop_us in total (main()).
+// In loop() the clock is free (simClockFree): its duration is a setting, and one reading more or less in the library would only move
+// all its instants by 1 us, enough to change the numbers of every run (docs/false-alarms.md). Only the first readings at the same
+// instant: a loop that waits on the clock, in a calibration asked while running, still sees the time pass.
 static void advance(double s);
 static bool g_in_advance = false;
 #ifdef SIM_MCU
 void simAdvance(double s) { advance(s); }
 bool simInAdvance() { return g_in_advance; }
 #endif
+static const int FREE_READINGS = 50;  // at one instant; loopFOC() and move() do less than 20
+bool simClockFree() {
+  static double at = -1;
+  static int n = 0;
+  if (g_t_loop < 0) return false;
+  if (g_m->time() != at) { at = g_m->time(); n = 0; }
+  return ++n <= FREE_READINGS;
+}
 static double g_clock_skip = 0;  // [us] sim_clock_skip()
 void sim_clock_skip(double s) { g_clock_skip += s * 1e6; }
 #ifndef SIM_MCU  // a simulated STM32 has its own (sim/stm32/board/io.h)
 unsigned long micros() {
   if (!g_m) return 0;
-  if (!g_in_advance) advance(C("micros_us", 1) * 1e-6);
+  if (!g_in_advance && !simClockFree()) advance(C("micros_us", 1) * 1e-6);
   // micros_start: clock value at power-up [us] (e.g. close to 2^32 to see the wrap of a 32-bit micros())
   return (unsigned long)(uint64_t)(g_m->time() * 1e6 + C("micros_start", 0) + g_clock_skip);
 }
@@ -1015,6 +1026,10 @@ int main(int argc, char** argv) {
   simMcuStart();
 #endif
   setup();
+  // loop() starts at a whole number of GRID, whatever the time setup() took: a longer alignment or wait does not move the instants
+  // of all that follows within the period of the PWM
+  const double GRID = 0.1;
+  advance(std::ceil(g_m->time() / GRID - 1e-9) * GRID - g_m->time());
   if (start_s > 0) advance(start_s);
   g_t_setup = g_m->time();
   fprintf(g_serial, "\n[sim] setup() returned at %.3f s\n", g_t_setup);

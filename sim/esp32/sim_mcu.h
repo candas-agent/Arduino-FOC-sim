@@ -18,5 +18,6 @@ double simMcuTime();                                    // now [s]
 double simIsrTime();                                    // [s] spent in interrupts since the start
 long simIsrCount();                                     // interrupts of the PWM peripheral served since the start
 long simEdgesLost();                                    // edges of a pin that came while the interrupt of the one before was still waiting
+bool simClockFree();                                    // sim/hal.cpp: in loop(), reading the clock takes no time
 void simAdvance(double s);                              // sim/hal.cpp: the program waits
 #include "../motor_pins.h"
