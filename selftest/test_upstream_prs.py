@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "suite"))
 import phased  # noqa: E402
+import program_size  # noqa: E402
 import pr_result  # noqa: E402
 import pr_site  # noqa: E402
 import targeted  # noqa: E402
@@ -302,18 +303,38 @@ def main():
     text = pr_site.bugs_text({"checked": "today", "bugs": [dict(one, title="D", prs=["drivers#1"])]}, "simplefoc/Arduino-FOC", {"drivers#1"})
     check("](../drivers/reports/1/)" in text, "known bugs: link to the report of a pull request of the drivers library")
 
+    # the size of the programs (suite/program_size.py)
+    old = {"f103": {"open_loop": {"flash": 1000, "ram": 10}, "encoder": {"flash": 2000, "ram": 20}},
+           "uno": {"open_loop": {"flash": 32000, "ram": 10}, "encoder": {"flash": 40000, "ram": 20}, "stepper": {"flash": 900, "ram": 9}}}
+    new = {"f103": {"open_loop": {"flash": 1000, "ram": 10}, "encoder": {"flash": 1900, "ram": 24}},
+           "uno": {"open_loop": {"flash": 32300, "ram": 10}, "encoder": {"flash": 40300, "ram": 20}, "stepper": {"why": "x.cpp: `error`"}}}
+    v = program_size.verdict(new, old)
+    check(program_size.say(v) == ["F103 -100 to +0", "Uno +300, 1 no longer fits, 1 does not compile"] and not program_size.same(v) and
+          program_size.same(program_size.verdict(old, old)) and program_size.say(program_size.verdict(old, old)) == ["F103 same", "Uno same"], "size: %s" % program_size.say(v))
+    gone = {b: {p: {"why": "no compiler"} for p in x} for b, x in old.items()}
+    check(program_size.say(program_size.verdict(gone, gone)) == ["F103 not measured", "Uno not measured"], "size: nothing measured is not the same size")
+    t1 = dict(prs[0], size={"new": new, "old": old, "verdict": v})
+    text = up.overview(t1, "a" * 40, {"examples": r})
+    check("## Size of the programs" in text and "| F103 | encoder, speed | 1900 | **-100** | 24 | **+4** |" in text and "32300 **(too big)** | **+300**" in text and
+          "Uno, stepper, I2C sensor: `x.cpp: 'error'`" in text, "size: a table in the report")
+    row = up.read(args.state)["1"]
+    text = up.table_text("a/b", "a" * 40, [(t1, dict(row, size=v)), (prs[1], row)])
+    rows = [x for x in text.splitlines() if x.startswith("| [#")]
+    check("| Flash |" in text and "| F103 -100 to +0<br>Uno +300, 1 no longer fits" in rows[0] and len({x.count("|") for x in rows}) == 1 and
+          "| Flash |" not in up.table_text("a/b", "a" * 40, [(prs[0], row)]), "size: a column of the table, only when it was measured")
+
     # the short result, for the check and the comment of library-pr.yml
-    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b")
+    p1 = dict(pr(1, ["src/BLDCMotor.cpp"]), lib="a/fork@dev+b", size=t1["size"])
     f = os.path.join(d, "short.json")
     up.write(f, up.short(p1, {"examples": r, "targeted": {"n": 3, "breaks": {}, "fixes": {}, "errors": []}, "phased": q, "low_side": q}))
     s = pr_result.load(f)
     text = pr_result.comment(s, "https://x/run", "c" * 40)
     check(s["verdict"] == "breaks" and pr_result.headline(s)[1].startswith("1 test that passes on dev fails") and
-          "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
+          "Uno +300, 1 no longer fits" in text and "**Breaks:** [`%s`](" % ok[1].split("/")[0] in text and "https://x/run" in text, "short result: what breaks, with its page")
     x = {"n": 9, "breaks": {"velocity (hall)": 2}, "fixes": {}}
     up.write(f, {"verdict": "breaks", "errors": 0, "suites": {"phased": x, "low_side": x}})
     check(pr_result.comment(pr_result.load(f), "R", "c" * 40).count("velocity (hall)") == 1, "short result: one line for the same tests of two suites")
-    up.write(f, {"verdict": "@all", "errors": "x", "suites": {"examples": {"n": "[x](y)", "breaks": {
+    up.write(f, {"verdict": "@all", "errors": "x", "size": {"f103": {"least": "@bad", "most": 1}, "uno": {}}, "suites": {"examples": {"n": "[x](y)", "breaks": {
         "@simplefoc": 2, "www.bad.com` <b>": 3, "x](http://bad)": 1, "a": "many"}, "fixes": ["@x"]}, "@other": {}}})
     text = pr_result.comment(pr_result.load(f), "R", "c" * 40)
     check(not any(x in text for x in ("@", "bad", "<b>", "http://", "many")) and "no result" in text, "short result: nothing copied from a forged file")

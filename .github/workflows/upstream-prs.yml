@@ -60,6 +60,8 @@ jobs:
       # to find the tests that a pull request cannot change (suite/unchanged.py): the compiler of the ARM machines
       - run: sudo apt-get update -q && sudo apt-get install -y -q g++-13-arm-linux-gnueabihf g++-13-arm-linux-gnueabi ccache
         if: ${{ !inputs.play_same }}
+      # size of the programs on an Arduino Uno (suite/program_size.py); ccache: only what a pull request changes is compiled
+      - run: sudo apt-get update -q && sudo apt-get install -y -q gcc-avr avr-libc arduino-core-avr ccache
       - name: List the pull requests, merge each one into dev
         id: plan
         env:

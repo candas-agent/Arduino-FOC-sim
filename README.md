@@ -127,6 +127,8 @@ It is **not** made for:
   this code: [docs/stm32.md](docs/stm32.md#with-a-motor-the-end-to-end-scenarios-on-a-simulated-processor)
 - **Processor without FPU**: the calculations are always played compiled for one, the three suites on request (`--build stm32-nofpu`):
   [docs/phased.md](docs/phased.md#compiled-as-for-a-board)
+- **Size of the programs** (`python3 suite/program_size.py`): flash and RAM of seven small programs on an STM32F103 and an Arduino Uno, compiled with the
+  real Arduino cores and compared with `dev`; measured for each pull request: [docs/size.md](docs/size.md)
 - **Linear halls, steps and direction, functions of the user** (`LinearHall`, `StepDirListener`, `GenericSensor`, `GenericCurrentSense`),
   a second calibration by command and leaving the open loop, targeted tests: [docs/targeted.md](docs/targeted.md)
 - **Braking that raises the bus voltage**: the same wheel on a lab supply, a battery and a brake resistor:
