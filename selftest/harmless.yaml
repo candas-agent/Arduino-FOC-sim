@@ -1,0 +1,44 @@
+# Changes of the library that change nothing for a motor: every test must give the same verdict as on dev. A test that fails
+# on one of them is a false alarm (docs/false-alarms.md). Each change replaces `old` by `new` in `file` (src/...); `old` must appear
+# exactly once. Played as pull requests: python3 suite/upstream_prs.py --prs harmless --phased; one alone: --lib dev+harmless/<name>.
+harmless:
+  - name: clock_read_more
+    about: loopFOC() reads the clock once more
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "  // update loop time measurement\n  updateLoopFOCTime();"
+    new: "  // update loop time measurement\n  updateLoopFOCTime();\n  _micros();"
+  - name: clock_read_less
+    about: move() no longer measures its own duration, one reading of the clock less
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "  updateMotionControlTime();\n"
+    new: ""
+  - name: start_later
+    about: initFOC() waits 15 ms more before the alignment
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "  SIMPLEFOC_MOTOR_DEBUG(\"Align sensor.\");"
+    new: "  SIMPLEFOC_MOTOR_DEBUG(\"Align sensor.\");\n  _delay(15);"
+  - name: align_slower
+    about: the last wait of the alignment, motor released, lasts 230 ms instead of 200
+    file: src/common/base_classes/FOCMotor.cpp
+    old: "    // stop everything\n    setPhaseVoltage(0, 0, 0);\n    _delay(200);"
+    new: "    // stop everything\n    setPhaseVoltage(0, 0, 0);\n    _delay(230);"
+  - name: offsets_later
+    about: calibrateOffsets() of the in-line current sense waits 10 ms before its first reading
+    file: src/current_sense/InlineCurrentSense.cpp
+    old: "    const int calibration_rounds = 1000;"
+    new: "    const int calibration_rounds = 1000;\n    _delay(10);"
+  - name: pid_rounding
+    about: the integral of the PID written in another order, its last digit changes
+    file: src/common/pid.cpp
+    old: "I*dt*0.5f*(error + error_prev)"
+    new: "0.5f*(I*(dt*(error + error_prev)))"
+  - name: filter_rounding
+    about: the low-pass filter written as y_prev + (1 - alpha) * (x - y_prev), its last digit changes
+    file: src/common/lowpass_filter.cpp
+    old: "float y = alpha*y_prev + (1.0f - alpha)*x;"
+    new: "float y = y_prev + (1.0f - alpha)*(x - y_prev);"
+  - name: cosine_exact
+    about: the cosine from the C library instead of the table (error of the table about 0.0001)
+    file: src/common/foc_utils.cpp
+    old: "  float a_sin = a + _PI_2;\n  a_sin = a_sin > _2PI ? a_sin - _2PI : a_sin;\n  return _sin(a_sin);"
+    new: "  return cosf(a);"

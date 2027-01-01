@@ -13,7 +13,7 @@ on:
         options: [simplefoc/Arduino-FOC, simplefoc/Arduino-FOC-drivers]
         default: simplefoc/Arduino-FOC
       prs:
-        description: "open (all the open ones), or numbers: 123,456"
+        description: "open (all the open ones), or numbers: 123,456; harmless: changes that must break nothing (docs/false-alarms.md)"
         default: open
       end_to_end:
         description: "Also the end-to-end suite (about 110 minutes of machine time for each, 160 if it is about the current)"
@@ -262,7 +262,7 @@ jobs:
   site:
     needs: table
     # a run from another branch is a try: its table is on the page of the run only
-    if: ${{ !cancelled() && needs.table.result == 'success' && contains(fromJson('["dev", "main"]'), github.ref_name) }}
+    if: ${{ !cancelled() && needs.table.result == 'success' && contains(fromJson('["dev", "main"]'), github.ref_name) && !startsWith(inputs.prs, 'harmless') }}
     name: Web pages
     runs-on: ubuntu-24.04
     permissions:

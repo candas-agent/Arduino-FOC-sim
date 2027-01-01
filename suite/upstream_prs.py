@@ -56,6 +56,7 @@ CODE = (".h", ".hpp", ".c", ".cpp")
 DRIVERS_SHARES_MAX = 4  # the same for one of the drivers library: a few of the runs only
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
+HARMLESS = 900001  # number of the first change of selftest/harmless.yaml, played as if it were a pull request
 NO_BUILD = "does not compile"  # the group of the tests that could not run
 REPLAYS, SITE = "candas-agent/Arduino-FOC-sim", "https://candas-agent.github.io/Arduino-FOC-sim"  # branch replays
 PAGE_MAX = 1000000  # bytes: GitHub refuses the summary of a step above 1 MiB
@@ -248,19 +249,35 @@ def examine(repo, pr, dev, phased, checks=True, main_lib=None):
     return p
 
 
+def harmless(args, dev):
+    """The changes of selftest/harmless.yaml as pull requests: a test that one of them fails is a false alarm. --prs harmless: all of
+    them; harmless/<name>,harmless/<name>: these."""
+    wanted, out = re.findall(r"harmless/(\w+)", args.prs), []
+    for k, (name, c) in enumerate(library.harmless().items()):
+        if wanted and name not in wanted:
+            continue
+        files = [c["file"]]
+        out.append({"pr": HARMLESS + k, "title": "%s: %s" % (name, c["about"]), "author": "the simulator", "draft": False, "head": dev,
+                    "url": "https://github.com/%s/blob/dev/selftest/harmless.yaml" % REPLAYS, "conflicts": [], "checks": None, "merge": "clean",
+                    "files": files, "lib": "%s@%s+harmless/%s" % (args.repo, dev, name), "suites": suites_for(files, args.phased),
+                    "boards": boards_for(files)})
+    return out
+
+
 def plan(args):
     """Writes plan.json: every pull request, and what each machine has to play."""
     dev = library.resolve("%s@dev" % args.repo, CACHE)["sha"]
-    prs = sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"])
-    if args.prs != "open":
+    fake = harmless(args, dev) if args.prs.startswith("harmless") else []
+    prs = [] if fake else sorted(paged("repos/%s/pulls?state=open" % args.repo), key=lambda p: -p["number"])
+    if args.prs != "open" and not fake:
         wanted = {int(x) for x in re.findall(r"\d+", args.prs)}
         missing = wanted - {p["number"] for p in prs}
         prs = [p for p in prs if p["number"] in wanted] + [api("repos/%s/pulls/%d" % (args.repo, n)) for n in sorted(missing)]
     state, tests = read(args.state, {}), tests_id()
     main_lib = "%s@%s" % (library.DEFAULT_REPO, reference("dev.json")["library"]["sha"]) if of_drivers(args.repo) else None
     todo = []
-    for pr in prs:
-        p = examine(args.repo, pr, dev, args.phased, not args.no_checks, main_lib)
+    for pr in fake or prs:
+        p = pr if fake else examine(args.repo, pr, dev, args.phased, not args.no_checks, main_lib)
         p["key"] = hashlib.sha1(("%s|%s|%s" % (p["lib"] + p.get("drivers", ""), tests, p["suites"])).encode()).hexdigest()
         old = state.get(str(known_as(p)))
         if old and old["key"] == p["key"] and not args.again:
@@ -780,7 +797,7 @@ def make_table(args, the_plan):
                    "errors": sorted({e for r in res.values() if r for e in r["errors"]}),
                    "report": links.get(n) or ("pr-%d/overview.md" % n if os.path.exists(os.path.join(folder(args, n), "overview.md")) else None),
                    "played": [s for s in p["suites"] if res.get(s)]}
-            if n and row["verdict"] != "error":  # without a result: played again next time
+            if 0 < n < HARMLESS and row["verdict"] != "error":  # without a result: played again next time
                 state[str(known_as(p))] = row
         rows.append((p, row))
     write(args.state, state)
@@ -796,7 +813,8 @@ def make_table(args, the_plan):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=library.DEFAULT_REPO)
-    ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456")
+    ap.add_argument("--prs", default="open", help="open (default): all the open ones, or numbers: 123,456; harmless: the "
+                    "changes of selftest/harmless.yaml, that must break nothing (docs/false-alarms.md)")
     ap.add_argument("--phased", action="store_true", help="also the end-to-end suite (about 40 min more for each on 4 cores), and "
                     "its runs that measure the current again with a low-side sense (20 min) if the change is about the current")
     ap.add_argument("--no-checks", action="store_true", help="do not read the library's own checks (they may still be running)")
