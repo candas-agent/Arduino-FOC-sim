@@ -1,5 +1,7 @@
 # Tests of the tool itself: measures on known signals, motor model, reproducibility, bug injection (selftest/).
 name: Self-tests
+# a draft only gets the short tests; the long ones are played when it is ready for review, then at each push
+run-name: ${{ github.event.pull_request.draft && format('{0} (draft, short)', github.event.pull_request.title) || '' }}
 on:
   workflow_dispatch:
     inputs:
@@ -10,13 +12,30 @@ on:
     branches: [main, dev]
     paths-ignore: ["LICENSE"]   # the documentation is checked here too
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore: ["LICENSE"]   # the documentation is checked here too
 
 permissions:
   contents: read
+  actions: read
+
+concurrency:   # a new push to a pull request replaces the runs of the one before
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
+  tested:   # a merge of what its pull request has already tested: not again
+    runs-on: ubuntu-24.04
+    outputs: {yes: "${{ steps.t.outputs.yes }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - id: t
+        uses: ./.github/actions/tested
+        with: {workflow: selftest.yml}
+
   selftest:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.yes != 'true' }}
     runs-on: ubuntu-24.04
     env:
       CXX: g++-13
@@ -30,6 +49,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - name: Self-tests
+        if: ${{ !github.event.pull_request.draft }}
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 selftest/run_selftests.py --lib "$LIB"
@@ -53,7 +73,7 @@ jobs:
         if: always()
         run: python3 selftest/test_replays.py
       - name: Self-tests of the targeted tests
-        if: always()
+        if: ${{ always() && !github.event.pull_request.draft }}
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 selftest/test_targeted.py --lib "$LIB"
@@ -65,6 +85,8 @@ jobs:
 
   # the motor model against an ngspice circuit and scipy, neither written here (selftest/independent/)
   independent:
+    needs: tested
+    if: ${{ !cancelled() && needs.tested.outputs.yes != 'true' }}
     runs-on: ubuntu-24.04
     env:
       CXX: g++-13

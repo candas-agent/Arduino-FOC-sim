@@ -99,3 +99,6 @@ Report: `out/report.md` (one line per test, summary at the end), `out/details.md
 
 Run `python3 selftest/run_selftests.py`, `python3 suite/targeted.py` and `./run_tests.sh` (quick series); regenerate the reference if scenarios
 changed, and say so in the pull request.
+- GitHub minutes: open a pull request as a draft and push as often as needed, it only gets the short tests. Mark it ready when it is finished: the long self-tests and
+  the special runs are played then. A new push cancels the runs of the one before, and a merge does not test again what its pull request has tested
+  (`.github/actions/tested`). Several changes that need new references go in one branch, with one rebuild.

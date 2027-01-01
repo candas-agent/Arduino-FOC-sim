@@ -7,6 +7,7 @@ on:
     - cron: "17 3 * * 0"   # Sunday night
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]   # not for a draft
     paths: ["suite/phased.py", "suite/split.py", "suite/spread.py", "suite/measures.py", "sketches/phased/**", "sim/**", "!sim/stm32/**",
             "tests/phased.yaml", "tests/motors.yaml", "tests/variants.yaml", "tests/reference/special.json",
             ".github/workflows/special.yml", ".github/workflows/phased.yml"]
@@ -20,6 +21,7 @@ concurrency:   # a new push replaces the runs of the one before
 
 jobs:
   special:
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/phased.yml
     with:
       suite: special

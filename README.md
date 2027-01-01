@@ -192,7 +192,7 @@ The library, or a fork, can also call the simulator for each of its own pull req
 
 ## Testing the tool
 
-`python3 selftest/run_selftests.py` (workflow on every push): the measures on known signals, the motor model against
+`python3 selftest/run_selftests.py` (workflow on every push to a pull request, without the long parts while it is a draft): the measures on known signals, the motor model against
 hand formulas, two identical runs, and deliberately broken copies of the library (PID gain, filter, inverse Park sign,
 hall speed, current sense gain, stepper inverse Park sign) that the suite must fail.
 The same workflow compares the motor model with other models (`python3 selftest/independent/check.py`, needs ngspice, numpy
