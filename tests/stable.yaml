@@ -1,0 +1,36 @@
+# What does not change from one version to the next (docs/stable.md). Only add to this file: selftest/test_stable.py fails when something
+# of it is no longer there.
+format: 1   # of verdicts.json (suite/verdicts.py)
+verdicts: [pass, fixed, known bug, fails on dev too, fail]
+options:    # of each command; with a list: the values it accepts
+  suite/run_suite.py: {--lib: , --drivers: , --series: [quick, full], --filter: , --against: , --no-reference: , --build: [computer, stm32, stm32-nofpu],
+    --out: , --jobs: , --timeout: , --plots: [all, fail, none], --list: }
+  suite/targeted.py: {--lib: , --drivers: , --against: , --filter: , --build: [computer, stm32, stm32-nofpu], --out: , --jobs: , --timeout: , --list: }
+  suite/phased.py: {--lib: , --drivers: , --filter: , --no-reference: , --build: [computer, stm32, stm32-nofpu], --low-side: , --stm32: , --special: , --out: ,
+    --jobs: , --timeout: , --list: }
+  suite/upstream_prs.py: {--prs: , --repo: , --phased: , --again: , --out: }
+workflows:  # inputs of those that other repositories call, with their default value
+  library-pr.yml: {end-to-end: false, fail: true, pr: "", library: ""}
+  library-pr-comment.yml: {run-id: ""}
+groups:     # first part of the names of the tests
+  examples: [
+    velocity_hall, velocity_encoder, velocity_openloop, current_encoder, full_control_hall, velocity_magnetic, velocity_i2c, velocity_analog,
+    velocity_pwm, angle_magnetic, voltage_magnetic, full_control_magnetic, full_control_magnetic_32, motion_downsample, edge_hub_hall,
+    edge_hub_hall_dead_time, smoothing_hall, mxlemming_hub, encoder_500, encoder_2048, encoder_16384, calibrated_magnetic, characterise_hub,
+    skip_align_hub, skip_align_hub_wrong_zero, skip_align_hub_wrong_dir, trapezoid_150, phase_resistance, stepper_openloop, stepper_openloop_position,
+    stepper_velocity_encoder, stepper_velocity_magnetic, stepper_velocity_magnetic_2pwm, stepper_angle_magnetic, stepper_voltage_magnetic,
+    stepper_full_control_magnetic, stepper_current_encoder, stepper_current_lowside, hybrid_openloop, hybrid_velocity_magnetic,
+    hybrid_current_encoder, hybrid_voltage_limit, startup_gimbal_magnetic, startup_gimbal_encoder, startup_gimbal_hall, startup_gimbal_magnetic_cs,
+    startup_hub_magnetic, startup_hub_encoder, startup_hub_hall, startup_drone_magnetic, startup_drone_encoder, startup_drone_hall, angle_encoder,
+    angle_hall, voltage_encoder, voltage_hall, full_control_encoder, angle_openloop, custom_control, commander_cs_encoder, fuzz]
+  targeted: [
+    current_sense_3, current_sense_2, current_sense_stepper, current_sense_hybrid_3, current_sense_hybrid_2, current_sense_noise,
+    motor_wires_magnetic, sensor_reversed, linear_hall_motor, linear_hall, calibrate_again, leave_open_loop, generic_current_sense_motor,
+    user_functions, motor_wires_hall, encoder_index, start_angle, math, math_no_fpu, serial, torque_loop, observer, observer_motion, smoothing,
+    drivers_top_speed, extremes, integer_macros, six_pwm_driver, six_pwm_motor, trapezoidal_alignment, six_pwm_current, current_sense_low_side,
+    low_side_window, low_side_enable, low_side_top_speed, stm32_six_pwm, stm32_current_sense, stm32_current_sense_h743, stm32_current_sense_six_pwm,
+    stm32_current_sense_esc1, stm32_analog_read, stm32_analog_read_m0, stm32_sensors, stm32_sensors_m0, stm32_pwm_input, esp32_pwm, esp32_pwm_ledc,
+    esp32_pwm_software, esp32_current, esp32_current_software, esp32_current_ledc, avr_numbers, avr_clock, avr_motor, avr_halls, avr_current,
+    stm32_break, stm32_comparator, stm32_watchdog, stm32_serial, stm32_bus, stm32_two_motors, sensors, read_i2c, read_spi, read_i2c_faults,
+    read_i2c_bus, read_analog, read_pwm, read_pwm_faults, read_pwm_clock]
+gone: {}    # group: "version, reason", when one of the names above is taken away

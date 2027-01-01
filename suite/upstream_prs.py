@@ -43,6 +43,7 @@ import path_filter  # noqa: E402
 import program_size  # noqa: E402
 import report  # noqa: E402
 import unchanged  # noqa: E402
+import verdicts  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CACHE = os.path.join(ROOT, ".cache", "lib")
@@ -893,4 +894,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    verdicts.run(main)

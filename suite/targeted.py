@@ -30,6 +30,7 @@ import library  # noqa: E402
 import report as rep  # noqa: E402
 import run_suite  # noqa: E402
 import stm32core  # noqa: E402
+import verdicts  # noqa: E402
 
 ROOT = build.ROOT
 SENSORS = {"magnetic": 0, "encoder": 1, "encoder_index": 2, "hall": 3, "I2C_AS5600": 4, "I2C_AS5048B": 4,
@@ -500,7 +501,7 @@ def no_build(out, lib, err):
     with open(os.path.join(out, "report.md"), "w") as f:
         f.write("# Targeted tests\n\nLibrary %s (`%s`)\n\n**Does not compile: no case was run.**\n\n```\n%s\n```\n" % (
             lib["label"], lib["sha"], err[:3000]))
-    return 2
+    return 1
 
 
 def play(cases, lib, out, a, drivers=None):
@@ -574,9 +575,12 @@ def main():
         if not cases:
             return 2
     t0 = time.time()
+    os.makedirs(a.out, exist_ok=True)
+    verdicts.clear(a.out)
     lib = library.resolve(a.lib, os.path.join(ROOT, ".cache"))
     err = play(cases, lib, a.out, a)
     if err:
+        verdicts.write(a.out, "targeted", lib, a.build, {c["id"]: ("fail", "does not compile") for c in cases})
         return no_build(a.out, lib, err)
     for c in cases:
         judge_known(c, [k for k in spec.get("known_bugs") or [] if k.get("processor") != "arm" or build.on_arm(a.build)])
@@ -600,6 +604,8 @@ def main():
                                                   dev_failed=[n for ok, n, _ in c.get("dev") or [] if not ok],
                                                   **changed_checks(c, spec["families"][c["family"]]))
                                              for c in cases]}, f, indent=1)
+    verdicts.write(a.out, "targeted", lib, a.build, {c["id"]: (c["status"], c.get("known") if c["status"] != "fail" else first_failure(c))
+                                                     for c in cases})
     for c in cases:
         if a.v:
             print("%s  %s" % (c["status"], c["id"]))
@@ -615,4 +621,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    verdicts.run(main)

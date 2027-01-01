@@ -181,6 +181,7 @@ The library, or a fork, can also call the simulator for each of its own pull req
 - [Test each pull request of the library](docs/check-each-pr.md): one small file in its repository, a check and a summary in every pull request
 - [Known bugs of the library](https://candas-agent.github.io/Arduino-FOC-sim/bugs/), by severity: reported or not, fixed or not ([docs/known-bugs.yaml](docs/known-bugs.yaml))
 - [Replay of a pull request](docs/replays.md): a web page that shows the tests it changes, dev beside the change
+- [What does not change from one version to the next](docs/stable.md): options, exit codes, `verdicts.json`, names of the tests
 - [Reading the report](docs/report.md): results, known bugs, how a test passes
 - [Other library versions, other code](docs/adapting.md): run on any version, a fork, or your own sketch
 

@@ -49,6 +49,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 - A new test, or code of the library that becomes played: its line in `docs/coverage.yaml`, then `python3 suite/coverage.py --write`
   ([docs/coverage.md](docs/coverage.md)); the self-tests fail when a test is in no entry
+- A new example or family of targeted tests: its name in `tests/stable.yaml` too. Nothing of [docs/stable.md](docs/stable.md) goes away without the owner's
+  decision (`python3 selftest/test_stable.py`)
 - Scenario, reply checks (`expect`, `expect_range`), injected faults (`sim:` steps), `compare`, long runs:
   [docs/scenarios.md](docs/scenarios.md)
 - Another sketch or your own code (wiring, `defines`, Arduino-FOC-drivers folders):

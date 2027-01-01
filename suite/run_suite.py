@@ -32,6 +32,7 @@ import report  # noqa: E402
 import share  # noqa: E402
 import spread  # noqa: E402
 import unchanged  # noqa: E402
+import verdicts as public  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -1027,6 +1028,7 @@ def main():
         print("no scenario matches")
         return 2
     os.makedirs(args.out, exist_ok=True)
+    public.clear(args.out)
     started = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     ref, ref_info = None, None
@@ -1086,6 +1088,7 @@ def main():
             "scenarios": refd})
         print("reference written: %s" % args.save_reference)
     report.write(args.out, meta, scen, results, verdicts, args.plots, list(variants))
+    public.write(args.out, "examples", lib, args.build, {i: (v["status"], report.short_reason(v)) for i, v in verdicts.items()})
     nfail = sum(v["status"] == "fail" for v in verdicts.values())
     nknown = sum(v["status"] == "known bug" for v in verdicts.values())
     ndev = sum(v["status"] == "dev fails too" for v in verdicts.values())
@@ -1102,4 +1105,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    public.run(main)
