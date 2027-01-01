@@ -85,8 +85,12 @@
 #define digitalPinToInterrupt(p) ((((uint8_t)digitalPinToGPIONumber(p)) < NUM_DIGITAL_PINS) ? (p) : NOT_AN_INTERRUPT)
 #define interrupts() portENABLE_INTERRUPTS()
 #define noInterrupts() portDISABLE_INTERRUPTS()
-#ifdef SIM_ESP32S3
+#if defined(SIM_ESP32S3)
 static const uint8_t SDA = 8, SCL = 9, SS = 10, MOSI = 11, MISO = 13, SCK = 12, A0 = 1, A1 = 2, A2 = 3, A3 = 4, A4 = 5, A5 = 6;
+#elif defined(SIM_ESP32C3)
+static const uint8_t SDA = 8, SCL = 9, SS = 7, MOSI = 6, MISO = 5, SCK = 4, A0 = 0, A1 = 1, A2 = 2, A3 = 3, A4 = 4, A5 = 5;
+#elif defined(SIM_ESP32C6)
+static const uint8_t SDA = 23, SCL = 22, SS = 18, MOSI = 19, MISO = 20, SCK = 21, A0 = 0, A1 = 1, A2 = 2, A3 = 3, A4 = 4, A5 = 5, A6 = 6;
 #else
 static const uint8_t SDA = 21, SCL = 22, SS = 5, MOSI = 23, MISO = 19, SCK = 18, A0 = 36, A3 = 39, A4 = 32, A5 = 33;
 #endif

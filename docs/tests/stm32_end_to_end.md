@@ -10,7 +10,7 @@ B-G431B-ESC1, with its own current sensors.
 **What must happen.** The motor must do as well as with the `dev` version on the same processor. A processor has limits of its own: the
 voltage and the current move by small steps.
 
-Twenty-four more combinations are played the same way with the library's own code for the ESP32, on a [simulated ESP32](../esp32.md): its motor PWM or its LED PWM,
+Thirty-three more combinations are played the same way with the library's own code for the ESP32, on a [simulated ESP32, S3, C3 or C6](../esp32.md): its motor PWM or its LED PWM,
 its ADC, its interrupts.
 
 These tests are played only for the changes of the STM32 or ESP32 code. A change for one family is played on a processor of this family. A change of the code

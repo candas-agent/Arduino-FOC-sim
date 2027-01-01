@@ -7,9 +7,16 @@
 #include <SimpleFOC.h>
 #include <stdarg.h>
 #include "sim_truth.h"
-#ifdef SIM_ESP32S3
+#if defined(SIM_ESP32S3)
 #define SIM_BOARD_NAME "ESP32-S3"
 static const int PWM_PINS[2][6] = {{4, 5, 6, 7, 15, 16}, {17, 18, 21, 38, 39, 40}}, SENSE[2][3] = {{1, 2, 3}, {8, 9, 11}}, OTHER = 10, OTHER2 = 12, ENC_A = 41, ENC_B = 42;
+#elif defined(SIM_ESP32C3)  // five inputs on its ADC1; the sixth one is on the ADC2
+#define SIM_BOARD_NAME "ESP32-C3"
+static const int PWM_PINS[2][6] = {{6, 7, 10, 18, 19, 20}, {18, 19, 20, -1, -1, -1}}, OTHER = 4, OTHER2 = 5, ENC_A = 8, ENC_B = 9;
+static int SENSE[2][3] = {{0, 1, 2}, {3, -1, -1}};
+#elif defined(SIM_ESP32C6)
+#define SIM_BOARD_NAME "ESP32-C6"
+static const int PWM_PINS[2][6] = {{18, 19, 20, 21, 22, 23}, {21, 22, 23, -1, -1, -1}}, SENSE[2][3] = {{0, 1, 2}, {3, 4, 5}}, OTHER = 6, OTHER2 = -1, ENC_A = 10, ENC_B = 11;
 #else
 #define SIM_BOARD_NAME "ESP32"
 static const int PWM_PINS[2][6] = {{16, 17, 18, 19, 21, 22}, {23, 13, 12, 14, 5, 2}}, SENSE[2][3] = {{36, 39, 34}, {35, 32, 25}}, OTHER = 33, OTHER2 = 26, ENC_A = 27, ENC_B = 4;
@@ -49,6 +56,9 @@ static const Use USES[] = {
     {"low-side and a pin of the ADC2 read", {{true, 3, 25000}}, READ_ADC2},
     {"low-side and an analog sensor", {{true, 3, 25000}}, SENSOR},
     {"low-side and an encoder", {{true, 3, 25000}}, ENCODER},
+    {"low-side at 10 kHz and a pin read", {{true, 3, 10000}}, READ},
+    {"in-line, phase C on the ADC2", {{false, 3, 25000}}, NOTHING},
+    {"low-side at 10 kHz and an encoder", {{true, 3, 10000}}, ENCODER},
 };
 static const Use* use;
 static int motors;
@@ -70,6 +80,10 @@ static BLDCDriver* driver[2];
 static CurrentSense* sense[2];
 static bool start(int m) {
   const Motor& x = use->m[m];
+#ifdef SIM_ESP32C3
+  const bool adc2 = use == &USES[13];
+  if (adc2) SENSE[0][2] = OTHER2;
+#endif
   const int* p = PWM_PINS[m];
   if (x.pwm == 6) driver[m] = new BLDCDriver6PWM(p[0], p[1], p[2], p[3], p[4], p[5]);
   else driver[m] = new BLDCDriver3PWM(p[0], p[1], p[2]);
@@ -83,10 +97,22 @@ static bool start(int m) {
   if (ok) driver[m]->enable();
   const bool ok2 = ok && sense[m]->init();
   if (ok) driver[m]->setPwm(4.8, 7.2, 6);
-#ifdef SIMPLEFOC_ESP32_USELEDC
+#ifdef SIM_LEDC
   if (x.low_side) {  // the library has none with this peripheral
     check(ok && !ok2, "refused", "low-side current sense, which the library does not have with LEDC: driver.init() %s, current_sense.init() %s", ok ? "right" : "failed",
           ok2 ? "says it is right" : "refuses");
+    return false;
+  }
+#endif
+#ifdef SIM_ESP32C3
+  if (adc2 && !ok2) {
+    check(ok, "refused", "the driver of Espressif does not read the ADC2 of this chip: current_sense.init() refuses");
+    return false;
+  }
+#endif
+#ifdef SIM_ESP32C6
+  if (m && use->m[0].low_side) {  // six comparators in all: three phases and the instant of the reading, two are left
+    check(!ok, "refused", "no room for a second motor on this chip next to a low-side current sense: driver.init() %s", ok ? "says it is right" : "refuses");
     return false;
   }
 #endif
@@ -154,6 +180,24 @@ static void readPin() {
   g_seen = analogRead(pin) * 3.3 / 4095;
   if (fabs(g_seen - other) > 2 * LSB) g_wrong++;
 }
+// the same, the currents read at once after the pin, as a program does that reads a potentiometer in loop()
+static void rightAfter() {
+  const double tol = 2.5 * LSB / VOLT_PER_A;
+  for (int k = 0; k < 3; k++) current[0][k] = SETS[0][k];
+  waitS(5.0 / use->m[0].f);
+  int wrong = 0;
+  double worst = 0;
+  for (int n = 0; n < 300; n++) {
+    waitS(7.3e-6 * (n % 14));
+    readPin();
+    const PhaseCurrent_s c = sense[0]->getPhaseCurrents();
+    const double e[3] = {c.a - current[0][0], c.b - current[0][1], c.c - current[0][2]};
+    bool bad = false;
+    for (double x : e) { bad |= fabs(x) > tol; if (fabs(x) > fabs(worst)) worst = x; }
+    wrong += bad;
+  }
+  check(!wrong, "currents right after the pin", "%d of 300 readings wrong, largest error %.1f A", wrong, worst);
+}
 static MagneticSensorAnalog* magnet;
 static double g_angle_err = 0;
 static void readMagnet() {
@@ -197,6 +241,7 @@ void setup() {
   if (use->other == READ || use->other == READ_ADC2) {
     follow("currents, another pin read", readPin);
     check(!g_wrong, "other pin", "1.0 V on another pin read with analogRead() between the currents: %d of 400 readings wrong, last one %.3f V", g_wrong, g_seen);
+    if (use->m[0].f == 10000) rightAfter();
   } else if (use->other == ENCODER) {
     encoder.init();
     encoder.enableInterrupts(doA, doB);

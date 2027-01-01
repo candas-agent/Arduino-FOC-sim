@@ -13,9 +13,15 @@
 #else
 #define BOARD SIM_BOARD_NAME
 #endif
-#ifdef SIM_ESP32S3
+#if defined(SIM_ESP32S3)
 #define SIM_BOARD_NAME "ESP32-S3"
 static const int PINS[12] = {4, 5, 6, 7, 15, 16, 17, 18, 8, 9, 10, 11};
+#elif defined(SIM_ESP32C3)
+#define SIM_BOARD_NAME "ESP32-C3"
+static const int PINS[12] = {4, 5, 6, 7, 10, 3, 18, 19, 20, 21, 0, 1};
+#elif defined(SIM_ESP32C6)
+#define SIM_BOARD_NAME "ESP32-C6"
+static const int PINS[12] = {18, 19, 20, 21, 22, 23, 2, 3, 4, 5, 6, 7};
 #else
 #define SIM_BOARD_NAME "ESP32"
 static const int PINS[12] = {25, 26, 27, 32, 33, 14, 16, 17, 18, 19, 21, 22};
@@ -195,6 +201,12 @@ void setup() {
     first[n] = pins;
     pins += use->m[n].pwm;
     const bool ok = start(n);
+#ifdef SIM_ESP32C6
+    if (n && use->m[n].f != use->m[0].f) {  // three pairs of outputs, each with one frequency: two motors of 3 share a pair
+      check(!ok, "refused", "no room for another frequency on this chip: motor %d %s", n + 1, ok ? "says it is right" : "refused");
+      return;
+    }
+#endif
     check(ok, "starts", "motor %d of %s, %d PWM outputs in all: %s", n + 1, use->name, pins, ok ? "right" : "refused");
     if (!ok) return;
     if (n) outputs(n + 1, "after the start of the last one,");

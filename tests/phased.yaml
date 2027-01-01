@@ -214,7 +214,7 @@ stm32:
     - hub-hall-3pwm_cs-foc_current-cascade-svpwm-perfect-sensor_loss
     - drone-encoder-3pwm_cs-foc_current-nocascade-svpwm-cs_a_inverted-none
 
-# --stm32 espressif: the runs on the simulated ESP32 (docs/esp32.md); <board>: in-line sense or none
+# --stm32 espressif: the runs on the simulated ESP32 (docs/esp32.md); <board>: in-line sense or none; 6PWM: low-side, or _inline
 espressif:
   esp32_low_side:
     - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
@@ -247,6 +247,18 @@ espressif:
     - hub-encoder-3pwm_cs-foc_current-cascade_ff-svpwm-bemf_harmonics-none
     - gimbal-hall-3pwm_cs-foc_current-cascade-svpwm-cogging-sensor_loss
     - nema17_load-openloop-4pwm_cs-foc_current-cascade-sine-slow_mcu-none
+  esp32c3:
+    - hub-encoder-3pwm_cs-foc_current-cascade_ff-svpwm-bemf_harmonics-none
+    - gimbal-hall-3pwm_cs-foc_current-cascade-svpwm-cogging-sensor_loss
+    - gimbal-magnetic_analog-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - nema17_load-openloop-4pwm_cs-foc_current-cascade-sine-slow_mcu-none
+  esp32c6:  # no low-side sense: wrong at 25 kHz (docs/known-bugs.yaml)
+    - hub-encoder-3pwm_cs-dc_current-nocascade-sine-cogging-none
+    - gimbal-hall-3pwm_cs-foc_current-cascade-svpwm-cogging-sensor_loss
+    - nema17_load-magnetic-4pwm_cs-foc_current-cascade-sine-perfect-none
+  esp32c6_six_pwm_inline:
+    - gimbal-hall-3pwm_cs-foc_current-cascade-sine-perfect-none
+    - hub-encoder-3pwm_cs-dc_current-cascade_ff-sine-dead_time-none
 
 # reported library bugs: a failed run matching one is "known bug" (shown, does not fail the suite)
 known_bugs:
