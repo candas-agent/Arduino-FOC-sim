@@ -47,6 +47,8 @@ HardwareSerial Serial;
 #ifndef SIM_MCU  // a simulated STM32 has those of its core
 SPIClass SPI;
 TwoWire Wire;
+SimSpiDevice* sim_spi_device = nullptr;
+SimI2cDevice* sim_i2c_device = nullptr;
 #endif
 PciManagerClass PciManager;
 
@@ -262,7 +264,9 @@ static int g_index = 0;  // encoder index level
 #include "magnetic.h"  // the magnetic angle sensors: SPI, I2C, analog, PWM
 static void stepperEnable();
 static int g_coil_open = 0;  // bit 0: coil A unplugged, bit 1: coil B (fault "coil_open")
-void pinMode(int, int) {}
+static std::map<int, int> g_pin_mode;
+void pinMode(int pin, int mode) { g_pin_mode[pin] = mode; }
+int sim_pin_mode(int pin) { return g_pin_mode.count(pin) ? g_pin_mode[pin] : -1; }
 // one enable pin per leg (pin_en_a, pin_en_b, pin_en_c: BLDCDriver3PWM with three enable pins): a leg whose pin is
 // low has both MOSFETs off, its phase floats (Trapezoid_120 disables the third phase this way, setPhaseState)
 static void legEnable() {
@@ -276,6 +280,7 @@ static void sixGates();
 void digitalWrite(int pin, int v) {
   i2cPinWrite(pin, g_out[pin], v);
   g_out[pin] = v;
+  if (sim_spi_device) sim_spi_device->pin(pin, v);
   if (g_six) { if (pin == P("pin_en")) sixGates(); return; }
   if (g_plant && pin == P("pin_en")) g_plant->setEnabled(v != 0);
   if (g_plant && P("pin_en_a") > -999 && (pin == P("pin_en_a") || pin == P("pin_en_b") || pin == P("pin_en_c")))

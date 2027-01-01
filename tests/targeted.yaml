@@ -70,6 +70,10 @@ labels:   # names of the axes in the report
   watchdog_use: what the program does
   mcu_motors: timers of the two motors
   chip_use: what the program uses
+  chip_sensor: sensor
+  gate_driver: chip
+  registers_by: what is used
+  small_class: class
 columns:
   current:
     start-up: [current sense init, initFOC]
@@ -279,6 +283,45 @@ families:
     axes:
       lin_deg: [60, 90, 120]
       lin_pp: [1, 7, 15]
+  driver_sensors:
+    title: Angle sensors of the drivers library
+    about: each sensor chip of Arduino-FOC-drivers against the chip of its datasheet, hysteresis, halls of any spacing
+    sketch: targeted_driver_sensors
+    drivers: [encoders/a1334, encoders/aeat8800q24, encoders/as5047, encoders/as5047u, encoders/as5048a, encoders/as5145, encoders/as5600, encoders/kth78xx,
+              encoders/ma330, encoders/ma730, encoders/ma735, encoders/mt6701, encoders/mt6816, encoders/mt6826s, encoders/mt6835, encoders/sc60228,
+              encoders/hysteresis, encoders/hall_any, utilities]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      chip_sensor: [A1334, AEAT8800Q24, AS5047, AS5047_fast, AS5047U, AS5048A, AS5048A_precise, AS5145, AS5600, KTH7812, MA330, MA730, MA730_SSI, MA735,
+                    MA735_SSI, MT6701_SSI, MT6816, MT6826S, MT6835, SC60228, hysteresis, hall_any]
+  gate_drivers:
+    title: Gate driver chips of the drivers library
+    about: DRV8316, DRV832x, DRV8376, TMC6200 against the registers of their datasheets, SimpleFOCNano shield
+    sketch: targeted_gate_drivers
+    drivers: [drivers/drv8316, drivers/drv832x, drivers/drv8376, drivers/tmc6200, drivers/simplefocnano]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1, pin_mag_analog: 14}
+    axes:
+      gate_driver: [DRV8316_3PWM, DRV8316_6PWM, DRV832x_3PWM, DRV832x_6PWM, DRV8376_3PWM, DRV8376_6PWM, TMC6200_3PWM, TMC6200_6PWM, SimpleFOCNano]
+  driver_comms:
+    title: Registers, telemetry and settings of the drivers library
+    about: every register through PacketCommander (text, binary) and I2CCommander, the telemetries, the settings kept in an I2C memory
+    sketch: targeted_driver_comms
+    drivers: [comms, comms/streams, comms/telemetry, comms/i2c, settings, settings/i2c]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1}
+    axes:
+      registers_by: [packets_text, packets_binary, i2c, telemetry, settings]
+  driver_utilities:
+    title: Small classes of the drivers library
+    about: PreciseAngle, TrapezoidalPlanner, GenericVoltageSense
+    sketch: targeted_driver_utilities
+    drivers: [utilities, utilities/trapezoids, voltage]
+    motors: [gimbal]
+    set: {micros_us: 0, setup_max: 1000, rec_dt: 1, pin_mag_analog: 14}
+    axes:
+      small_class: [PreciseAngle, TrapezoidalPlanner, GenericVoltageSense]
   calibrate_again:
     title: Calibration again (MFR)
     columns: calibrate_again
@@ -1445,3 +1488,290 @@ known_bugs:
       driver of Espressif serves them in the order of their numbers, not of their edges; Encoder::handleA() and handleB() then count two steps the wrong way
     cases: [esp32_current/*_low_side_and_encoder]
     check: "encoder*"
+  - about: >-
+      driver of the AEAT8800Q24: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for
+      it, unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/AEAT8800Q24]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA330: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA330]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA730: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA730]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA730 SSI: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA730_SSI]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA735: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA735]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the MA735 SSI: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [driver_sensors/MA735_SSI]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the DRV8376: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8376_*]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the TMC6200: init() does not start the SPI bus (no SPI.begin(), and the README does not ask for it,
+      unlike the other sensors): nothing is read unless the sketch does it (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: init() starts the SPI bus [[]usual]"
+  - about: >-
+      driver of the AEAT-8800-Q24: the chip select pin is never set as an output, the registers cannot be read or
+      written (Arduino-FOC-drivers)
+    cases: [driver_sensors/AEAT8800Q24]
+    check: "*: init() prepares the chip select pin [[]usual]"
+  - about: >-
+      driver of the AEAT-8800-Q24: the bits of state (ready, field, parity) come first in their byte and are read in
+      its other half, always 0 (Arduino-FOC-drivers)
+    cases: [driver_sensors/AEAT8800Q24]
+    check: "*: state [[]usual]"
+  - about: >-
+      driver of the AS5047U: the CRC sent with each write is wrong (calcCRC compares bit 7 of the sum with bit 15 of
+      the data), the chip refuses every setting (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: zero [[]settings]"
+  - about: >-
+      driver of the AS5047U: enableABI() and enableUVW() do nothing, the CRC of the write is wrong and the bits of
+      AS5047UDisableSettings are in the reverse order (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: ??? output off [[]settings]"
+  - about: >-
+      driver of the AS5047U: the bits of AS5047UDisableSettings, AS5047UDiagnostics and AS5047UError are in the
+      reverse order of the datasheet (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: abi_off in AS5047UDisableSettings [[]settings]"
+  - about: >-
+      driver of the AS5047U: the bits of AS5047UDisableSettings, AS5047UDiagnostics and AS5047UError are in the
+      reverse order of the datasheet (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: diagnostics [[]settings]"
+  - about: >-
+      driver of the AS5047U: AS5047UError is a struct, not a union: the flags are never filled, and their order is the
+      reverse of the datasheet (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5047U]
+    check: "*: error register [[]settings]"
+  - about: >-
+      PreciseMagneticSensorAS5048A gives the angle with its turns where Sensor expects the angle in one turn: negative
+      below 0, it is then taken for a failed reading and the position stops (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: position [[]*"
+  - about: >-
+      PreciseMagneticSensorAS5048A gives the angle with its turns where Sensor expects the angle in one turn: negative
+      below 0, it is then taken for a failed reading and the position stops (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: speed [[]*"
+  - about: >-
+      PreciseMagneticSensorAS5048A gives the angle with its turns where Sensor expects the angle in one turn: negative
+      below 0, it is then taken for a failed reading and the position stops (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: getMechanicalAngle() within one turn [[]usual]"
+  - about: >-
+      PreciseMagneticSensorAS5048A: init() does not call the one of Sensor: started at more than 0.8 turn, the
+      position begins one turn too low (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5048A_precise]
+    check: "*: position after init() [[]usual]"
+  - about: >-
+      driver of the AS5145: the level of the line before the first bit is kept as bit 12 of the angle: every angle is
+      one turn too high (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5145]
+    check: "*: position after init() [[]usual]"
+  - about: >-
+      driver of the AS5145: the level of the line before the first bit is kept as bit 12 of the angle: every angle is
+      one turn too high (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5145]
+    check: "*: getMechanicalAngle() within one turn [[]usual]"
+  - about: >-
+      driver of the AS5600: a reading that is not answered gives 65535 for an angle of 12 bits: the position jumps by
+      up to 16 turns (Arduino-FOC-drivers)
+    cases: [driver_sensors/AS5600]
+    check: "*: no answer [[]lost reading]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: zero, read [[]settings]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: zero, written [[]settings]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: direction [[]settings]"
+  - about: >-
+      driver of the KTH7812: a register is read with the code of a write, which erases it, written without the code of
+      a write, which does nothing, and the answer is looked for in the wrong byte (Arduino-FOC-drivers)
+    cases: [driver_sensors/KTH7812]
+    check: "*: reading a register changes nothing [[]settings]"
+  - about: >-
+      driver of the MT6816: a reading with a wrong parity gives the angle 0 in place of an error, the position jumps
+      (Arduino-FOC-drivers)
+    cases: [driver_sensors/MT6816]
+    check: "*: * [[]lost reading]"
+  - about: >-
+      driver of the MT6826S: the CRC is calculated as if the angle had 21 bits (MT6835), it has 15: with checkcrc
+      every reading is refused, the angle never moves (Arduino-FOC-drivers)
+    cases: [driver_sensors/MT6826S]
+    check: "*: angle, checkcrc = true [[]usual]"
+  - about: >-
+      driver of the MT6826S: the pulses per turn are cut in 6 low bits (MT6835) where this chip has 4: another number
+      is set (Arduino-FOC-drivers)
+    cases: [driver_sensors/MT6826S]
+    check: "*: pulses per turn [[]settings]"
+  - about: >-
+      HysteresisSensor: after init() the position is 0 wherever the shaft is, until it moves by more than the
+      hysteresis (Arduino-FOC-drivers)
+    cases: [driver_sensors/hysteresis]
+    check: "*: position after init() [[]usual]"
+  - about: >-
+      HallSensorAny, halls 60 degrees apart: previous_states is unsigned and compared with -1, a start on the state
+      000 or 111 finds the wrong kind of halls and the turns are wrong (Arduino-FOC-drivers)
+    cases: [driver_sensors/hall_any]
+    check: "HallSensorAny: 60 degrees, *"
+  - about: >-
+      driver of the DRV8316: the argument currentLimit is never used, the modes with the current limit are not chosen
+      (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8316_*]
+    check: "*: PWM mode, currentLimit = true [[]usual]"
+  - about: >-
+      driver of the DRV832x with an enable pin: taken as active low (copied from the DRV8316), it is active high:
+      enable() puts the chip to sleep, disable() wakes it (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV832x_*]
+    check: "*: ??????? by *able() [[]enable pin]"
+  - about: >-
+      driver of the DRV832x with an enable pin: taken as active low (copied from the DRV8316), it is active high:
+      enable() puts the chip to sleep, disable() wakes it. init() also writes the PWM mode while the chip sleeps, it
+      is lost (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV832x_3PWM]
+    check: "*: PWM mode after init() and enable() [[]enable pin]"
+  - about: >-
+      driver of the DRV8376: SPI mode 3, the chip takes the bits at the falling edge (mode 1, as its own comment
+      says): no register can be read or written (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8376_*]
+    check: "*: edge of the clock [[]usual]"
+  - about: >-
+      driver of the DRV8376: SPI mode 3, the chip takes the bits at the falling edge (mode 1, as its own comment
+      says): no register can be read or written (Arduino-FOC-drivers)
+    cases: [gate_drivers/DRV8376_3PWM]
+    check: "*: PWM mode after init() and enable() [[]*"
+  - about: >-
+      driver of the TMC6200: the last four fields of SHORT_CONF are one bit too high: setting the retries or the
+      protections against short circuits changes the wrong ones (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: short retries [[]settings]"
+  - about: >-
+      driver of the TMC6200: the last four fields of SHORT_CONF are one bit too high: setting the retries or the
+      protections against short circuits changes the wrong ones (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: short, all bridges off [[]settings]"
+  - about: >-
+      driver of the TMC6200: the last four fields of SHORT_CONF are one bit too high: setting the retries or the
+      protections against short circuits changes the wrong ones (Arduino-FOC-drivers)
+    cases: [gate_drivers/TMC6200_*]
+    check: "*: short to * detection [[]settings]"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, *: answer to a read [[]*"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, text: number of values [[]*"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled, the pole pairs and motion_downsample have 1 byte where REGISTERS.md says 4
+      (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_binary]
+    check: "PacketCommander, binary: size of the values [[]*"
+  - about: >-
+      registers: the state of the phases (REG_PHASE_STATE) is announced with 3 bytes and none is sent, the DC current
+      (REG_CURRENT_DC) is not handled, the pole pairs and motion_downsample have 1 byte where REGISTERS.md says 4
+      (Arduino-FOC-drivers)
+    cases: [driver_comms/i2c]
+    check: "I2CCommander: size of the values [[]usual]"
+  - about: >-
+      REG_POSITION without a sensor sends the number of turns as a float, with its decimals, where a whole number is
+      expected (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, *: position [[]no sensor]"
+  - about: >-
+      REG_POSITION in text: negative turns are sent as an unsigned number, -2 becomes 4294967294 (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_text]
+    check: "PacketCommander, text: position [[]negative turns]"
+  - about: >-
+      PacketCommander answers to a read of the status (REG_STATUS) without a value; in binary the length announced is
+      wrong (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_*]
+    check: "PacketCommander, *: status [[]usual]"
+  - about: >-
+      BinaryIO keeps the answers until its buffer of 58 bytes is full: END_PACKET does not send them (Arduino-FOC-
+      drivers)
+    cases: [driver_comms/packets_binary]
+    check: "*: answer sent at once [[]usual]"
+  - about: >-
+      BinaryIO reads a value of one byte without waiting for it: when the loop is faster than the serial port it reads
+      255. enable = 0 enables the motor in place of stopping it (see also Arduino-FOC-drivers PR 76) (Arduino-FOC-
+      drivers)
+    cases: [driver_comms/packets_binary]
+    check: "*: motor stopped by enable = 0 [[]115200 bauds]"
+  - about: >-
+      TextIO: more than 9 digits after the point overflow, the number read is wrong (what Python prints for 0.1 + 0.2
+      is read as 0) (Arduino-FOC-drivers)
+    cases: [driver_comms/packets_text]
+    check: "*: number 0.30000000000000004 [[]many digits]"
+  - about: >-
+      I2CCommander: the number of registers of the report is never kept, the report is always empty (Arduino-FOC-
+      drivers)
+    cases: [driver_comms/i2c]
+    check: "I2CCommander: report of chosen registers [[]usual]"
+  - about: >-
+      Telemetry: sent every downsample + 1 loops, with 1 only every second loop (Arduino-FOC-drivers)
+    cases: [driver_comms/telemetry]
+    check: "Telemetry: sent every downsample loops, * [[]usual]"
+  - about: >-
+      Telemetry: one instance too many is counted although it has no place in the table, its number then leads past
+      the end of the table (Arduino-FOC-drivers)
+    cases: [driver_comms/telemetry]
+    check: "Telemetry: one more than TELEMETRY_MAX_TELEMETRIES [[]large]"
+  - about: >-
+      CAT24I2CFlashSettingsStorage: the address by default, 0xA0, is the one on 8 bits; Arduino expects 7 bits, 0x50:
+      the memory never answers, and saveSettings() returns a success (Arduino-FOC-drivers)
+    cases: [driver_comms/settings]
+    check: "*: saved and loaded, address by default [[]usual]"
+  - about: >-
+      CAT24I2CFlashSettingsStorage: a value that crosses a limit of 32 bytes is written round the start of the page:
+      settings destroyed once about 30 bytes are saved, without an error (Arduino-FOC-drivers)
+    cases: [driver_comms/settings]
+    check: "*: saved and loaded, 14 registers of two motors [[]usual]"
+  - about: >-
+      SettingsStorage without setRegisters(): the README says that the calibration is saved, nothing is, and both
+      functions return a success (Arduino-FOC-drivers)
+    cases: [driver_comms/settings]
+    check: "*: saved and loaded, registers by default [[]usual]"
+  - about: >-
+      PreciseAngle from a negative angle: the negative rest of the division goes into an unsigned number, the angle is
+      wrong (by 4 turns here, a board with an FPU gives 0) (Arduino-FOC-drivers)
+    cases: [driver_utilities/PreciseAngle]
+    check: "PreciseAngle: from radians [[]negative]"
+  - about: >-
+      TrapezoidalPlanner: a target changed during a move starts again from the lowest speed: the speed asked falls at
+      once from full speed (Arduino-FOC-drivers)
+    cases: [driver_utilities/TrapezoidalPlanner]
+    check: "TrapezoidalPlanner: target changed on the way [[]usual]"
