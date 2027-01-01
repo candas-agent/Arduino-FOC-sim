@@ -5,6 +5,13 @@
 #   head: commit of the pull request; short: a few words for the table; text: paragraphs of the report;
 #   checked: how it was checked
 causes:
+  604:
+    head: ddd124ac1c
+    short: "not a defect: the 10 ms wait moves the instants of two sensorless runs; the zero it corrects is not the cause"
+    text:
+      - "The change waits 10 ms before it measures the zero of the current, so the motor starts its open loop with other timings. In these two sensorless runs on the B-G431B-ESC1, the open loop hunts, and what is left after the change to the observer depends on small differences of timing."
+      - "`drone-observer...`: the ripple of the speed is 0.29 rad/s peak to peak at 90 rad/s, for 0.11 on dev. `gimbal-observer...loop_pause`: 0.27 rad/s at 15 rad/s for 0.17, and the speed settles in 0.21 s for 0.05 s after a pause of the loop."
+    checked: "dev with only the wait added, its zero still wrong, fails the same two runs with about the same values. dev with only the right zero, without the wait, passes both."
   616:
     head: aa46d4e2fb
     short: "not a defect: four more clock readings per loop move the instants of these tests"
