@@ -270,7 +270,7 @@ def main():
 
     # the drivers library: its own tests, table and reports
     f = up.driver_filters
-    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*,stm32_sensors_m0/*"}, "drivers: the tests of the changed folder only")
+    check(f(["src/encoders/stm32hwencoder/STM32HWEncoder.cpp"], True) == {"targeted": "stm32_sensors/*,stm32_sensors_more/*,stm32_sensors_m0/*"}, "drivers: the tests of the changed folder only")
     check(list(f(["src/encoders/smoothing/SmoothingSensor.h"], True)) == ["examples", "targeted", "phased", "low_side"] and
           list(f(["src/encoders/smoothing/SmoothingSensor.h"], False)) == ["examples", "targeted"], "drivers: SmoothingSensor, the four suites")
     check(not f(["src/encoders/tle5012b/STM32TLE5012B.cpp", "src/encoders/smoothing/README.md"], True), "drivers: no test, or documentation only")

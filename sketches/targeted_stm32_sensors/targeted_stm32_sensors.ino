@@ -6,7 +6,9 @@
 //        8 STM32HWEncoder, setCurrentAngle()
 // Every check runs:  CHECK <ok|FAIL> <name> [<board>] | <detail>
 #include <SimpleFOC.h>
+#ifndef GD32F1x0
 #include "encoders/stm32hwencoder/STM32HWEncoder.h"
+#endif
 #include "signals.h"
 
 // ---------------------------------------------------------------- the sensors
@@ -19,6 +21,16 @@ static void hA() { hs->handleA(); }
 static void hB() { hs->handleB(); }
 static void hC() { hs->handleC(); }
 static MagneticSensorPWM* mp;
+#ifdef GD32F1x0
+// The GD32 Arduino core declares pulseIn() for C and defines another function of this name, with other types: a program with
+// MagneticSensorPWM cannot be linked. This is what a user can add (and the check says so)
+static bool g_no_pulse_in = false;
+uint32_t pulseIn(uint32_t pin, uint32_t state, uint32_t timeout);
+extern "C" __attribute__((weak)) unsigned long pulseIn(pin_size_t pin, uint8_t state, unsigned long timeout) {
+  g_no_pulse_in = true;
+  return pulseIn((uint32_t)pin, (uint32_t)state, (uint32_t)timeout);
+}
+#endif
 static void doPwm() { mp->handlePWM(); }
 
 // speed and position while the signals of steps [1/s] go on for 30 ms; the program asks each millisecond
@@ -75,8 +87,12 @@ void setup() {
     check(fabs(x - truth) < 1e-3, "position after the index", "%.4f rad for %.4f rad", x, truth);
   } else if (use == 2) {
     static BLDCDriver3PWM driver(PA8, PA9, PA10);
-#if defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
+#ifdef GD32F1x0
     static LowsideCurrentSense cs(0.05f, 1, PA0, PA1, PA2);
+#elif defined(STM32G4xx) || defined(STM32G0xx) || defined(STM32F0xx)
+    static LowsideCurrentSense cs(0.05f, 1, PA0, PA1, PA2);
+#elif defined(STM32F103xB)
+    static LowsideCurrentSense cs(0.05f, 1, PA1, PA2, PA3);
 #elif defined(STM32H7xx)
     static LowsideCurrentSense cs(0.05f, 1, PC0, PC1, PA3);
 #else
@@ -108,6 +124,10 @@ void setup() {
     if (use == 5) mp->enableInterrupt(doPwm);
     mp->timeout_us = 2500;
     mp->init();
+#ifdef GD32F1x0
+    (void)pulseIn((pin_size_t)A, (uint8_t)HIGH, 1UL);  // it is in every program with this class, called or not
+    check(!g_no_pulse_in, "starts", g_no_pulse_in ? "the core has no pulseIn(): the program cannot be linked, going on with one made for it" : "the core has pulseIn()");
+#endif
     double worst = 0, at_duty = 0;
     for (double duty : {0.05, 0.3, 0.5, 0.77, 0.95}) {
       pulses(0.015, 1000, duty);
@@ -122,6 +142,7 @@ void setup() {
       waitUntil(end - 0.0005);
     }
     check(fabs(worst) < 0.005 * _2PI, "position", "largest error %.4f rad (%.1f us), pulse of %.0f us", worst, worst / _2PI * 1000, at_duty * 1000);
+#ifndef GD32F1x0  // the drivers library has no such code for it
   } else if (use == 6) {
     simPin(digitalPinToPinName(A), a4(0)); simPin(digitalPinToPinName(B), b4(0));
     static STM32HWEncoder hw(1024, A, B);
@@ -164,6 +185,7 @@ void setup() {
       hw.update(); hw.getVelocity();
     }
     check(fabs(fastest) < 0.1, "speed after setCurrentAngle()", "at most %.1f rad/s, the motor stands still", fastest);
+#endif
   }
 }
 void loop() {

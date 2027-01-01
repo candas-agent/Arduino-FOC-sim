@@ -13,6 +13,7 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
   `sketches/targeted_stm32_adc`, `_inline`, `_sensors`, `_pwm_input`, `_bus`, `_serial`, `_protect` and `_two_motors`, and for the end-to-end runs `phased.py --board` / `--stm32`, with the code of ST that `suite/stm32core.py` downloads: [docs/stm32.md](docs/stm32.md))
 - `sim/chips/`, `suite/avr.py`: Arduino Uno and Mega in the emulator simavr, for the targeted tests `avr_*` ([docs/chips.md](docs/chips.md)); ESP32 calculations: `.github/workflows/esp32.yml`
 - `sim/esp32/`, `suite/esp32core.py`: a simulated ESP32, S3, C3 and C6 for the library's own ESP32 code and the PWM drivers of Espressif ([docs/esp32.md](docs/esp32.md)); shared with the STM32: `sim/motor_pins.h`, `sim/duty_time.h`
+- `sim/gd32/`, `suite/gd32core.py`: a simulated GD32F130 with the GD32 Arduino core, on the peripherals of `sim/stm32/board` ([docs/gd32.md](docs/gd32.md))
 - `tests/`: `examples.yaml` (sketches, wiring), `motors.yaml`, `variants.yaml`, `scenarios.yaml`, `edge_cases.yaml`,
   `calibration.yaml` (start-up routines), `features.yaml` (later examples and modes, read as if written in
   `examples.yaml` / `scenarios.yaml`), `fuzz.yaml`, `reference/dev.json`; `phased.yaml` + `reference/phased.json`:

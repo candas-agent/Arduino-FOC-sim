@@ -2,7 +2,9 @@
 #pragma once
 #include <stdarg.h>
 #include "sim_truth.h"
-#ifdef STM32F0xx
+#ifdef GD32F1x0
+#define BOARD "GD32F130"
+#elif defined(STM32F0xx)
 #define BOARD "F072"
 #elif defined(STM32G0xx)
 #define BOARD "G071"
@@ -19,8 +21,13 @@
 #else
 #define BOARD "G431"
 #endif
+#include "other_chips.h"
 
+#ifdef GD32F1x0
+static const int A = PB11, B = PF1, C = PC14;  // the halls of a split hoverboard
+#else
 static const int A = PB4, B = PB5, C = PB8;  // PB4 and PB5: channels 1 and 2 of TIM3, a 16-bit timer
+#endif
 static void check(bool ok, const char* name, const char* fmt, ...) {
   char detail[400], line[600];
   va_list ap;

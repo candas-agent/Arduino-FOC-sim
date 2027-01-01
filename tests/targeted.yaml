@@ -116,6 +116,13 @@ columns:
     currents with analogRead: ["currents after analogRead()*", "currents with MagneticSensorAnalog*", "currents, low-side and in-line*", "currents, other pin*"]
     12 bits: ["currents after analogReadResolution*"]
     other pin: ["other pin*", "angle*"]
+  gd32_motor:
+    start: ["starts*", "zero*"]
+    PWM: ["duty*", "both sides*", "dead time*", "frequency*"]
+    phase states: ["phase states*", "all off*"]
+    currents: ["currents \\[*", "currents, *", "instant*", "age*"]
+    other pin: ["other pin*", "angle*"]
+    currents with analogRead: ["currents after*", "currents with*"]
   stm32_sensors:
     start: ["starts*"]
     speed: ["speed*"]
@@ -602,6 +609,28 @@ families:
     axes:
       mcu: [h743]
       mcu_wiring: [TIM1]
+  # other processors of the same families, with fewer or more timers and ADCs
+  stm32_current_sense_more:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32F103C8 and F405
+    about: the same on an STM32F103C8 (Blue Pill, no PC0 to PC3) and an STM32F405
+    axes:
+      mcu: [f103c8, f103c8_irq, f405, f405_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors, read_first]
+  stm32_current_sense_f411:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32F411
+    about: the same on an STM32F411, which has one ADC (one motor at most)
+    axes:
+      mcu: [f411, f411_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, read_first]
+  stm32_current_sense_g474:
+    <<: *stm32_adc
+    title: Low-side current sense on the STM32G474
+    about: the same on an STM32G474, with the ADCs (ADC3, ADC4, ADC5) and the timer (TIM20) that the smaller G4 do not have
+    axes:
+      mcu: [g474, g474_irq]
+      mcu_wiring: [TIM1, TIM2, TIM3, two_sensors, channel_0, two_motors, read_first, ADC3, ADC4_TIM20, ADC5_TIM20]
   stm32_current_sense_six_pwm:
     <<: *stm32_adc
     title: Low-side current sense on STM32, 6PWM without a timer for the ADC
@@ -628,6 +657,19 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476]
       analog_use: [inline, inline_two_motors, low_side_and_pin, low_side_and_sensor, low_side_and_inline, inline_and_regular]
+  stm32_analog_read_more:
+    <<: *stm32_analog_read
+    title: In-line current sense on the STM32F103C8, F405, F411 and G474
+    axes:
+      mcu: [f103c8, f405, f411, g474]
+      analog_use: [inline, low_side_and_pin]
+  stm32_analog_read_f303:
+    <<: *stm32_analog_read
+    title: In-line current sense on an STM32F303
+    about: the in-line current sense on an STM32F303, for which the library has no low-side one
+    axes:
+      mcu: [f303]
+      analog_use: [inline, inline_two_motors, low_side_refused]
   stm32_analog_read_m0:
     <<: *stm32_analog_read
     title: In-line current sense on STM32F0 and G0
@@ -647,13 +689,28 @@ families:
     axes:
       mcu: [f103_irq, f446_irq, f746_irq, g431_irq, h723_irq, l476_irq]
       mcu_sensor: [encoder, encoder_index, encoder_and_low_side, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
+  stm32_sensors_more:
+    <<: *stm32_sensors
+    title: Position sensors with interrupts on the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      mcu_sensor: [encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder]
   stm32_sensors_m0:
     <<: *stm32_sensors
     title: Position sensors with interrupts on STM32F0 and G0
     axes:
       mcu: [f072, g071]
       mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts, hw_encoder, hw_encoder_80000, hw_encoder_set_angle]
-  stm32_pwm_input:
+  gd32_sensors:
+    <<: *stm32_sensors
+    title: Position sensors with interrupts on a GD32F130
+    about: >-
+      encoder, hall and PWM sensors read with the interrupts of the pins and pulseIn() of the GD32 Arduino core
+    drivers: []
+    axes:
+      mcu: [gd32f130]
+      mcu_sensor: [encoder, encoder_index, hall, pwm_pulse_in, pwm_interrupts]
+  stm32_pwm_input: &stm32_pwm_input
     title: PWM sensors measured by a timer of an STM32
     columns: stm32_pwm_input
     no_motor: true
@@ -665,6 +722,12 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       pwm_signal: [1_kHz, 200_Hz, short_pulse, speed_and_direction]
+  stm32_pwm_input_more:
+    <<: *stm32_pwm_input
+    title: PWM sensors measured by a timer of the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      pwm_signal: [1_kHz, speed_and_direction]
   esp32_pwm: &esp32_pwm
     title: PWM of the ESP32 and ESP32-S3
     columns: esp32_pwm
@@ -791,7 +854,7 @@ families:
     axes:
       mcu: [uno_inline, mega]
       chip_use: [current, current_timer0]
-  stm32_break:
+  stm32_break: &stm32_break
     title: Emergency stop input of an STM32 timer
     columns: stm32_break
     no_motor: true
@@ -802,6 +865,12 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       protection: [pin, pin_before_init]
+  stm32_break_more:
+    <<: *stm32_break
+    title: Emergency stop input on the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      protection: [pin]
   stm32_comparator:
     title: Emergency stop by the comparators of an STM32G4
     columns: stm32_break
@@ -824,7 +893,7 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       watchdog_use: [loop, loop_stops]
-  stm32_serial:
+  stm32_serial: &stm32_serial
     title: Serial port of an STM32
     columns: stm32_serial
     no_motor: true
@@ -835,7 +904,7 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       serial_use: [sending, receiving, 100_commands_per_s, no_pause_no_answer, no_pause, no_pause_LF, monitor]
-  stm32_bus:
+  stm32_bus: &stm32_bus
     title: Magnetic sensors on the SPI and I2C of an STM32
     columns: stm32_bus
     no_motor: true
@@ -846,7 +915,49 @@ families:
     axes:
       mcu: [f103, f446, f746, g431, h723, l476, f072, g071]
       bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600, AS5600_400_kHz_before_init, AS5600_400_kHz, AS5600_unplugged, AS5600_bus_stuck]
-  stm32_two_motors:
+  stm32_bus_more:
+    <<: *stm32_bus
+    title: Magnetic sensors on the SPI and I2C of the STM32F103C8, F405, F411, G474 and F303
+    axes:
+      mcu: [f103c8, f405, f411, g474, f303]
+      bus_sensor: [AS5047, MA730, AS5600, AS5600_400_kHz]
+  gd32_motor: &gd32_motor
+    title: PWM and low-side current sense of a GD32F130
+    columns: gd32_motor
+    no_motor: true
+    about: >-
+      the GD32 code of the library (a version that has it), the GD32 Arduino core and the code of GigaDevice
+      on simulated registers: six outputs, currents, other pins read in between
+    needs: src/drivers/hardware_specific/gd32
+    sketch: targeted_gd32_motor
+    motors: [gimbal]
+    axes:
+      mcu: [gd32f130, gd32f130_irq]
+      gd32_use: [6pwm, low_side, low_side_and_analog_read]
+  gd32_stop:
+    <<: *gd32_motor
+    title: Emergency stop input of a GD32F130
+    columns: stm32_break
+    about: the emergency stop pin that the GD32 code of the library sets when it is built with TIMER_BLDC_EMERGENCY_SHUTDOWN_PIN
+    axes:
+      mcu: [gd32f130_stop]
+      gd32_use: [emergency_stop]
+  gd32_analog:
+    <<: *gd32_motor
+    title: analogRead() and analogWrite() of a GD32F130
+    about: what the library does through the GD32 Arduino core alone, analog sensor, in-line current sense and 3PWM driver
+    needs: ""
+    axes:
+      mcu: [gd32f130]
+      gd32_use: [analog_read, inline, 3pwm]
+  gd32_bus:
+    <<: *stm32_bus
+    title: Magnetic sensors on the SPI and I2C of a GD32F130
+    about: magnetic sensors read with the SPI and Wire libraries of the GD32 Arduino core
+    axes:
+      mcu: [gd32f130]
+      bus_sensor: [AS5047, MA730, AS5047_and_encoder, AS5600]
+  stm32_two_motors: &stm32_two_motors
     title: Two motors on one STM32
     columns: stm32_two_motors
     no_motor: true
@@ -859,6 +970,18 @@ families:
     axes:
       mcu: [f103, f103_irq, f446, f446_irq, f746, f746_irq, g431, g431_irq, h723, h723_irq, l476, l476_irq]
       mcu_motors: [TIM1_TIM8, TIM8_TIM1, TIM1_TIM8_6PWM, TIM1_PC6, TIM1_TIM4, TIM4_TIM1, TIM2_TIM4, TIM1_TIM3+4]
+  stm32_two_motors_more:
+    <<: *stm32_two_motors
+    title: Two motors on an STM32F405 and an STM32G474
+    axes:
+      mcu: [f405, g474]
+      mcu_motors: [TIM1_TIM8, TIM1_TIM8_6PWM, TIM1_TIM4, TIM2_TIM4]
+  stm32_two_motors_f103c8:
+    <<: *stm32_two_motors
+    title: Two motors on an STM32F103C8
+    axes:
+      mcu: [f103c8]
+      mcu_motors: [TIM1_TIM4, TIM4_TIM1, TIM2_TIM4]
   sensors:
     title: Position and speed of the sensors
     about: position and speed computed by the sensor classes from known pulses and angles
@@ -1125,7 +1248,7 @@ known_bugs:
     cases: ["stm32_current_sense/f746*_TIM[12]", stm32_current_sense/f746*_two_*, stm32_current_sense/f746*_read_first,
             "stm32_current_sense/h723*_TIM?", stm32_current_sense/h723*_two_*, stm32_current_sense/h723*_read_first]
     check: "*: ADC clock [[]*"
-  - about: >-
+  - about: &kb_analog_read >-
       STM32, low-side current sense and an analogRead() on the same ADC: analogRead() of the STM32 core sets the ADC up again for itself (F1, F4,
       F7: reset, clock off; G4, H7, L4: 10 bits), and the currents are wrong until the next init(). The documentation warns about it
       (docs.simplefoc.com/regular_adc_read) and gives _readRegularADCVoltage() instead
@@ -1157,7 +1280,7 @@ known_bugs:
       in-line current sense of another motor): the currents are wrong from its first reading. No message, init() reports no error
     cases: ["stm32_analog_read/[hl]*_low_side_and_inline"]
     check: "zero*"
-  - about: >-
+  - about: &kb_12_bits >-
       STM32, in-line current sense: the library counts 1024 steps for 3.3 V but never sets the resolution. After analogReadResolution(12) in the
       program (GenericVoltageSense::init(12) of Arduino-FOC-drivers does it), the currents are read 4 times too large
     cases: ["stm32_analog_read/*[0-9]_inline", stm32_analog_read_m0/*_inline]
@@ -1187,7 +1310,7 @@ known_bugs:
       one: an angle of hundreds of thousands of radians
     cases: [stm32_pwm_input/*_short_pulse]
     check: "short pulse*"
-  - about: >-
+  - about: &kb_speed_dir >-
       STM32SpeedDirInput (Arduino-FOC-drivers): the constructor passes on its own member _pwm_freq, not set yet, in place of the frequency
       given (0 for a global object). The timer overflows when the signal is slow
     cases: [stm32_pwm_input/*_speed_and_direction]
@@ -1244,13 +1367,13 @@ known_bugs:
       Cortex-M3. What follows the six timers is read as timers; with two timers the program can stop there. A 3PWM driver is refused as it must be
     cases: [stm32_current_sense_six_pwm/*]
     check: "*: starts [[]*"
-  - about: >-
+  - about: &kb_zero >-
       low-side current sense on STM32: the calibration of the zero reads the ADC before its first conversion. This first reading is
       0 V, and the mean of the 2000 readings is off by one step of the ADC (simplefoc/Arduino-FOC#604)
     cases: ["stm32_current_sense/f*_TIM[12]", stm32_current_sense/f*_two_*, stm32_current_sense/f*_read_first, "stm32_current_sense/[gh]*",
             "stm32_current_sense/l476*_TIM?", stm32_current_sense/l476*_channel_0, stm32_current_sense/l476*_two_motors, stm32_current_sense_esc1/*]
     check: "*: zero [[]*"
-  - about: >-
+  - about: &kb_f1_irq >-
       STM32F1, currents read by the interrupt of the ADC (build flag SIMPLEFOC_STM32_ADC_INTERRUPT, or a timer other than TIM1 and
       TIM8): the interrupt is switched off after the first conversion, the currents never change again (simplefoc/Arduino-FOC#594)
     cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
@@ -1262,7 +1385,7 @@ known_bugs:
     cases: [stm32_current_sense/f103_TIM2, stm32_current_sense/f103_two_motors, "stm32_current_sense/f103_irq_TIM[12]",
             stm32_current_sense/f103_irq_two_*, stm32_current_sense/f103_irq_read_first]
     check: "*: age [[]*"
-  - about: >-
+  - about: &kb_udis >-
       STM32, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): such a timer starts the ADC twice per PWM period,
       and the library keeps one result out of two. Writing the duty cycles holds back the update of the timer (UDIS): when it falls in
       that moment, one start is lost, and the library then keeps the other half, read while the low sides are off, until the next loss
@@ -1277,7 +1400,7 @@ known_bugs:
     check: "*: [ac][gu]*"  # age, currents
     passing: some
     chance: ["*: currents [[]*", "*: currents, other pins read [[]*", "*: age [[]*"]
-  - about: >-
+  - about: &kb_irq_sort >-
       STM32, build flag SIMPLEFOC_STM32_ADC_INTERRUPT, motor on a timer without repetition counter (all but TIM1, TIM8 and TIM20): the
       results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
     cases: ["stm32_current_sense/f[47]46_irq_TIM2", "stm32_current_sense/f[47]46_irq_two_motors", "stm32_current_sense/[ghl]*_irq_TIM[23]",
@@ -1288,13 +1411,13 @@ known_bugs:
       results are not sorted (`needs_downsample` stays false), one out of two is read while the low sides are off
     cases: [stm32_current_sense/l476_irq_two_motors, stm32_current_sense/g431_irq_two_motors]
     check: "*: age [[]*"
-  - about: >-
+  - about: &kb_channel_0 >-
       STM32F1, F4 and F7, a current sensor on PA0: this pin is channel 0 of the ADC, whose number in the drivers of ST is 0, which the library
       takes for "not found" (_getADCChannelFromPinMap). init() never returns
     cases: [stm32_current_sense/f*_channel_0]
     check: "*: starts [[]*"
   # two motors on one STM32: first the two defects that only show there, then those above, which reach one motor or the other
-  - about: >-
+  - about: &kb_tim8 >-
       STM32F1 and F4, low-side current sense of a motor on TIM8 (or TIM3): init() fails, the library has no start of the ADC for this
       timer. The processor has one, by the channel 4 of the timer
     cases: ["stm32_two_motors/f103*_TIM1_TIM8*", "stm32_two_motors/f103*_TIM1_PC6", "stm32_two_motors/f446*_TIM1_TIM8*", "stm32_two_motors/f446*_TIM1_PC6"]
@@ -1364,6 +1487,92 @@ known_bugs:
     check: "*, motor 2 [[]*"
     passing: some
     chance: ["*: currents, motor *", "*: age, *", "*: closed loop, *", "*: other motor off and on, *"]
+  # the other STM32 (docs/stm32.md): the same defects as above
+  - about: *kb_channel_0
+    cases: ["stm32_current_sense_more/*_channel_0", "stm32_current_sense_f411/*_channel_0"]
+    check: "*: starts [[]*"
+  - about: *kb_zero
+    cases: ["stm32_current_sense_more/*_TIM[12]", "stm32_current_sense_more/*_two_*", "stm32_current_sense_more/*_read_first", "stm32_current_sense_f411/*_TIM[12]", "stm32_current_sense_f411/*_two_*", "stm32_current_sense_f411/*_read_first", "stm32_current_sense_g474/*"]
+    check: "*: zero [[]*"
+  - about: *kb_f1_irq
+    cases: ["stm32_current_sense_more/f103c8_TIM2", "stm32_current_sense_more/f103c8_two_motors", "stm32_current_sense_more/f103c8_irq_TIM[12]", "stm32_current_sense_more/f103c8_irq_two_*", "stm32_current_sense_more/f103c8_irq_read_first"]
+    check: "*: currents*"
+  - about: *kb_f1_irq
+    cases: ["stm32_current_sense_more/f103c8_TIM2", "stm32_current_sense_more/f103c8_two_motors", "stm32_current_sense_more/f103c8_irq_TIM[12]", "stm32_current_sense_more/f103c8_irq_two_*", "stm32_current_sense_more/f103c8_irq_read_first"]
+    check: "*: age [[]*"
+  - about: *kb_udis
+    cases: ["stm32_current_sense_more/f405_TIM2", "stm32_current_sense_more/f405_two_motors", "stm32_current_sense_f411/f411_TIM2", "stm32_current_sense_g474/g474_TIM[23]", "stm32_current_sense_g474/g474_two_motors"]
+    check: "*: currents, duty changes [[]*"
+  - about: *kb_udis
+    cases: ["stm32_current_sense_more/f405_TIM2", "stm32_current_sense_more/f405_two_motors", "stm32_current_sense_f411/f411_TIM2", "stm32_current_sense_g474/g474_TIM[23]", "stm32_current_sense_g474/g474_two_motors"]
+    check: "*: [ac][gu]*"
+    passing: some
+    chance: ["*: currents [[]*", "*: currents, other pins read [[]*", "*: age [[]*"]
+  - about: *kb_irq_sort
+    cases: ["stm32_current_sense_more/f405_irq_TIM2", "stm32_current_sense_more/f405_irq_two_motors", "stm32_current_sense_f411/f411_irq_TIM2", "stm32_current_sense_g474/g474_irq_TIM[23]", "stm32_current_sense_g474/g474_irq_two_motors"]
+    check: "*: currents*"
+  - about: *kb_irq_sort
+    cases: ["stm32_current_sense_more/f405_irq_TIM2", "stm32_current_sense_more/f405_irq_two_motors", "stm32_current_sense_f411/f411_irq_TIM2", "stm32_current_sense_g474/g474_irq_TIM[23]", "stm32_current_sense_g474/g474_irq_two_motors"]
+    check: "*: age [[]*"
+    passing: some
+  - about: *kb_analog_read
+    cases: ["stm32_analog_read_more/*_low_side_and_pin"]
+    check: "currents after analogRead()*"
+  - about: *kb_analog_read
+    cases: ["stm32_analog_read_more/*_low_side_and_pin"]
+    check: "other pin [[]*"
+    passing: some
+  - about: *kb_12_bits
+    cases: ["stm32_analog_read_more/*_inline", "stm32_analog_read_f303/*_inline"]
+    check: "currents after analogReadResolution*"
+  - about: *kb_speed_dir
+    cases: ["stm32_pwm_input_more/*_speed_and_direction"]
+    check: "speed and direction*"
+  - about: *kb_tim8
+    cases: ["stm32_two_motors_more/f405_TIM1_TIM8*"]
+    check: "*: starts, motor 2 [[]*"
+  - about: *kb_zero
+    cases: ["stm32_two_motors_more/*", "stm32_two_motors_f103c8/*"]
+    check: "*: zero, *"
+  - about: *kb_f1_irq
+    cases: ["stm32_two_motors_f103c8/f103c8_TIM[24]_*"]
+    check: "*, motor 1 [[]*"
+  - about: *kb_f1_irq
+    cases: ["stm32_two_motors_f103c8/f103c8_TIM[12]_TIM4"]
+    check: "*, motor 2 [[]*"
+  - about: *kb_udis
+    cases: ["stm32_two_motors_more/*_TIM2_TIM4"]
+    check: "*, motor 1 [[]*"
+    passing: some
+    chance: ["*: currents, motor *", "*: age, *", "*: closed loop, *", "*: other motor off and on, *"]
+  - about: *kb_udis
+    cases: ["stm32_two_motors_more/*_TIM[12]_TIM4"]
+    check: "*, motor 2 [[]*"
+    passing: some
+    chance: ["*: currents, motor *", "*: age, *", "*: closed loop, *", "*: other motor off and on, *"]
+  # GD32F130 (docs/gd32.md): its Arduino core, or the library without code for it
+  - about: >-
+      GD32 Arduino core: pulseIn() is declared in C++ and defined in C, a program with MagneticSensorPWM does not link
+    cases: [gd32_sensors/*_pwm_*]
+    check: "starts*"
+  - about: >-
+      GD32 Arduino core: micros() goes back by up to 1 ms now and then, and pulseIn() then returns 0
+    cases: [gd32_sensors/*_pwm_pulse_in]
+    check: "position*"
+  - about: >-
+      GD32 Arduino core: after endTransmission(false), Wire waits for the bus to be free while it holds it itself. The reading fails after
+      about 0.2 s, an I2C sensor is never read
+    cases: [gd32_bus/*_AS5600]
+  - about: >-
+      no GD32 code in the library for the in-line current sense: 5 V and 1024 steps, as on an Arduino Uno. The currents are 1.52 times too large
+    cases: [gd32_analog/*_inline]
+  - about: >-
+      no GD32 code in the library for BLDCDriver3PWM: analogWrite() of the GD32 Arduino core, 1 kHz, with a number of alternate function read beyond
+      the end of its table
+    cases: [gd32_analog/*_3pwm]
+  - about: *kb_zero
+    cases: [gd32_motor/*_low_side*]
+    check: "zero*"
   - about: >-
       HallSensor::getVelocity: the time since the last pulse is held in a signed 32 bit number. After 35.8 min at
       standstill it becomes negative, and the speed is again the one of the last two pulses, for the next 35.8 min

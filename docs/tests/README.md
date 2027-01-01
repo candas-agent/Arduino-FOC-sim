@@ -98,15 +98,20 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [6PWM driver, motor running](targeted_six_pwm_motor.md)
 - [6PWM driver, current sense](targeted_six_pwm_current.md)
 - [6PWM on STM32 timers](targeted_stm32_six_pwm.md)
-- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md), [Low-side current sense on STM32, 6PWM without a timer for the ADC](targeted_stm32_current_sense_six_pwm.md)
-- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md), [In-line current sense on STM32F0 and G0](targeted_stm32_analog_read_m0.md)
-- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [Position sensors with interrupts on STM32F0 and G0](targeted_stm32_sensors_m0.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md)
-- [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md)
+- [Low-side current sense on STM32](targeted_stm32_current_sense.md), [Low-side current sense on the STM32H743](targeted_stm32_current_sense_h743.md), [Low-side current sense on the B-G431B-ESC1](targeted_stm32_current_sense_esc1.md), [Low-side current sense on STM32, 6PWM without a timer for the ADC](targeted_stm32_current_sense_six_pwm.md), [Low-side current sense on the STM32F103C8 and F405](targeted_stm32_current_sense_more.md), [Low-side current sense on the STM32F411](targeted_stm32_current_sense_f411.md), [Low-side current sense on the STM32G474](targeted_stm32_current_sense_g474.md)
+- [In-line current sense and analogRead() on STM32](targeted_stm32_analog_read.md), [In-line current sense on STM32F0 and G0](targeted_stm32_analog_read_m0.md), [In-line current sense on the STM32F103C8, F405, F411 and G474](targeted_stm32_analog_read_more.md), [In-line current sense on an STM32F303](targeted_stm32_analog_read_f303.md)
+- [Position sensors with interrupts on STM32](targeted_stm32_sensors.md), [Position sensors with interrupts on STM32F0 and G0](targeted_stm32_sensors_m0.md), [PWM sensors measured by a timer of an STM32](targeted_stm32_pwm_input.md), [Position sensors with interrupts on the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_sensors_more.md), [PWM sensors measured by a timer of the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_pwm_input_more.md)
+- [Magnetic sensors on the SPI and I2C of an STM32](targeted_stm32_bus.md), [Magnetic sensors on the SPI and I2C of the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_bus_more.md)
 - [Serial port of an STM32](targeted_stm32_serial.md)
-- [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md)
-- [Two motors on one STM32](targeted_stm32_two_motors.md)
+- [Emergency stop input of an STM32 timer](targeted_stm32_break.md), [Emergency stop by the comparators of an STM32G4](targeted_stm32_comparator.md), [Watchdog of an STM32](targeted_stm32_watchdog.md), [Emergency stop input on the STM32F103C8, F405, F411, G474 and F303](targeted_stm32_break_more.md)
+- [Two motors on one STM32](targeted_stm32_two_motors.md), [Two motors on an STM32F405 and an STM32G474](targeted_stm32_two_motors_more.md), [Two motors on an STM32F103C8](targeted_stm32_two_motors_f103c8.md)
 - [Current sense, low side](targeted_current_sense_low_side.md)
 - [Low-side current sense, time to measure](targeted_low_side_window.md), [Low-side current sense, top speed](targeted_low_side_top_speed.md), [Low-side current sense, enable](targeted_low_side_enable.md)
+
+### GD32
+
+- [PWM and low-side current sense of a GD32F130](targeted_gd32_motor.md), [analogRead() and analogWrite() of a GD32F130](targeted_gd32_analog.md), [Emergency stop input of a GD32F130](targeted_gd32_stop.md)
+- [Position sensors with interrupts on a GD32F130](targeted_gd32_sensors.md), [Magnetic sensors on the SPI and I2C of a GD32F130](targeted_gd32_bus.md)
 
 ### Arduino Uno and Mega
 

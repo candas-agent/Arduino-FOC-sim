@@ -21,17 +21,22 @@ L4 = "variants/STM32L4xx/L475R(C-E-G)T_L476R(C-E-G)T_L486RGT"
 H7 = "variants/STM32H7xx/H742Z(G-I)T_H743Z(G-I)T_H747A(G-I)I_H747I(G-I)T_H750ZBT_H753ZIT_H757AII_H757IIT"
 F0 = "variants/STM32F0xx/F072R8T_F072RB(H-I-T)"
 G0 = "variants/STM32G0xx/G071R(6-8)T_G071RB(I-T)_G081RB(I-T)"
+F1C8 = "variants/STM32F1xx/F103C8T_F103CB(T-U)"
+F3 = "variants/STM32F3xx/F303R(D-E)T"
+F405 = "variants/STM32F4xx/F405RGT_F415RGT"
+F411 = "variants/STM32F4xx/F411R(C-E)T"
+G474 = "variants/STM32G4xx/G473R(B-C-E)T_G474R(B-C-E)T_G483RET_G484RET"
 H72 = "variants/STM32H7xx/H723Z(E-G)T_H730ZBT_H733ZGT"
-for _f in ("F0", "F1", "F4", "F7", "G0", "G4", "H7", "L4"):
+for _f in ("F0", "F1", "F3", "F4", "F7", "G0", "G4", "H7", "L4"):
     PATHS += ["/system/Drivers/STM32%sxx_HAL_Driver/Inc/" % _f, "/system/Drivers/STM32%sxx_HAL_Driver/Src/" % _f,
               "/system/Drivers/CMSIS/Device/ST/STM32%sxx/Include/" % _f, "/system/STM32%sxx/" % _f]
-PATHS += ["/%s/" % v for v in (F0, F1, F4, F7, G0, G4, H7, H72, L4)]
+PATHS += ["/%s/" % v for v in (F0, F1, F1C8, F3, F4, F405, F411, F7, G0, G4, G474, H7, H72, L4)]
 
 # the simulated boards. files: of the HAL (drivers of ST) and of the variant that are compiled
 _HAL = ["adc", "adc_ex", "tim", "tim_ex", "rcc", "rcc_ex", "dma", "gpio", "spi", "i2c", "uart"]
 
 
-_EX = {"F0": ["i2c_ex", "spi_ex", "uart_ex"], "G0": ["i2c_ex", "spi_ex", "uart_ex"], "F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex", "uart_ex"], "H7": ["i2c_ex", "spi_ex", "uart_ex"], "L4": ["i2c_ex", "spi_ex", "uart_ex"]}  # files that only some families have
+_EX = {"F0": ["i2c_ex", "spi_ex", "uart_ex"], "F3": ["i2c_ex", "spi_ex", "uart_ex"], "G0": ["i2c_ex", "spi_ex", "uart_ex"], "F4": ["i2c_ex"], "F7": ["i2c_ex"], "G4": ["i2c_ex", "spi_ex", "uart_ex"], "H7": ["i2c_ex", "spi_ex", "uart_ex"], "L4": ["i2c_ex", "spi_ex", "uart_ex"]}  # files that only some families have
 
 
 def _generic(family, variant, chip, board, more):
@@ -55,6 +60,12 @@ BOARDS = {
     "f746": _generic("F7", F7, "STM32F746xx", "ARDUINO_GENERIC_F746ZGTX", ["pwr", "pwr_ex"]),
     "l476": _generic("L4", L4, "STM32L476xx", "ARDUINO_GENERIC_L476RGTX", ["pwr", "pwr_ex"]),
     "h723": _generic("H7", H72, "STM32H723xx", "ARDUINO_GENERIC_H723ZGTX", ["pwr", "pwr_ex"]),
+    # other processors of families already there, with fewer or more timers and ADCs
+    "f103c8": _generic("F1", F1C8, "STM32F103xB", "ARDUINO_GENERIC_F103C8TX", []),
+    "f405": _generic("F4", F405, "STM32F405xx", "ARDUINO_GENERIC_F405RGTX", ["pwr", "pwr_ex"]),
+    "f411": _generic("F4", F411, "STM32F411xE", "ARDUINO_GENERIC_F411RETX", ["pwr", "pwr_ex"]),
+    "g474": _generic("G4", G474, "STM32G474xx", "ARDUINO_GENERIC_G474RETX", ["dma_ex", "opamp", "opamp_ex", "pwr_ex"]),
+    "f303": _generic("F3", F3, "STM32F303xE", "ARDUINO_GENERIC_F303RETX", ["pwr", "pwr_ex"]),
     # not the generic board: it runs its buses at 480 MHz, twice the limit of the processor
     "h743": {"family": "H7", "variant": H7, "defines": ["STM32H7xx", "STM32H743xx", "ARDUINO_NUCLEO_H743ZI"], "variant_h": "variant_NUCLEO_H743ZI.h",
              "hal": _HAL + ["pwr", "pwr_ex"], "sources": ["PeripheralPins.c", "variant_NUCLEO_H743ZI.cpp"]},
@@ -80,7 +91,7 @@ def _git(args, cwd):
 
 
 def version():
-    return "%s-21" % SHA[:12]  # last number: version of _prepare
+    return "%s-22" % SHA[:12]  # last number: version of _prepare
 
 
 def fetch(cache_dir):

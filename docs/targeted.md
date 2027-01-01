@@ -55,6 +55,8 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `stm32_six_pwm` | 2 groups | the library's own STM32 timer code: which timers it takes for the six pins, and what the pins then do; no motor |
 | `stm32_current_sense`, `stm32_current_sense_h743`, `stm32_current_sense_esc1`, `stm32_current_sense_six_pwm` | 89 cases | the library's own STM32 code for the low-side current sense on a simulated processor ([docs/stm32.md](stm32.md)): STM32F103, F446, F746, G431, H723, L476, B-G431B-ESC1, with and without `SIMPLEFOC_STM32_ADC_INTERRUPT`, seven sets of pins, and STM32H743; no motor |
 | `stm32_analog_read_m0`, `stm32_sensors_m0` | 20 cases | the current sense with `analogRead()` and the position sensors on an STM32F072 (Cortex-M0) and an STM32G071 (Cortex-M0+); the library has no low-side sense for them, and must say so |
+| `stm32_*_more`, `stm32_*_f411`, `stm32_*_g474`, `stm32_*_f303`, `stm32_*_f103c8` | 142 cases | a part of the tests above and below on an STM32F103C8 (Blue Pill), F405, F411, G474 and F303 ([stm32.md](stm32.md)) |
+| `gd32_motor`, `gd32_stop`, `gd32_analog`, `gd32_sensors`, `gd32_bus` | 19 cases | a simulated GD32F130 with its Arduino core ([gd32.md](gd32.md)). `gd32_motor` and `gd32_stop` only with a version of the library that has GD32 code |
 | `esp32_pwm`, `esp32_pwm_ledc`, `esp32_pwm_software`, `esp32_pwm_c3`, `esp32_pwm_c6` | 47 cases | the PWM pins of one to four motors on a simulated ESP32, ESP32-S3, ESP32-C3 and ESP32-C6, with the library's own code and the drivers of Espressif ([esp32.md](esp32.md)) |
 | `esp32_current`, `esp32_current_software`, `esp32_current_ledc`, `esp32_current_c3`, `esp32_current_c6` | 43 cases | the in-line and low-side current senses on the same processors, one or two motors, next to other analog pins or an encoder |
 | `avr_numbers`, `avr_clock`, `avr_motor`, `avr_halls`, `avr_current` | 31 cases | the program of an Arduino Uno or Mega in an emulator, with the simulated motor ([docs/chips.md](chips.md)) |
@@ -79,7 +81,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
-Not covered yet: the ADC and PWM code of processors other than STM32, ESP32 and the Arduino Uno and Mega. In Arduino-FOC-drivers: the CAN bus, the
+Not covered yet: the ADC and PWM code of processors other than STM32, GD32F130, ESP32 and the Arduino Uno and Mega. In Arduino-FOC-drivers: the CAN bus, the
 TLE5012B, the low power encoder, the CORDIC, the settings in the flash of a processor, the STSPIN32G4, the encoder of the ESP32, and everything for the RP2040 and the SAMD.
 
 ## How a case is judged
@@ -196,7 +198,8 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-reversed"></a>reversed | 1: sensor mounted the other way round, its angle decreases when the motor turns forward |
 | <a name="case-index-at-turn"></a>index at [turn] | place of the encoder index on the turn |
 | <a name="case-rotor-at-deg"></a>rotor at [deg] | electrical angle of the rotor at power-up |
-| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, `f072`, `g071`, or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT`. `uno`, `mega`: Arduino Uno and Mega ([chips.md](chips.md)), `uno_inline` the Uno with the current sense. `esp32`, `esp32s3`, `esp32_ledc`, `esp32_softdt`: ESP32 ([esp32.md](esp32.md)) |
+| <a name="case-gd32-use"></a>gd32_use | what the program uses on the GD32F130: the outputs of a 6PWM driver, the low-side current sense, the same with `analogRead()` of another pin, an analog sensor, the in-line current sense, a 3PWM driver, the emergency stop pin |
+| <a name="case-processor"></a>processor | STM32 simulated with its own code: `f103`, `f446`, `f746`, `g431`, `h723`, `h743`, `l476`, `f072`, `g071`, `f103c8`, `f405`, `f411`, `g474`, `f303`, `gd32f130` ([gd32.md](gd32.md); `_stop`: with its emergency stop pin), or the B-G431B-ESC1 (`esc1`); `_irq`: built with the flag `SIMPLEFOC_STM32_ADC_INTERRUPT`. `uno`, `mega`: Arduino Uno and Mega ([chips.md](chips.md)), `uno_inline` the Uno with the current sense. `esp32`, `esp32s3`, `esp32_ledc`, `esp32_softdt`: ESP32 ([esp32.md](esp32.md)) |
 | <a name="case-esp32-pwm"></a>esp32_pwm | motors that the program starts one after the other, by their number of PWM outputs. 25 kHz; `two_3PWM_two_frequencies`: 25 and 20 kHz |
 | <a name="case-esp32-current"></a>esp32_current | current senses that the program starts: in-line or low-side, one or two motors, frequency of the PWM (25 kHz otherwise); `and_pin`, `and_pin_adc2`: another pin read with `analogRead()`, on the ADC of the currents or on the other one; `and_sensor`: a `MagneticSensorAnalog`; `and_encoder`: an encoder; `inline_adc2`: ESP32-C3, phase C on GPIO5, a pin of its second ADC |
 | <a name="case-magnet"></a>magnet | what the two linear hall sensors see: `rotor` the magnets of the motor (waves of 180 and 220 counts, 10 bit ADC), `shaft` one magnet on the shaft (1440 and 1760 counts, 12 bit ADC) |
@@ -426,6 +429,21 @@ The timer of the motor has an input that switches its outputs off without the pr
 | <a name="stm32_break-again"></a>again | the cause is gone, the program sets `MOE` | outputs that switch | none does |
 
 After such a stop, only the program can start the outputs again: `driver.enable()` does not, and the library gives no sign that they are off.
+
+<a name="gd32_motor"></a>
+
+### GD32F130: `gd32_motor`, `gd32_analog`
+
+PWM, currents and other analog pins of a simulated GD32F130 ([gd32.md](gd32.md)). `gd32_sensors`, `gd32_bus` and `gd32_stop` have the columns of the same tests on STM32.
+
+| column | what the test does | compared with | fails when |
+|---|---|---|---|
+| <a name="gd32_motor-start"></a>start | `driver.init()`, `current_sense.init()`, and the zeros found by the calibration | both must work; the voltage of the amplifiers without current | one fails, or a zero is off by one step of the ADC or more |
+| <a name="gd32_motor-pwm"></a>PWM | sets of duty cycles, each edge of the pins timed | the duty cycles, the dead time and the frequency asked | a pulse or the dead time is wrong, both sides of a phase are on at once |
+| <a name="gd32_motor-phase-states"></a>phase states | each phase switched off, or one side only, and all off | the outputs that must be on | another output is on |
+| <a name="gd32_motor-currents"></a>currents | sets of currents, duty cycles that change, the instant of each reading | the current given to each phase, the time during which its low side conducts | a current is wrong, or is read at the wrong time |
+| <a name="gd32_motor-other-pin"></a>other pin | another analog pin, or an analog sensor, read in between | its voltage, its angle | off by more than a few steps |
+| <a name="gd32_motor-currents-with-analogread"></a>currents with analogRead | the currents after an `analogRead()` of another pin | the current given | a current is wrong |
 
 <a name="stm32_watchdog"></a>
 ### Watchdog of an STM32 (`stm32_watchdog`)

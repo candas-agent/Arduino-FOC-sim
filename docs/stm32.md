@@ -1,5 +1,7 @@
 # The simulated STM32
 
+The GD32F130 has [its own page](gd32.md).
+
 For the end-to-end runs with a motor ([below](#with-a-motor-the-end-to-end-scenarios-on-a-simulated-processor)) and for the targeted tests `stm32_current_sense*` ([docs/targeted.md](targeted.md#stm32_adc)), `stm32_analog_read` ([docs/targeted.md](targeted.md#stm32_analog)), `stm32_sensors`,
 `stm32_pwm_input` ([docs/targeted.md](targeted.md#stm32_sensors)), `stm32_bus` ([docs/targeted.md](targeted.md#stm32_bus)), `stm32_serial` ([docs/targeted.md](targeted.md#stm32_serial)), `stm32_break`, `stm32_comparator` ([docs/targeted.md](targeted.md#stm32_break)), `stm32_watchdog` ([docs/targeted.md](targeted.md#stm32_watchdog)) and `stm32_two_motors` ([docs/targeted.md](targeted.md#stm32_two_motors)), the simulated board is not only a motor driver
 and sensors: it is an STM32, at the level of its registers. What runs on it is what runs on a real board, unchanged:
@@ -11,7 +13,8 @@ and sensors: it is an STM32, at the level of its registers. What runs on it is w
   simulator when it is read or written; nothing else changes, except `Wire.setClock()` (below), the waiting loops of the serial port, and its name (`CoreSerial`, for `Serial` is the output of the tests).
 
 One processor of each family for which the library has its own code: STM32F103RE, F446RE, F746ZG, G431CB, H723ZG, H743ZI and L476RG, and the
-B-G431B-ESC1. Two more for which it only has common code, no low-side current sense: STM32F072RB (Cortex-M0) and G071RB (Cortex-M0+). Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743, F072 and G071). With `--build stm32` the code of the STM32F103
+B-G431B-ESC1. Five more with fewer tests, for what differs from the first of their family: STM32F103C8 (the Blue Pill: two ADCs, no PC0 to PC5), F405RG, F411RE (one ADC, no TIM8),
+G474RE (ADC3 to ADC5, TIM20), and F303RE, a family for which the library has no low-side current sense. Two more for which it only has common code, no low-side current sense: STM32F072RB (Cortex-M0) and G071RB (Cortex-M0+). Each with and without the build flag `SIMPLEFOC_STM32_ADC_INTERRUPT` (not the H743, F072 and G071). With `--build stm32` the code of the STM32F103
 is compiled for its Cortex-M3, that of the F072 and G071 for a Cortex-M0+, all without FPU, and that of the others for a Cortex-M4 with FPU.
 The programs are 32-bit ones, for the addresses of the peripherals. With `--build stm32` they need a real ARM machine: `qemu-user` puts
 the stack of the program at these addresses, and the test then says that they are not free. The other suites do not use any of this.
@@ -19,7 +22,7 @@ the stack of the program at these addresses, and the test then says that they ar
 ## What is simulated
 
 [sim/stm32/board/mcu.cpp](../sim/stm32/board/mcu.cpp), written from the reference manuals of ST (RM0008 for the STM32F103, RM0390 F446,
-RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743, RM0091 F072, RM0444 G071) and its header files, not from the library:
+RM0385 F746, RM0440 G4, RM0351 L4, RM0433 H743, RM0091 F072, RM0444 G071) and its header files, not from the library. The F303, F405, F411 and G474: from the header files and the drivers of ST only.
 
 - **timers**: up and centre-aligned counting, prescaler, preloaded registers, repetition counter, update event and `UDIS`, trigger output,
   gated slave, PWM outputs with their dead time, channel 4 as a start of the ADC (not used by the library, see below);
@@ -87,6 +90,11 @@ magnitude"); with that PR it passes. The scenarios align with 0.8 A at least.
 pull requests. `analogRead()` of three currents takes 173 us on the F072 and 745 us on the G071, with the settings of the Arduino core.
 On `dev`, 8 of the 98 scenarios leave the limits, none for a defect of the code of these processors. The loop lasts up to 0.76 ms on the G071: too slow for the current control of the drone motor and of an open loop stepper
 (an STM32F103 slowed down to the same time fails too). Two hall wires swapped, and the PWM sensor on the stepper: as on the other processors.
+
+**STM32F103C8, F405, F411, G474 and F303** (`--stm32 f405`...): the 97 scenarios of the other processors (49 on the F303, without low-side sense), by name only: no reference, not played for the
+pull requests. Each of them was played once, on one of the five (01/01/2027, `dev`): 86 pass, 5 show a known bug, 6 leave a fixed limit, each of these at the same step on at least
+one of the six processors above. The library itself does not compile for the F303, as for the F0 and G0 (issue 539; open PR #585 cures it): the
+tests are played without the file `stm32_adc_utils.cpp`, which only serves the low-side sense.
 
 **Sensorless with 6PWM**: `MXLEMMINGObserverSensor` works with the voltage that was asked, not with what the dead time leaves of it. The speed loop holds only where the
 back-emf is well above that loss. Low-side sense, `foc_current`, `SpaceVectorPWM`, 25 kHz, slowest speed of the run, STM32F103:
