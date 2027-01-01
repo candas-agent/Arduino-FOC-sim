@@ -511,7 +511,7 @@ def no_build(out, lib, err):
 def play(cases, lib, out, a, drivers=None):
     """Builds the library and plays the cases with it. Returns the compiler error, None when they ran."""
     exes, errors, objs = {}, {}, {}
-    folders = {c["sketch"]: c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
+    folders = {(c["sketch"], c["arch"]): c["drivers"] for c in cases}  # of Arduino-FOC-drivers, for the sketches that use them
     drivers = library.resolve(drivers or a.drivers, os.path.join(ROOT, ".cache"))["path"] if any(folders.values()) else None
     for sk, arch in sorted({(c["sketch"], c["arch"]) for c in cases}):
         key = sk, arch
@@ -528,7 +528,7 @@ def play(cases, lib, out, a, drivers=None):
             else:
                 if arch not in objs:
                     objs[arch] = build.build_library(lib["path"], cache, a.jobs, reuse=lib["repo"] != "local", arch=arch)
-                err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders[sk] else None, folders[sk])
+                err = build.build_example(lib["path"], ino, objs[arch][0], exes[key], arch, drivers if folders[key] else None, folders[key])
         except stm32core.NotFetched as e:  # no network: only the cases that need the code of ST or of Espressif fail
             objs.setdefault(arch, ([], {}))
             err = str(e)
