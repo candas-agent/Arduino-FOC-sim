@@ -44,6 +44,11 @@ jobs:
         env:
           LIB: ${{ inputs.library || 'dev' }}
         run: python3 suite/coverage.py --lib "$LIB"
+      - name: What docs/stable.md promises is still there
+        if: always()
+        env:
+          LIB: ${{ inputs.library || 'dev' }}
+        run: python3 selftest/test_stable.py --lib "$LIB"
       - name: Self-tests of the replays
         if: always()
         run: python3 selftest/test_replays.py

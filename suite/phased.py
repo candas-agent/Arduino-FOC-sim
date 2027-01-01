@@ -31,6 +31,7 @@ import run_suite as rs  # noqa: E402
 import split  # noqa: E402
 import spread  # noqa: E402
 import unchanged  # noqa: E402
+import verdicts  # noqa: E402
 
 ROOT = build.ROOT
 TESTS = os.path.join(ROOT, "tests")
@@ -1424,6 +1425,9 @@ def main():
     scen = [s for s in scen if any(fnmatch.fnmatch(s["id"], f) for f in args.filter.split(","))]
     if args.only:
         scen = [s for s in scen if split.unit(s) in args.only.split(",")]
+    if not scen and not args.plan:
+        print("no run matches %r (--list shows them)" % args.filter)
+        return 2
     whole = scen
     if args.no_reference or args.save_reference:
         args.same = None  # no result to take
@@ -1443,6 +1447,7 @@ def main():
         print("%d runs (%d combinations)" % (len(scen), len(cs)))
         return 0
     os.makedirs(args.out, exist_ok=True)
+    verdicts.clear(args.out)
     if args.merge:
         lib, ref_label, allscen, results = split.load_parts(args.merge, scen, args.lib)
         if kept:
@@ -1834,6 +1839,8 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
                       "same": bool(results[s["id"]][1].get("same")), "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:
         json.dump(summ, f, indent=1, sort_keys=True)
+    # a continuation is the same run, played further
+    verdicts.write(out, "end-to-end", lib, BUILD, {i: (v["status"], v["why"]) for i, v in summ.items() if "~from" not in i})
 
 
 def why(v):
@@ -1848,4 +1855,4 @@ def rs_describe(c):
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    verdicts.run(main)
