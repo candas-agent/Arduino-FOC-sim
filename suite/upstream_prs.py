@@ -54,6 +54,7 @@ DRIVERS = "simplefoc/Arduino-FOC-drivers"
 DRIVER_SENSORS = {"observer": "encoders/MXLEMMING_observer", "hall_smooth": "encoders/smoothing"}  # of the end-to-end suite (phased.py)
 CODE = (".h", ".hpp", ".c", ".cpp")
 DRIVERS_SHARES_MAX = 4  # the same for one of the drivers library: a few of the runs only
+FEW = 10  # runs of a pull request that differ from dev by a measure only: remarks up to there, a real effect above (set_aside)
 MANY = 4  # a check of the library that fails on that many pull requests is not the fault of one of them
 PRESENT = ("suite/upstream_prs.py", "suite/pr_site.py", "suite/replays.py", "suite/pr_result.py")
 HARMLESS = 900001  # number of the first change of selftest/harmless.yaml, played as if it were a pull request
@@ -438,7 +439,7 @@ def result_examples(d, dev=None):
             group = NO_BUILD
             r["errors"] = sorted(set(r["errors"]) | {v["checks"][0]["detail"]})
         if v["status"] == "fail":
-            r["breaks"][sid] = {"group": group, "why": report.short_reason(v)}
+            r["breaks"][sid] = {"group": group, "why": report.short_reason(v), **({"measure": True} if report.only_measures(v) else {})}
         elif v.get("better"):  # dev fails it now and then, this change clearly less often
             r["fixes"][sid] = {"group": group, "why": v["note"]}
         elif v["status"] == "pass" and (was.get("_status", "pass") != "pass" and not by_chance(was)
@@ -503,7 +504,8 @@ def result_phased(d, dev=None, suite="phased"):
             before = [x for k, x in ((ref.get(i) or {}).get("_phases") or {}).items() if k != "prologue"]
             kind = "differs" if was != "pass" and before and "pass" not in before else "breaks"
             r[kind][i] = {"group": "%s (%s)" % (at, sensor) if built else NO_BUILD,
-                          "why": (v.get("why") or "fails in: " + at)[:200] if built else ""}
+                          "why": (v.get("why") or "fails in: " + at)[:200] if built else "",
+                          **({"measure": True} if v.get("only_measures") else {})}
         elif v["status"] == "fixed" or v["status"] == "pass" and was != "pass":
             r["fixes"][i] = {"group": sensor, "why": "failed on dev"}
         elif v["status"] in ("known bug", "dev fails too") and v.get("repaired"):  # another phase still fails
@@ -519,6 +521,16 @@ def without_dev(res, base):
     """Removes what dev itself breaks or fixes (only when dev is newer than the stored reference)."""
     for kind in [k for k in ("breaks", "differs", "fixes") if k in res]:
         res[kind] = {i: x for i, x in res[kind].items() if i not in (base or {}).get(kind, {})}
+    return res
+
+
+def set_aside(res):
+    """A few runs whose measures alone moved away from those of dev, each limit of their own held, are remarks: they do not
+    break anything. A change of a few microseconds does that. More than FEW in all the suites together: the change does
+    act on the control, they stay with what breaks (docs/false-alarms.md)."""
+    moved = [(s, i) for s, r in res.items() if r for i, x in r["breaks"].items() if x.get("measure")]
+    for s, i in moved if len(moved) <= FEW else ():
+        res[s].setdefault("remarks", {})[i] = res[s]["breaks"].pop(i)
     return res
 
 
@@ -631,15 +643,18 @@ def overview(p, dev, res):
         L += ["%d of the %d low-side runs that break do not break with the inline sense of the end-to-end suite." % (
             len(set(low) - set(inline)), len(low)), ""]
     for kind, title in () if not res else (("breaks", BREAKS[3:]), ("fixes", "What fails on dev and passes with this change"),
-                        ("differs", "What fails on dev too, in another way")):
+                        ("differs", "What fails on dev too, in another way"), ("remarks", REMARKS)):
         rows = [(s, g) for s in p["suites"] if res.get(s) for g in grouped(res[s].get(kind, {}))]
-        if not rows and kind == "differs":
+        if not rows and kind in ("differs", "remarks"):
             continue
         L += ["## " + title, ""]
+        if kind == "remarks":
+            L += ["Not counted as broken: in these few runs a measure moved away from the one of dev, and every limit is held. A "
+                  "change of a few microseconds is enough for that ([false alarms](%s))." % page("docs/false-alarms.md"), ""]
         if not rows:
             L += ["Nothing.", ""]
             continue
-        L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
+        L += ["| Suite | Tests | %s | Why |" % ("Fixed tests | Fixed test" if kind == "fixes" else "Runs | First one" if kind == "remarks" else "Failed tests | Failing test"), "|---|---|---|---|---|"]
         L += ["| %s | %s | %d | `%s` | %s |" % (SUITES[s], tests_link(s, g), n, i, cell(why)) for s, (g, n, i, why) in rows] + [""]
     L += ["## Files changed", ""] + ["- `%s`" % f for f in p["files"][:40]]
     if len(p["files"]) > 40:
@@ -650,6 +665,7 @@ def overview(p, dev, res):
     return "\n".join(L + [""])
 
 
+REMARKS = "Remarks: what differs a little from dev"
 BREAKS = "## What passes on dev and fails with this change"
 
 
@@ -702,6 +718,7 @@ def make_report(args, p, dev):
     res = {s: RESULTS[s](d, dev_dir) for s in p["suites"]} if p["merge"] != "conflict" else {}
     if base:
         res = {s: without_dev(r, RESULTS[s](dev_dir) if s in base["suites"] else None) if r else r for s, r in res.items()}
+    res = set_aside(res)
     text = overview(p, dev, res)
     write(os.path.join(d, "overview.md"), text)
     write(os.path.join(d, "result.json"), res)

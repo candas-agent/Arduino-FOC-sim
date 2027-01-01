@@ -1817,6 +1817,7 @@ def write_report(out, lib, scen, results, spec, cs, ref_label=None, with_steps=T
                       "first_fail": results[s["id"]][1]["first_fail"],
                       "stopped_by": results[s["id"]][1].get("stopped_by"),
                       "init": results[s["id"]][1].get("init"), "why": why(results[s["id"]][1]),
+                      "only_measures": report.only_measures(results[s["id"]][1]),
                       "repaired": results[s["id"]][1].get("repaired", []),  # phases that fail on dev and pass now
                       "same": bool(results[s["id"]][1].get("same")), "marks": s["marks"]} for s in scen}
     with open(os.path.join(out, "summary.json"), "w") as f:

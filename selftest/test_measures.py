@@ -557,6 +557,19 @@ class Spread(unittest.TestCase):
             rs.judge_often([s], ref, v, play)
             self.assertEqual((v["a"]["status"], v["a"]["better"]), (status, better))
 
+    def test_random_commands(self):
+        """An overcurrent of a random sequence counts when it comes clearly more often than on dev, and only alone."""
+        n, name, sid = len(spread.MANY), rs.CHANCE, rs.CHANCE_IN + "1"
+        s = dict(self.S, id=sid, cfg={"J": 1.0})
+        for dev, bad, more, status in ((2, 3, [], "pass"), (0, 1, [], "pass"), (2, n, [], "fail"), (None, 0, [], "fail"), (2, 3, ["run"], "fail")):
+            runs = iter([True] * bad + [False] * (n - bad))
+
+            def play(batch, sub):
+                return {x["id"]: {"health": [{"name": name, "ok": not next(runs)}], "measures": {}} for x in batch}
+            v = {sid: {"status": "fail", "checks": [{"name": c, "ok": False, "detail": ""} for c in [name] + more]}}
+            rs.judge_chance([s], {sid: {} if dev is None else {"_chance": dev}}, v, play)
+            self.assertEqual(v[sid]["status"], status)
+
     def test_later_start_with_a_pwm_sensor(self):
         for k in range(len(spread.CONFIRM)):
             self.assertEqual(spread.confirming({"cfg": {"J": 1.0}}, k)["cfg"]["start_us"], spread.CONFIRM[k][1])

@@ -1,0 +1,59 @@
+# False alarms
+
+A test that fails on a change that does nothing wrong is a bug of this tool. This page says how they are looked for, what was
+found, and how a result is read because of it.
+
+## Changes that must break nothing
+
+[selftest/harmless.yaml](../selftest/harmless.yaml) holds 8 changes of the library that a motor cannot feel: one reading of the clock
+more or less in each loop, a start 15 ms later, a longer alignment, a later zero of the current sense, another rounding in the PID
+and in the filter, an exact cosine. They are played like the pull requests, on the same machines:
+
+```
+python3 suite/upstream_prs.py --prs harmless              # all of them (add --phased for the end-to-end runs)
+python3 suite/run_suite.py --lib dev+harmless/start_later  # one, on the examples
+```
+
+or, on GitHub, the workflow *Upstream pull requests* with `harmless` as pull requests. Every failure is a false alarm.
+
+@@RESULTS@@
+
+## Two kinds of failure
+
+- **A limit**: overcurrent, a motor that does not reach its target or turns at the wrong speed, a wrong current, a wrong reply, a
+  crash, an endless loop, a wrong value of a function. Each test has its own limits, whatever dev does. Every bug of
+  dev in the [list of known bugs](known-bugs.yaml) is seen this way: dev is judged without any comparison.
+- **A measure that moved away from the one of dev**: the ripple, the overshoot or the settling time is more than its margin away from
+  dev, and every limit is held. That says that something changed, not that it is wrong.
+
+A change of a few microseconds is enough for the second kind in a few runs: a light rotor stops between two other edges of its
+encoder, an observer takes over at another angle. So in the table of the pull requests:
+
+| What fails | How many runs | Result |
+|---|---|---|
+| a limit, in one run or more | any | ❌ breaks |
+| only measures compared with dev | more than 10 in all the suites | ❌ breaks: the change does act on the control |
+| only measures compared with dev | 1 to 10 | a remark in the report; the change is not said to break anything |
+
+Checked on 2027-01-01, before this rule was adopted:
+
+- of the 18 open pull requests that *broke* something, 16 still do. The other two were [604](https://github.com/simplefoc/Arduino-FOC/pull/604)
+  (2 runs: it waits 10 ms more at the start) and [609](https://github.com/simplefoc/Arduino-FOC/pull/609) (1 run: an overshoot of 15.5 % for 10.8 %);
+- those whose effect is real only by comparison move 38 to 736 runs, far more than 10;
+- the 10 bugs put on purpose in the library ([selftest/mutants.yaml](../selftest/mutants.yaml)) each exceed a limit in the short series already.
+
+What this rule can hide: a defect that only makes a measure a little worse, in a handful of runs. It is in the report, as a remark.
+
+A single suite played on a computer (`run_tests.sh`) still shows each of them as failed, with the value of dev next to it: there is
+nobody else to compare with.
+
+## What is played again before it counts
+
+- A test that fails only by a measure is played three more times, with an inertia and a start that differ by next to nothing. It
+  passes if one of them passes; over a limit, two of them must pass ([suite/spread.py](../suite/spread.py)).
+- The sequences of random commands (`fuzz`) can be chaotic: the current of a hub motor runs away, or not, depending on the exact
+  start, with dev as well: dev has this overcurrent in 1 to 6 starts out of 20 in 4 of these 40 sequences, never in the others.
+  When one of the 4 fails by an overcurrent alone, it is played 20 times and counts if it fails clearly more often than dev.
+- A crash, a stopped run and an overcurrent anywhere else are never forgiven.
+
+Found a false alarm? Open an issue with the number of the pull request and the name of the test.

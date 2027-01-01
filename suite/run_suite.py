@@ -601,6 +601,33 @@ def judge_often(scen, ref, verdicts, play):
                 now[c], len(spread.MANY), dev[c])} for c in sorted(worse)]
 
 
+# what a random sequence of commands (suite/fuzz.py) on a hub motor can do or not, depending on the exact start
+CHANCE, CHANCE_IN = "monitor overcurrent", "fuzz/edge_hub_hall/"
+
+
+def of_chance(s, v, ref):
+    """A sequence of random commands that fails by an overcurrent alone. Some of them are chaotic: the current runs
+    away or not when the board starts a few us later, on dev as well (`_chance`: how many of spread.MANY). One run says nothing."""
+    return s["id"].startswith(CHANCE_IN) and v["status"] == "fail" and "_chance" in (ref or {}) and \
+        {c["name"] for c in v["checks"] if not c["ok"] and c.get("kind") != "reference"} == {CHANCE}
+
+
+def judge_chance(scen, ref, verdicts, play):
+    """Those sequences: a failure only if this version has the overcurrent clearly more often than dev."""
+    names = {s["id"]: [CHANCE] for s in scen if of_chance(s, verdicts[s["id"]], ref.get(s["id"]))}
+    for sid, now in count_often(scen, names, play).items():
+        dev, v = ref[sid]["_chance"], verdicts[sid]
+        said = "overcurrent in %d of %d varied runs (dev: %d)" % (now[CHANCE], len(spread.MANY), dev)
+        if spread.compare_often({CHANCE: dev}, now).get(CHANCE) == "worse":
+            for c in v["checks"]:
+                if c["name"] == CHANCE and not c["ok"]:
+                    c["detail"] = said + "; " + c["detail"]
+        else:
+            v.update(status="pass", note="random commands: " + said)
+            for c in v["checks"]:
+                c.update({} if c["ok"] else {"ok": True, "unsure": True})
+
+
 def new_failures(failed, ref):
     """In a scenario that the reference fails too (known bug or not): the failed checks with a limit of their own
     (never settled, monitor, limit, wrong reply) that the reference passes. The measures compared with the reference say
@@ -1033,6 +1060,7 @@ def main():
     if ref is not None:
         confirm(play, ref, results, verdicts, again)
         judge_often(play, ref, verdicts, again)
+        judge_chance(play, ref, verdicts, again)
 
     meta = {"started": started, "library": lib, "series": args.series, "filter": args.filter, "build": args.build,
             "compiler": build.compiler_version(build.BUILDS[args.build]), "reference": ref_info,
@@ -1050,6 +1078,9 @@ def main():
         # what it fails now and then: how often
         for sid, n in count_often(scen, {s["id"]: undecided(refd[s["id"]]) for s in scen if not s.get("known_bug")}, again).items():
             refd[sid]["_often"] = n
+        for sid, n in count_often(scen, {s["id"]: [CHANCE] for s in scen if s["id"].startswith(CHANCE_IN)}, again).items():
+            if n[CHANCE]:  # never in so many runs: one is enough to count
+                refd[sid]["_chance"] = n[CHANCE]
         spread.save(args.save_reference, {
             "library": {k: v for k, v in lib.items() if k != "path"}, "compiler": meta["compiler"], "created": started,
             "scenarios": refd})

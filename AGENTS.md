@@ -46,6 +46,8 @@ version with the stored `dev` reference. Read [README.md](README.md) first; deta
 
 ## Adding things
 
+- A new test, or code of the library that becomes played: its line in `docs/coverage.yaml`, then `python3 suite/coverage.py --write`
+  ([docs/coverage.md](docs/coverage.md)); the self-tests fail when a test is in no entry
 - Scenario, reply checks (`expect`, `expect_range`), injected faults (`sim:` steps), `compare`, long runs:
   [docs/scenarios.md](docs/scenarios.md)
 - Another sketch or your own code (wiring, `defines`, Arduino-FOC-drivers folders):
@@ -67,6 +69,7 @@ python3 selftest/test_targeted.py                # tests of the targeted tests
 python3 selftest/test_upstream_prs.py            # tests of the table of pull requests
 python3 suite/replays.py 123                     # page that replays what this pull request changes (docs/replays.md)
 python3 selftest/test_replays.py                 # tests of the replays
+python3 suite/coverage.py --lib dev              # the list of what is covered is complete
 python3 selftest/test_docs.py                    # links of the documentation, a page for each test
 ```
 

@@ -8206,6 +8206,7 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/12": {
+   "_chance": 6,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/13": {
@@ -8260,6 +8261,7 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/29": {
+   "_chance": 1,
    "_failed": [
     "monitor overcurrent"
    ],
@@ -8290,6 +8292,7 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/36": {
+   "_chance": 2,
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/37": {
@@ -8302,6 +8305,7 @@
    "_status": "pass"
   },
   "fuzz/edge_hub_hall/4": {
+   "_chance": 2,
    "_failed": [
     "monitor overcurrent"
    ],

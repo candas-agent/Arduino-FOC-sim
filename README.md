@@ -8,8 +8,11 @@ simulated driver, current sense, sensors and motor. Every scenario sends serial 
 the simulated motor really does (speed, angle, current, NaN, over-current). One command, or one click on GitHub, tells
 whether a branch, a commit or a pull request still behaves like `dev`: about 880 scenarios in about 8 minutes on 4 cores.
 It tests the **control code** (`BLDCMotor`, `StepperMotor`, `HybridStepperMotor`, PID, filters, `Commander`, the generic sensors and drivers). It does **not**
-test timing or performance, or real drivers. MCU-specific code is tested for the STM32 only, on a [simulated processor](docs/stm32.md): a pass
+test timing or performance, or real drivers. The code of each processor is tested for some of them only, on simulated ones: a pass
 here is not a proof that a version works on a board.
+
+**New here?** [Test a pull request](docs/getting-started.md), in a browser or on your computer. What is played and what is not: [coverage](docs/coverage.md).
+When a test fails, is it true? [False alarms](docs/false-alarms.md).
 
 Three suites, each run on its own:
 
@@ -160,6 +163,9 @@ The library, or a fork, can also call the simulator for each of its own pull req
 
 ## Documentation
 
+- [Test a pull request](docs/getting-started.md): start here
+- [What is covered, and what is not](docs/coverage.md): motors, sensors, processors
+- [False alarms](docs/false-alarms.md): how often a change that does nothing fails a test
 - [What each test does](docs/tests/README.md): every test in simple words
 - [Simulated hardware](docs/simulated-hardware.md): the virtual driver, current sense, sensors, clock and motor
 - [Perfect board or faults](docs/faults.md): what each test runs on, and every imperfection or fault that can be set, per element
@@ -210,8 +216,7 @@ docs/             documentation
 
 ## Possible next steps
 
-The code of processors other than the STM32, the computing time, the loss of a sensor while the motor turns, a low-side sense on a stepper with a
-simulated STM32. Contributions welcome: an issue or a
+What is marked *not played* in the [coverage](docs/coverage.md), and the comparison with real boards. Contributions welcome: an issue or a
 pull request with a scenario.
 
 ## License
