@@ -75,6 +75,7 @@ wire, short circuit...), which are in [tests/edge_cases.yaml](../tests/edge_case
 | `gate_drivers` | 9 | the gate driver chips of Arduino-FOC-drivers: DRV8316, DRV832x, DRV8376, TMC6200 with 3 and 6 PWM inputs, against the registers of their datasheets; `SimpleFOCNanoDriver`; no motor |
 | `driver_comms` | 5 | every register through `PacketCommander` in text and in binary and through I2C, the three telemetries, the settings kept in an I2C memory (Arduino-FOC-drivers); no motor |
 | `driver_utilities` | 3 | `PreciseAngle`, `TrapezoidalPlanner`, `GenericVoltageSense` (Arduino-FOC-drivers); no motor |
+| `utility_examples` | 42 cases | the 39 sketches of `examples/utils`, compiled as they are, each with what it needs around it (`tests/utility_examples.yaml`) |
 | `read_analog` | 3 | what `MagneticSensorAnalog` reads: whole range, part of the range, noise; no motor |
 | `read_pwm`, `read_pwm_faults`, `read_pwm_clock` | 7 | what `MagneticSensorPWM` reads with interrupts and with `pulseIn()`, 920 and 115 Hz; a missing pulse, a late interrupt, overflow of the clock; no motor |
 
@@ -208,6 +209,7 @@ The first columns of the families that play one calibration on many wirings.
 | <a name="case-signal"></a>signal | PWM signal of the sensor: `1_kHz`, `200_Hz`, `short_pulse`, a pulse a little shorter than the one of the angle 0, or `speed_and_direction`, 200 Hz read by `STM32SpeedDirInput` |
 | <a name="case-what-the-port-does"></a>what the port does | text on the serial port: `sending`, `receiving`, `100_commands_per_s`, commands without a pause (`no_pause` with the default answers and `\r\n`, `no_pause_LF` with `\n`, `no_pause_no_answer`), or `monitor` |
 | <a name="case-what-stops-the-outputs"></a>what stops the outputs | emergency stop of the timer: `pin` its input BKIN, set after `driver.init()`, `pin_before_init` set before, `comparator_A` to `comparator_C` the comparator on the shunt of that phase |
+| <a name="case-example"></a>example | sketch of `examples/utils`, with what is connected to it: [tests/utility_examples.yaml](../tests/utility_examples.yaml) |
 | <a name="case-what-the-program-does"></a>what the program does | with the watchdog: `loop` the loop of a motor goes on, `loop_stops` the program stops |
 | <a name="case-what-the-program-uses"></a>what the program uses | Arduino Uno and Mega: `clock` the time only, `clock_restarts` when the 32 bits of `micros()` are full, `voltage` and `angle` with an encoder, `open_loop`, `halls`, `current` the in-line current sense; `_timer0`: PWM on the timer of `micros()` |
 | <a name="case-modulation"></a>modulation | modulation chosen after the alignment, for the speed control |
@@ -792,6 +794,21 @@ Only the registers and the pins: the transistors are not simulated.
 | <a name="user_functions-large"></a>large | from how many steps one more is not seen in the value, a `float` (noted) |
 | <a name="user_functions-reversal"></a>reversal | 100 changes of direction |
 | <a name="user_functions-reading-failed-at-power-up"></a>reading failed at power-up | the first one to six readings of the sensor fail (a negative angle), the shaft does not move: position right and speed 0 as soon as it works |
+
+<a name="utility_examples"></a>
+### Utility examples of the library (`utility_examples`)
+
+The sketches of `examples/utils` are compiled as they are, with the function declarations the Arduino IDE adds. [tests/utility_examples.yaml](../tests/utility_examples.yaml)
+says what each one is connected to and what happens to it: the shaft turned by hand, steps, currents, lines typed on the serial port. The examples for the second bus
+of an STM32 or an ESP32 are played on the generic board, with two sensors on two simulated buses: the sketch is tested, not the bus driver of the processor.
+
+| column | what the test does |
+|---|---|
+| <a name="utility_examples-runs"></a>runs | the sketch compiles, starts, and runs to the end (or stops where it says so) |
+| <a name="utility_examples-angle"></a>angle | the angle printed must follow the shaft, turned by hand both ways; the motor must go where the sketch or the steps send it |
+| <a name="utility_examples-speed"></a>speed | the speed printed, or that of the motor, must be the true one |
+| <a name="utility_examples-values"></a>values | what the sketch measures or sets: range of a sensor, duty cycles, currents, KV, pole pairs, zero and direction of the sensor, cogging, resistance and inductance, against those of the simulated motor |
+| <a name="utility_examples-commands"></a>commands | the answer to each line typed |
 
 <a name="reading"></a>
 ### Reading of a magnetic sensor

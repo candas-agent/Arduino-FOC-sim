@@ -136,6 +136,7 @@ Short tests of a single calibration or calculation. The exact steps and limits a
 - [Linear halls, position and speed](targeted_linear_hall.md)
 - [Steps and direction, functions of the user](targeted_user_functions.md)
 - [Angle sensors of the drivers library](targeted_driver_sensors.md)
+- [Utility examples of the library](targeted_utility_examples.md)
 - [SPI sensor](targeted_read_spi.md)
 - [I2C sensor](targeted_read_i2c.md)
 - [I2C sensor, faults](targeted_read_i2c_faults.md)

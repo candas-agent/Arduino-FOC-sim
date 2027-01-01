@@ -50,6 +50,8 @@ def main():
           "ESP32 current sense: its targeted tests, and end-to-end on simulated ESP32")
     atmega = ["src/drivers/hardware_specific/atmega/atmega328_mcu.cpp"]
     check(up.suites_for(atmega, True) == ["targeted"] and up.filter_of({"files": atmega}, "targeted") == "avr_*", "driver of the Arduino Uno: its targeted tests")
+    utils = ["examples/utils/calibration/find_kv_rating/encoder/find_kv_rating/find_kv_rating.ino"]
+    check(up.suites_for(utils, True) == ["targeted"] and up.filter_of({"files": utils}, "targeted") == "utility_examples/*", "utility example: its targeted tests")
 
     check(up.checks_text({"n": 3, "fail": ["a", "b"]}, {"a"}) == "**1 of 3 fail**: b" and
           "not only here" in up.checks_text({"n": 3, "fail": ["a"]}, {"a"}), "library checks: a failure seen elsewhere too is told apart")

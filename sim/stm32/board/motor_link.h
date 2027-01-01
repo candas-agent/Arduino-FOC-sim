@@ -7,7 +7,7 @@
 //   the I2C, analog output of a magnetic sensor -> voltage of a pin of the ADC
 //   currents of the legs -> voltages on the pins of the ADC (in line, or under the low sides), or on inputs of the op-amps (G4)
 double simSenseVolts(int leg, double t);  // sim/hal.cpp
-uint16_t sim_spi_transfer16(uint16_t command);
+uint16_t sim_spi_transfer16(uint16_t x, int bus = 0);
 void simMotorCalculate(float a, float b, float c);
 bool simMotorPinLevel(int which);         // 0..2 hall, 3..5 encoder A, B, index, 6 PWM output of a magnetic sensor
 double simMagnetAnalog();                 // sim/magnetic.h: part of the range of the ADC

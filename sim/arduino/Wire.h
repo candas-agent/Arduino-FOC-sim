@@ -13,17 +13,26 @@ struct SimI2cDevice {  // what answers on the bus when a test sketch says so, in
   virtual int read(uint8_t address, uint8_t* data, int n) = 0;                     // the number of bytes given
 };
 extern SimI2cDevice* sim_i2c_device;  // sim/hal.cpp
+void sim_i2c_bus(int bus);  // the bus of the calls that follow
+// A bus declared with its pins is a second one, with a chip of its own on the same shaft (mag_offset_2: where its zero is).
 class TwoWire : public Stream {
  public:
+  TwoWire() {}
+  TwoWire(int, int) : bus(1) {}
+  const int bus = 0;
   using Print::write;
   void begin() {}
   void end() {}
-  void setClock(uint32_t hz) { sim_i2c_clock(hz); }
+  bool begin(int, int, uint32_t hz = 0) { if (hz) setClock(hz); return true; }
+  void setClock(uint32_t hz) { sim_i2c_bus(bus); sim_i2c_clock(hz); }
   void beginTransmission(uint8_t address) { sim_i2c_begin(address); }
   size_t write(uint8_t x) override { sim_i2c_write(x); return 1; }
-  uint8_t endTransmission(bool stop = true) { return sim_i2c_end(stop); }
-  uint8_t requestFrom(uint8_t address, uint8_t n, bool stop = true) { return sim_i2c_request(address, n, stop); }
+  uint8_t endTransmission(bool stop = true) { sim_i2c_bus(bus); return sim_i2c_end(stop); }
+  uint8_t requestFrom(uint8_t address, uint8_t n, bool stop = true) { sim_i2c_bus(bus); return sim_i2c_request(address, n, stop); }
   int available() override { return sim_i2c_available(); }
   int read() override { return sim_i2c_read(); }
 };
 extern TwoWire Wire;
+#ifdef SIM_WIRE1  // the second bus that the core of an ESP32 declares itself
+inline TwoWire Wire1(19, 23);
+#endif

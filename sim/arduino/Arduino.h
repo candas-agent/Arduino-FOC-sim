@@ -52,12 +52,14 @@ class __FlashStringHelper;
 #define MISO 12
 #define SCK 13
 #endif
+#define LED_BUILTIN 13
 
 struct StringSumHelper;
 struct String {
   std::string s;
   String(const char* c = "") : s(c) {}
   String(const std::string& x) : s(x) {}
+  explicit String(char c) : s(1, c) {}
   String(int v) : s(std::to_string(v)) {}
   String(long v) : s(std::to_string(v)) {}
   String(unsigned long v) : s(std::to_string(v)) {}
@@ -65,7 +67,10 @@ struct String {
   String(double v, int d = 2) { char b[64]; snprintf(b, 64, "%.*f", d, v); s = b; }
   const char* c_str() const { return s.c_str(); }
   unsigned length() const { return (unsigned)s.size(); }
+  float toFloat() const { return strtof(s.c_str(), nullptr); }
+  long toInt() const { return strtol(s.c_str(), nullptr, 10); }
   String& operator+=(const String& o) { s += o.s; return *this; }
+  String& operator+=(char c) { s += c; return *this; }
 };
 struct StringSumHelper : String {  // the result of a sum, as in the Arduino cores
   using String::String;
@@ -76,6 +81,7 @@ inline StringSumHelper operator+(const String& a, const String& b) { return Stri
 void delay(unsigned long ms);
 unsigned long millis();
 void sim_out(const char* x);  // hal.cpp: serial output (stdout and the test's log)
+void sim_serial_poll();       // hal.cpp: commands that arrive while setup() waits for them
 
 class Print {
  public:
@@ -109,7 +115,7 @@ class Print {
 class Stream : public Print {
  public:
   std::deque<char> in;  // filled by the test scenario (hal.cpp)
-  virtual int available() { return (int)in.size(); }
+  virtual int available() { sim_serial_poll(); return (int)in.size(); }
   virtual int read() { if (in.empty()) return -1; int c = (unsigned char)in.front(); in.pop_front(); return c; }
   virtual int peek() { return in.empty() ? -1 : (unsigned char)in.front(); }
   size_t readBytes(uint8_t* x, size_t n) {  // what has not come after the timeout (1 s) is missing
