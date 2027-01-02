@@ -5,7 +5,7 @@
 #   title, what: what happens, in simple words
 #   tests: pages of docs/tests, without .md, of the tests that show it; seen: anything else that showed it
 #   issues, prs: numbers in simplefoc/Arduino-FOC, or drivers#N for Arduino-FOC-drivers. None: not reported.
-#   fix: branch with a correction that is not in a pull request yet, in the fork FIXES of suite/pr_site.py; drivers#branch for Arduino-FOC-drivers
+#   fix: branch (or list of branches) with a correction that is not in a pull request yet, in the fork FIXES of suite/pr_site.py; drivers#branch for Arduino-FOC-drivers
 #   tried: what the correction gives in the simulator, played alone ("N cases corrected": tests that fail on dev and pass with it)
 #   part: what the issue or the pull request leaves out. The state of a pull request is read when the page is made.
 checked: 2026-12-24   # day the issues and pull requests of SimpleFOC were last searched
@@ -758,94 +758,125 @@ bugs:
       A value of one byte is read without waiting for it. When the loop is faster than the serial port, as at 115200 bauds,
       255 is read in its place: `enable = 0` enables the motor.
     tests: [targeted_driver_comms]
-    prs: ["drivers#76"]
+    fix: "drivers#fix/binaryio-read-byte"
+    tried: "1 check corrected"
   - severity: severe
     title: "DRV832x (drivers library): `enable()` puts the chip to sleep, `disable()` wakes it"
     what: >-
       The enable pin is taken as active low, as on the DRV8316. It is active high. Only with this pin given to the driver.
       The PWM mode, written while the chip sleeps, is lost too.
     tests: [targeted_gate_drivers]
+    fix: "drivers#fix/drv832x-enable-pin"
+    tried: "5 checks corrected"
   - severity: medium
     title: "DRV8376 (drivers library): no register can be read or written"
     what: >-
       The driver uses the SPI mode 3. The chip takes the bits at the other edge of the clock (mode 1), as the comment of the
       driver says.
     tests: [targeted_gate_drivers]
+    fix: "drivers#fix/drv8376-spi-mode"
+    tried: "4 checks corrected"
   - severity: medium
     title: "TMC6200 (drivers library): the protections against short circuits are set one bit too high"
     what: >-
       Four settings change the wrong ones: number of retries, all bridges off, detection of a short to ground and to the
       supply.
     tests: [targeted_gate_drivers]
+    fix: "drivers#fix/tmc6200-short-conf"
+    tried: "8 checks corrected"
   - severity: medium
     title: "Drivers library: eight drivers do not start the SPI bus"
     what: >-
       AEAT-8800-Q24, MA330, MA730, MA735, MA730 and MA735 in SSI, DRV8376 and TMC6200. Nothing is read unless the sketch
       calls `SPI.begin()`, which their README does not say. The chip select pin of the AEAT-8800-Q24 is not prepared either.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/spi-begin"
+    tried: "11 checks corrected"
   - severity: medium
     title: "KTH7812 (drivers library): reading a setting erases it"
     what: >-
       The code of a read is the one of a write, a write has no code and does nothing, and the answer is looked for in the
       wrong byte. The angle is right.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/kth7812-registers"
+    tried: "4 checks corrected"
   - severity: medium
     title: "AS5047U (drivers library): the chip refuses every setting"
     what: >-
       The check code (CRC) sent with each write is wrong. The names of the diagnostics, of the errors and of the outputs to
       switch off are also in the reverse order. The angle is right.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/as5047u-settings"
+    tried: "6 checks corrected"
   - severity: medium
     title: "MT6826S (drivers library): with `checkcrc`, the angle never moves"
     what: >-
       The check code is calculated for the 21 bits of the MT6835, this chip has 15: every reading is refused. The number of
       pulses per turn is cut in the wrong place too.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/mt6826s-crc"
+    tried: "2 checks corrected"
   - severity: medium
     title: "AS5145 (drivers library): the position is one turn too high"
     what: >-
       The level of the line before the first bit is kept as one more bit of the angle. `getMechanicalAngle()` leaves the
       range from 0 to 2π.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/as5145-angle-mask"
+    tried: "2 checks corrected"
   - severity: medium
     title: "`PreciseMagneticSensorAS5048A` (drivers library): the position stops below 0"
     what: >-
       It gives the angle with its turns, where the library expects the angle in one turn. Below 0 it is taken for a failed
       reading.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/precise-as5048a-position"
+    tried: "4 checks corrected"
   - severity: medium
     title: "AS5600 and MT6816 (drivers library): a lost reading moves the position"
     what: >-
       AS5600 not answered: up to 16 turns. MT6816 with a damaged reading: the angle 0.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/lost-reading"
+    tried: "3 checks corrected"
   - severity: medium
     title: "`HallSensorAny` (drivers library): wrong kind of halls found at some starts"
     what: >-
       With halls 60 degrees apart, a start on the state 000 or 111: 2 starts of 12. A number without a sign is compared with
       -1. The turns are then wrong.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/hall-any-type"
+    tried: "6 checks corrected"
   - severity: medium
     title: "Settings in an I2C memory (drivers library): lost without an error"
     what: >-
       The address by default is 0xA0 where Arduino expects 0x50. Past about 30 bytes, values are written over the first ones
       of the page. Both functions return a success.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/cat24-address-and-pages"
+    tried: "2 checks corrected; `saveSettings()` still reports a success when no memory answers"
   - severity: medium
     title: "`SettingsStorage` (drivers library): nothing is saved by default"
     what: >-
       Without `setRegisters()`, the calibration should be saved, says the README. Nothing is, and `saveSettings()` returns a
       success.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/settings-default-registers"
+    tried: "1 check corrected"
   - severity: medium
     title: "`BinaryIO` (drivers library): the answers are not sent"
     what: >-
       They wait until the buffer of 58 bytes is full.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/binaryio-send-packet"
+    tried: "1 check corrected"
   - severity: medium
     title: "`I2CCommander` (drivers library): the report of chosen registers is always empty"
     what: >-
       The number of registers asked is never kept.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/i2c-report-registers"
+    tried: "1 check corrected"
   - severity: minor
     title: "Registers (drivers library): some answers are empty or wrong"
     what: >-
@@ -853,41 +884,57 @@ bugs:
       with decimals, negative turns in text sent as 4294967294. Pole pairs and `motion_downsample` have 1 byte, 4 in the
       documentation.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/registers-answers"
+    tried: "5 checks corrected; the phase states cannot be read from the drivers library, and two registers keep 1 byte, which the documentation now says"
   - severity: minor
     title: "`TextIO` (drivers library): a number with more than 9 digits after the point is read wrong"
     what: >-
       `0.30000000000000004`, which Python prints for 0.1 + 0.2, is read as 0.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/textio-many-digits"
+    tried: "1 check corrected"
   - severity: minor
     title: "`Telemetry` (drivers library): sent every `downsample` + 1 loops"
     what: >-
       With 1, only every second loop. A fifth telemetry is counted although it has no place in the table.
     tests: [targeted_driver_comms]
+    fix: "drivers#fix/telemetry-downsample"
+    tried: "4 checks corrected"
   - severity: minor
     title: "DRV8316 (drivers library): `currentLimit` does nothing"
     what: >-
       The modes with the current limit are never chosen.
     tests: [targeted_gate_drivers]
+    fix: "drivers#fix/drv8316-current-limit"
+    tried: "2 checks corrected"
   - severity: minor
     title: "`PreciseAngle` (drivers library): wrong when made from a negative angle"
     what: >-
       The rest of the division is negative and goes into a number without a sign.
     tests: [targeted_driver_utilities]
+    fix: "drivers#fix/precise-angle-negative"
+    tried: "1 check corrected"
   - severity: minor
     title: "`TrapezoidalPlanner` (drivers library): a target changed on the way makes the speed fall at once"
     what: >-
       The movement starts again from the lowest speed, here from 5 to 0.2 rad/s in one step.
     tests: [targeted_driver_utilities]
+    fix: "drivers#fix/planner-new-target"
+    tried: "1 check corrected"
   - severity: minor
     title: "`HysteresisSensor` (drivers library): position 0 after `init()`"
     what: >-
       It stays 0 until the shaft moves by more than the hysteresis.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/hysteresis-sensor-init"
+    tried: "1 check corrected"
   - severity: minor
     title: "AEAT-8800-Q24 (drivers library): the state of the sensor is always 0"
     what: >-
       Ready, field too strong or too weak: the bits are read in the wrong half of their byte.
     tests: [targeted_driver_sensors]
+    fix: "drivers#fix/aeat8800q24-status"
+    tried: "1 check corrected"
   - severity: severe
     title: "ESP32-C6: wrong currents with a low-side current sense"
     what: >-
@@ -911,11 +958,17 @@ bugs:
     title: "ESP32-C3: a current read on GPIO5 is always wrong, without a message"
     what: This pin is on the second ADC, which the driver of Espressif refuses on this chip. `analogRead()` gives 0 and the start of the current sense reports no error.
     tests: [targeted_esp32_current_c3]
+    fix: fix/esp32c3-adc2-pin
+    tried: "3 checks corrected; the chip cannot read this pin, it is now refused with a message"
   - severity: medium
     title: "ESP32-C3: a 6PWM driver is refused"
     what: The library counts the 6 channels of the chip from 1, so it finds none for the last output.
     tests: [targeted_esp32_pwm_c3]
+    fix: [fix/esp32-ledc-channels, fix/esp32-ledc-6pwm-phase-off]
+    tried: "corrected; with these two branches together"
   - severity: minor
     title: "ESP32-C3: two motors cannot have two PWM frequencies"
     what: The first motor takes the frequency of the second one, without a message.
     tests: [targeted_esp32_pwm_c3]
+    fix: fix/esp32-ledc-two-frequencies
+    tried: "corrected"

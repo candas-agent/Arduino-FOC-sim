@@ -84,7 +84,9 @@ FIXES = "candas-agent/Arduino-FOC"  # where the branches "fix" of known-bugs.yam
 
 
 def fix_link(ref):
-    """Link to a correction that is not in a pull request: fix/name, or drivers#fix/name."""
+    """Link to a correction that is not in a pull request: fix/name, or drivers#fix/name; a list: all of them."""
+    if isinstance(ref, list):
+        return " and ".join(fix_link(r) for r in ref)
     name, _, branch = ref.rpartition("#")
     return "[%s](https://github.com/%s%s/compare/dev...%s)" % ("`%s`" % branch if branch.startswith("fix/") else "branch", FIXES, "-" + name if name else "", branch)
 

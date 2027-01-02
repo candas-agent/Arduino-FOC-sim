@@ -57,7 +57,7 @@ def main():
             for k in ("head", "short", "text", "checked") if not c.get(k)]
     bad += ["known-bugs.yaml, %s: %s" % (b.get("title"), what) for b in pr_site.bugs()["bugs"] for what, wrong in (
         ("no title or description", not b.get("title") or not b.get("what")), ("unknown severity", b.get("severity") not in pr_site.SEVERITY),
-        ("fix is not the name of a branch", not re.fullmatch(r"(drivers#)?[a-z0-9/-]+", b.get("fix", "none"))),
+        ("fix is not the name of a branch", not re.fullmatch(r"((drivers#)?[a-z0-9/-]+ ?)+", " ".join(b["fix"]) if isinstance(b.get("fix"), list) else b.get("fix", "none"))),
         ("tried without a correction", b.get("tried") and not b.get("fix") and not b.get("prs")),
         ("nothing says where it was seen", not b.get("tests") and not b.get("seen")),
         ("a page of docs/tests is missing", not all(os.path.exists(os.path.join(ROOT, "docs", "tests", t + ".md")) for t in b.get("tests", [])))) if wrong]
