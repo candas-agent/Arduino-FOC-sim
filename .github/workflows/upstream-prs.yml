@@ -90,7 +90,7 @@ jobs:
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.plan.outputs.tests }}
-      parallel: 4       # with the 2 + 13 below: one of the 20 machines stays free for the other workflows
+      parallel: 2       # with the 5 + 12 below: one of the 20 machines stays free for the other workflows. All end together, after about 4 hours
 
   # targeted tests (docs/targeted.md), one ARM machine for each pull request
   targeted:
@@ -100,7 +100,7 @@ jobs:
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.plan.outputs.targeted }}
-      parallel: 2
+      parallel: 5
 
   # end-to-end suite (docs/phased.md), each pull request shared between several ARM machines
   phased:
@@ -110,7 +110,7 @@ jobs:
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.plan.outputs.phased }}
-      parallel: 13
+      parallel: 12
 
   # the end-to-end runs that measure the current, with a low-side sense: pull requests about the current. After the others:
   # the same machines
@@ -121,17 +121,17 @@ jobs:
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.plan.outputs.low_side }}
-      parallel: 13
+      parallel: 12
 
-  # end-to-end runs on simulated STM32: changes of the STM32 code
+  # end-to-end runs on simulated STM32: changes of the STM32 code. Last, on all the machines
   stm32:
     name: STM32 end-to-end
-    needs: [plan, targeted]
+    needs: [plan, tests, targeted, low_side]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.stm32 != '[]' }}
     uses: ./.github/workflows/arm-shares.yml
     with:
       shares: ${{ needs.plan.outputs.stm32 }}
-      parallel: 2
+      parallel: 19
 
   # the report of each pull request, on the page of the run
   reports:
